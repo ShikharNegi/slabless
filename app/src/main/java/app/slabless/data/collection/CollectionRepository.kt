@@ -1,6 +1,7 @@
 package app.slabless.data.collection
 
 import androidx.room.withTransaction
+import app.slabless.data.cards.CardMatch
 import app.slabless.data.cards.CollectorNumberFormat
 import app.slabless.data.db.SlablessDatabase
 import app.slabless.data.db.dao.CollectionItemWithCard
@@ -75,6 +76,19 @@ class CollectionRepository @Inject constructor(
                 dateAdded = clock.millis(),
             ),
         )
+    }
+
+    /** Adds a scanned match and records the prices that came with it as its first history. */
+    suspend fun addMatch(
+        match: CardMatch,
+        quantity: Int,
+        condition: CardCondition,
+        purchasePriceCents: Long?,
+    ): Long = db.withTransaction {
+        val id = addToCollection(match.card, quantity, condition, purchasePriceCents)
+        match.cardmarketEurCents?.let { recordPrice(match.card.id, PriceSource.CARDMARKET, it, "EUR") }
+        match.tcgplayerUsdCents?.let { recordPrice(match.card.id, PriceSource.TCGPLAYER, it, "USD") }
+        id
     }
 
     suspend fun updateItem(item: CollectionItemEntity) = items.update(item)

@@ -1,6 +1,6 @@
 package app.slabless.data.pending
 
-import app.slabless.data.cards.CardLookupRepository
+import app.slabless.data.cards.CardLookup
 import app.slabless.data.cards.CardMatch
 import app.slabless.data.cards.LookupResult
 import app.slabless.data.db.dao.PendingScanDao
@@ -25,7 +25,7 @@ fun interface PendingScanScheduler {
 @Singleton
 class PendingScanRepository @Inject constructor(
     private val dao: PendingScanDao,
-    private val lookup: CardLookupRepository,
+    private val lookup: CardLookup,
     private val scheduler: PendingScanScheduler,
     private val clock: Clock,
 ) {

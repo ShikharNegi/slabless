@@ -26,6 +26,7 @@ import app.slabless.theme.SlablessTheme
 import app.slabless.ui.collection.CollectionScreen
 import app.slabless.ui.grades.GradesScreen
 import app.slabless.ui.home.HomeScreen
+import app.slabless.ui.scan.ScanScreen
 import app.slabless.ui.settings.SettingsScreen
 import kotlinx.coroutines.launch
 
@@ -41,16 +42,22 @@ fun SlablessAppShell(navController: NavHostController = rememberNavController())
         }
     }
 
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    // Full-screen flows (camera) hide the bottom bar; only the four tabs show it.
+    val onTopLevel = backStackEntry?.destination?.let { dest ->
+        TopLevelDestination.entries.any { dest.hasRoute(it.route::class) }
+    } ?: true
+
     Scaffold(
         containerColor = SlablessTheme.colors.background,
-        bottomBar = { SlablessBottomBar(navController) },
+        bottomBar = { if (onTopLevel) SlablessBottomBar(navController) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         NavHost(navController, startDestination = HomeRoute, modifier = Modifier.padding(padding)) {
             composable<HomeRoute> {
                 HomeScreen(
                     onSearch = { comingSoon("Search") },
-                    onScan = { comingSoon("Scanning") },
+                    onScan = { navController.navigate(ScanRoute) },
                     onPreGrade = { comingSoon("Pre-grading") },
                     onSeeAll = { navController.navigateTopLevel(TopLevelDestination.COLLECTION) },
                     onOpenGrades = { navController.navigateTopLevel(TopLevelDestination.GRADES) },
@@ -59,6 +66,7 @@ fun SlablessAppShell(navController: NavHostController = rememberNavController())
             composable<CollectionRoute> { CollectionScreen() }
             composable<GradesRoute> { GradesScreen() }
             composable<SettingsRoute> { SettingsScreen() }
+            composable<ScanRoute> { ScanScreen(onBack = { navController.popBackStack() }) }
         }
     }
 }

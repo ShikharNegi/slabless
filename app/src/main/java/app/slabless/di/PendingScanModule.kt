@@ -1,5 +1,7 @@
 package app.slabless.di
 
+import app.slabless.data.cards.CardLookup
+import app.slabless.data.cards.CardLookupRepository
 import app.slabless.data.pending.PendingScanScheduler
 import app.slabless.data.pending.WorkManagerPendingScanScheduler
 import dagger.Binds
@@ -12,4 +14,7 @@ import dagger.hilt.components.SingletonComponent
 abstract class PendingScanModule {
     @Binds
     abstract fun bindScheduler(impl: WorkManagerPendingScanScheduler): PendingScanScheduler
+
+    @Binds
+    abstract fun bindCardLookup(impl: CardLookupRepository): CardLookup
 }

@@ -12,6 +12,9 @@ import kotlinx.serialization.Serializable
 @Serializable data object CollectionRoute
 @Serializable data object GradesRoute
 @Serializable data object SettingsRoute
+@Serializable data object ScanRoute
+/** Pick the right card for a scan that was saved while offline. */
+@Serializable data class PendingScanRoute(val pendingId: Long)
 
 enum class TopLevelDestination(val route: Any, val label: String, val icon: ImageVector) {
     HOME(HomeRoute, "Home", Icons.Filled.Home),

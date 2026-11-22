@@ -34,6 +34,15 @@ object SlablessIcons {
             "M2,9h2v9a2,2 0 0 0 2,2h2v2h-2a4,4 0 0 1 -4,-4z",
     )
 
+    val Minus: ImageVector = icon("Minus", "M5,11h14v2h-14z")
+    val Keyboard: ImageVector = icon(
+        "Keyboard",
+        "M4,5h16a2,2 0 0 1 2,2v10a2,2 0 0 1 -2,2h-16a2,2 0 0 1 -2,-2v-10a2,2 0 0 1 2,-2z" +
+            "M4,7v10h16v-10z" +
+            "M6,9h2v2h-2zM10,9h2v2h-2zM14,9h2v2h-2zM6,13h2v2h-2zM16,13h2v2h-2zM10,13h4v2h-4zM18,9h2v2h-2z",
+    )
+    val Flash: ImageVector = icon("Flash", "M7,2v11h3v9l7,-12h-4l4,-8z")
+
     private fun icon(name: String, path: String) = ImageVector.Builder(
         name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,
     ).addPath(pathData = addPathNodes(path), fill = SolidColor(Color.Black), pathFillType = PathFillType.EvenOdd).build()

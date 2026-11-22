@@ -25,6 +25,12 @@ data class CardMatch(
     val tcgplayerUsdCents: Long?,
 )
 
+/** What screens and the pending-scan queue need from card lookup; faked in ViewModel tests. */
+interface CardLookup {
+    suspend fun lookup(reading: ScanReading): LookupResult
+    suspend fun cachedMatches(ids: List<String>): List<CardMatch>
+}
+
 sealed interface LookupResult {
     data class Found(val matches: List<CardMatch>) : LookupResult
     data object NotFound : LookupResult
@@ -47,8 +53,8 @@ class CardLookupRepository @Inject constructor(
     private val sets: SetRepository,
     private val db: SlablessDatabase,
     private val clock: Clock,
-) {
-    suspend fun lookup(reading: ScanReading): LookupResult = try {
+) : CardLookup {
+    override suspend fun lookup(reading: ScanReading): LookupResult = try {
         val cards = findCandidates(reading)
         val physical = cards.filterNot { TcgdexFilters.isPocketCard(it.id, it.image) }.distinctBy { it.id }
         if (physical.isEmpty()) LookupResult.NotFound else LookupResult.Found(cacheAndRank(physical, reading.name))
@@ -61,7 +67,7 @@ class CardLookupRepository @Inject constructor(
     }
 
     /** Rebuilds matches for cached card ids (pending scans), keeping the given order. */
-    suspend fun cachedMatches(ids: List<String>): List<CardMatch> {
+    override suspend fun cachedMatches(ids: List<String>): List<CardMatch> {
         val byId = db.cardDao().getByIds(ids).associateBy { it.id }
         return ids.mapNotNull { byId[it] }.map { card ->
             CardMatch(
