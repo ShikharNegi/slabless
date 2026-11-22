@@ -24,6 +24,9 @@ interface CardDao {
     @Query("SELECT * FROM cards WHERE id = :id")
     suspend fun getById(id: String): CardEntity?
 
+    @Query("SELECT * FROM cards WHERE id IN (:ids)")
+    suspend fun getByIds(ids: List<String>): List<CardEntity>
+
     @Query("SELECT * FROM cards WHERE id = :id")
     fun observeById(id: String): Flow<CardEntity?>
 

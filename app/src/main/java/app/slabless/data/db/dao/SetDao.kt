@@ -1,0 +1,45 @@
+package app.slabless.data.db.dao
+
+import androidx.room.Dao
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Upsert
+import app.slabless.data.db.entity.SetEntity
+
+@Dao
+interface SetDao {
+
+    @Query("SELECT * FROM sets WHERE id = :id")
+    suspend fun getById(id: String): SetEntity?
+
+    @Query("SELECT * FROM sets WHERE printed_total = :printedTotal ORDER BY id")
+    suspend fun findByPrintedTotal(printedTotal: Int): List<SetEntity>
+
+    @Query("SELECT COUNT(*) FROM sets")
+    suspend fun count(): Int
+
+    @Query("SELECT MAX(listed_at) FROM sets")
+    suspend fun lastListedAt(): Long?
+
+    @Upsert
+    suspend fun upsert(set: SetEntity)
+
+    /**
+     * Updates list fields (name, counts) for every set while keeping details already
+     * fetched (series, abbreviation). Upsert alone would overwrite them with nulls.
+     */
+    @Transaction
+    suspend fun mergeListed(sets: List<SetEntity>) {
+        sets.forEach { listed ->
+            val existing = getById(listed.id)
+            upsert(
+                existing?.copy(
+                    name = listed.name,
+                    printedTotal = listed.printedTotal,
+                    total = listed.total,
+                    listedAt = listed.listedAt,
+                ) ?: listed,
+            )
+        }
+    }
+}

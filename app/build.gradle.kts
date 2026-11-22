@@ -53,6 +53,10 @@ android {
     }
 }
 
+// Lets migration tests read the exported schema JSON. Robolectric only sees the app's merged
+// assets (not test assets), so the schemas are added to debug builds only; release is unaffected.
+android.sourceSets.getByName("debug").assets.directories.add("$projectDir/schemas")
+
 room {
     // Exported schema JSON is committed so future migrations can be verified.
     schemaDirectory("$projectDir/schemas")
@@ -87,6 +91,23 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
 
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.converter.kotlinx.serialization)
+    implementation(libs.okhttp)
+
+    // WorkManager runs deferred background jobs (e.g. "when online, resolve pending scans")
+    // even if the app was closed; HiltWorker lets workers use constructor injection.
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.hilt.work)
+    ksp(libs.androidx.hilt.compiler)
+
+    // Camera + on-device text recognition for scanning.
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.compose)
+    implementation(libs.mlkit.text.recognition)
+
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
 
@@ -101,6 +122,8 @@ dependencies {
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+    testImplementation(libs.mockwebserver)
+    testImplementation(libs.androidx.work.testing)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.roborazzi.junit.rule)

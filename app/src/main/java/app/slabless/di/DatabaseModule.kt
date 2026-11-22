@@ -5,7 +5,9 @@ import androidx.room.Room
 import app.slabless.data.db.SlablessDatabase
 import app.slabless.data.db.dao.CardDao
 import app.slabless.data.db.dao.CollectionDao
+import app.slabless.data.db.dao.PendingScanDao
 import app.slabless.data.db.dao.PriceHistoryDao
+import app.slabless.data.db.dao.SetDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -25,6 +27,8 @@ object DatabaseModule {
     @Provides fun provideCardDao(db: SlablessDatabase): CardDao = db.cardDao()
     @Provides fun provideCollectionDao(db: SlablessDatabase): CollectionDao = db.collectionDao()
     @Provides fun providePriceHistoryDao(db: SlablessDatabase): PriceHistoryDao = db.priceHistoryDao()
+    @Provides fun provideSetDao(db: SlablessDatabase): SetDao = db.setDao()
+    @Provides fun providePendingScanDao(db: SlablessDatabase): PendingScanDao = db.pendingScanDao()
 
     /** Injected so tests can pin "now"; java.time works on minSdk 26 without desugaring. */
     @Provides fun provideClock(): Clock = Clock.systemDefaultZone()
