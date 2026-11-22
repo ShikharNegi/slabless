@@ -11,7 +11,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -60,7 +67,13 @@ class ScanScreensTest {
     private var current by mutableStateOf<ScanUiState>(ScanUiState.Scanning)
     private var darkMode by mutableStateOf(false)
 
-    private fun show(state: ScanUiState, hasPermission: Boolean = true, asked: Boolean = false, dark: Boolean = false) {
+    private fun show(
+        state: ScanUiState,
+        hasPermission: Boolean = true,
+        asked: Boolean = false,
+        dark: Boolean = false,
+        onAddCard: (String) -> Unit = {},
+    ) {
         current = state
         darkMode = dark
         compose.setContent {
@@ -76,7 +89,7 @@ class ScanScreensTest {
                     onBack = {}, onRequestPermission = {}, onOpenSettings = {},
                     onFrame = {}, onShutter = {},
                     onManualEntry = { n, name -> manual = n to name },
-                    onAdd = { _, q, c, p -> added = Triple(q, c, p) },
+                    onAdd = { m, q, c, p -> onAddCard(m.card.id); added = Triple(q, c, p) },
                     onRescan = {},
                     camera = { _, _ -> FakeCameraPreview() },
                 )
@@ -88,31 +101,34 @@ class ScanScreensTest {
     private fun FakeCameraPreview() = Box(Modifier.fillMaxSize().background(Color(0xFF55606E)))
 
     @Test
-    fun `matches list shows card details and adds with chosen options`() {
+    fun `matches show card details with the best one preselected`() {
         show(ScanUiState.Matches(reading, matches))
         compose.onNodeWithText("Which card is it?").assertIsDisplayed()
+        compose.onNodeWithText("Scanned: 125/197 · Flarebeast ex").assertIsDisplayed()
         compose.onNodeWithText("Ember Crown · OBF").assertIsDisplayed()
         compose.onNodeWithText("125/197 · Double rare").assertIsDisplayed()
         compose.onNodeWithText("€3.88 · Cardmarket").assertIsDisplayed()
         compose.onNodeWithText("US$1.20 · TCGplayer").assertIsDisplayed()
-
-        compose.onNodeWithText("Flarebeast ex").performClick()
-        compose.onNodeWithContentDescription("Increase quantity").performClick()
-        compose.onNodeWithText("Condition: Near mint").performClick()
-        compose.onNodeWithText("Excellent").performClick()
-        compose.onNodeWithText("Price paid per card (€, optional)").performTextInput("abc")
-        compose.onNodeWithText("Enter an amount like 4.50").assertIsDisplayed()
-        compose.onNodeWithText("Add to collection").assertIsNotEnabled()
+        compose.onNode(hasText("Flarebeast ex") and isSelectable()).assertIsSelected()
+        compose.onNode(hasText("Flarebeast") and isSelectable()).assertIsNotSelected()
+        compose.onNodeWithText("Add to collection").assertIsDisplayed().assertIsEnabled()
     }
 
     @Test
-    fun `adding with a valid price passes cents`() {
-        show(ScanUiState.Matches(reading, matches.take(1)))
-        compose.onNodeWithText("Is this your card?").assertIsDisplayed()
-        compose.onNodeWithText("Flarebeast ex").performClick()
-        compose.onNodeWithText("Price paid per card (€, optional)").performTextInput("4,50")
-        compose.onNodeWithText("Add to collection").performClick()
-        assertThat(added).isEqualTo(Triple(1, CardCondition.NEAR_MINT, 450L))
+    fun `details are entered on the same screen and passed to add`() {
+        var addedId: String? = null
+        show(ScanUiState.Matches(reading, matches), onAddCard = { addedId = it })
+        compose.onNodeWithText("Flarebeast").performClick() // choose the second match
+        compose.onNodeWithContentDescription("Increase quantity").performScrollTo().performClick()
+        compose.onNodeWithText("Condition: Near mint").performScrollTo().performClick()
+        compose.onNodeWithText("Excellent").performClick()
+        compose.onNodeWithText("Price paid per card (€, optional)").performScrollTo().performTextInput("abc")
+        compose.onNodeWithText("Enter an amount like 4.50").assertIsDisplayed()
+        compose.onNodeWithText("Add 2 to collection").assertIsNotEnabled()
+        compose.onNodeWithText("abc").performTextReplacement("4,50")
+        compose.onNodeWithText("Add 2 to collection").performClick()
+        assertThat(addedId).isEqualTo("x-125")
+        assertThat(added).isEqualTo(Triple(2, CardCondition.EXCELLENT, 450L))
     }
 
     @Test
@@ -155,10 +171,8 @@ class ScanScreensTest {
     }
 
     @Test
-    fun `screenshot of add sheet`() {
-        show(ScanUiState.Matches(reading, matches.take(1)))
-        compose.onNodeWithText("Flarebeast ex").performClick()
-        compose.waitForIdle()
-        compose.onRoot().captureRoboImage("build/outputs/roborazzi/scan_add_sheet_light.png")
+    fun `screenshot of single match`() {
+        show(ScanUiState.Matches(reading, matches.take(1)), dark = true)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/scan_single_match_dark.png")
     }
 }

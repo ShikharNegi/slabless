@@ -28,15 +28,13 @@ import app.slabless.data.cards.CardMatch
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.components.EmptyState
 import app.slabless.ui.components.SlablessIcons
-import app.slabless.ui.scan.AddToCollectionSheet
-import app.slabless.ui.scan.MatchesList
+import app.slabless.ui.scan.MatchPicker
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PendingScanScreen(onClose: () -> Unit, viewModel: PendingScanViewModel = hiltViewModel()) {
     val colors = SlablessTheme.colors
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var picked by remember { mutableStateOf<CardMatch?>(null) }
     LaunchedEffect(state?.finished) { if (state?.finished == true) onClose() }
 
     Scaffold(
@@ -63,24 +61,20 @@ fun PendingScanScreen(onClose: () -> Unit, viewModel: PendingScanViewModel = hil
             return@Scaffold
         }
         val scan = s.scan
-        MatchesList(
+        MatchPicker(
             title = if (s.matches.size == 1) "Is this your card?" else "Which card is it?",
-            subtitle = scan?.let { listOfNotNull(it.collectorNumber?.let { n -> it.printedTotal?.let { t -> "$n/$t" } ?: n }, it.nameGuess).joinToString(" · ") },
+            subtitle = scan?.let {
+                listOfNotNull(it.collectorNumber?.let { n -> it.printedTotal?.let { t -> "$n/$t" } ?: n }, it.nameGuess)
+                    .joinToString(" · ").ifBlank { null }?.let { text -> "Scanned: $text" }
+            },
             matches = s.matches,
-            onPick = { picked = it },
+            onAdd = viewModel::add,
             modifier = Modifier.padding(padding),
             footer = {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     TextButton(onClick = viewModel::discard) { Text("None of these, discard scan", color = colors.accentText) }
                 }
             },
-        )
-    }
-    picked?.let { match ->
-        AddToCollectionSheet(
-            match = match,
-            onDismiss = { picked = null },
-            onAdd = { qty, condition, price -> picked = null; viewModel.add(match, qty, condition, price) },
         )
     }
 }

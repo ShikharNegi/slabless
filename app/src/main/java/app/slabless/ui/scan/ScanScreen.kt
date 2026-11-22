@@ -149,7 +149,6 @@ fun ScanContent(
 ) {
     val colors = SlablessTheme.colors
     var showManualEntry by rememberSaveable { mutableStateOf(false) }
-    var picked by remember { mutableStateOf<CardMatch?>(null) }
 
     Scaffold(
         containerColor = colors.background,
@@ -185,11 +184,11 @@ fun ScanContent(
                     } else {
                         PermissionNeeded(permissionAsked, onRequestPermission, onOpenSettings, onTypeInstead = { showManualEntry = true })
                     }
-                is ScanUiState.Matches -> MatchesList(
+                is ScanUiState.Matches -> MatchPicker(
                     title = if (state.matches.size == 1) "Is this your card?" else "Which card is it?",
-                    subtitle = describe(state.reading),
+                    subtitle = describe(state.reading)?.let { "Scanned: $it" },
                     matches = state.matches,
-                    onPick = { picked = it },
+                    onAdd = onAdd,
                     footer = { ScanAgainButtons(onRescan, onType = { showManualEntry = true }) },
                 )
                 is ScanUiState.NotFound -> Message(
@@ -220,13 +219,6 @@ fun ScanContent(
         ManualEntrySheet(
             onDismiss = { showManualEntry = false },
             onSearch = { number, name -> showManualEntry = false; onManualEntry(number, name) },
-        )
-    }
-    picked?.let { match ->
-        AddToCollectionSheet(
-            match = match,
-            onDismiss = { picked = null },
-            onAdd = { qty, condition, price -> picked = null; onAdd(match, qty, condition, price) },
         )
     }
 }
