@@ -1,0 +1,60 @@
+package app.slabless.testing
+
+import app.slabless.data.remote.TcgdexApi
+import app.slabless.di.NetworkModule
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+
+/**
+ * A local HTTP server that answers like TCGdex, so the real Retrofit/OkHttp/JSON stack
+ * is exercised without touching the internet. Card names are invented.
+ */
+class FakeTcgdex : AutoCloseable {
+    val server = MockWebServer()
+    /** path+query → (status, body). Anything unmapped is a 404. */
+    val routes = mutableMapOf<String, Pair<Int, String>>()
+    var failAll: Int? = null
+
+    init {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                failAll?.let { return MockResponse.Builder().code(it).body("{}").build() }
+                val target = request.target.removePrefix("/v2/en/")
+                val (code, body) = routes[target] ?: (404 to """{"status":404}""")
+                return MockResponse.Builder().code(code).body(body).build()
+            }
+        }
+        server.start()
+    }
+
+
+    fun api(): TcgdexApi =
+        NetworkModule.createTcgdexApi(NetworkModule.createOkHttp(cacheDir = null), server.url("/v2/en/").toString())
+
+    override fun close() = server.close()
+
+    companion object {
+        fun card(
+            id: String,
+            localId: String,
+            name: String,
+            setId: String,
+            setName: String,
+            official: Int?,
+            rarity: String = "Common",
+            pricing: String = "null",
+            image: String? = "https://assets.example/en/x/$setId/$localId",
+        ) = """{"category":"Pokemon","id":"$id","localId":"$localId","name":"$name",
+            ${image?.let { "\"image\":\"$it\"," } ?: ""}"rarity":"$rarity",
+            "set":{"cardCount":{"official":$official,"total":${(official ?: 0) + 20}},"id":"$setId","name":"$setName"},
+            "pricing":$pricing,"newField":"ignored"}"""
+
+        fun brief(id: String, localId: String, name: String, image: String? = "https://assets.example/en/x/s/$localId") =
+            """{"id":"$id","localId":"$localId","name":"$name"${image?.let { ",\"image\":\"$it\"" } ?: ""}}"""
+
+        const val PRICING = """{"cardmarket":{"updated":"2026-11-21T22:16:19.036Z","unit":"EUR","avg":3.1,"trend":2.85,
+            "avg-holo":9.5},"tcgplayer":{"unit":"USD","normal":{"lowPrice":1,"marketPrice":3.4,"midPrice":3.9}}}"""
+    }
+}

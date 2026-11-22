@@ -1,6 +1,7 @@
 package app.slabless.data.collection
 
 import androidx.room.withTransaction
+import app.slabless.data.cards.CollectorNumberFormat
 import app.slabless.data.db.SlablessDatabase
 import app.slabless.data.db.dao.CollectionItemWithCard
 import app.slabless.data.db.entity.CardCondition
@@ -107,7 +108,7 @@ class CollectionRepository @Inject constructor(
         name = card.name,
         setName = card.setName,
         setCode = card.setCode,
-        displayNumber = card.setPrintedTotal?.let { "${card.number}/$it" } ?: card.number,
+        displayNumber = CollectorNumberFormat.display(card.number, card.setPrintedTotal),
         imageUrl = card.imageSmallUrl,
         quantity = item.quantity,
         condition = item.condition,

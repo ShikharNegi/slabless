@@ -1,0 +1,99 @@
+package app.slabless.data.remote
+
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.Serializable
+import retrofit2.http.GET
+import retrofit2.http.Path
+import retrofit2.http.Query
+
+/**
+ * TCGdex REST API (English). Retrofit generates the HTTP client from this interface,
+ * much like a Spring `@HttpExchange` / Feign client.
+ */
+interface TcgdexApi {
+
+    @GET("sets")
+    suspend fun sets(): List<TcgdexSetBrief>
+
+    @GET("sets/{id}")
+    suspend fun set(@Path("id") id: String): TcgdexSet
+
+    /** Accepts the number with or without leading zeros ("25" and "025" both work). */
+    @GET("sets/{setId}/{localId}")
+    suspend fun cardInSet(@Path("setId") setId: String, @Path("localId") localId: String): TcgdexCard
+
+    @GET("cards/{id}")
+    suspend fun card(@Path("id") id: String): TcgdexCard
+
+    /** [filter] uses TCGdex filter syntax, e.g. "eq:TG12". */
+    @GET("cards")
+    suspend fun searchByLocalId(
+        @Query("localId") filter: String,
+        @Query("pagination:itemsPerPage") perPage: Int = 30,
+    ): List<TcgdexCardBrief>
+
+    /** [filter] e.g. "like:research" (case-insensitive contains). */
+    @GET("cards")
+    suspend fun searchByName(
+        @Query("name") filter: String,
+        @Query("pagination:itemsPerPage") perPage: Int = 30,
+    ): List<TcgdexCardBrief>
+
+    companion object {
+        const val BASE_URL = "https://api.tcgdex.net/v2/en/"
+    }
+}
+
+@Serializable
+data class TcgdexCardCount(val total: Int? = null, val official: Int? = null)
+
+@Serializable
+data class TcgdexSetBrief(
+    val id: String,
+    val name: String,
+    val cardCount: TcgdexCardCount = TcgdexCardCount(),
+)
+
+@Serializable
+data class TcgdexSerie(val id: String, val name: String)
+
+@Serializable
+data class TcgdexAbbreviation(val official: String? = null)
+
+@Serializable
+data class TcgdexSet(
+    val id: String,
+    val name: String,
+    val cardCount: TcgdexCardCount = TcgdexCardCount(),
+    val serie: TcgdexSerie? = null,
+    val abbreviation: TcgdexAbbreviation? = null,
+    val releaseDate: String? = null,
+)
+
+@Serializable
+data class TcgdexCardBrief(
+    val id: String,
+    val localId: String,
+    val name: String,
+    /** Base URL; append "/low.webp" or "/high.webp". Missing for some cards. */
+    val image: String? = null,
+)
+
+@Serializable
+data class TcgdexCardSetRef(
+    val id: String,
+    val name: String,
+    val cardCount: TcgdexCardCount = TcgdexCardCount(),
+)
+
+@Serializable
+data class TcgdexCard(
+    val id: String,
+    val localId: String,
+    val name: String,
+    val image: String? = null,
+    val rarity: String? = null,
+    val set: TcgdexCardSetRef,
+    /** Kept as raw JSON: prices are read as exact decimals, never via Double (see [TcgdexPrices]). */
+    val pricing: JsonObject? = null,
+)

@@ -41,6 +41,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true // generates BuildConfig.VERSION_NAME, used in the HTTP User-Agent
     }
 
     testOptions {

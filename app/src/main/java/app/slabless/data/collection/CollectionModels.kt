@@ -19,7 +19,7 @@ data class OwnedCard(
     val name: String,
     val setName: String,
     val setCode: String?,
-    /** e.g. "125/197", or just "TG12" when the set total is unknown. */
+    /** As printed: "125/197", "TG12/TG30", or just "SWSH123" for promos. */
     val displayNumber: String,
     val imageUrl: String?,
     val quantity: Int,

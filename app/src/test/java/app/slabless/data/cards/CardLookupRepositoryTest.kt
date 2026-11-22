@@ -1,0 +1,160 @@
+package app.slabless.data.cards
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.slabless.data.db.entity.PriceSource
+import app.slabless.scan.CollectorNumber
+import app.slabless.scan.ScanReading
+import app.slabless.testing.FakeTcgdex
+import app.slabless.testing.FakeTcgdex.Companion.PRICING
+import app.slabless.testing.FakeTcgdex.Companion.brief
+import app.slabless.testing.FakeTcgdex.Companion.card
+import app.slabless.testing.MutableClock
+import app.slabless.testing.inMemoryDatabase
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class CardLookupRepositoryTest {
+
+    private val db = inMemoryDatabase()
+    private val clock = MutableClock()
+    private val tcgdex = FakeTcgdex()
+    private val api = tcgdex.api()
+    private val sets = SetRepository(api, db.setDao(), clock)
+    private val repo = CardLookupRepository(api, sets, db, clock)
+
+    @Before
+    fun routes() {
+        tcgdex.routes["sets"] = 200 to """[
+            {"id":"sv03","name":"Ember Crown","cardCount":{"total":230,"official":197}},
+            {"id":"sv03.5","name":"Retro Set","cardCount":{"total":207,"official":165}},
+            {"id":"ecard1","name":"Old Set","cardCount":{"total":165,"official":165}},
+            {"id":"A1","name":"Pocket Set","cardCount":{"total":286,"official":197}}
+        ]"""
+        tcgdex.routes["sets/sv03"] = 200 to """{"id":"sv03","name":"Ember Crown","cardCount":{"official":197},
+            "serie":{"id":"sv","name":"Series"},"abbreviation":{"official":"OBF"},"releaseDate":"2023-08-11"}"""
+        tcgdex.routes["sets/sv03/125"] = 200 to card("sv03-125", "125", "Flarebeast ex", "sv03", "Ember Crown", 197, "Double rare", PRICING)
+        tcgdex.routes["sets/sv03.5/25"] = 200 to card("sv03.5-025", "025", "Sparkmouse", "sv03.5", "Retro Set", 165)
+        tcgdex.routes["sets/sv03.5"] = 200 to """{"id":"sv03.5","name":"Retro Set","abbreviation":{"official":"MEW"}}"""
+    }
+
+    @After
+    fun tearDown() { db.close(); tcgdex.close() }
+
+    @Test
+    fun `number with set total finds the card in the matching set and caches it`() = runTest {
+        val result = repo.lookup(ScanReading(CollectorNumber("125", "197"), "Flarebeast ex"))
+        val match = (result as LookupResult.Found).matches.single()
+        assertThat(match.card.id).isEqualTo("sv03-125")
+        assertThat(match.card.setCode).isEqualTo("OBF")
+        assertThat(match.card.setPrintedTotal).isEqualTo(197)
+        assertThat(match.card.imageSmallUrl).endsWith("/sv03/125/low.webp")
+        assertThat(match.cardmarketEurCents).isEqualTo(285)
+        assertThat(match.tcgplayerUsdCents).isEqualTo(340)
+        // Cached, so it can be shown again offline.
+        val cached = db.cardDao().getById("sv03-125")!!
+        assertThat(cached.latestPriceSource).isEqualTo(PriceSource.CARDMARKET)
+        assertThat(cached.latestPriceCents).isEqualTo(285)
+        // The Pocket set with the same total was never queried.
+        assertThat(tcgdex.server.requestCount).isAtLeast(3)
+    }
+
+    @Test
+    fun `leading zeros are dropped and sets without the card are skipped`() = runTest {
+        val result = repo.lookup(ScanReading(CollectorNumber("025", "165"), null))
+        val ids = (result as LookupResult.Found).matches.map { it.card.id }
+        assertThat(ids).containsExactly("sv03.5-025")
+        assertThat(db.cardDao().getById("sv03.5-025")!!.latestPriceCents).isNull()
+    }
+
+    @Test
+    fun `subset numbers use an exact number search ranked by name`() = runTest {
+        tcgdex.routes["cards?localId=eq%3ATG12&pagination%3AitemsPerPage=30"] = 200 to "[" +
+            brief("swsh9tg-TG12", "TG12", "Mossling") + "," + brief("swsh11tg-TG12", "TG12", "Glimmerwing V") + "]"
+        tcgdex.routes["cards/swsh9tg-TG12"] = 200 to card("swsh9tg-TG12", "TG12", "Mossling", "swsh9tg", "Gallery A", 30)
+        tcgdex.routes["cards/swsh11tg-TG12"] = 200 to card("swsh11tg-TG12", "TG12", "Glimmerwing V", "swsh11tg", "Gallery B", 30)
+
+        val result = repo.lookup(ScanReading(CollectorNumber("TG12", "TG30"), "Glimmerwing V"))
+        assertThat((result as LookupResult.Found).matches.map { it.card.id })
+            .containsExactly("swsh11tg-TG12", "swsh9tg-TG12").inOrder()
+    }
+
+    @Test
+    fun `without a name, newer sets come first`() = runTest {
+        tcgdex.routes["sets/ecard1/25"] = 200 to card("ecard1-25", "25", "Oldie", "ecard1", "Old Set", 165)
+        tcgdex.routes["sets/ecard1"] = 200 to """{"id":"ecard1","name":"Old Set","releaseDate":"2002-09-15"}"""
+        tcgdex.routes["sets/sv03.5"] = 200 to """{"id":"sv03.5","name":"Retro Set","releaseDate":"2023-09-22"}"""
+        val result = repo.lookup(ScanReading(CollectorNumber("025", "165"), null))
+        assertThat((result as LookupResult.Found).matches.map { it.card.id }).containsExactly("sv03.5-025", "ecard1-25").inOrder()
+        // ...but a matching name wins over recency.
+        val named = repo.lookup(ScanReading(CollectorNumber("025", "165"), "Oldie"))
+        assertThat((named as LookupResult.Found).matches.first().card.id).isEqualTo("ecard1-25")
+    }
+
+    @Test
+    fun `newer promos are looked up in their promo set by bare number`() = runTest {
+        tcgdex.routes["sets/svp/049"] = 200 to card("svp-049", "049", "Promo Thing", "svp", "Promos", 225)
+        val result = repo.lookup(ScanReading(CollectorNumber("SVP049", null), null))
+        val match = (result as LookupResult.Found).matches.single()
+        assertThat(match.card.id).isEqualTo("svp-049")
+        assertThat(match.card.setPrintedTotal).isNull() // promos print no "/total"
+    }
+
+    @Test
+    fun `falls back to name search and drops Pocket game cards`() = runTest {
+        tcgdex.routes["cards?name=like%3AProfessor%27s%20Research&pagination%3AitemsPerPage=30"] = 200 to "[" +
+            brief("P-A-007", "007", "Professor's Research", image = "https://assets.example/en/tcgp/P-A/007") + "," +
+            brief("sv01-189", "189", "Professor's Research") + "]"
+        tcgdex.routes["cards/sv01-189"] = 200 to card("sv01-189", "189", "Professor's Research", "sv01", "Base", 198)
+
+        val result = repo.lookup(ScanReading(null, "Professor's Research"))
+        assertThat((result as LookupResult.Found).matches.map { it.card.id }).containsExactly("sv01-189")
+    }
+
+    @Test
+    fun `no match anywhere is NotFound`() = runTest {
+        assertThat(repo.lookup(ScanReading(CollectorNumber("999", "197"), null))).isEqualTo(LookupResult.NotFound)
+        assertThat(repo.lookup(ScanReading(null, null))).isEqualTo(LookupResult.NotFound)
+    }
+
+    @Test
+    fun `server errors are retryable failures, client errors are not`() = runTest {
+        tcgdex.failAll = 503
+        assertThat(repo.lookup(ScanReading(CollectorNumber("125", "197"), null)))
+            .isEqualTo(LookupResult.Failed(503, retryable = true))
+        tcgdex.failAll = 400
+        assertThat(repo.lookup(ScanReading(null, "x"))).isEqualTo(LookupResult.Failed(400, retryable = false))
+    }
+
+    @Test
+    fun `unreachable server is Offline`() = runTest {
+        tcgdex.server.close()
+        assertThat(repo.lookup(ScanReading(CollectorNumber("125", "197"), null))).isEqualTo(LookupResult.Offline)
+    }
+
+    @Test
+    fun `cached matches are rebuilt in the given order`() = runTest {
+        repo.lookup(ScanReading(CollectorNumber("125", "197"), null))
+        repo.lookup(ScanReading(CollectorNumber("025", "165"), null))
+        val matches = repo.cachedMatches(listOf("sv03.5-025", "missing", "sv03-125"))
+        assertThat(matches.map { it.card.id }).containsExactly("sv03.5-025", "sv03-125").inOrder()
+        assertThat(matches[1].cardmarketEurCents).isEqualTo(285)
+    }
+
+    @Test
+    fun `a later USD-only lookup does not replace a cached EUR price`() = runTest {
+        repo.lookup(ScanReading(CollectorNumber("125", "197"), null))
+        tcgdex.routes["sets/sv03/125"] = 200 to card(
+            "sv03-125", "125", "Flarebeast ex", "sv03", "Ember Crown", 197,
+            pricing = """{"tcgplayer":{"unit":"USD","normal":{"marketPrice":9.99}}}""",
+        )
+        repo.lookup(ScanReading(CollectorNumber("125", "197"), null))
+        val cached = db.cardDao().getById("sv03-125")!!
+        assertThat(cached.latestPriceSource).isEqualTo(PriceSource.CARDMARKET)
+        assertThat(cached.latestPriceCents).isEqualTo(285)
+    }
+}
