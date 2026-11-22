@@ -1,0 +1,11 @@
+<resources>
+    <!-- Only used before Compose draws: the system splash screen, then the base window theme.
+         All real colours come from assets/themes.json via SlablessTheme. -->
+    <style name="Theme.Slabless" parent="android:Theme.Material.NoActionBar" />
+
+    <style name="Theme.Slabless.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.Slabless</item>
+    </style>
+</resources>
