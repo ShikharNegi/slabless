@@ -1,0 +1,34 @@
+package app.slabless.data.settings
+
+import app.cash.turbine.test
+import app.slabless.testing.testPreferencesDataStore
+import app.slabless.theme.Appearance
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class SettingsRepositoryTest {
+
+    @get:Rule val tmp = TemporaryFolder()
+
+    @Test
+    fun `defaults to classic and system appearance`() = runTest {
+        val repo = SettingsRepository(testPreferencesDataStore(tmp.root, backgroundScope))
+        assertThat(repo.settings.first()).isEqualTo(AppSettings("classic", Appearance.SYSTEM))
+    }
+
+    @Test
+    fun `persists theme and appearance`() = runTest {
+        val repo = SettingsRepository(testPreferencesDataStore(tmp.root, backgroundScope))
+        repo.settings.test {
+            assertThat(awaitItem().themeId).isEqualTo("classic")
+            repo.setThemeId("tidepool")
+            assertThat(awaitItem().themeId).isEqualTo("tidepool")
+            repo.setAppearance(Appearance.DARK)
+            assertThat(awaitItem()).isEqualTo(AppSettings("tidepool", Appearance.DARK))
+        }
+    }
+}

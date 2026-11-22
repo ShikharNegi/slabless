@@ -1,0 +1,52 @@
+package app.slabless.data.settings
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.stringPreferencesKey
+import app.slabless.theme.Appearance
+import app.slabless.theme.ThemeCatalog
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
+data class AppSettings(
+    val themeId: String = ThemeCatalog.DEFAULT_THEME_ID,
+    val appearance: Appearance = Appearance.SYSTEM,
+)
+
+@Singleton
+class SettingsRepository @Inject constructor(
+    private val dataStore: DataStore<Preferences>,
+) {
+    val settings: Flow<AppSettings> = dataStore.data
+        // A corrupt or unreadable file falls back to defaults instead of crashing the app.
+        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+        .map { prefs ->
+            AppSettings(
+                themeId = prefs[THEME_ID] ?: ThemeCatalog.DEFAULT_THEME_ID,
+                appearance = prefs[APPEARANCE]
+                    ?.let { stored -> Appearance.entries.firstOrNull { it.name == stored } }
+                    ?: Appearance.SYSTEM,
+            )
+        }
+        .distinctUntilChanged()
+
+    suspend fun setThemeId(themeId: String) {
+        dataStore.edit { it[THEME_ID] = themeId }
+    }
+
+    suspend fun setAppearance(appearance: Appearance) {
+        dataStore.edit { it[APPEARANCE] = appearance.name }
+    }
+
+    private companion object {
+        val THEME_ID = stringPreferencesKey("theme_id")
+        val APPEARANCE = stringPreferencesKey("appearance")
+    }
+}
