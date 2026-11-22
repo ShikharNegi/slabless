@@ -1,0 +1,15 @@
+package app.slabless.di
+
+import app.slabless.data.pending.PendingScanScheduler
+import app.slabless.data.pending.WorkManagerPendingScanScheduler
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class PendingScanModule {
+    @Binds
+    abstract fun bindScheduler(impl: WorkManagerPendingScanScheduler): PendingScanScheduler
+}

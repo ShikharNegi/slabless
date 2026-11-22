@@ -1,11 +1,35 @@
 package app.slabless
 
 import android.app.Application
+import androidx.hilt.work.HiltWorkerFactory
+import androidx.work.Configuration
+import app.slabless.data.pending.PendingScanRepository
+import app.slabless.di.ApplicationScope
 import dagger.hilt.android.HiltAndroidApp
+import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * Application entry point. @HiltAndroidApp generates the root DI container,
  * the Android equivalent of a Spring ApplicationContext.
+ *
+ * It also supplies WorkManager's configuration so background workers get their
+ * dependencies from Hilt (the default initializer is removed in the manifest).
  */
 @HiltAndroidApp
-class SlablessApp : Application()
+class SlablessApp : Application(), Configuration.Provider {
+
+    @Inject lateinit var workerFactory: HiltWorkerFactory
+    @Inject lateinit var pendingScans: PendingScanRepository
+    @Inject @ApplicationScope lateinit var appScope: CoroutineScope
+
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
+
+    override fun onCreate() {
+        super.onCreate()
+        // Safety net: re-queue resolution for any scans saved before the app was closed.
+        appScope.launch { pendingScans.scheduleIfNeeded() }
+    }
+}
