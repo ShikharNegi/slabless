@@ -26,6 +26,7 @@ import app.slabless.theme.SlablessTheme
 import app.slabless.ui.collection.CollectionScreen
 import app.slabless.ui.grades.GradesScreen
 import app.slabless.ui.home.HomeScreen
+import app.slabless.ui.pending.PendingScanScreen
 import app.slabless.ui.scan.ScanScreen
 import app.slabless.ui.settings.SettingsScreen
 import kotlinx.coroutines.launch
@@ -63,10 +64,16 @@ fun SlablessAppShell(navController: NavHostController = rememberNavController())
                     onOpenGrades = { navController.navigateTopLevel(TopLevelDestination.GRADES) },
                 )
             }
-            composable<CollectionRoute> { CollectionScreen() }
+            composable<CollectionRoute> {
+                CollectionScreen(
+                    onScan = { navController.navigate(ScanRoute) },
+                    onOpenPending = { id -> navController.navigate(PendingScanRoute(id)) },
+                )
+            }
             composable<GradesRoute> { GradesScreen() }
             composable<SettingsRoute> { SettingsScreen() }
             composable<ScanRoute> { ScanScreen(onBack = { navController.popBackStack() }) }
+            composable<PendingScanRoute> { PendingScanScreen(onClose = { navController.popBackStack() }) }
         }
     }
 }

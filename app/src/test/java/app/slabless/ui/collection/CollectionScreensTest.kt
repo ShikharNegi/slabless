@@ -1,0 +1,106 @@
+package app.slabless.ui.collection
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.slabless.data.collection.OwnedCard
+import app.slabless.data.db.entity.CardCondition
+import app.slabless.data.db.entity.PendingScanEntity
+import app.slabless.data.db.entity.PendingScanStatus
+import app.slabless.theme.SlablessTheme
+import app.slabless.theme.ThemeCatalogParser
+import app.slabless.ui.home.HomeContent
+import app.slabless.ui.home.HomeUiState
+import app.slabless.ui.home.SummaryUi
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.google.common.truth.Truth.assertThat
+import java.io.File
+import java.util.Locale
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-xxhdpi")
+class CollectionScreensTest {
+
+    @get:Rule val compose = createComposeRule()
+    private val catalog = ThemeCatalogParser.parse(File("src/main/assets/themes.json").readText())
+
+    @Before fun pinLocale() = Locale.setDefault(Locale.UK)
+
+    private val cards = listOf(
+        OwnedCard(1, "a-1", "Flarebeast ex", "Ember Crown", "OBF", "125/197", null, 2, CardCondition.NEAR_MINT, 388, "EUR", 0),
+        OwnedCard(2, "b-1", "Mossling", "Gallery A", "ASR:TG", "TG12/TG30", null, 1, CardCondition.PLAYED, null, null, 0),
+    )
+    private val pending = listOf(
+        PendingScanEntity(10, "7", "100", "Leafling", 5, PendingScanStatus.READY, "a,b"),
+        PendingScanEntity(11, "88", "198", null, 4, PendingScanStatus.PENDING),
+        PendingScanEntity(12, null, null, "Blurry", 3, PendingScanStatus.NO_MATCH),
+    )
+
+    @Test
+    fun `lists waiting scans and owned cards`() {
+        val opened = mutableListOf<Long>()
+        val retried = mutableListOf<Long>()
+        compose.setContent {
+            SlablessTheme(catalog.default.light!!) {
+                Box(Modifier.background(SlablessTheme.colors.background)) {
+                    CollectionContent(CollectionUiState(cards, pending), {}, { opened += it }, { retried += it }, {})
+                }
+            }
+        }
+        compose.onNodeWithText("3 cards").assertIsDisplayed()
+        compose.onNodeWithText("Waiting (3)").assertIsDisplayed()
+        compose.onNodeWithText("Found 2 matches · tap to choose").performClick()
+        compose.onNodeWithText("Waiting for a connection").assertIsDisplayed()
+        compose.onNodeWithText("Try again").performClick()
+        compose.onNodeWithText("OBF 125/197").assertIsDisplayed()
+        compose.onNodeWithText("×2").assertIsDisplayed()
+        compose.onNodeWithText("No price").assertIsDisplayed()
+        assertThat(opened).containsExactly(10L)
+        assertThat(retried).containsExactly(12L)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/collection_light.png")
+    }
+
+    @Test
+    fun `empty collection offers to scan`() {
+        var scans = 0
+        compose.setContent {
+            SlablessTheme(catalog.byId("tidepool")!!.dark!!) {
+                Box(Modifier.background(SlablessTheme.colors.background)) {
+                    CollectionContent(CollectionUiState(emptyList(), emptyList()), { scans++ }, {}, {}, {})
+                }
+            }
+        }
+        compose.onNodeWithText("Your collection is empty").assertIsDisplayed()
+        compose.onNodeWithText("Scan a card").performClick()
+        assertThat(scans).isEqualTo(1)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/collection_empty_tidepool_dark.png")
+    }
+
+    @Test
+    fun `home for a new user shows the start hint and no pre-grade`() {
+        compose.setContent {
+            SlablessTheme(catalog.default.light!!) {
+                Box(Modifier.background(SlablessTheme.colors.background)) {
+                    HomeContent(HomeUiState(SummaryUi(0, "EUR", null, 0, 0), emptyList(), null))
+                }
+            }
+        }
+        compose.onNodeWithText("€0.00").assertIsDisplayed()
+        compose.onNodeWithText("0 cards · 0 sets").assertIsDisplayed()
+        compose.onNodeWithText("Start your collection").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/home_empty_light.png")
+    }
+}

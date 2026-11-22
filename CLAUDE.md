@@ -88,22 +88,48 @@ app/src/main/java/app/slabless/
   di/                   Hilt modules (database, DataStore, dispatchers, theme catalog)
   data/db/              Room database, entities, DAOs, converters
   data/settings/        SettingsRepository (DataStore)
-  data/collection/      CollectionRepository
+  data/collection/      CollectionRepository (owned copies, summary, prices)
+  data/remote/          TCGdex Retrofit API + DTOs, exact-decimal price parsing
+  data/cards/           SetRepository (weekly set list), CardLookupRepository (scan → matches)
+  data/pending/         offline scan queue + WorkManager worker (resolves when online)
+  scan/                 pure-Kotlin OCR parsing (collector number, name), CameraX/ML Kit analyzer
   theme/                theme JSON model, loader, contrast math, M3 mapping, SlablessTheme
   ui/navigation/        NavHost + bottom bar (Home, Collection, Grades, Settings)
-  ui/home|collection|grades|settings/   screens + ViewModels
+  ui/home|collection|grades|settings|scan|pending/   screens + ViewModels
 ```
+
+Scan flow: camera frames → ML Kit OCR → `CollectorNumberParser`/`CardNameGuesser` →
+`ScanStabilizer` (3 identical frames) → `CardLookupRepository`:
+- "125/197": sets with printed total 197 (local `sets` table) → `sets/{id}/{number}`
+- subset/promo ("TG12", "SWSH123"): `cards?localId=eq:…`; "SVP049"/"MEP…": promo set by bare number
+- otherwise / no hit: `cards?name=like:…`
+Cards from the separate mobile game (TCGdex "tcgp" series) are always filtered out.
+Candidates are cached in `cards`; ranking is name similarity, then newest set.
+Offline or TCGdex 5xx/429 → saved in `pending_scans`, resolved by
+`ResolvePendingScansWorker`, then picked by the user under Collection → Waiting.
 
 Data model (Room, schema JSON exported to `app/schemas/`):
 - `cards`: one row per printing (TCGdex id, e.g. `sv03.5-025`, as PK), plus denormalised
   latest price and `price_updated_at`.
 - `collection_items`: owned copies (card_id, quantity, condition,
   purchase price, date_added).
-- `price_history`: one row per card/source/day (unique index).
+- `price_history`: one row per card/source/day (unique index). Upsert is done as
+  read-then-write in a transaction: `ON CONFLICT DO UPDATE` needs SQLite 3.24 but API 26
+  ships 3.18.
+- `sets` (v2): TCGdex set list + lazily fetched code/series/release date.
+- `pending_scans` (v2): scans waiting for network or for the user's pick.
+- Schema changes: bump the version, add a migration, extend `MigrationTest`. Exported
+  schemas are also added to debug assets so Robolectric migration tests can read them.
 - Money is stored as `Long` cents plus a currency code; never floating point.
 
 Fun-theme gating goes through `ThemeEntitlements` (everything unlocked
 today).
+
+## Status
+- Phase 1 (foundation, themes, Room schema, Home) and Phase 2 (scan) are done.
+- Home still shows no pre-grade card (Phase 4); Search shows "coming later".
+- Collection list is read-only; editing/removing owned cards is not built yet.
+- Camera/OCR can only be verified on a real device (no emulator in CI/cloud sessions).
 
 ## Commands
 - Build: `./gradlew assembleDebug`

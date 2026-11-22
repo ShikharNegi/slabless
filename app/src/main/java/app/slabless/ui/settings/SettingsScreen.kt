@@ -95,6 +95,21 @@ fun SettingsContent(
                 onClick = { onSelectTheme(option.theme.id) },
             )
         }
+        item { SectionTitle("About") }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "Card data and prices from TCGdex (tcgdex.dev). Prices come from Cardmarket (EUR) and " +
+                        "TCGplayer (USD) and are a guide only.",
+                    style = MaterialTheme.typography.bodyMedium, color = colors.text,
+                )
+                Text(
+                    "Slabless is an independent, free app. It is not affiliated with or endorsed by any " +
+                        "trading card game publisher. Card names and images belong to their owners.",
+                    style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
+                )
+            }
+        }
     }
 }
 

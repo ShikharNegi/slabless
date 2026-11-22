@@ -1,18 +1,47 @@
 package app.slabless.ui.home
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.slabless.data.collection.CollectionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 
 /**
- * A ViewModel survives screen rotation and holds UI state as a StateFlow the screen observes.
- * Phase 1 serves placeholder data; later it will combine CollectionRepository flows.
+ * Combines the collection summary and the latest additions into one screen state.
+ * `stateIn(WhileSubscribed)` keeps the database queries running only while Home is visible
+ * (plus 5 s, so a rotation doesn't restart them).
  */
 @HiltViewModel
-class HomeViewModel @Inject constructor() : ViewModel() {
-    private val _state = MutableStateFlow(PlaceholderHomeData.state)
-    val state: StateFlow<HomeUiState> = _state.asStateFlow()
+class HomeViewModel @Inject constructor(collection: CollectionRepository) : ViewModel() {
+
+    val state: StateFlow<HomeUiState?> = combine(
+        collection.observeSummary(),
+        collection.observeRecentlyAdded(limit = 3),
+    ) { summary, recent ->
+        HomeUiState(
+            summary = SummaryUi(
+                totalValueCents = summary.totalValueCents,
+                currency = summary.currency,
+                weeklyChangeCents = summary.weeklyChangeCents,
+                cardCount = summary.cardCount,
+                setCount = summary.setCount,
+            ),
+            recentlyAdded = recent.map {
+                RecentCardUi(
+                    id = it.itemId.toString(),
+                    name = it.name,
+                    setCode = it.setCode.orEmpty(),
+                    number = it.displayNumber,
+                    imageUrl = it.imageUrl,
+                    priceCents = it.latestPriceCents,
+                    currency = it.latestPriceCurrency ?: summary.currency,
+                )
+            },
+            lastPreGrade = null, // Pre-grading arrives in Phase 4.
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }

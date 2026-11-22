@@ -63,7 +63,7 @@ fun HomeScreen(
 ) {
     // collectAsStateWithLifecycle stops collecting while the app is in the background.
     val state by viewModel.state.collectAsStateWithLifecycle()
-    HomeContent(state, onSearch, onScan, onPreGrade, onSeeAll, onOpenGrades)
+    state?.let { HomeContent(it, onSearch, onScan, onPreGrade, onSeeAll, onOpenGrades) }
 }
 
 /** Stateless UI: easy to preview and test because it only takes data and callbacks. */
@@ -85,7 +85,7 @@ fun HomeContent(
         Header(onSearch)
         ValueCard(state.summary)
         ActionButtons(onScan, onPreGrade)
-        RecentlyAdded(state.recentlyAdded, onSeeAll)
+        if (state.recentlyAdded.isEmpty()) EmptyCollectionHint() else RecentlyAdded(state.recentlyAdded, onSeeAll)
         state.lastPreGrade?.let { LastPreGrade(it, onOpenGrades) }
         Spacer(Modifier.padding(4.dp))
     }
@@ -206,13 +206,28 @@ private fun RecentCard(card: RecentCardUi, modifier: Modifier = Modifier) {
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Text(
-                "${card.setCode} ${card.number}", style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
+                "${card.setCode} ${card.number}".trim(), style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Text(
                 card.priceCents?.let { formatMoney(it, card.currency) } ?: "No price",
                 style = MaterialTheme.typography.labelLarge,
                 color = colors.accentText,
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmptyCollectionHint() {
+    val colors = SlablessTheme.colors
+    SlablessCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Start your collection", style = MaterialTheme.typography.titleMedium, color = colors.text)
+            Text(
+                "Tap \"Scan a card\" and point your camera at a card. Slabless reads its number and finds it for you.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.mutedText,
             )
         }
     }
