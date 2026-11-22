@@ -1,0 +1,101 @@
+package app.slabless.ui.navigation
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import app.slabless.theme.SlablessTheme
+import app.slabless.ui.collection.CollectionScreen
+import app.slabless.ui.grades.GradesScreen
+import app.slabless.ui.home.HomeScreen
+import app.slabless.ui.settings.SettingsScreen
+import kotlinx.coroutines.launch
+
+/** Top-level layout: the bottom bar plus a NavHost that swaps the screen above it. */
+@Composable
+fun SlablessAppShell(navController: NavHostController = rememberNavController()) {
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val comingSoon: (String) -> Unit = { feature ->
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar("$feature is coming in a later update")
+        }
+    }
+
+    Scaffold(
+        containerColor = SlablessTheme.colors.background,
+        bottomBar = { SlablessBottomBar(navController) },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        NavHost(navController, startDestination = HomeRoute, modifier = Modifier.padding(padding)) {
+            composable<HomeRoute> {
+                HomeScreen(
+                    onSearch = { comingSoon("Search") },
+                    onScan = { comingSoon("Scanning") },
+                    onPreGrade = { comingSoon("Pre-grading") },
+                    onSeeAll = { navController.navigateTopLevel(TopLevelDestination.COLLECTION) },
+                    onOpenGrades = { navController.navigateTopLevel(TopLevelDestination.GRADES) },
+                )
+            }
+            composable<CollectionRoute> { CollectionScreen() }
+            composable<GradesRoute> { GradesScreen() }
+            composable<SettingsRoute> { SettingsScreen() }
+        }
+    }
+}
+
+@Composable
+private fun SlablessBottomBar(navController: NavHostController) {
+    val colors = SlablessTheme.colors
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val current = backStackEntry?.destination
+    NavigationBar(containerColor = colors.surface) {
+        TopLevelDestination.entries.forEach { destination ->
+            val selected = current?.hierarchy?.any { it.hasRoute(destination.route::class) } == true
+            NavigationBarItem(
+                selected = selected,
+                onClick = { navController.navigateTopLevel(destination) },
+                icon = { Icon(destination.icon, contentDescription = null) },
+                label = { Text(destination.label) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = colors.accentText,
+                    selectedTextColor = colors.accentText,
+                    indicatorColor = colors.border,
+                    unselectedIconColor = colors.mutedText,
+                    unselectedTextColor = colors.mutedText,
+                ),
+            )
+        }
+    }
+}
+
+/**
+ * Standard bottom-nav behaviour: one copy of each tab on the back stack, tab state saved
+ * and restored, and Back from any tab returns to Home.
+ */
+fun NavHostController.navigateTopLevel(destination: TopLevelDestination) {
+    navigate(destination.route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}

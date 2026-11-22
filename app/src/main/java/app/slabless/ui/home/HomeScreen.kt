@@ -1,0 +1,263 @@
+package app.slabless.ui.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.slabless.theme.PreviewPalettes
+import app.slabless.theme.SlablessTheme
+import app.slabless.ui.components.GradeRing
+import app.slabless.ui.components.SlablessCard
+import app.slabless.ui.components.SlablessIcons
+import app.slabless.ui.components.SlablessLogo
+import app.slabless.ui.components.formatMoney
+import app.slabless.ui.components.formatMoneyChange
+import coil3.compose.AsyncImage
+
+/** Stateful entry point: gets its ViewModel from Hilt and passes plain state down. */
+@Composable
+fun HomeScreen(
+    onSearch: () -> Unit,
+    onScan: () -> Unit,
+    onPreGrade: () -> Unit,
+    onSeeAll: () -> Unit,
+    onOpenGrades: () -> Unit,
+    viewModel: HomeViewModel = hiltViewModel(),
+) {
+    // collectAsStateWithLifecycle stops collecting while the app is in the background.
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    HomeContent(state, onSearch, onScan, onPreGrade, onSeeAll, onOpenGrades)
+}
+
+/** Stateless UI: easy to preview and test because it only takes data and callbacks. */
+@Composable
+fun HomeContent(
+    state: HomeUiState,
+    onSearch: () -> Unit = {},
+    onScan: () -> Unit = {},
+    onPreGrade: () -> Unit = {},
+    onSeeAll: () -> Unit = {},
+    onOpenGrades: () -> Unit = {},
+) {
+    Column(
+        Modifier
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Header(onSearch)
+        ValueCard(state.summary)
+        ActionButtons(onScan, onPreGrade)
+        RecentlyAdded(state.recentlyAdded, onSeeAll)
+        state.lastPreGrade?.let { LastPreGrade(it, onOpenGrades) }
+        Spacer(Modifier.padding(4.dp))
+    }
+}
+
+@Composable
+private fun Header(onSearch: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        SlablessLogo(Modifier.weight(1f))
+        IconButton(onClick = onSearch) {
+            Icon(Icons.Filled.Search, contentDescription = "Search collection", tint = SlablessTheme.colors.text)
+        }
+    }
+}
+
+@Composable
+private fun ValueCard(summary: SummaryUi) {
+    val colors = SlablessTheme.colors
+    SlablessCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Collection value", style = MaterialTheme.typography.labelLarge, color = colors.mutedText)
+            Text(
+                formatMoney(summary.totalValueCents, summary.currency),
+                style = MaterialTheme.typography.headlineLarge,
+                color = colors.text,
+            )
+            summary.weeklyChangeCents?.let { change ->
+                val up = change >= 0
+                Text(
+                    "${formatMoneyChange(change, summary.currency)} this week",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (up) colors.successText else colors.warningText,
+                )
+            }
+            Spacer(Modifier.padding(4.dp))
+            Text(
+                "${summary.cardCount} cards · ${summary.setCount} sets",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.text,
+            )
+            Text("Prices from Cardmarket", style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
+        }
+    }
+}
+
+@Composable
+private fun ActionButtons(onScan: () -> Unit, onPreGrade: () -> Unit) {
+    val colors = SlablessTheme.colors
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Button(
+            onClick = onScan,
+            modifier = Modifier.weight(1f).heightIn(min = 72.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
+        ) { ButtonLabel(SlablessIcons.Camera, "Scan a card") }
+        OutlinedButton(
+            onClick = onPreGrade,
+            modifier = Modifier.weight(1f).heightIn(min = 72.dp),
+            shape = RoundedCornerShape(16.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, colors.border),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.surface, contentColor = colors.text),
+        ) { ButtonLabel(SlablessIcons.Tilt, "Pre-grade") }
+    }
+}
+
+@Composable
+private fun ButtonLabel(icon: ImageVector, text: String) {
+    Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
+    Spacer(Modifier.width(8.dp))
+    Text(text, style = MaterialTheme.typography.labelLarge)
+}
+
+@Composable
+private fun SectionHeader(title: String, action: String?, onAction: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            color = SlablessTheme.colors.text,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        if (action != null) {
+            TextButton(onClick = onAction) { Text(action, color = SlablessTheme.colors.accentText) }
+        }
+    }
+}
+
+@Composable
+private fun RecentlyAdded(cards: List<RecentCardUi>, onSeeAll: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionHeader("Recently added", "See all", onSeeAll)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            cards.take(3).forEach { RecentCard(it, Modifier.weight(1f)) }
+            repeat(3 - cards.size.coerceAtMost(3)) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+@Composable
+private fun RecentCard(card: RecentCardUi, modifier: Modifier = Modifier) {
+    val colors = SlablessTheme.colors
+    SlablessCard(modifier) {
+        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val thumbModifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(63f / 88f) // standard trading card proportions
+                .clip(RoundedCornerShape(8.dp))
+            if (card.imageUrl != null) {
+                AsyncImage(card.imageUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = thumbModifier)
+            } else {
+                Box(thumbModifier.background(colors.border), contentAlignment = Alignment.Center) {
+                    Icon(SlablessIcons.Collection, contentDescription = null, tint = colors.mutedText)
+                }
+            }
+            Spacer(Modifier.padding(2.dp))
+            Text(
+                card.name, style = MaterialTheme.typography.bodyMedium, color = colors.text,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "${card.setCode} ${card.number}", style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                card.priceCents?.let { formatMoney(it, card.currency) } ?: "No price",
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.accentText,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LastPreGrade(grade: PreGradeUi, onOpen: () -> Unit) {
+    val colors = SlablessTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionHeader("Last pre-grade", null) {}
+        SlablessCard(Modifier.fillMaxWidth(), onClick = onOpen) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                GradeRing(
+                    grade.gradeRange, grade.ringFraction,
+                    Modifier.semantics { contentDescription = "Estimated grade ${grade.gradeRange}" },
+                )
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Estimated range", style = MaterialTheme.typography.labelLarge, color = colors.mutedText)
+                    Text("Centering ${grade.centering}", style = MaterialTheme.typography.bodyMedium, color = colors.text)
+                    grade.flaggedIssue?.let {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Warning, contentDescription = "Issue", tint = colors.warning, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = colors.warningText)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true, heightDp = 900)
+@Composable
+private fun HomeLightPreview() {
+    SlablessTheme(PreviewPalettes.ClassicLight) {
+        Box(Modifier.background(SlablessTheme.colors.background)) { HomeContent(PlaceholderHomeData.state) }
+    }
+}
+
+@Preview(showBackground = true, heightDp = 900)
+@Composable
+private fun HomeDarkPreview() {
+    SlablessTheme(PreviewPalettes.ClassicDark) {
+        Box(Modifier.background(SlablessTheme.colors.background)) { HomeContent(PlaceholderHomeData.state) }
+    }
+}

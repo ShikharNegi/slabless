@@ -1,0 +1,212 @@
+package app.slabless.ui.settings
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.slabless.theme.Appearance
+import app.slabless.theme.SlablessTheme
+import app.slabless.theme.ThemePalette
+import app.slabless.theme.toColor
+import app.slabless.ui.components.CardShape
+
+@Composable
+fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    state?.let { SettingsContent(it, viewModel::selectTheme, viewModel::setAppearance) }
+}
+
+@Composable
+fun SettingsContent(
+    state: SettingsUiState,
+    onSelectTheme: (String) -> Unit,
+    onAppearance: (Appearance) -> Unit,
+) {
+    val colors = SlablessTheme.colors
+    val systemDark = isSystemInDarkTheme()
+    LazyColumn(
+        Modifier.fillMaxSize().selectableGroup(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item {
+            Text(
+                "Settings", style = MaterialTheme.typography.headlineSmall, color = colors.text,
+                modifier = Modifier.semantics { heading() },
+            )
+        }
+        item { SectionTitle("Appearance") }
+        item {
+            AppearanceSelector(state, onAppearance)
+        }
+        item { SectionTitle("Theme") }
+        items(state.themes, key = { it.theme.id }) { option ->
+            // Show swatches for the variant the user would actually see right now.
+            val dark = when (state.appearance) {
+                Appearance.SYSTEM -> systemDark
+                Appearance.LIGHT -> false
+                Appearance.DARK -> true
+            }
+            ThemeRow(
+                option = option,
+                palette = option.theme.palette(dark),
+                selected = option.theme.id == state.selectedThemeId,
+                onClick = { onSelectTheme(option.theme.id) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text, style = MaterialTheme.typography.titleMedium, color = SlablessTheme.colors.text,
+        modifier = Modifier.padding(top = 12.dp).semantics { heading() },
+    )
+}
+
+@Composable
+private fun AppearanceSelector(state: SettingsUiState, onAppearance: (Appearance) -> Unit) {
+    val colors = SlablessTheme.colors
+    val options = listOf(Appearance.SYSTEM to "System", Appearance.LIGHT to "Light", Appearance.DARK to "Dark")
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            options.forEachIndexed { index, (value, label) ->
+                SegmentedButton(
+                    selected = state.appearance == value,
+                    onClick = { onAppearance(value) },
+                    shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = colors.primary,
+                        activeContentColor = colors.onPrimary,
+                        activeBorderColor = colors.border,
+                        inactiveContainerColor = colors.surface,
+                        inactiveContentColor = colors.text,
+                        inactiveBorderColor = colors.border,
+                    ),
+                ) { Text(label) }
+            }
+        }
+        val selected = state.selectedTheme
+        if (selected != null && (selected.isDarkOnly || selected.isLightOnly)) {
+            Text(
+                "${selected.name} is ${if (selected.isDarkOnly) "dark" else "light"} only, so this setting doesn't change it.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.mutedText,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ThemeRow(option: ThemeOption, palette: ThemePalette, selected: Boolean, onClick: () -> Unit) {
+    val colors = SlablessTheme.colors
+    val theme = option.theme
+    val label = buildString {
+        theme.number?.let { append("Number $it, ") }
+        append(theme.name)
+        if (theme.isDarkOnly) append(", dark only")
+        if (!option.unlocked) append(", locked")
+    }
+    Surface(
+        shape = CardShape,
+        color = colors.surface,
+        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) colors.accent else colors.border),
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, enabled = option.unlocked, role = Role.RadioButton, onClick = onClick)
+            .clearAndSetSemantics {
+                contentDescription = label
+                this.selected = selected
+                role = Role.RadioButton
+            },
+    ) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 40.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    theme.number?.let {
+                        Text("#$it", style = MaterialTheme.typography.labelLarge, color = colors.mutedText)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(theme.name, style = MaterialTheme.typography.titleMedium, color = colors.text)
+                }
+                if (theme.isDarkOnly) {
+                    Text("Dark only", style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
+                }
+            }
+            Swatches(palette)
+            Spacer(Modifier.width(12.dp))
+            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                when {
+                    !option.unlocked -> Icon(Icons.Filled.Lock, contentDescription = null, tint = colors.mutedText)
+                    selected -> Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = colors.accent)
+                }
+            }
+        }
+    }
+}
+
+/** Background, surface, primary and accent of a palette, as overlapping-free dots. */
+@Composable
+private fun Swatches(palette: ThemePalette) {
+    val outline = SlablessTheme.colors.border
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        listOf(palette.background, palette.primary, palette.accent, palette.warning).forEach {
+            Swatch(it.toColor(), outline)
+        }
+    }
+}
+
+@Composable
+private fun Swatch(color: Color, outline: Color) {
+    Box(
+        Modifier
+            .size(20.dp)
+            .background(color, CircleShape)
+            .border(1.dp, outline, CircleShape),
+    )
+}

@@ -46,6 +46,10 @@ android {
     testOptions {
         // Lets Robolectric tests see assets/resources (e.g. themes.json).
         unitTests.isIncludeAndroidResources = true
+        // `./gradlew testDebugUnitTest -Pscreenshots` renders theme screenshots to
+        // app/build/outputs/roborazzi (JVM-rendered via Robolectric, no emulator needed).
+        val recordScreenshots = providers.gradleProperty("screenshots").isPresent
+        unitTests.all { it.systemProperty("roborazzi.test.record", recordScreenshots.toString()) }
     }
 }
 
@@ -94,4 +98,10 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.androidx.room.testing)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
 }

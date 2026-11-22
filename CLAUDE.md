@@ -101,3 +101,5 @@ today).
 - Build: `./gradlew assembleDebug`
 - Unit tests (JVM + Robolectric, no emulator needed): `./gradlew testDebugUnitTest`
 - Lint: `./gradlew lintDebug`
+- Screenshots of Home in every theme + Settings (Robolectric/Roborazzi, no emulator):
+  `./gradlew testDebugUnitTest -Pscreenshots` → `app/build/outputs/roborazzi/`
