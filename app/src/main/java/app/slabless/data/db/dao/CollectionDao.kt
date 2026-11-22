@@ -5,6 +5,7 @@ import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Relation
+import androidx.room.Transaction
 import androidx.room.Update
 import app.slabless.data.db.entity.CardEntity
 import app.slabless.data.db.entity.CollectionItemEntity
@@ -41,10 +42,15 @@ interface CollectionDao {
     @Query("SELECT * FROM collection_items WHERE id = :id")
     suspend fun getById(id: Long): CollectionItemEntity?
 
-    /** Flow queries re-emit whenever any table they read changes, so the UI stays in sync. */
+    /**
+     * Flow queries re-emit whenever any table they read changes, so the UI stays in sync.
+     * @Transaction makes Room load the items and their related cards in one consistent read.
+     */
+    @Transaction
     @Query("SELECT * FROM collection_items ORDER BY date_added DESC, id DESC LIMIT :limit")
     fun observeRecent(limit: Int): Flow<List<CollectionItemWithCard>>
 
+    @Transaction
     @Query("SELECT * FROM collection_items ORDER BY date_added DESC, id DESC")
     fun observeAll(): Flow<List<CollectionItemWithCard>>
 
