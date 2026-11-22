@@ -6,7 +6,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-/** Cardmarket (EUR, primary) or TCGplayer (USD, secondary), both via PokemonTCG.io. */
+/** Cardmarket (EUR, primary) or TCGplayer (USD, secondary), both via TCGdex. */
 enum class PriceSource { CARDMARKET, TCGPLAYER }
 
 @Entity(

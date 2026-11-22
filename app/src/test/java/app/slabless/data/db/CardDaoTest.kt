@@ -22,9 +22,9 @@ class CardDaoTest {
     @Test
     fun `insertIfAbsent does not overwrite an existing card`() = runTest {
         assertThat(dao.insertIfAbsent(card())).isNotEqualTo(-1L)
-        dao.updateLatestPrice("sv3pt5-25", 1250, "EUR", PriceSource.CARDMARKET, 1L)
+        dao.updateLatestPrice("sv03.5-025", 1250, "EUR", PriceSource.CARDMARKET, 1L)
         assertThat(dao.insertIfAbsent(card(name = "Changed"))).isEqualTo(-1L)
-        val stored = dao.getById("sv3pt5-25")!!
+        val stored = dao.getById("sv03.5-025")!!
         assertThat(stored.name).isEqualTo("Sample Card")
         assertThat(stored.latestPriceCents).isEqualTo(1250)
     }
@@ -32,9 +32,9 @@ class CardDaoTest {
     @Test
     fun `updateDetails keeps price columns`() = runTest {
         dao.insertIfAbsent(card())
-        dao.updateLatestPrice("sv3pt5-25", 999, "EUR", PriceSource.CARDMARKET, 42L)
+        dao.updateLatestPrice("sv03.5-025", 999, "EUR", PriceSource.CARDMARKET, 42L)
         dao.updateDetails(card(name = "Renamed").details())
-        val stored = dao.getById("sv3pt5-25")!!
+        val stored = dao.getById("sv03.5-025")!!
         assertThat(stored.name).isEqualTo("Renamed")
         assertThat(stored.latestPriceCents).isEqualTo(999)
         assertThat(stored.latestPriceSource).isEqualTo(PriceSource.CARDMARKET)

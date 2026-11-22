@@ -25,9 +25,9 @@ class MutableClock(var instant: Instant = Instant.parse("2026-11-22T10:00:00Z"))
 }
 
 fun card(
-    id: String = "sv3pt5-25",
+    id: String = "sv03.5-025",
     name: String = "Sample Card",
-    setId: String = "sv3pt5",
+    setId: String = "sv03.5",
     number: String = "25",
     total: Int? = 165,
 ) = CardEntity(

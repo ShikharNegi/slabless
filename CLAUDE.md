@@ -28,11 +28,11 @@ Android-specific decisions when making them.
    condition, purchase price, date added, latest price, plus a price
    history table.
 2. Scan: camera, then OCR the collector number (e.g. "125/197") and card
-   name, then look it up on the PokemonTCG.io API, show matches, confirm and
+   name, then look it up on the TCGdex API, show matches, confirm and
    add to the collection.
-3. Prices: Cardmarket EUR prices from PokemonTCG.io as the primary price,
-   TCGplayer as secondary. Cache responses, refresh at most once a day per
-   card, and respect free-tier rate limits.
+3. Prices: Cardmarket EUR prices from TCGdex as the primary price,
+   TCGplayer (USD) as secondary. Cache responses, refresh at most once a day
+   per card, and keep request volume low (TCGdex publishes no hard limit).
 4. Pre-grade: a 10s tilt video recorded to cacheDir, sharpest frames picked,
    card detected and perspective-warped, then centering ratio, a glare-free
    composite, a multi-frame surface-flaw map and corner/edge whitening
@@ -70,6 +70,14 @@ colours match the creature with that National Dex number:
 - #133 Fluff: brown, cream, warm beige
 - #384 Skyward: emerald, yellow, black (dark only)
 
+## Card data API
+TCGdex (`https://api.tcgdex.net/v2/en/...`): free, open source, no API key.
+It replaced PokemonTCG.io, which is deprecated (keys stop working 1 March
+2027) and whose suggested successor, Scrydex, is paid. Each card response
+includes Cardmarket (EUR) and TCGplayer (USD) prices; sets include
+`cardCount.official` (the printed total in "125/197") and
+`abbreviation.official` (set code). Some cards have no price.
+
 ## Architecture
 Package `app.slabless` (single `app` module), layered then by feature:
 
@@ -87,7 +95,7 @@ app/src/main/java/app/slabless/
 ```
 
 Data model (Room, schema JSON exported to `app/schemas/`):
-- `cards`: one row per printing (PokemonTCG.io id as PK), plus denormalised
+- `cards`: one row per printing (TCGdex id, e.g. `sv03.5-025`, as PK), plus denormalised
   latest price and `price_updated_at`.
 - `collection_items`: owned copies (card_id, quantity, condition,
   purchase price, date_added).

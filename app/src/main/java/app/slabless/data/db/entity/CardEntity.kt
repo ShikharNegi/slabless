@@ -6,7 +6,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
- * One printing of a card, cached from PokemonTCG.io. Owned copies live in
+ * One printing of a card, cached from the TCGdex API. Owned copies live in
  * [CollectionItemEntity] so the same printing can be held in several conditions.
  *
  * Room maps this class to a table much like a JPA @Entity, but the SQL in each DAO is
@@ -17,14 +17,14 @@ import androidx.room.PrimaryKey
     indices = [Index("set_id"), Index("name")],
 )
 data class CardEntity(
-    /** API id, e.g. "sv3pt5-25". */
+    /** TCGdex id, e.g. "sv03.5-025". */
     @PrimaryKey val id: String,
     val name: String,
     @ColumnInfo(name = "set_id") val setId: String,
     @ColumnInfo(name = "set_name") val setName: String,
-    /** Short code printed on the card, e.g. "MEW"; not every set has one. */
+    /** Official set abbreviation, e.g. "MEW"; not every set has one. */
     @ColumnInfo(name = "set_code") val setCode: String?,
-    /** Collector number as printed; text because some are like "TG12" or "SV049". */
+    /** Collector number as printed (TCGdex `localId`); text because some are like "TG12" or "SV049". */
     val number: String,
     @ColumnInfo(name = "set_printed_total") val setPrintedTotal: Int?,
     val rarity: String?,

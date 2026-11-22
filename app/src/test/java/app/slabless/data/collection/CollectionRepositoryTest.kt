@@ -36,7 +36,7 @@ class CollectionRepositoryTest {
     @Test
     fun `adding the same printing again keeps its price and adds a second copy`() = runTest {
         repo.addToCollection(card())
-        repo.recordPrice("sv3pt5-25", PriceSource.CARDMARKET, 800, "EUR")
+        repo.recordPrice("sv03.5-025", PriceSource.CARDMARKET, 800, "EUR")
         repo.addToCollection(card(name = "Updated name"), condition = CardCondition.PLAYED)
 
         val all = repo.observeCollection().first()
@@ -54,15 +54,15 @@ class CollectionRepositoryTest {
     @Test
     fun `cardmarket is primary - tcgplayer only fills in when cardmarket is missing`() = runTest {
         repo.addToCollection(card())
-        repo.recordPrice("sv3pt5-25", PriceSource.TCGPLAYER, 1_000, "USD")
-        assertThat(db.cardDao().getById("sv3pt5-25")!!.latestPriceSource).isEqualTo(PriceSource.TCGPLAYER)
+        repo.recordPrice("sv03.5-025", PriceSource.TCGPLAYER, 1_000, "USD")
+        assertThat(db.cardDao().getById("sv03.5-025")!!.latestPriceSource).isEqualTo(PriceSource.TCGPLAYER)
 
-        repo.recordPrice("sv3pt5-25", PriceSource.CARDMARKET, 900, "EUR")
-        repo.recordPrice("sv3pt5-25", PriceSource.TCGPLAYER, 1_100, "USD")
-        val stored = db.cardDao().getById("sv3pt5-25")!!
+        repo.recordPrice("sv03.5-025", PriceSource.CARDMARKET, 900, "EUR")
+        repo.recordPrice("sv03.5-025", PriceSource.TCGPLAYER, 1_100, "USD")
+        val stored = db.cardDao().getById("sv03.5-025")!!
         assertThat(stored.latestPriceSource).isEqualTo(PriceSource.CARDMARKET)
         assertThat(stored.latestPriceCents).isEqualTo(900)
-        assertThat(db.priceHistoryDao().getForCard("sv3pt5-25")).hasSize(2) // same day: 1 per source
+        assertThat(db.priceHistoryDao().getForCard("sv03.5-025")).hasSize(2) // same day: 1 per source
     }
 
     @Test
@@ -89,20 +89,20 @@ class CollectionRepositoryTest {
     @Test
     fun `prices refresh at most once a day`() = runTest {
         repo.addToCollection(card())
-        assertThat(repo.needsPriceRefresh(db.cardDao().getById("sv3pt5-25")!!)).isTrue()
-        repo.recordPrice("sv3pt5-25", PriceSource.CARDMARKET, 100, "EUR")
-        assertThat(repo.needsPriceRefresh(db.cardDao().getById("sv3pt5-25")!!)).isFalse()
+        assertThat(repo.needsPriceRefresh(db.cardDao().getById("sv03.5-025")!!)).isTrue()
+        repo.recordPrice("sv03.5-025", PriceSource.CARDMARKET, 100, "EUR")
+        assertThat(repo.needsPriceRefresh(db.cardDao().getById("sv03.5-025")!!)).isFalse()
         clock.advanceDays(1)
-        assertThat(repo.needsPriceRefresh(db.cardDao().getById("sv3pt5-25")!!)).isTrue()
+        assertThat(repo.needsPriceRefresh(db.cardDao().getById("sv03.5-025")!!)).isTrue()
     }
 
     @Test
     fun `removing an item keeps the cached card and its history`() = runTest {
         val id = repo.addToCollection(card())
-        repo.recordPrice("sv3pt5-25", PriceSource.CARDMARKET, 100, "EUR")
+        repo.recordPrice("sv03.5-025", PriceSource.CARDMARKET, 100, "EUR")
         repo.removeItem(id)
         assertThat(repo.observeCollection().first()).isEmpty()
-        assertThat(db.cardDao().getById("sv3pt5-25")).isNotNull()
-        assertThat(db.priceHistoryDao().getForCard("sv3pt5-25")).hasSize(1)
+        assertThat(db.cardDao().getById("sv03.5-025")).isNotNull()
+        assertThat(db.priceHistoryDao().getForCard("sv03.5-025")).hasSize(1)
     }
 }
