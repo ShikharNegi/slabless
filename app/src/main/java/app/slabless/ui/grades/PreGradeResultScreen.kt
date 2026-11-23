@@ -9,18 +9,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,10 +48,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import app.slabless.data.db.dao.PreGradeWithCard
 import app.slabless.data.grading.PreGradeRepository
+import app.slabless.data.grading.SideImage
 import app.slabless.data.grading.backCentering
 import app.slabless.data.grading.frontCentering
 import app.slabless.grading.Centering
-import app.slabless.grading.ResultImages
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.components.CardShape
 import app.slabless.ui.components.EmptyState
@@ -56,7 +59,6 @@ import app.slabless.ui.components.SlablessCard
 import app.slabless.ui.components.SlablessIcons
 import app.slabless.ui.navigation.PreGradeResultRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -69,7 +71,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** Everything the result screen shows for one side. */
-data class SideUi(val image: File?, val centering: Centering?)
+data class SideUi(val image: SideImage?, val centering: Centering?)
 
 data class PreGradeResultUi(val row: PreGradeWithCard, val front: SideUi, val back: SideUi?)
 
@@ -94,8 +96,8 @@ class PreGradeResultViewModel @Inject constructor(
             PreGradeResultState.Loaded(
                 PreGradeResultUi(
                     row = row,
-                    front = SideUi(repository.imageFile(p, ResultImages.FRONT), p.frontCentering()),
-                    back = if (p.hasBack) SideUi(repository.imageFile(p, ResultImages.BACK), p.backCentering()) else null,
+                    front = SideUi(repository.sideImage(p, back = false), p.frontCentering()),
+                    back = if (p.hasBack) SideUi(repository.sideImage(p, back = true), p.backCentering()) else null,
                 ),
             )
         }
@@ -108,7 +110,7 @@ class PreGradeResultViewModel @Inject constructor(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PreGradeResultScreen(onClose: () -> Unit, viewModel: PreGradeResultViewModel = hiltViewModel()) {
+fun PreGradeResultScreen(onClose: () -> Unit, onAdjust: (back: Boolean) -> Unit, viewModel: PreGradeResultViewModel = hiltViewModel()) {
     val colors = SlablessTheme.colors
     val state by viewModel.state.collectAsStateWithLifecycle()
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -133,7 +135,7 @@ fun PreGradeResultScreen(onClose: () -> Unit, viewModel: PreGradeResultViewModel
         when (val s = state) {
             PreGradeResultState.Loading -> Unit
             PreGradeResultState.Missing -> EmptyState(SlablessIcons.Grade, "Not found", "This pre-grade was deleted.", Modifier.padding(padding))
-            is PreGradeResultState.Loaded -> PreGradeResultContent(s.ui, Modifier.padding(padding))
+            is PreGradeResultState.Loaded -> PreGradeResultContent(s.ui, Modifier.padding(padding), onAdjust)
         }
     }
     if (confirmDelete) {
@@ -149,7 +151,7 @@ fun PreGradeResultScreen(onClose: () -> Unit, viewModel: PreGradeResultViewModel
 }
 
 @Composable
-fun PreGradeResultContent(ui: PreGradeResultUi, modifier: Modifier = Modifier) {
+fun PreGradeResultContent(ui: PreGradeResultUi, modifier: Modifier = Modifier, onAdjust: (back: Boolean) -> Unit = {}) {
     val colors = SlablessTheme.colors
     val p = ui.row.preGrade
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -165,8 +167,8 @@ fun PreGradeResultContent(ui: PreGradeResultUi, modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
             )
         }
-        item { SideSection("Front", ui.front) }
-        ui.back?.let { item { SideSection("Back", it) } }
+        item { SideSection("Front", ui.front) { onAdjust(false) } }
+        ui.back?.let { item { SideSection("Back", it) { onAdjust(true) } } }
     }
 }
 
@@ -190,7 +192,7 @@ fun EstimateWarning() {
 }
 
 @Composable
-private fun SideSection(title: String, side: SideUi) {
+private fun SideSection(title: String, side: SideUi, onAdjust: () -> Unit) {
     val colors = SlablessTheme.colors
     SlablessCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -209,6 +211,17 @@ private fun SideSection(title: String, side: SideUi) {
                     "Borders: left %.1f mm · right %.1f mm · top %.1f mm · bottom %.1f mm".format(c.leftMm, c.rightMm, c.topMm, c.bottomMm),
                     style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
                 )
+                Text(
+                    "Dashed lines: card edge. Solid lines: where the border ends.",
+                    style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
+                )
+            }
+            if (side.image != null && c != null) {
+                OutlinedButton(onClick = onAdjust, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Icon(Icons.Filled.Edit, contentDescription = null, tint = colors.accentText)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Adjust lines", color = colors.accentText)
+                }
             }
         }
     }

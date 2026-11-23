@@ -21,6 +21,9 @@ import kotlinx.serialization.Serializable
 @Serializable data object PreGradeFlowRoute
 /** One pre-grade's results. */
 @Serializable data class PreGradeResultRoute(val id: Long)
+
+/** Hand-correcting the centering lines of one side of a pre-grade. */
+@Serializable data class PreGradeAdjustRoute(val id: Long, val back: Boolean)
 /** Create, rename, recolour, reorder and delete binders. */
 @Serializable data object ManageBindersRoute
 /** Find a card by name or number to add it manually. */

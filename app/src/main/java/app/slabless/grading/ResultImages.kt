@@ -1,9 +1,12 @@
 package app.slabless.grading
 
 import java.io.File
+import org.opencv.core.Core
+import org.opencv.core.CvType
 import org.opencv.core.Mat
 import org.opencv.core.MatOfByte
 import org.opencv.core.MatOfInt
+import org.opencv.core.Scalar
 import org.opencv.core.Size
 import org.opencv.imgcodecs.Imgcodecs
 import org.opencv.imgproc.Imgproc
@@ -34,6 +37,46 @@ class ResultImages(private val budgetBytes: Long = 1_000_000, private val maxSid
         }
     }
 
+    /** Replaces one image in [dir], keeping the folder as a whole under the budget. */
+    fun replace(dir: File, name: String, image: Mat): Long {
+        val others = dir.listFiles().orEmpty().filter { it.name != name }.sumOf { it.length() }
+        val scaled = scaleDown(image)
+        try {
+            for (quality in listOf(85, 75, 65, 55, 45, 35)) {
+                val bytes = encode(scaled, quality)
+                if (others + bytes.size <= budgetBytes || quality == 35) {
+                    File(dir, name).writeBytes(bytes)
+                    return others + bytes.size
+                }
+            }
+            error("unreachable")
+        } finally {
+            if (scaled !== image) scaled.release()
+        }
+    }
+
+    /**
+     * Redraws a saved picture after the user moved the card's edges, so the edges are back at
+     * the standard place ([EdgeLines.recrop]); [unitsWidth] × [unitsHeight] is the picture's size
+     * in [EdgeLines] units. Areas that were outside the old picture become black.
+     */
+    fun recrop(dir: File, name: String, recrop: EdgeLines.Recrop, unitsWidth: Double, unitsHeight: Double) {
+        val file = File(dir, name)
+        val image = Imgcodecs.imread(file.absolutePath)
+        check(!image.empty()) { "Couldn't read ${file.name}" }
+        val fx = image.width() / unitsWidth
+        val fy = image.height() / unitsHeight
+        val transform = Mat(2, 3, CvType.CV_64F)
+        transform.put(0, 0, recrop.scaleX, 0.0, recrop.offsetX * fx, 0.0, recrop.scaleY, recrop.offsetY * fy)
+        val out = Mat()
+        try {
+            Imgproc.warpAffine(image, out, transform, image.size(), Imgproc.INTER_LINEAR, Core.BORDER_CONSTANT, Scalar(0.0, 0.0, 0.0))
+            replace(dir, name, out)
+        } finally {
+            image.release(); transform.release(); out.release()
+        }
+    }
+
     private fun scaleDown(m: Mat): Mat {
         val longest = maxOf(m.width(), m.height())
         if (longest <= maxSide) return m
@@ -55,7 +98,11 @@ class ResultImages(private val budgetBytes: Long = 1_000_000, private val maxSid
     }
 
     companion object {
-        const val FRONT = "front.jpg"
-        const val BACK = "back.jpg"
+        /** Card plus [CardGeometry.MARGIN_PX] of its surroundings. */
+        const val FRONT = "front-framed.jpg"
+        const val BACK = "back-framed.jpg"
+        /** First pictures saved, cropped exactly to the detected card (no margin). */
+        const val LEGACY_FRONT = "front.jpg"
+        const val LEGACY_BACK = "back.jpg"
     }
 }

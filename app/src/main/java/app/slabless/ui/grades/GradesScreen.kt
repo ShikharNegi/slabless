@@ -39,7 +39,6 @@ import androidx.lifecycle.viewModelScope
 import app.slabless.data.grading.PreGradeRepository
 import app.slabless.data.grading.backCentering
 import app.slabless.data.grading.frontCentering
-import app.slabless.grading.ResultImages
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.components.EmptyState
 import app.slabless.ui.components.SlablessCard
@@ -76,7 +75,7 @@ class GradesViewModel @Inject constructor(repository: PreGradeRepository) : View
                 id = p.id,
                 title = row.card?.name ?: "Pre-grade",
                 createdAt = p.createdAt,
-                thumbnail = repository.imageFile(p, ResultImages.FRONT),
+                thumbnail = repository.sideImage(p, back = false)?.file,
                 summary = listOfNotNull(
                     front?.let { "Front ${ratioText(it.leftRightPercent)} · ${ratioText(it.topBottomPercent)}" },
                     back?.let { "Back ${ratioText(it.leftRightPercent)} · ${ratioText(it.topBottomPercent)}" },

@@ -8,6 +8,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -217,6 +221,32 @@ class PreGradeScreensTest {
         compose.onNodeWithText("Estimate only, not an official grade").assertIsDisplayed()
         compose.onNodeWithText("Left/right 60/40 · Top/bottom 50/50").assertIsDisplayed()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_result_light.png")
+    }
+
+    @Test
+    fun `adjust screen nudges the selected line and shows the new centering`() {
+        val start = app.slabless.grading.EdgeLines.of(Centering(3.6, 2.4, 3.0, 3.0, 1.0), app.slabless.grading.CardGeometry.MARGIN_PX)
+        var ui by androidx.compose.runtime.mutableStateOf(AdjustUi(null, start, start, app.slabless.grading.EdgeLine.INNER_LEFT))
+        var saved = false
+        compose.setContent {
+            SlablessTheme(catalog.default.light!!) {
+                Box(Modifier.background(SlablessTheme.colors.background)) {
+                    AdjustContent(
+                        ui,
+                        onPick = { _, _, _ -> null },
+                        onNudge = { d -> ui = ui.copy(lines = ui.lines.moved(ui.selected, ui.lines[ui.selected] + d)) },
+                        onSave = { saved = true },
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Border, left").assertIsDisplayed()
+        compose.onNodeWithText("Left/right 60/40 · Top/bottom 50/50").assertExists()
+        repeat(6) { compose.onNodeWithContentDescription("Move left 0.1 mm").performClick() }
+        compose.onNodeWithText("Left/right 56/44 · Top/bottom 50/50").assertExists()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_adjust_light.png")
+        compose.onNodeWithText("Save").performScrollTo().performClick()
+        assertThat(saved).isTrue()
     }
 
     @Test

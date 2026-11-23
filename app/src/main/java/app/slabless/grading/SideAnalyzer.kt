@@ -6,7 +6,10 @@ import org.opencv.imgproc.Imgproc
 
 /** Result for one side (front or back) of the card. */
 class SideAnalysis(
-    /** Sharpest flattened views of the card, best first. Caller releases them. */
+    /**
+     * Sharpest flattened views of the card, best first, each with [CardGeometry.MARGIN_PX] of
+     * its surroundings ([CardWarper.cardArea] gives the card alone). Caller releases them.
+     */
     val bestWarps: List<Mat>,
     val centering: Centering?,
     val framesSeen: Int,
@@ -36,13 +39,14 @@ class SideAnalyzer(private val keep: Int = 12, private val centeringFrom: Int = 
         seen++
         val detection = CardDetector.detectScored(frameBgr) ?: return
         withCard++
-        val warp = CardWarper.warp(frameBgr, detection.quad)
+        val warp = CardWarper.warp(frameBgr, detection.quad, CardGeometry.MARGIN_PX)
+        val card = CardWarper.cardArea(warp)
         val gray = Mat()
         val score = try {
-            Imgproc.cvtColor(warp, gray, Imgproc.COLOR_BGR2GRAY)
+            Imgproc.cvtColor(card, gray, Imgproc.COLOR_BGR2GRAY)
             Sharpness.score(gray)
         } finally {
-            gray.release()
+            gray.release(); card.release()
         }
         // Prefer frames where the outline was found most clearly, not just the sharpest.
         best += Scored(warp, score * detection.support * detection.support)
@@ -52,7 +56,10 @@ class SideAnalyzer(private val keep: Int = 12, private val centeringFrom: Int = 
 
     fun finish(): SideAnalysis {
         val warps = best.map { it.warp }
-        val measured = warps.take(centeringFrom).map { it to CenteringMeasurer.measure(it) }.filter { it.second.confidence >= 0.3 }
+        val measured = warps.take(centeringFrom).map { w ->
+            val card = CardWarper.cardArea(w)
+            try { w to CenteringMeasurer.measure(card) } finally { card.release() }
+        }.filter { it.second.confidence >= 0.3 }
         if (measured.isEmpty()) return SideAnalysis(warps, null, seen, withCard)
         // Each border is the median over several frames, so a frame where glare hid an edge
         // (and the printed frame was taken for it) is outvoted.

@@ -5,7 +5,9 @@ import app.slabless.data.db.SlablessDatabase
 import app.slabless.data.db.dao.PreGradeWithCard
 import app.slabless.data.db.entity.PreGradeEntity
 import app.slabless.di.IoDispatcher
+import app.slabless.grading.CardGeometry
 import app.slabless.grading.Centering
+import app.slabless.grading.EdgeLines
 import app.slabless.grading.ResultImages
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -17,10 +19,14 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
+import org.opencv.android.OpenCVLoader
 import org.opencv.core.Mat
 
-/** What one side contributes to a saved pre-grade. */
+/** What one side contributes to a saved pre-grade. [image] is a framed warp (card + margin). */
 class SideResult(val centering: Centering?, val image: Mat?)
+
+/** A saved side picture and how many [EdgeLines] units of surroundings it has around the card. */
+data class SideImage(val file: File, val margin: Int)
 
 @Singleton
 class PreGradeRepository internal constructor(
@@ -28,13 +34,14 @@ class PreGradeRepository internal constructor(
     private val baseDir: File,
     private val clock: Clock,
     private val io: CoroutineDispatcher,
+    private val ensureOpenCv: () -> Unit = {},
 ) {
     @Inject constructor(
         @ApplicationContext context: Context,
         db: SlablessDatabase,
         clock: Clock,
         @IoDispatcher io: CoroutineDispatcher,
-    ) : this(db, File(context.filesDir, DIR), clock, io)
+    ) : this(db, File(context.filesDir, DIR), clock, io, { check(OpenCVLoader.initLocal()) { "Couldn't load OpenCV" } })
 
     private val dao = db.preGradeDao()
 
@@ -81,6 +88,34 @@ class PreGradeRepository internal constructor(
     }
 
     fun imageFile(row: PreGradeEntity, name: String): File? = File(imageDir(row.imageKey), name).takeIf { it.exists() }
+
+    /** The saved picture of one side (framed, or a first-version picture without margin). */
+    fun sideImage(row: PreGradeEntity, back: Boolean): SideImage? {
+        imageFile(row, if (back) ResultImages.BACK else ResultImages.FRONT)?.let { return SideImage(it, CardGeometry.MARGIN_PX) }
+        return imageFile(row, if (back) ResultImages.LEGACY_BACK else ResultImages.LEGACY_FRONT)?.let { SideImage(it, 0) }
+    }
+
+    /**
+     * Saves lines the user adjusted by hand: new border widths, and if the card's edges were
+     * moved, the picture is redrawn so they are back at the standard place.
+     */
+    suspend fun adjust(id: Long, back: Boolean, lines: EdgeLines) = withContext(io) {
+        val row = dao.getById(id) ?: return@withContext
+        if (lines.edgesMoved) {
+            sideImage(row, back)?.let { image ->
+                ensureOpenCv()
+                ResultImages().recrop(image.file.parentFile!!, image.file.name, lines.recrop(), lines.width, lines.height)
+            }
+        }
+        val c = lines.centering()
+        dao.update(
+            if (back) {
+                row.copy(backLeft = c.leftMm.hundredths(), backRight = c.rightMm.hundredths(), backTop = c.topMm.hundredths(), backBottom = c.bottomMm.hundredths())
+            } else {
+                row.copy(frontLeft = c.leftMm.hundredths(), frontRight = c.rightMm.hundredths(), frontTop = c.topMm.hundredths(), frontBottom = c.bottomMm.hundredths())
+            },
+        )
+    }
 
     fun imageDir(key: String) = File(baseDir, key)
 

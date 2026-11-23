@@ -27,10 +27,12 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.collection.CollectionScreen
 import app.slabless.ui.grades.GradesScreen
 import app.slabless.ui.grades.PreGradeFlowScreen
+import app.slabless.ui.grades.PreGradeAdjustScreen
 import app.slabless.ui.grades.PreGradeResultScreen
 import app.slabless.ui.home.HomeScreen
 import app.slabless.ui.pending.PendingScanScreen
@@ -101,7 +103,14 @@ fun SlablessAppShell(
                     },
                 )
             }
-            composable<PreGradeResultRoute> { PreGradeResultScreen(onClose = { navController.popBackStack() }) }
+            composable<PreGradeResultRoute> { entry ->
+                val id = entry.toRoute<PreGradeResultRoute>().id
+                PreGradeResultScreen(
+                    onClose = { navController.popBackStack() },
+                    onAdjust = { back -> navController.navigate(PreGradeAdjustRoute(id, back)) },
+                )
+            }
+            composable<PreGradeAdjustRoute> { PreGradeAdjustScreen(onClose = { navController.popBackStack() }) }
             composable<SettingsRoute> { SettingsScreen() }
             composable<ScanRoute> {
                 ScanScreen(onBack = { navController.popBackStack() }, onTypeIt = { navController.navigate(SearchRoute) })

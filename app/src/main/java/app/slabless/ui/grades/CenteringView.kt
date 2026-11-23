@@ -11,13 +11,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import app.slabless.data.grading.SideImage
 import app.slabless.grading.CardGeometry
 import app.slabless.grading.Centering
+import app.slabless.grading.EdgeLine
+import app.slabless.grading.EdgeLines
 import app.slabless.theme.SlablessTheme
 import coil3.compose.AsyncImage
-import java.io.File
 import kotlin.math.roundToInt
 
 /** "60/40" for a percentage share, larger side first as graders write it. */
@@ -27,32 +31,54 @@ fun ratioText(percent: Double): String {
 }
 
 /**
- * The flattened card with the measured inner border drawn on it. Lines are drawn from the
- * stored millimetres, so no extra image is stored for the overlay.
+ * The flattened card (with a little of the table around it) and the measured lines: dashed
+ * white lines on the card's edge, solid lines where the printed border ends. Lines are drawn from
+ * the stored millimetres, so no extra image is stored for the overlay.
  */
 @Composable
-fun CenteringView(image: File?, centering: Centering?, modifier: Modifier = Modifier) {
+fun CenteringView(image: SideImage?, centering: Centering?, modifier: Modifier = Modifier) {
+    val margin = image?.margin ?: 0
+    val lines = centering?.let { EdgeLines.of(it, margin) }
+    EdgeLinesView(image, lines, selected = null, modifier = modifier, margin = margin)
+}
+
+/** Shared by the result and the editor: picture plus the eight lines, [selected] highlighted. */
+@Composable
+fun EdgeLinesView(image: SideImage?, lines: EdgeLines?, selected: EdgeLine?, modifier: Modifier = Modifier, margin: Int = lines?.margin ?: 0) {
     val colors = SlablessTheme.colors
-    Box(modifier.aspectRatio((CardGeometry.WIDTH_MM / CardGeometry.HEIGHT_MM).toFloat()).clip(RoundedCornerShape(10.dp)).background(colors.border)) {
+    val w = CardGeometry.WIDTH_PX + 2f * margin
+    val h = CardGeometry.HEIGHT_PX + 2f * margin
+    Box(modifier.aspectRatio(w / h).clip(RoundedCornerShape(10.dp)).background(colors.border)) {
         if (image != null) {
-            AsyncImage(image, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
+            AsyncImage(image.file, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
         }
-        if (centering != null) {
-            val line = colors.primary
+        if (lines != null) {
+            val inner = colors.primary
+            // Card edges: dashed white, so they read differently from the border lines in
+            // every theme (some themes use the same colour for primary and accent).
+            val edge = Color.White
             Canvas(Modifier.fillMaxSize()) {
-                val x1 = (centering.leftMm / CardGeometry.WIDTH_MM * size.width).toFloat()
-                val x2 = size.width - (centering.rightMm / CardGeometry.WIDTH_MM * size.width).toFloat()
-                val y1 = (centering.topMm / CardGeometry.HEIGHT_MM * size.height).toFloat()
-                val y2 = size.height - (centering.bottomMm / CardGeometry.HEIGHT_MM * size.height).toFloat()
-                fun halo(a: Offset, b: Offset) {
-                    drawLine(Color.Black.copy(alpha = 0.7f), a, b, strokeWidth = 5.dp.toPx())
-                    drawLine(line, a, b, strokeWidth = 2.dp.toPx())
+                val sx = size.width / w
+                val sy = size.height / h
+                EdgeLine.entries.forEach { line ->
+                    val p = lines[line].toFloat()
+                    val strong = line == selected
+                    val color = if (line.outer) edge else inner
+                    val width = when {
+                        strong -> 4.dp.toPx()
+                        line.outer -> 1.5.dp.toPx()
+                        else -> 2.dp.toPx()
+                    }
+                    val dash = if (line.outer) PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())) else null
+                    if (line.vertical) haloLine(color, Offset(p * sx, 0f), Offset(p * sx, size.height), width, dash)
+                    else haloLine(color, Offset(0f, p * sy), Offset(size.width, p * sy), width, dash)
                 }
-                halo(Offset(x1, 0f), Offset(x1, size.height))
-                halo(Offset(x2, 0f), Offset(x2, size.height))
-                halo(Offset(0f, y1), Offset(size.width, y1))
-                halo(Offset(0f, y2), Offset(size.width, y2))
             }
         }
     }
+}
+
+private fun DrawScope.haloLine(color: Color, a: Offset, b: Offset, width: Float, dash: PathEffect?) {
+    drawLine(Color.Black.copy(alpha = 0.7f), a, b, strokeWidth = width + 3.dp.toPx(), pathEffect = dash)
+    drawLine(color, a, b, strokeWidth = width, pathEffect = dash)
 }

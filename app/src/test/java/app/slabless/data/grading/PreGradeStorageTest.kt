@@ -6,6 +6,9 @@ import app.slabless.data.backup.BackupRepository
 import app.slabless.data.collection.CollectionRepository
 import app.slabless.grading.Centering
 import app.slabless.grading.OpenCvTestSupport
+import app.slabless.grading.CardGeometry
+import app.slabless.grading.EdgeLine
+import app.slabless.grading.EdgeLines
 import app.slabless.grading.ResultImages
 import app.slabless.testing.MutableClock
 import app.slabless.testing.card
@@ -24,6 +27,7 @@ import org.junit.runner.RunWith
 import org.opencv.core.Core
 import org.opencv.core.CvType
 import org.opencv.core.Mat
+import org.opencv.core.Scalar
 
 @RunWith(AndroidJUnit4::class)
 class PreGradeStorageTest {
@@ -76,6 +80,65 @@ class PreGradeStorageTest {
         repo.delete(id)
         assertThat(repo.observe(id).first()).isNull()
         assertThat(dir.exists()).isFalse()
+    }
+
+    /** A framed picture: grey table, then a red card edge band at the standard place. */
+    private fun framed(): Mat {
+        val m = Mat(CardGeometry.FRAMED_HEIGHT_PX, CardGeometry.FRAMED_WIDTH_PX, CvType.CV_8UC3, Scalar(90.0, 90.0, 90.0))
+        m.submat(40, 920, 40, 670).setTo(Scalar(30.0, 30.0, 220.0))
+        return m
+    }
+
+    @Test
+    fun `saved pictures include a margin around the card`() = runTest {
+        val id = repo.save(SideResult(front, framed()), back = null)
+        val row = repo.observe(id).first()!!.preGrade
+        assertThat(repo.sideImage(row, back = false)!!.margin).isEqualTo(CardGeometry.MARGIN_PX)
+        assertThat(repo.sideImage(row, back = true)).isNull()
+    }
+
+    @Test
+    fun `first-version pictures without margin are still found`() = runTest {
+        val id = repo.save(SideResult(front, null), back = null)
+        val row = repo.observe(id).first()!!.preGrade
+        repo.imageDir(row.imageKey).mkdirs()
+        File(repo.imageDir(row.imageKey), ResultImages.LEGACY_FRONT).writeText("jpeg")
+        assertThat(repo.sideImage(row, back = false)!!.margin).isEqualTo(0)
+    }
+
+    @Test
+    fun `adjusting the border lines saves new widths`() = runTest {
+        val id = repo.save(SideResult(front, framed()), back = null)
+        val row = repo.observe(id).first()!!.preGrade
+        val lines = EdgeLines.of(row.frontCentering()!!, CardGeometry.MARGIN_PX).let { it.moved(EdgeLine.INNER_TOP, it.innerTop - 5) }
+        val before = repo.sideImage(row, back = false)!!.file.readBytes()
+        repo.adjust(id, back = false, lines)
+        val c = repo.observe(id).first()!!.preGrade.frontCentering()!!
+        assertThat(c.topMm).isWithin(0.01).of(2.7)
+        assertThat(c.leftMm).isWithin(0.01).of(3.6)
+        // Card edges not moved: picture untouched.
+        assertThat(repo.sideImage(row, back = false)!!.file.readBytes()).isEqualTo(before)
+    }
+
+    @Test
+    fun `moving the card's edge redraws the picture with the edge back in place`() = runTest {
+        val id = repo.save(SideResult(front, framed()), back = null)
+        val row = repo.observe(id).first()!!.preGrade
+        // The user says the card's real left edge is 1 mm further left than detected.
+        val lines = EdgeLines.of(row.frontCentering()!!, CardGeometry.MARGIN_PX).let { it.moved(EdgeLine.OUTER_LEFT, it.outerLeft - 10) }
+        repo.adjust(id, back = false, lines)
+        val c = repo.observe(id).first()!!.preGrade.frontCentering()!!
+        assertThat(c.leftMm).isWithin(0.05).of(4.6 * 63 / 64)
+        val file = repo.sideImage(row, back = false)!!.file
+        val image = org.opencv.imgcodecs.Imgcodecs.imread(file.absolutePath)
+        // The grey table strip that was 1 mm wide inside the new edge is now inside the card area:
+        // just inside the standard edge position it's grey, not red.
+        val scale = image.width().toDouble() / CardGeometry.FRAMED_WIDTH_PX
+        val pixel = image.get((440 * scale).toInt(), (44 * scale).toInt())
+        assertThat(pixel[2]).isLessThan(150.0)
+        val inside = image.get((440 * scale).toInt(), (70 * scale).toInt())
+        assertThat(inside[2]).isGreaterThan(180.0)
+        assertThat(repo.imageDir(row.imageKey).listFiles()!!.sumOf { it.length() }).isAtMost(1_000_000)
     }
 
     @Test

@@ -12,4 +12,12 @@ object CardGeometry {
     const val HEIGHT_PX = 880
     /** Portrait width/height ratio (≈ 0.716). */
     const val ASPECT = WIDTH_MM / HEIGHT_MM
+
+    /**
+     * Saved result pictures include 4 mm of the table around the card, so the card's own
+     * edge is visible (and can be corrected by hand if it was detected wrongly).
+     */
+    const val MARGIN_PX = 40
+    const val FRAMED_WIDTH_PX = WIDTH_PX + 2 * MARGIN_PX
+    const val FRAMED_HEIGHT_PX = HEIGHT_PX + 2 * MARGIN_PX
 }

@@ -158,6 +158,12 @@ today).
   centering per side → `pre_grades` (v6, border widths in hundredths of a mm) + JPEGs under
   1 MB in `filesDir/pregrades/<imageKey>`. Video deleted in `PreGradeAnalyzer`'s finally;
   stale `scan_*.mp4` removed at app start. Result screen draws the measured border lines.
+  `CardDetector` checks the real (perspective-corrected) 63:88 ratio, counts only edges
+  running across a side, and pushes sides out from the printed inner frame to the outer edge;
+  centering is the per-side median of 7 frames. Saved pictures are framed (card + 4 mm margin,
+  `front-framed.jpg`; first-version `front.jpg` has no margin) so the card edge is visible.
+  "Adjust lines" (`PreGradeAdjustScreen`, `EdgeLines`) lets the user drag/nudge the 4 edge and
+  4 border lines; moving an edge re-crops the picture (`ResultImages.recrop`).
   Next: 4b glare-free composite, surface flaw map, corner/edge whitening; 4c scoring
   (whole-number range + sub-grades), detailed report with defect close-ups and "Not a
   flaw", card linking via OCR, Home "Last pre-grade" and card-page summary.

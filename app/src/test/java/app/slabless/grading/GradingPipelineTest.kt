@@ -136,6 +136,20 @@ class GradingPipelineTest {
     }
 
     @Test
+    fun `framed warps keep the surroundings around the card`() {
+        val photo = SyntheticCard.photo(SyntheticCard.flat(offCentre))
+        val framed = CardWarper.warp(photo, CardDetector.detect(photo)!!, CardGeometry.MARGIN_PX)
+        assertThat(framed.width()).isEqualTo(CardGeometry.FRAMED_WIDTH_PX)
+        assertThat(framed.height()).isEqualTo(CardGeometry.FRAMED_HEIGHT_PX)
+        val card = CardWarper.cardArea(framed)
+        assertThat(CenteringMeasurer.measure(card).leftMm).isWithin(0.4).of(3.6)
+        // The margin shows the dark table, the card area starts with the yellow border.
+        assertThat(framed.get(440, 20)[2]).isLessThan(80.0)
+        assertThat(framed.get(440, 50)[2]).isGreaterThan(200.0)
+        card.release(); framed.release(); photo.release()
+    }
+
+    @Test
     fun `a perfectly centred card reads 50 50`() {
         val flat = SyntheticCard.flat(SyntheticCard.Borders(3.0, 3.0, 3.0, 3.0))
         val c = CenteringMeasurer.measure(flat)
