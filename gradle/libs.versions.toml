@@ -21,7 +21,9 @@ coil = "3.6.3"
 camerax = "1.7.0"
 work = "2.12.0"
 mlkitTextRecognition = "16.0.1"
-opencv = "5.1.0"
+# 4.x, not 5.x: the 4.x Java API matches the desktop build used in JVM unit tests.
+opencv = "4.14.0"
+opencvDesktop = "4.9.0-0"
 junit = "4.13.2"
 truth = "1.4.5"
 turbine = "1.2.1"
@@ -76,6 +78,8 @@ androidx-camera-video = { module = "androidx.camera:camera-video", version.ref =
 androidx-camera-compose = { module = "androidx.camera:camera-compose", version.ref = "camerax" }
 mlkit-text-recognition = { module = "com.google.mlkit:text-recognition", version.ref = "mlkitTextRecognition" }
 opencv = { module = "org.opencv:opencv", version.ref = "opencv" }
+# Desktop OpenCV (Linux/macOS/Windows natives) so the grading pipeline runs in plain JVM tests.
+opencv-desktop = { module = "org.openpnp:opencv", version.ref = "opencvDesktop" }
 # Tests
 junit = { module = "junit:junit", version.ref = "junit" }
 truth = { module = "com.google.truth:truth", version.ref = "truth" }

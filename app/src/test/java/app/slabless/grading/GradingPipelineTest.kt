@@ -1,0 +1,116 @@
+package app.slabless.grading
+
+import com.google.common.truth.Truth.assertThat
+import org.junit.BeforeClass
+import org.junit.Test
+import org.opencv.core.Mat
+import org.opencv.core.Point
+import org.opencv.imgproc.Imgproc
+
+/** Runs on the plain JVM with desktop OpenCV; synthetic cards have known measurements. */
+class GradingPipelineTest {
+
+    companion object {
+        @BeforeClass @JvmStatic fun loadOpenCv() = OpenCvTestSupport.load()
+    }
+
+    private val offCentre = SyntheticCard.Borders(left = 3.6, right = 2.4, top = 3.2, bottom = 2.8)
+
+    @Test
+    fun `detects the card corners within a few pixels`() {
+        val photo = SyntheticCard.photo(SyntheticCard.flat(offCentre))
+        val quad = CardDetector.detect(photo)!!
+        quad.corners.zip(SyntheticCard.defaultCorners).forEach { (found, truth) ->
+            assertThat(CardDetector.dist(found, truth)).isLessThan(4.0)
+        }
+        photo.release()
+    }
+
+    @Test
+    fun `no card, no detection`() {
+        val empty = SyntheticCard.photo(SyntheticCard.flat(offCentre), corners = listOf(Point(0.0, 0.0), Point(1.0, 0.0), Point(1.0, 1.0), Point(0.0, 1.0)))
+        assertThat(CardDetector.detect(empty)).isNull()
+        empty.release()
+    }
+
+    @Test
+    fun `a card lying sideways is turned upright`() {
+        val sideways = listOf(Point(300.0, 300.0), Point(1300.0, 320.0), Point(1290.0, 1010.0), Point(290.0, 990.0))
+        val photo = SyntheticCard.photo(SyntheticCard.flat(offCentre), corners = listOf(sideways[3], sideways[0], sideways[1], sideways[2]))
+        val quad = CardDetector.detect(photo)!!
+        // Portrait labelling: the top edge is the short one.
+        assertThat(CardDetector.dist(quad.tl, quad.tr)).isLessThan(CardDetector.dist(quad.tl, quad.bl))
+        photo.release()
+    }
+
+    @Test
+    fun `measures centering of a flat card to a tenth of a millimetre`() {
+        val flat = SyntheticCard.flat(offCentre)
+        val c = CenteringMeasurer.measure(flat)
+        assertThat(c.leftMm).isWithin(0.15).of(3.6)
+        assertThat(c.rightMm).isWithin(0.15).of(2.4)
+        assertThat(c.topMm).isWithin(0.15).of(3.2)
+        assertThat(c.bottomMm).isWithin(0.15).of(2.8)
+        assertThat(c.leftRightPercent).isWithin(1.5).of(60.0)
+        assertThat(c.worstPercent).isWithin(1.5).of(60.0)
+        assertThat(c.confidence).isGreaterThan(0.9)
+        flat.release()
+    }
+
+    @Test
+    fun `measures centering through detection and perspective correction`() {
+        val photo = SyntheticCard.photo(SyntheticCard.flat(offCentre))
+        val warp = CardWarper.warp(photo, CardDetector.detect(photo)!!)
+        assertThat(warp.width()).isEqualTo(630)
+        assertThat(warp.height()).isEqualTo(880)
+        val c = CenteringMeasurer.measure(warp)
+        assertThat(c.leftMm).isWithin(0.4).of(3.6)
+        assertThat(c.rightMm).isWithin(0.4).of(2.4)
+        assertThat(c.topMm).isWithin(0.4).of(3.2)
+        assertThat(c.bottomMm).isWithin(0.4).of(2.8)
+        photo.release(); warp.release()
+    }
+
+    @Test
+    fun `a perfectly centred card reads 50 50`() {
+        val flat = SyntheticCard.flat(SyntheticCard.Borders(3.0, 3.0, 3.0, 3.0))
+        val c = CenteringMeasurer.measure(flat)
+        assertThat(c.leftRightPercent).isWithin(1.0).of(50.0)
+        assertThat(c.topBottomPercent).isWithin(1.0).of(50.0)
+        flat.release()
+    }
+
+    @Test
+    fun `sharp frames score higher than blurred ones`() {
+        val flat = SyntheticCard.flat(offCentre)
+        val gray = Mat()
+        Imgproc.cvtColor(flat, gray, Imgproc.COLOR_BGR2GRAY)
+        val blurred = Mat()
+        Imgproc.GaussianBlur(gray, blurred, org.opencv.core.Size(0.0, 0.0), 3.0)
+        assertThat(Sharpness.score(gray)).isGreaterThan(Sharpness.score(blurred) * 3)
+        listOf(flat, gray, blurred).forEach { it.release() }
+    }
+
+    @Test
+    fun `side analyzer keeps the sharpest views and measures centering from them`() {
+        val flat = SyntheticCard.flat(offCentre)
+        val analyzer = SideAnalyzer(keep = 3, centeringFrom = 2)
+        val blurs = listOf(4.0, 0.0, 2.5, 0.6, 3.0)
+        blurs.forEach { b ->
+            val frame = SyntheticCard.photo(flat, blur = b)
+            analyzer.offer(frame)
+            frame.release()
+        }
+        // A frame without a card is counted but ignored.
+        val empty = org.opencv.core.Mat.zeros(1200, 1600, org.opencv.core.CvType.CV_8UC3)
+        analyzer.offer(empty); empty.release()
+
+        val result = analyzer.finish()
+        assertThat(result.framesSeen).isEqualTo(6)
+        assertThat(result.framesWithCard).isEqualTo(5)
+        assertThat(result.bestWarps).hasSize(3)
+        val c = result.centering!!
+        assertThat(c.leftRightPercent).isWithin(3.0).of(60.0)
+        result.release(); flat.release()
+    }
+}

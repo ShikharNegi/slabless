@@ -28,6 +28,9 @@ android {
 
     buildTypes {
         release {
+            // Real phones are ARM; x86 builds only matter for emulators. Leaving them out of
+            // release builds saves ~60 MB of native code (OpenCV + ML Kit) in universal APKs.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -57,6 +60,12 @@ android {
 // Lets migration tests read the exported schema JSON. Robolectric only sees the app's merged
 // assets (not test assets), so the schemas are added to debug builds only; release is unaffected.
 android.sourceSets.getByName("debug").assets.directories.add("$projectDir/schemas")
+
+// Unit tests run on the JVM, where the Android OpenCV natives can't load. Use only the desktop
+// build there (same Java API, natives for the build machine).
+configurations.configureEach {
+    if (name.endsWith("UnitTestRuntimeClasspath")) exclude(group = "org.opencv", module = "opencv")
+}
 
 room {
     // Exported schema JSON is committed so future migrations can be verified.
@@ -107,6 +116,9 @@ dependencies {
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.compose)
+    implementation(libs.androidx.camera.video)
+    // Image processing for pre-grading (card detection, perspective warp, measurements).
+    implementation(libs.opencv)
     implementation(libs.mlkit.text.recognition)
 
     implementation(libs.coil.compose)
@@ -124,6 +136,7 @@ dependencies {
     testImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.mockwebserver)
+    testImplementation(libs.opencv.desktop)
     testImplementation(libs.androidx.work.testing)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)

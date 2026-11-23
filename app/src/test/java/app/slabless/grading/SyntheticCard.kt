@@ -1,0 +1,71 @@
+package app.slabless.grading
+
+import org.opencv.core.Core
+import org.opencv.core.CvType
+import org.opencv.core.Mat
+import org.opencv.core.MatOfPoint
+import org.opencv.core.MatOfPoint2f
+import org.opencv.core.Point
+import org.opencv.core.Scalar
+import org.opencv.core.Size
+import org.opencv.imgproc.Imgproc
+
+/** Loads the desktop OpenCV natives once per JVM. */
+object OpenCvTestSupport {
+    private val loaded by lazy { nu.pattern.OpenCV.loadLocally(); true }
+    fun load() = check(loaded)
+}
+
+/**
+ * Draws test cards: a flat card with known border widths (mm), then the same card placed on a
+ * dark, slightly noisy table at an angle with perspective, like a phone photo.
+ */
+object SyntheticCard {
+
+    data class Borders(val left: Double, val right: Double, val top: Double, val bottom: Double)
+
+    /** Flat card at 10 px/mm: yellow border, a thin light frame line, then textured artwork. */
+    fun flat(borders: Borders, border: Scalar = Scalar(40.0, 200.0, 240.0)): Mat {
+        val w = CardGeometry.WIDTH_PX
+        val h = CardGeometry.HEIGHT_PX
+        val card = Mat(h, w, CvType.CV_8UC3, border)
+        val x0 = (borders.left * 10).toInt()
+        val y0 = (borders.top * 10).toInt()
+        val x1 = w - (borders.right * 10).toInt()
+        val y1 = h - (borders.bottom * 10).toInt()
+        // Artwork: dark-ish texture so it clearly differs from the yellow border.
+        val art = Mat(y1 - y0, x1 - x0, CvType.CV_8UC3)
+        Core.randu(art, 0.0, 70.0)
+        Core.add(art, Scalar(20.0, 40.0, 60.0), art)
+        Imgproc.GaussianBlur(art, art, Size(5.0, 5.0), 0.0)
+        art.copyTo(card.submat(y0, y1, x0, x1))
+        art.release()
+        // Inner frame line, drawn inside the artwork area (a thickness-3 line spans ±2 px).
+        Imgproc.rectangle(card, Point(x0 + 2.0, y0 + 2.0), Point(x1 - 3.0, y1 - 3.0), Scalar(200.0, 200.0, 200.0), 3)
+        return card
+    }
+
+    /** Places [flat] onto a 1600×1200 dark background at the given corner positions. */
+    fun photo(flat: Mat, corners: List<Point> = defaultCorners, blur: Double = 0.0): Mat {
+        val bg = Mat(1200, 1600, CvType.CV_8UC3)
+        Core.randu(bg, 0.0, 20.0)
+        Core.add(bg, Scalar(25.0, 25.0, 30.0), bg)
+        val src = MatOfPoint2f(
+            Point(0.0, 0.0), Point(flat.width().toDouble(), 0.0),
+            Point(flat.width().toDouble(), flat.height().toDouble()), Point(0.0, flat.height().toDouble()),
+        )
+        val dst = MatOfPoint2f(*corners.toTypedArray())
+        val t = Imgproc.getPerspectiveTransform(src, dst)
+        val warped = Mat()
+        Imgproc.warpPerspective(flat, warped, t, bg.size())
+        val mask = Mat.zeros(bg.size(), CvType.CV_8UC1)
+        Imgproc.fillConvexPoly(mask, MatOfPoint(*corners.map { Point(it.x, it.y) }.toTypedArray()), Scalar(255.0))
+        warped.copyTo(bg, mask)
+        if (blur > 0) Imgproc.GaussianBlur(bg, bg, Size(0.0, 0.0), blur)
+        listOf(src, dst, t, warped, mask).forEach { it.release() }
+        return bg
+    }
+
+    /** A card ~45% of the frame, slightly rotated and in perspective. */
+    val defaultCorners = listOf(Point(560.0, 180.0), Point(1080.0, 215.0), Point(1050.0, 930.0), Point(520.0, 895.0))
+}
