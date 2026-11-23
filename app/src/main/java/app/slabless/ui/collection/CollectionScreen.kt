@@ -1,6 +1,7 @@
 package app.slabless.ui.collection
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,23 +17,36 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.slabless.data.collection.CardGroup
+import app.slabless.data.collection.CollectionSort
 import app.slabless.data.collection.OwnedCard
 import app.slabless.data.db.entity.PendingScanEntity
 import app.slabless.data.db.entity.PendingScanStatus
@@ -48,11 +62,22 @@ import coil3.compose.AsyncImage
 fun CollectionScreen(
     onScan: () -> Unit,
     onOpenPending: (Long) -> Unit,
+    onOpenCopy: (Long) -> Unit,
     viewModel: CollectionViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    state?.let {
-        CollectionContent(it, onScan, onOpenPending, viewModel::retryPending, viewModel::discardPending)
+    Box(Modifier.fillMaxSize()) {
+        state?.let {
+            CollectionContent(
+                state = it,
+                onScan = onScan,
+                onOpenPending = onOpenPending,
+                onOpenCopy = onOpenCopy,
+                onSort = viewModel::setSort,
+                onRetry = viewModel::retryPending,
+                onDiscard = viewModel::discardPending,
+            )
+        }
     }
 }
 
@@ -61,11 +86,13 @@ fun CollectionContent(
     state: CollectionUiState,
     onScan: () -> Unit,
     onOpenPending: (Long) -> Unit,
+    onOpenCopy: (Long) -> Unit,
+    onSort: (CollectionSort) -> Unit,
     onRetry: (Long) -> Unit,
     onDiscard: (Long) -> Unit,
 ) {
     val colors = SlablessTheme.colors
-    if (state.cards.isEmpty() && state.pending.isEmpty()) {
+    if (state.groups.isEmpty() && state.pending.isEmpty()) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             EmptyState(
                 icon = SlablessIcons.Collection,
@@ -87,21 +114,46 @@ fun CollectionContent(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Text(
-                "Collection", style = MaterialTheme.typography.headlineSmall, color = colors.text,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                "${state.copyCount} ${if (state.copyCount == 1) "card" else "cards"}",
-                style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Collection", style = MaterialTheme.typography.headlineSmall, color = colors.text,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        "${state.copyCount} ${if (state.copyCount == 1) "card" else "cards"}",
+                        style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
+                    )
+                }
+                if (state.groups.size > 1) SortMenu(state.sort, onSort)
+            }
         }
         if (state.pending.isNotEmpty()) {
             item { SectionTitle("Waiting (${state.pending.size})") }
             items(state.pending, key = { "p${it.id}" }) { PendingRow(it, onOpenPending, onRetry, onDiscard) }
-            if (state.cards.isNotEmpty()) item { SectionTitle("Your cards") }
+            if (state.groups.isNotEmpty()) item { SectionTitle("Your cards") }
         }
-        items(state.cards, key = { "c${it.itemId}" }) { OwnedCardRow(it) }
+        items(state.groups, key = { "g${it.cardId}" }) { CardGroupRow(it, onOpenCopy) }
+    }
+}
+
+@Composable
+private fun SortMenu(sort: CollectionSort, onSort: (CollectionSort) -> Unit) {
+    val colors = SlablessTheme.colors
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { open = true }) {
+            Text("Sort: ${sort.label}", color = colors.accentText)
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = colors.accentText)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = colors.surface) {
+            CollectionSort.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.label, color = colors.text) },
+                    onClick = { onSort(option); open = false },
+                )
+            }
+        }
     }
 }
 
@@ -113,37 +165,69 @@ private fun SectionTitle(text: String) {
     )
 }
 
+/** One card with each owned variant/condition beneath it; tap an entry to edit it. */
 @Composable
-private fun OwnedCardRow(card: OwnedCard) {
+private fun CardGroupRow(group: CardGroup, onOpenCopy: (Long) -> Unit) {
     val colors = SlablessTheme.colors
     SlablessCard(Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            val thumb = Modifier.width(48.dp).aspectRatio(63f / 88f).clip(RoundedCornerShape(5.dp))
-            if (card.imageUrl != null) {
-                AsyncImage(card.imageUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = thumb)
-            } else {
-                Box(thumb.background(colors.border))
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(card.name, style = MaterialTheme.typography.titleMedium, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    listOfNotNull(card.setCode ?: card.setName, card.displayNumber).joinToString(" "),
-                    style = MaterialTheme.typography.bodySmall, color = colors.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                Text(card.condition.label, style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    card.latestPriceCents?.let { formatMoney(it, card.latestPriceCurrency ?: "EUR") } ?: "No price",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (card.latestPriceCents != null) colors.accentText else colors.mutedText,
-                )
-                if (card.quantity > 1) {
-                    Text("×${card.quantity}", style = MaterialTheme.typography.bodySmall, color = colors.text)
+        Column {
+            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                val thumb = Modifier.width(48.dp).aspectRatio(63f / 88f).clip(RoundedCornerShape(5.dp))
+                if (group.imageUrl != null) {
+                    AsyncImage(group.imageUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = thumb)
+                } else {
+                    Box(thumb.background(colors.border))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(group.name, style = MaterialTheme.typography.titleMedium, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        listOfNotNull(group.setCode ?: group.setName, group.displayNumber).joinToString(" "),
+                        style = MaterialTheme.typography.bodySmall, color = colors.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        if (group.hasAnyEurPrice) formatMoney(group.valueEurCents, "EUR") else "No price",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (group.hasAnyEurPrice) colors.accentText else colors.mutedText,
+                    )
+                    Text("×${group.totalQuantity}", style = MaterialTheme.typography.bodySmall, color = colors.text)
                 }
             }
+            group.entries.forEach { entry ->
+                HorizontalDivider(color = colors.border)
+                CopyRow(entry, onClick = { onOpenCopy(entry.itemId) })
+            }
         }
+    }
+}
+
+@Composable
+private fun CopyRow(entry: OwnedCard, onClick: () -> Unit) {
+    val colors = SlablessTheme.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClickLabel = "Edit", onClick = onClick)
+            .padding(start = 72.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                listOf(entry.variantLabel ?: "Variant not set", entry.condition.label).joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium, color = colors.text,
+            )
+            Text(
+                buildString {
+                    append("×${entry.quantity}")
+                    entry.latestPriceCents?.let { append(" · ${formatMoney(it, entry.latestPriceCurrency ?: "EUR")} each") }
+                },
+                style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
+            )
+        }
+        Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.mutedText)
     }
 }
 
@@ -174,4 +258,3 @@ private fun PendingRow(scan: PendingScanEntity, onOpen: (Long) -> Unit, onRetry:
         }
     }
 }
-

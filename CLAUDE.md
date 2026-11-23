@@ -118,6 +118,14 @@ Data model (Room, schema JSON exported to `app/schemas/`):
   ships 3.18.
 - `sets` (v2): TCGdex set list + lazily fetched code/series/release date.
 - `pending_scans` (v2): scans waiting for network or for the user's pick.
+- `card_variants` (v3): printing variants per card (PK card_id + TCGdex variantId: the id
+  repeats across cards), each with its own Cardmarket EUR / TCGplayer USD price.
+  `collection_items.variant_id` and `price_history.variant_id` are "" for pre-v3 rows,
+  which fall back to the card-level price. Value = each copy at its variant's price.
+  Variant labels are built from API identifiers (`TcgdexVariants.label`); never hard-code
+  pattern/stamp names. Price rules per variant are documented in `TcgdexVariants`.
+- Adding a copy merges into an existing one with the same card + variant + condition when
+  the new price paid is empty or identical (`CollectionDao.findMergeTarget`).
 - Schema changes: bump the version, add a migration, extend `MigrationTest`. Exported
   schemas are also added to debug assets so Robolectric migration tests can read them.
 - Money is stored as `Long` cents plus a currency code; never floating point.
@@ -128,7 +136,10 @@ today).
 ## Status
 - Phase 1 (foundation, themes, Room schema, Home) and Phase 2 (scan) are done.
 - Home still shows no pre-grade card (Phase 4); Search shows "coming later".
-- Collection list is read-only; editing/removing owned cards is not built yet.
+- Collection: grouped by card with one line per owned variant/condition; sort by recent,
+  value, name or set (saved in DataStore). Tap a line → `CardDetailScreen` to edit
+  variant/quantity/condition/price paid or remove it ("Undo" snackbar in the app shell,
+  via `RecentlyRemoved`).
 - Camera/OCR can only be verified on a real device (no emulator in CI/cloud sessions).
 
 ## Commands

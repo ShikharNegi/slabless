@@ -59,11 +59,12 @@ fun HomeScreen(
     onPreGrade: () -> Unit,
     onSeeAll: () -> Unit,
     onOpenGrades: () -> Unit,
+    onOpenCopy: (Long) -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     // collectAsStateWithLifecycle stops collecting while the app is in the background.
     val state by viewModel.state.collectAsStateWithLifecycle()
-    state?.let { HomeContent(it, onSearch, onScan, onPreGrade, onSeeAll, onOpenGrades) }
+    state?.let { HomeContent(it, onSearch, onScan, onPreGrade, onSeeAll, onOpenGrades, onOpenCopy) }
 }
 
 /** Stateless UI: easy to preview and test because it only takes data and callbacks. */
@@ -75,6 +76,7 @@ fun HomeContent(
     onPreGrade: () -> Unit = {},
     onSeeAll: () -> Unit = {},
     onOpenGrades: () -> Unit = {},
+    onOpenCopy: (Long) -> Unit = {},
 ) {
     Column(
         Modifier
@@ -85,7 +87,7 @@ fun HomeContent(
         Header(onSearch)
         ValueCard(state.summary)
         ActionButtons(onScan, onPreGrade)
-        if (state.recentlyAdded.isEmpty()) EmptyCollectionHint() else RecentlyAdded(state.recentlyAdded, onSeeAll)
+        if (state.recentlyAdded.isEmpty()) EmptyCollectionHint() else RecentlyAdded(state.recentlyAdded, onSeeAll, onOpenCopy)
         state.lastPreGrade?.let { LastPreGrade(it, onOpenGrades) }
         Spacer(Modifier.padding(4.dp))
     }
@@ -174,20 +176,22 @@ private fun SectionHeader(title: String, action: String?, onAction: () -> Unit) 
 }
 
 @Composable
-private fun RecentlyAdded(cards: List<RecentCardUi>, onSeeAll: () -> Unit) {
+private fun RecentlyAdded(cards: List<RecentCardUi>, onSeeAll: () -> Unit, onOpen: (Long) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeader("Recently added", "See all", onSeeAll)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            cards.take(3).forEach { RecentCard(it, Modifier.weight(1f)) }
+            cards.take(3).forEach { card ->
+                RecentCard(card, Modifier.weight(1f), onClick = card.id.toLongOrNull()?.let { id -> { onOpen(id) } })
+            }
             repeat(3 - cards.size.coerceAtMost(3)) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
 
 @Composable
-private fun RecentCard(card: RecentCardUi, modifier: Modifier = Modifier) {
+private fun RecentCard(card: RecentCardUi, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     val colors = SlablessTheme.colors
-    SlablessCard(modifier) {
+    SlablessCard(modifier, onClick = onClick) {
         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             val thumbModifier = Modifier
                 .fillMaxWidth()

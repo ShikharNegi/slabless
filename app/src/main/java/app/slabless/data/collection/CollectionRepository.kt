@@ -125,8 +125,40 @@ class CollectionRepository @Inject constructor(
 
     suspend fun updateItem(item: CollectionItemEntity) = items.update(item)
 
-    /** Removes an owned copy; the card stays cached so its price history survives. */
-    suspend fun removeItem(itemId: Long) = items.deleteById(itemId)
+    /** One owned copy with its card and the card's variants, for the detail screen. */
+    fun observeCopy(itemId: Long): Flow<CollectionItemWithCard?> = items.observeWithCard(itemId)
+
+    /** Saves edits to a copy. Quantity is kept within 1..[MAX_QUANTITY]. */
+    suspend fun updateCopy(
+        itemId: Long,
+        variantId: String,
+        quantity: Int,
+        condition: CardCondition,
+        purchasePriceCents: Long?,
+    ) {
+        val item = items.getById(itemId) ?: return
+        items.update(
+            item.copy(
+                variantId = variantId,
+                quantity = quantity.coerceIn(1, MAX_QUANTITY),
+                condition = condition,
+                purchasePriceCents = purchasePriceCents,
+            ),
+        )
+    }
+
+    /**
+     * Removes an owned copy and returns it (for Undo). The card stays cached so its price
+     * history survives.
+     */
+    suspend fun removeItem(itemId: Long): CollectionItemEntity? = db.withTransaction {
+        items.getById(itemId)?.also { items.deleteById(itemId) }
+    }
+
+    /** Puts a removed copy back exactly as it was, with its original id and date. */
+    suspend fun restore(item: CollectionItemEntity) {
+        items.insert(item)
+    }
 
     /**
      * Stores today's price in the history and, if appropriate, as the card's headline price.

@@ -8,7 +8,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.slabless.data.collection.CollectionGrouping
+import app.slabless.data.collection.CollectionSort
 import app.slabless.data.collection.OwnedCard
 import app.slabless.data.db.entity.CardCondition
 import app.slabless.data.db.entity.PendingScanEntity
@@ -40,7 +43,7 @@ class CollectionScreensTest {
     @Before fun pinLocale() = Locale.setDefault(Locale.UK)
 
     private val cards = listOf(
-        owned(1, "a-1", "Flarebeast ex", "Ember Crown", "OBF", "125/197", 2, CardCondition.NEAR_MINT, 388, "EUR"),
+        owned(1, "a-1", "Flarebeast ex", "Ember Crown", "OBF", "125/197", 2, CardCondition.NEAR_MINT, 388, "EUR", "Reverse holo"),
         owned(2, "b-1", "Mossling", "Gallery A", "ASR:TG", "TG12/TG30", 1, CardCondition.PLAYED, null, null),
     )
     private val pending = listOf(
@@ -63,10 +66,15 @@ class CollectionScreensTest {
     fun `lists waiting scans and owned cards`() {
         val opened = mutableListOf<Long>()
         val retried = mutableListOf<Long>()
+        val copies = mutableListOf<Long>()
         compose.setContent {
             SlablessTheme(catalog.default.light!!) {
                 Box(Modifier.background(SlablessTheme.colors.background)) {
-                    CollectionContent(CollectionUiState(cards, pending), {}, { opened += it }, { retried += it }, {})
+                    CollectionContent(
+                        CollectionUiState(CollectionGrouping.group(cards, CollectionSort.RECENT), pending),
+                        onScan = {}, onOpenPending = { opened += it }, onOpenCopy = { copies += it },
+                        onSort = {}, onRetry = { retried += it }, onDiscard = {},
+                    )
                 }
             }
         }
@@ -75,9 +83,12 @@ class CollectionScreensTest {
         compose.onNodeWithText("Found 2 matches · tap to choose").performClick()
         compose.onNodeWithText("Waiting for a connection").assertIsDisplayed()
         compose.onNodeWithText("Try again").performClick()
-        compose.onNodeWithText("OBF 125/197").assertIsDisplayed()
-        compose.onNodeWithText("×2").assertIsDisplayed()
+        compose.onNodeWithText("OBF 125/197").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Reverse holo · Near mint").performScrollTo().performClick()
+        compose.onNodeWithText("×2 · €3.88 each").assertIsDisplayed()
+        compose.onNodeWithText("Variant not set · Played").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("No price").assertIsDisplayed()
+        assertThat(copies).containsExactly(1L)
         assertThat(opened).containsExactly(10L)
         assertThat(retried).containsExactly(12L)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/collection_light.png")
@@ -89,7 +100,10 @@ class CollectionScreensTest {
         compose.setContent {
             SlablessTheme(catalog.byId("tidepool")!!.dark!!) {
                 Box(Modifier.background(SlablessTheme.colors.background)) {
-                    CollectionContent(CollectionUiState(emptyList(), emptyList()), { scans++ }, {}, {}, {})
+                    CollectionContent(
+                        CollectionUiState(emptyList(), emptyList()),
+                        onScan = { scans++ }, onOpenPending = {}, onOpenCopy = {}, onSort = {}, onRetry = {}, onDiscard = {},
+                    )
                 }
             }
         }

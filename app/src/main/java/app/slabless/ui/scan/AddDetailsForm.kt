@@ -76,8 +76,8 @@ class AddDetailsState(quantity: Int = 1, condition: CardCondition = CardConditio
 }
 
 @Composable
-fun rememberAddDetails(key: Any?): AddDetailsState =
-    rememberSaveable(key, saver = AddDetailsState.Saver) { AddDetailsState() }
+fun rememberAddDetails(key: Any?, initial: () -> AddDetailsState = { AddDetailsState() }): AddDetailsState =
+    rememberSaveable(key, saver = AddDetailsState.Saver, init = initial)
 
 @Composable
 fun AddDetailsForm(state: AddDetailsState, modifier: Modifier = Modifier) {

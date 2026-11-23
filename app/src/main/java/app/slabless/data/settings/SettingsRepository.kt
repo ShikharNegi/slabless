@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
+import app.slabless.data.collection.CollectionSort
 import app.slabless.theme.Appearance
 import app.slabless.theme.ThemeCatalog
 import java.io.IOException
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.map
 data class AppSettings(
     val themeId: String = ThemeCatalog.DEFAULT_THEME_ID,
     val appearance: Appearance = Appearance.SYSTEM,
+    val collectionSort: CollectionSort = CollectionSort.RECENT,
 )
 
 @Singleton
@@ -33,6 +35,9 @@ class SettingsRepository @Inject constructor(
                 appearance = prefs[APPEARANCE]
                     ?.let { stored -> Appearance.entries.firstOrNull { it.name == stored } }
                     ?: Appearance.SYSTEM,
+                collectionSort = prefs[COLLECTION_SORT]
+                    ?.let { stored -> CollectionSort.entries.firstOrNull { it.name == stored } }
+                    ?: CollectionSort.RECENT,
             )
         }
         .distinctUntilChanged()
@@ -45,8 +50,13 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[APPEARANCE] = appearance.name }
     }
 
+    suspend fun setCollectionSort(sort: CollectionSort) {
+        dataStore.edit { it[COLLECTION_SORT] = sort.name }
+    }
+
     private companion object {
         val THEME_ID = stringPreferencesKey("theme_id")
         val APPEARANCE = stringPreferencesKey("appearance")
+        val COLLECTION_SORT = stringPreferencesKey("collection_sort")
     }
 }

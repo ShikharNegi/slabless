@@ -7,7 +7,13 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.LaunchedEffect
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.slabless.ui.carddetail.CardDetailScreen
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,8 +39,19 @@ import kotlinx.coroutines.launch
 
 /** Top-level layout: the bottom bar plus a NavHost that swaps the screen above it. */
 @Composable
-fun SlablessAppShell(navController: NavHostController = rememberNavController()) {
+fun SlablessAppShell(
+    navController: NavHostController = rememberNavController(),
+    shellViewModel: ShellViewModel = hiltViewModel(),
+) {
     val snackbar = remember { SnackbarHostState() }
+    val removed by shellViewModel.removed.collectAsStateWithLifecycle()
+    // A copy removed on the detail screen: offer Undo wherever the user lands.
+    LaunchedEffect(removed) {
+        val copy = removed ?: return@LaunchedEffect
+        snackbar.currentSnackbarData?.dismiss()
+        val result = snackbar.showSnackbar("Removed ${copy.cardName}", actionLabel = "Undo", duration = SnackbarDuration.Long)
+        if (result == SnackbarResult.ActionPerformed) shellViewModel.undo(copy) else shellViewModel.dismiss(copy)
+    }
     val scope = rememberCoroutineScope()
     val comingSoon: (String) -> Unit = { feature ->
         scope.launch {
@@ -62,18 +79,21 @@ fun SlablessAppShell(navController: NavHostController = rememberNavController())
                     onPreGrade = { comingSoon("Pre-grading") },
                     onSeeAll = { navController.navigateTopLevel(TopLevelDestination.COLLECTION) },
                     onOpenGrades = { navController.navigateTopLevel(TopLevelDestination.GRADES) },
+                    onOpenCopy = { id -> navController.navigate(CardDetailRoute(id)) },
                 )
             }
             composable<CollectionRoute> {
                 CollectionScreen(
                     onScan = { navController.navigate(ScanRoute) },
                     onOpenPending = { id -> navController.navigate(PendingScanRoute(id)) },
+                    onOpenCopy = { id -> navController.navigate(CardDetailRoute(id)) },
                 )
             }
             composable<GradesRoute> { GradesScreen() }
             composable<SettingsRoute> { SettingsScreen() }
             composable<ScanRoute> { ScanScreen(onBack = { navController.popBackStack() }) }
             composable<PendingScanRoute> { PendingScanScreen(onClose = { navController.popBackStack() }) }
+            composable<CardDetailRoute> { CardDetailScreen(onClose = { navController.popBackStack() }) }
         }
     }
 }
