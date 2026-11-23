@@ -40,6 +40,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -239,7 +240,7 @@ fun CardDetailContent(
 @Composable
 private fun HistoryCard(history: List<PricePoint>, now: Long) {
     val colors = SlablessTheme.colors
-    var days by rememberSaveable { mutableStateOf(30) }
+    var days by rememberSaveable { mutableIntStateOf(30) }
     val today = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
     val visible = history.filter { it.epochDay > today - days }
     SlablessCard(Modifier.fillMaxWidth()) {
