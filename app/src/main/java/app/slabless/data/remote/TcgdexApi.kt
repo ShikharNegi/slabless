@@ -1,6 +1,7 @@
 package app.slabless.data.remote
 
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import retrofit2.http.GET
 import retrofit2.http.Path
@@ -86,6 +87,27 @@ data class TcgdexCardSetRef(
     val cardCount: TcgdexCardCount = TcgdexCardCount(),
 )
 
+/**
+ * One printing variant of a card (TCGdex `variants_detailed`), each with its own prices.
+ * [variantId] identifies the variant *kind* (it repeats across cards), so a variant is
+ * unique per (card id, variantId).
+ */
+@Serializable
+data class TcgdexVariant(
+    /** "normal", "reverse" or "holo". */
+    val type: String,
+    /** e.g. "unlimited", "shadowless". */
+    val subtype: String? = null,
+    /** "standard" or "jumbo". */
+    val size: String? = null,
+    /** Special reverse-holo pattern, as an API identifier. */
+    val foil: String? = null,
+    /** e.g. "1st-edition" or event stamps, as API identifiers. */
+    val stamp: List<String> = emptyList(),
+    val variantId: String,
+    val pricing: JsonObject? = null,
+)
+
 @Serializable
 data class TcgdexCard(
     val id: String,
@@ -96,4 +118,5 @@ data class TcgdexCard(
     val set: TcgdexCardSetRef,
     /** Kept as raw JSON: prices are read as exact decimals, never via Double (see [TcgdexPrices]). */
     val pricing: JsonObject? = null,
+    @SerialName("variants_detailed") val variantsDetailed: List<TcgdexVariant> = emptyList(),
 )
