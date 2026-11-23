@@ -1,0 +1,414 @@
+package app.slabless.ui.cardpage
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedIconButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.slabless.data.cards.CollectorNumberFormat
+import app.slabless.data.collection.CardPageData
+import app.slabless.data.db.entity.CardCondition
+import app.slabless.data.prices.PriceRefreshRepository.CardFetch
+import app.slabless.theme.SlablessTheme
+import app.slabless.ui.components.ChartSeries
+import app.slabless.ui.components.EmptyState
+import app.slabless.ui.components.PriceChart
+import app.slabless.ui.components.SlablessCard
+import app.slabless.ui.components.SlablessIcons
+import app.slabless.ui.components.formatMoney
+import app.slabless.ui.components.formatUpdated
+import app.slabless.ui.scan.AddDetailsForm
+import app.slabless.ui.scan.AddDetailsState
+import app.slabless.ui.scan.VariantSelector
+import app.slabless.ui.scan.label
+import app.slabless.ui.scan.rememberAddDetails
+import coil3.compose.AsyncImage
+import java.time.Instant
+import java.time.ZoneId
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CardPageScreen(onClose: () -> Unit, viewModel: CardPageViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val colors = SlablessTheme.colors
+    Scaffold(
+        containerColor = colors.background,
+        contentWindowInsets = WindowInsets(0),
+        topBar = {
+            TopAppBar(
+                windowInsets = WindowInsets(0),
+                title = { Text("Card") },
+                navigationIcon = {
+                    IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = colors.background,
+                    titleContentColor = colors.text,
+                    navigationIconContentColor = colors.text,
+                ),
+            )
+        },
+    ) { padding ->
+        when (val s = state) {
+            CardPageUiState.Loading -> Unit
+            is CardPageUiState.Unavailable -> EmptyState(
+                SlablessIcons.Collection,
+                if (s.offline) "You're offline" else "Card not found",
+                if (s.offline) "This card isn't saved on your phone yet. Connect to the internet to load it." else "The card database doesn't have this card.",
+                Modifier.padding(padding),
+            )
+            is CardPageUiState.Loaded -> CardPageContent(
+                data = s.data,
+                rows = s.rows,
+                fetch = s.fetch,
+                onPlus = viewModel::plus,
+                onMinus = viewModel::minus,
+                onSave = viewModel::save,
+                onRemove = viewModel::remove,
+                modifier = Modifier.padding(padding),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CardPageContent(
+    data: CardPageData,
+    rows: List<CopyRow>,
+    fetch: CardFetch?,
+    onPlus: (CopyRow) -> Unit,
+    onMinus: (CopyRow) -> Unit,
+    onSave: (itemId: Long, variantId: String, quantity: Int, condition: CardCondition, purchasePriceCents: Long?) -> Unit,
+    onRemove: (itemId: Long) -> Unit,
+    modifier: Modifier = Modifier,
+    now: Long = System.currentTimeMillis(),
+) {
+    val colors = SlablessTheme.colors
+    val card = data.card
+    var zoomed by rememberSaveable { mutableStateOf(false) }
+    var editingItemId by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    LazyColumn(
+        modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.Top) {
+                val image = Modifier.width(120.dp).aspectRatio(63f / 88f).clip(RoundedCornerShape(8.dp))
+                if (card.imageSmallUrl != null) {
+                    AsyncImage(
+                        model = card.imageLargeUrl ?: card.imageSmallUrl,
+                        contentDescription = "Card image. Tap to enlarge",
+                        contentScale = ContentScale.Fit,
+                        modifier = image.clickable(role = Role.Button) { zoomed = true },
+                    )
+                } else {
+                    Box(image.background(colors.border))
+                }
+                Spacer(Modifier.width(16.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(card.name, style = MaterialTheme.typography.headlineSmall, color = colors.text, modifier = Modifier.semantics { heading() })
+                    Text(listOfNotNull(card.setName, card.setCode).joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = colors.mutedText)
+                    Text(
+                        listOfNotNull(CollectorNumberFormat.display(card.number, card.setPrintedTotal), card.rarity).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
+                    )
+                    Text(
+                        when (fetch) {
+                            null -> "Updating prices…"
+                            CardFetch.OFFLINE -> "Offline · prices from ${card.priceUpdatedAt?.let { formatUpdated(it, now) } ?: "earlier"}"
+                            else -> card.priceUpdatedAt?.let { "Prices updated ${formatUpdated(it, now)}" } ?: "No prices yet"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.mutedText,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+            }
+        }
+        item { TotalCard(data) }
+        if (data.copies.isNotEmpty()) item { HistoryCard(data, rows, now) }
+        item {
+            Text(
+                "Your copies", style = MaterialTheme.typography.titleMedium, color = colors.text,
+                modifier = Modifier.padding(top = 4.dp).semantics { heading() },
+            )
+            Text(
+                "Tap + to add a variant (Near mint, no price paid). Use ⋮ to change condition or price paid.",
+                style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
+            )
+        }
+        items(rows, key = { "${it.itemId ?: "new"}-${it.variantId}" }) { row ->
+            CopyRowItem(row, onPlus = { onPlus(row) }, onMinus = { onMinus(row) }, onMore = { editingItemId = row.itemId })
+        }
+    }
+
+    editingItemId?.let { id ->
+        val copy = data.copies.firstOrNull { it.id == id }
+        if (copy == null) {
+            editingItemId = null
+        } else {
+            ModalBottomSheet(onDismissRequest = { editingItemId = null }, containerColor = colors.surface) {
+                EditCopyForm(
+                    data = data,
+                    itemId = id,
+                    onSave = { v, q, c, p -> editingItemId = null; onSave(id, v, q, c, p) },
+                    onRemove = { editingItemId = null; onRemove(id) },
+                )
+            }
+        }
+    }
+
+    if (zoomed) {
+        Dialog(onDismissRequest = { zoomed = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Box(
+                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.9f)).clickable(onClickLabel = "Close") { zoomed = false },
+                contentAlignment = Alignment.Center,
+            ) {
+                AsyncImage(card.imageLargeUrl ?: card.imageSmallUrl, contentDescription = card.name, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().padding(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun TotalCard(data: CardPageData) {
+    val colors = SlablessTheme.colors
+    SlablessCard(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("In your collection", style = MaterialTheme.typography.labelLarge, color = colors.mutedText)
+                Text(
+                    if (data.totalCopies == 0) "None yet" else "${data.totalCopies} ${if (data.totalCopies == 1) "copy" else "copies"}",
+                    style = MaterialTheme.typography.titleMedium, color = colors.text,
+                )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("Total", style = MaterialTheme.typography.labelLarge, color = colors.mutedText)
+                Text(formatMoney(data.totalEurCents, "EUR"), style = MaterialTheme.typography.headlineSmall, color = colors.accentText)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryCard(data: CardPageData, rows: List<CopyRow>, now: Long) {
+    val colors = SlablessTheme.colors
+    var days by rememberSaveable { mutableIntStateOf(30) }
+    val today = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
+    // One line per owned variant.
+    val owned = rows.filter { it.itemId != null }.map { it.variantId to it.variantLabel }.distinct()
+    val series = owned.map { (variantId, label) ->
+        ChartSeries(label, data.history[variantId].orEmpty().filter { it.epochDay > today - days })
+    }
+    SlablessCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Price history (Cardmarket)", style = MaterialTheme.typography.labelLarge, color = colors.mutedText,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                SingleChoiceSegmentedButtonRow {
+                    listOf(30, 90).forEachIndexed { index, option ->
+                        SegmentedButton(
+                            selected = days == option,
+                            onClick = { days = option },
+                            shape = SegmentedButtonDefaults.itemShape(index, 2),
+                            colors = SegmentedButtonDefaults.colors(
+                                activeContainerColor = colors.primary, activeContentColor = colors.onPrimary, activeBorderColor = colors.border,
+                                inactiveContainerColor = colors.surface, inactiveContentColor = colors.text, inactiveBorderColor = colors.border,
+                            ),
+                            icon = {},
+                        ) { Text("${option}d") }
+                    }
+                }
+            }
+            PriceChart(series, "EUR")
+        }
+    }
+}
+
+@Composable
+private fun CopyRowItem(row: CopyRow, onPlus: () -> Unit, onMinus: () -> Unit, onMore: () -> Unit) {
+    val colors = SlablessTheme.colors
+    val owned = row.itemId != null
+    SlablessCard(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(row.variantLabel, style = MaterialTheme.typography.bodyLarge, color = colors.text)
+                Text(
+                    if (!owned) {
+                        "Not in your collection"
+                    } else {
+                        listOfNotNull(row.condition?.label, row.purchasePriceCents?.let { "paid ${formatMoney(it, "EUR")}" }).joinToString(" · ")
+                    },
+                    style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
+                )
+                Text(
+                    when {
+                        row.eurCents != null -> formatMoney(row.eurCents, "EUR")
+                        row.usdCents != null -> "${formatMoney(row.usdCents, "USD")} · TCGplayer"
+                        else -> "No price"
+                    },
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (row.eurCents != null || row.usdCents != null) colors.accentText else colors.mutedText,
+                )
+            }
+            val stepperColors = IconButtonDefaults.outlinedIconButtonColors(contentColor = colors.text)
+            OutlinedIconButton(
+                onClick = onMinus,
+                enabled = owned,
+                colors = stepperColors,
+                border = BorderStroke(1.dp, if (owned) colors.mutedText else colors.border),
+                modifier = Modifier.size(40.dp),
+            ) { Icon(SlablessIcons.Minus, contentDescription = "Remove one ${row.variantLabel}") }
+            Text(
+                "${row.quantity}",
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.text,
+                modifier = Modifier.widthIn(min = 32.dp).padding(horizontal = 4.dp).semantics {
+                    contentDescription = "${row.quantity} ${row.variantLabel}"
+                    liveRegion = LiveRegionMode.Polite
+                },
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            OutlinedIconButton(
+                onClick = onPlus,
+                colors = stepperColors,
+                border = BorderStroke(1.dp, colors.mutedText),
+                modifier = Modifier.size(40.dp),
+            ) { Icon(Icons.Filled.Add, contentDescription = "Add one ${row.variantLabel}") }
+            if (owned) {
+                IconButton(onClick = onMore) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "Edit ${row.variantLabel}", tint = colors.text)
+                }
+            } else {
+                Spacer(Modifier.width(48.dp))
+            }
+        }
+    }
+}
+
+/** ⋮ sheet: move to another variant, change quantity/condition/price paid, or remove. */
+@Composable
+private fun EditCopyForm(
+    data: CardPageData,
+    itemId: Long,
+    onSave: (variantId: String, quantity: Int, condition: CardCondition, purchasePriceCents: Long?) -> Unit,
+    onRemove: () -> Unit,
+) {
+    val colors = SlablessTheme.colors
+    val copy = data.copies.first { it.id == itemId }
+    val details = rememberAddDetails(itemId) {
+        AddDetailsState(
+            quantity = copy.quantity,
+            condition = copy.condition,
+            priceText = copy.purchasePriceCents?.let { "%d.%02d".format(it / 100, it % 100) }.orEmpty(),
+        )
+    }
+    var variantId by rememberSaveable(itemId) { mutableStateOf(copy.variantId) }
+    val variant = data.variant(variantId)
+    val changed = variantId != copy.variantId || details.quantity != copy.quantity ||
+        details.condition != copy.condition || (!details.priceError && details.purchasePriceCents != copy.purchasePriceCents)
+
+    LazyColumn(
+        Modifier.navigationBarsPadding(),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Text(data.card.name, style = MaterialTheme.typography.titleLarge, color = colors.text)
+            Text(variant?.label ?: CardPageViewModel.NO_VARIANT_LABEL, style = MaterialTheme.typography.bodyMedium, color = colors.mutedText)
+            val averages = listOfNotNull(
+                variant?.cardmarketAvg7Cents?.let { "7-day avg ${formatMoney(it, "EUR")}" },
+                variant?.cardmarketAvg30Cents?.let { "30-day avg ${formatMoney(it, "EUR")}" },
+                variant?.tcgplayerUsdCents?.let { "TCGplayer ${formatMoney(it, "USD")}" },
+            )
+            if (averages.isNotEmpty()) {
+                Text(averages.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
+            }
+        }
+        if (data.variants.size > 1 || (data.variants.isNotEmpty() && variant == null)) {
+            item { VariantSelector(data.variants, variantId, onSelect = { variantId = it }) }
+        }
+        item { AddDetailsForm(details) }
+        item {
+            Button(
+                onClick = { onSave(variantId, details.quantity, details.condition, details.purchasePriceCents) },
+                enabled = changed && !details.priceError,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
+            ) { Text(if (changed) "Save changes" else "No changes") }
+            HorizontalDivider(color = colors.border, modifier = Modifier.padding(vertical = 8.dp))
+            TextButton(onClick = onRemove, modifier = Modifier.heightIn(min = 48.dp)) {
+                Icon(Icons.Filled.Delete, contentDescription = null, tint = colors.warningText)
+                Spacer(Modifier.width(8.dp))
+                Text("Remove from collection", color = colors.warningText)
+            }
+        }
+    }
+}

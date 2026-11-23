@@ -35,6 +35,7 @@ class HomeViewModel @Inject constructor(collection: CollectionRepository) : View
             recentlyAdded = recent.map {
                 RecentCardUi(
                     id = it.itemId.toString(),
+                    cardId = it.cardId,
                     name = it.name,
                     setCode = it.setCode.orEmpty(),
                     number = it.displayNumber,

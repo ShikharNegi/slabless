@@ -71,7 +71,7 @@ import coil3.compose.AsyncImage
 fun CollectionScreen(
     onScan: () -> Unit,
     onOpenPending: (Long) -> Unit,
-    onOpenCopy: (Long) -> Unit,
+    onOpenCard: (String) -> Unit,
     viewModel: CollectionViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -87,7 +87,7 @@ fun CollectionScreen(
                 state = it,
                 onScan = onScan,
                 onOpenPending = onOpenPending,
-                onOpenCopy = onOpenCopy,
+                onOpenCard = onOpenCard,
                 onSort = viewModel::setSort,
                 onRetry = viewModel::retryPending,
                 onDiscard = viewModel::discardPending,
@@ -102,7 +102,7 @@ fun CollectionContent(
     state: CollectionUiState,
     onScan: () -> Unit,
     onOpenPending: (Long) -> Unit,
-    onOpenCopy: (Long) -> Unit,
+    onOpenCard: (String) -> Unit,
     onSort: (CollectionSort) -> Unit,
     onRetry: (Long) -> Unit,
     onDiscard: (Long) -> Unit,
@@ -151,7 +151,7 @@ fun CollectionContent(
             items(state.pending, key = { "p${it.id}" }) { PendingRow(it, onOpenPending, onRetry, onDiscard) }
             if (state.groups.isNotEmpty()) item { SectionTitle("Your cards") }
         }
-        items(state.groups, key = { "g${it.cardId}" }) { CardGroupRow(it, onOpenCopy) }
+        items(state.groups, key = { "g${it.cardId}" }) { CardGroupRow(it, onOpen = { onOpenCard(it.cardId) }) }
     }
 }
 
@@ -183,11 +183,11 @@ private fun SectionTitle(text: String) {
     )
 }
 
-/** One card with each owned variant/condition beneath it; tap an entry to edit it. */
+/** One card with each owned variant/condition beneath it; tap to open the card page. */
 @Composable
-private fun CardGroupRow(group: CardGroup, onOpenCopy: (Long) -> Unit) {
+private fun CardGroupRow(group: CardGroup, onOpen: () -> Unit) {
     val colors = SlablessTheme.colors
-    SlablessCard(Modifier.fillMaxWidth()) {
+    SlablessCard(Modifier.fillMaxWidth(), onClick = onOpen) {
         Column {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 val thumb = Modifier.width(48.dp).aspectRatio(63f / 88f).clip(RoundedCornerShape(5.dp))
@@ -215,20 +215,18 @@ private fun CardGroupRow(group: CardGroup, onOpenCopy: (Long) -> Unit) {
             }
             group.entries.forEach { entry ->
                 HorizontalDivider(color = colors.border)
-                CopyRow(entry, onClick = { onOpenCopy(entry.itemId) })
+                CopyRow(entry)
             }
         }
     }
 }
 
 @Composable
-private fun CopyRow(entry: OwnedCard, onClick: () -> Unit) {
+private fun CopyRow(entry: OwnedCard) {
     val colors = SlablessTheme.colors
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clickable(role = Role.Button, onClickLabel = "Edit", onClick = onClick)
             .padding(start = 72.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -245,7 +243,6 @@ private fun CopyRow(entry: OwnedCard, onClick: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
             )
         }
-        Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.mutedText)
     }
 }
 

@@ -13,7 +13,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.LaunchedEffect
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.slabless.ui.carddetail.CardDetailScreen
+import app.slabless.ui.cardpage.CardPageScreen
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -79,21 +79,21 @@ fun SlablessAppShell(
                     onPreGrade = { comingSoon("Pre-grading") },
                     onSeeAll = { navController.navigateTopLevel(TopLevelDestination.COLLECTION) },
                     onOpenGrades = { navController.navigateTopLevel(TopLevelDestination.GRADES) },
-                    onOpenCopy = { id -> navController.navigate(CardDetailRoute(id)) },
+                    onOpenCard = { id -> navController.navigate(CardPageRoute(id)) },
                 )
             }
             composable<CollectionRoute> {
                 CollectionScreen(
                     onScan = { navController.navigate(ScanRoute) },
                     onOpenPending = { id -> navController.navigate(PendingScanRoute(id)) },
-                    onOpenCopy = { id -> navController.navigate(CardDetailRoute(id)) },
+                    onOpenCard = { id -> navController.navigate(CardPageRoute(id)) },
                 )
             }
             composable<GradesRoute> { GradesScreen() }
             composable<SettingsRoute> { SettingsScreen() }
             composable<ScanRoute> { ScanScreen(onBack = { navController.popBackStack() }) }
             composable<PendingScanRoute> { PendingScanScreen(onClose = { navController.popBackStack() }) }
-            composable<CardDetailRoute> { CardDetailScreen(onClose = { navController.popBackStack() }) }
+            composable<CardPageRoute> { CardPageScreen(onClose = { navController.popBackStack() }) }
         }
     }
 }

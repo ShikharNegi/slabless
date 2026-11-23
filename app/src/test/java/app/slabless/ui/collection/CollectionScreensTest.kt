@@ -66,13 +66,13 @@ class CollectionScreensTest {
     fun `lists waiting scans and owned cards`() {
         val opened = mutableListOf<Long>()
         val retried = mutableListOf<Long>()
-        val copies = mutableListOf<Long>()
+        val cards2 = mutableListOf<String>()
         compose.setContent {
             SlablessTheme(catalog.default.light!!) {
                 Box(Modifier.background(SlablessTheme.colors.background)) {
                     CollectionContent(
                         CollectionUiState(CollectionGrouping.group(cards, CollectionSort.RECENT), pending),
-                        onScan = {}, onOpenPending = { opened += it }, onOpenCopy = { copies += it },
+                        onScan = {}, onOpenPending = { opened += it }, onOpenCard = { cards2 += it },
                         onSort = {}, onRetry = { retried += it }, onDiscard = {},
                     )
                 }
@@ -84,11 +84,12 @@ class CollectionScreensTest {
         compose.onNodeWithText("Waiting for a connection").assertIsDisplayed()
         compose.onNodeWithText("Try again").performClick()
         compose.onNodeWithText("OBF 125/197").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Reverse holo · Near mint").performScrollTo().performClick()
+        compose.onNodeWithText("Reverse holo · Near mint").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Flarebeast ex").performClick()
         compose.onNodeWithText("×2 · €3.88 each").assertIsDisplayed()
         compose.onNodeWithText("Variant not set · Played").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("No price").assertIsDisplayed()
-        assertThat(copies).containsExactly(1L)
+        assertThat(cards2).containsExactly("a-1")
         assertThat(opened).containsExactly(10L)
         assertThat(retried).containsExactly(12L)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/collection_light.png")
@@ -102,7 +103,7 @@ class CollectionScreensTest {
                 Box(Modifier.background(SlablessTheme.colors.background)) {
                     CollectionContent(
                         CollectionUiState(emptyList(), emptyList()),
-                        onScan = { scans++ }, onOpenPending = {}, onOpenCopy = {}, onSort = {}, onRetry = {}, onDiscard = {},
+                        onScan = { scans++ }, onOpenPending = {}, onOpenCard = {}, onSort = {}, onRetry = {}, onDiscard = {},
                     )
                 }
             }

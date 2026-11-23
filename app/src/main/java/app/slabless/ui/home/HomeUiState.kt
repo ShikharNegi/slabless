@@ -24,6 +24,8 @@ data class RecentCardUi(
     val imageUrl: String?,
     val priceCents: Long?,
     val currency: String,
+    /** Card id for opening its page; null for placeholder data. */
+    val cardId: String? = null,
 )
 
 data class PreGradeUi(

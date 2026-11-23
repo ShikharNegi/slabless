@@ -1,0 +1,233 @@
+package app.slabless.ui.cardpage
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.lifecycle.SavedStateHandle
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.slabless.data.cards.CardCache
+import app.slabless.data.cards.SetRepository
+import app.slabless.data.collection.CardPageData
+import app.slabless.data.collection.CardPageRepository
+import app.slabless.data.collection.CollectionRepository
+import app.slabless.data.collection.RecentlyRemoved
+import app.slabless.data.db.entity.CardCondition
+import app.slabless.data.db.entity.CardVariantEntity
+import app.slabless.data.db.entity.CollectionItemEntity
+import app.slabless.data.db.entity.PriceSource
+import app.slabless.data.prices.PricePoint
+import app.slabless.data.prices.PriceRefreshRepository
+import app.slabless.testing.FakeTcgdex
+import app.slabless.testing.MainDispatcherRule
+import app.slabless.testing.MutableClock
+import app.slabless.testing.card
+import app.slabless.testing.inMemoryDatabase
+import app.slabless.theme.SlablessTheme
+import app.slabless.theme.ThemeCatalogParser
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.google.common.truth.Truth.assertThat
+import java.io.File
+import java.util.Locale
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+private val leafling = card("s1-7", name = "Leafling", number = "7", total = 100).copy(
+    setName = "Set One", setCode = "ONE", imageSmallUrl = null, imageLargeUrl = null,
+    latestPriceCents = 3, latestPriceCurrency = "EUR", latestPriceSource = PriceSource.CARDMARKET,
+)
+private val variants = listOf(
+    CardVariantEntity("s1-7", "n", "normal", "Normal", 0, 3, 6),
+    CardVariantEntity("s1-7", "r", "reverse", "Reverse holo", 2, 80, 120, cardmarketAvg7Cents = 75),
+    CardVariantEntity("s1-7", "sb", "reverse", "Reverse holo · Starburst pattern", 12, 190, 97),
+)
+
+class CardPageRowsTest {
+    private fun data(copies: List<CollectionItemEntity>, vars: List<CardVariantEntity> = variants) =
+        CardPageData(leafling, vars, copies, emptyMap())
+
+    @Test
+    fun `every variant gets a row, owned ones per condition`() {
+        val rows = CardPageViewModel.buildRows(
+            data(
+                listOf(
+                    CollectionItemEntity(id = 1, cardId = "s1-7", variantId = "r", quantity = 2, dateAdded = 0),
+                    CollectionItemEntity(id = 2, cardId = "s1-7", variantId = "r", quantity = 1, condition = CardCondition.PLAYED, dateAdded = 0),
+                ),
+            ),
+        )
+        assertThat(rows.map { Triple(it.variantLabel, it.itemId, it.quantity) }).containsExactly(
+            Triple("Normal", null, 0),
+            Triple("Reverse holo", 1L, 2),
+            Triple("Reverse holo", 2L, 1),
+            Triple("Reverse holo · Starburst pattern", null, 0),
+        ).inOrder()
+        assertThat(rows[1].eurCents).isEqualTo(80)
+    }
+
+    @Test
+    fun `copies without a known variant and cards without variant data`() {
+        val rows = CardPageViewModel.buildRows(data(listOf(CollectionItemEntity(id = 3, cardId = "s1-7", variantId = "", dateAdded = 0))))
+        assertThat(rows.last().variantLabel).isEqualTo(CardPageViewModel.NO_VARIANT_LABEL)
+        assertThat(rows.last().eurCents).isEqualTo(3)
+
+        val bare = CardPageViewModel.buildRows(data(emptyList(), vars = emptyList()))
+        assertThat(bare.single().variantLabel).isEqualTo("Standard")
+        assertThat(bare.single().itemId).isNull()
+    }
+}
+
+@RunWith(AndroidJUnit4::class)
+class CardPageViewModelTest {
+
+    @get:Rule val main = MainDispatcherRule()
+    private val db = inMemoryDatabase()
+    private val clock = MutableClock()
+    private val tcgdex = FakeTcgdex()
+    private val api = tcgdex.api()
+    private val collection = CollectionRepository(db, clock)
+    private val removed = RecentlyRemoved()
+    private val refresh = PriceRefreshRepository(api, CardCache(db, SetRepository(api, db.setDao(), clock), clock), db, clock, pacingMillis = 0)
+
+    @Before
+    fun seed() = runBlocking {
+        db.cardDao().insertIfAbsent(leafling.copy(priceUpdatedAt = clock.millis()))
+        db.cardVariantDao().upsertAll(variants)
+    }
+
+    @After fun tearDown() { db.close(); tcgdex.close() }
+
+    private fun vm(cardId: String = "s1-7") =
+        CardPageViewModel(SavedStateHandle(mapOf("cardId" to cardId)), CardPageRepository(db), collection, refresh, removed)
+
+    private suspend fun CardPageViewModel.loaded(predicate: (CardPageUiState.Loaded) -> Boolean = { true }) =
+        state.first { it is CardPageUiState.Loaded && predicate(it) } as CardPageUiState.Loaded
+
+    @Test
+    fun `plus adds a variant, minus to zero removes it with undo`() = runTest {
+        val vm = vm()
+        val initial = vm.loaded()
+        assertThat(initial.fetch).isEqualTo(PriceRefreshRepository.CardFetch.FRESH) // no request needed
+        vm.plus(initial.rows.first { it.variantId == "sb" })
+        val owned = vm.loaded { s -> s.rows.any { it.variantId == "sb" && it.itemId != null } }.rows.first { it.variantId == "sb" }
+        assertThat(owned.quantity).isEqualTo(1)
+        assertThat(owned.condition).isEqualTo(CardCondition.NEAR_MINT)
+
+        vm.plus(owned)
+        val two = vm.loaded { s -> s.rows.first { it.variantId == "sb" }.quantity == 2 }
+        assertThat(two.data.totalEurCents).isEqualTo(380)
+
+        val row = two.rows.first { it.variantId == "sb" }
+        vm.minus(row); vm.loaded { s -> s.rows.first { it.variantId == "sb" }.quantity == 1 }
+        vm.minus(vm.loaded().rows.first { it.variantId == "sb" })
+        vm.loaded { s -> s.rows.first { it.variantId == "sb" }.itemId == null }
+        assertThat(removed.removed.first { it != null }!!.cardName).isEqualTo("Leafling")
+    }
+
+    @Test
+    fun `an uncached card that can't be fetched offline says so`() = runTest {
+        tcgdex.server.close()
+        val vm = vm("unknown-1")
+        val state = vm.state.first { it is CardPageUiState.Unavailable }
+        assertThat(state).isEqualTo(CardPageUiState.Unavailable(offline = true))
+    }
+}
+
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-xxhdpi")
+class CardPageScreenTest {
+
+    @get:Rule val compose = createComposeRule()
+    private val catalog = ThemeCatalogParser.parse(File("src/main/assets/themes.json").readText())
+    private val now = 1_800_000_000_000L
+    private val today = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
+    private val copies = listOf(
+        CollectionItemEntity(id = 1, cardId = "s1-7", variantId = "n", quantity = 3, dateAdded = 0),
+        CollectionItemEntity(id = 2, cardId = "s1-7", variantId = "r", quantity = 1, purchasePriceCents = 50, dateAdded = 0),
+    )
+    private val history = mapOf(
+        "n" to listOf(4L, 3L, 3L, 2L, 3L).mapIndexed { i, c -> PricePoint(today - 20 + i * 5, c) },
+        "r" to listOf(60L, 70L, 65L, 90L, 80L).mapIndexed { i, c -> PricePoint(today - 20 + i * 5, c) },
+    )
+    private val data = CardPageData(leafling.copy(priceUpdatedAt = now), variants, copies, history)
+
+    @Before fun pinLocale() = Locale.setDefault(Locale.UK)
+
+    private val plus = mutableListOf<String>()
+    private val minus = mutableListOf<Long?>()
+    private var saved: List<Any?>? = null
+
+    private fun show(dark: Boolean = false) {
+        compose.setContent {
+            SlablessTheme(if (dark) catalog.byId("tidepool")!!.dark!! else catalog.default.light!!) {
+                Box(Modifier.background(SlablessTheme.colors.background)) {
+                    CardPageContent(
+                        data = data,
+                        rows = CardPageViewModel.buildRows(data),
+                        fetch = PriceRefreshRepository.CardFetch.FRESH,
+                        onPlus = { plus += it.variantId },
+                        onMinus = { minus += it.itemId },
+                        onSave = { id, v, q, c, p -> saved = listOf(id, v, q, c, p) },
+                        onRemove = {},
+                        now = now,
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `shows total, rows with steppers, and adds an unowned variant`() {
+        show()
+        compose.onNodeWithText("4 copies").assertIsDisplayed()
+        compose.onNodeWithText("€0.89").assertIsDisplayed() // 3 × 0.03 + 0.80
+        val list = compose.onNode(hasScrollAction())
+        list.performScrollToNode(hasContentDescription("Add one Reverse holo · Starburst pattern"))
+        compose.onNodeWithContentDescription("Add one Reverse holo · Starburst pattern").performClick()
+        compose.onNodeWithContentDescription("Remove one Reverse holo · Starburst pattern").assertIsNotEnabled()
+        list.performScrollToNode(hasText("Near mint · paid €0.50"))
+        compose.onNodeWithContentDescription("Remove one Normal").performClick()
+        assertThat(plus).containsExactly("sb")
+        assertThat(minus).containsExactly(1L)
+    }
+
+    @Test
+    fun `edit sheet changes condition and saves`() {
+        show()
+        val list = compose.onNode(hasScrollAction())
+        list.performScrollToNode(hasContentDescription("Edit Reverse holo"))
+        compose.onNodeWithContentDescription("Edit Reverse holo").performClick()
+        compose.onNodeWithText("7-day avg €0.75 · TCGplayer US$1.20").assertIsDisplayed()
+        compose.onNodeWithText("Condition: Near mint").performClick()
+        compose.onNodeWithText("Played").performClick()
+        compose.onNodeWithText("Save changes").performClick()
+        assertThat(saved).containsExactly(2L, "r", 1, CardCondition.PLAYED, 50L).inOrder()
+    }
+
+    @Test
+    fun `screenshots`() {
+        show(dark = true)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/card_page_tidepool_dark.png")
+        compose.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Add one Reverse holo · Starburst pattern"))
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/card_page_tidepool_dark_rows.png")
+    }
+}
