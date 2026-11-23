@@ -36,9 +36,11 @@ data class CardDetection(val quad: CardQuad, val support: Double)
  * Finds the card in a photo, robust to busy backgrounds such as patterned playmats and to
  * glare on foil borders.
  *
- * 1. Candidates come from two sources: closed outlines in the edge map, and long straight
- *    lines (a card's sides are the longest straight edges in view; patterns make short ones)
- *    combined in pairs from two perpendicular directions.
+ * 1. Candidates come from three sources: closed outlines in the edge map; long straight
+ *    lines, ranked by length and by colour contrast across them (card on one side, table on
+ *    the other), combined in pairs from two perpendicular directions; and pairs of the
+ *    clearest parallel lines whose ends are joined by the best-supported sides, for sides that
+ *    only show as broken pieces (sparkly foil, glare).
  * 2. Each candidate must be card-shaped: after undoing the perspective its ratio must be close
  *    to 63:88 ([trueAspect]). It is scored by edge support: the share of its four sides that
  *    lies on an edge running across that side. A shape that cuts across the table scores low.
@@ -60,6 +62,10 @@ object CardDetector {
     /** Typical phone main-camera focal length, in units of the image's longest side. */
     private const val TYPICAL_FOCAL = 0.85
     private val FOCAL_RANGE = listOf(0.6, 0.75, 0.9, 1.1, 1.3)
+    /** Lines per direction used to complete broken sides, how far past their ends to look, and in what steps. */
+    private const val BRIDGE_LINES = 5
+    private const val BRIDGE_REACH = 60
+    private const val BRIDGE_STEP = 8
     private const val EXPAND_MIN_PX = 4
     /** Up to ~13 mm: the art window's top edge can be that far below the card's top. */
     private const val EXPAND_MAX_FRACTION = 0.15
@@ -95,7 +101,7 @@ object CardDetector {
                 return area >= imageArea * MIN_AREA_FRACTION && area <= imageArea * MAX_AREA_FRACTION &&
                     convex(q) && cardShaped(q, center, longSide)
             }
-            val candidates = (contourCandidates(edges) + lineCandidates(edges, bgr.width(), bgr.height()))
+            val candidates = (contourCandidates(edges) + lineCandidates(edges, bgr.width(), bgr.height(), map))
                 .filter(::plausible)
                 .mapNotNull { q -> map.support(q)?.let { CardDetection(q, it) } }
                 .filter { it.support >= MIN_SUPPORT }
@@ -149,9 +155,9 @@ object CardDetector {
     }
 
     /** Line in normal form: points p with p·(cos θ, sin θ) = rho; θ in [0, π). */
-    private data class NLine(val theta: Double, val rho: Double, val weight: Double)
+    private data class NLine(val theta: Double, val rho: Double, val weight: Double, val p1: Point, val p2: Point, val contrast: Double = 0.0)
 
-    private fun lineCandidates(edges: Mat, width: Int, height: Int): List<CardQuad> {
+    private fun lineCandidates(edges: Mat, width: Int, height: Int, map: EdgeMap): List<CardQuad> {
         val segments = Mat()
         try {
             val minLen = 0.07 * min(width, height)
@@ -169,8 +175,16 @@ object CardDetector {
             // Try the strongest two directions as "A" in case the strongest is the background's.
             bins.indices.sortedByDescending { bins[it] }.take(2).forEach { bin ->
                 val a = (bin * 2 + 1) * PI / 180
-                val familyA = clusterByRho(lines.filter { angleDiff(it.theta, a) < 8 * PI / 180 })
-                val familyB = clusterByRho(lines.filter { angleDiff(it.theta, a + PI / 2) < 8 * PI / 180 })
+                val allA = clusterByRho(lines.filter { angleDiff(it.theta, a) < 8 * PI / 180 }, map)
+                val allB = clusterByRho(lines.filter { angleDiff(it.theta, a + PI / 2) < 8 * PI / 180 }, map)
+                val familyA = pick(allA)
+                val familyB = pick(allB)
+                // Sides that only show as broken pieces (sparkly foil, glare) never become one
+                // clean line: complete them by joining the ends of the two clearest parallel
+                // lines (card against table has the most contrast).
+                val minLen = 0.1 * min(width, height)
+                fun clearest(all: List<NLine>) = all.filter { it.weight >= minLen }.sortedByDescending { it.contrast }.take(BRIDGE_LINES)
+                quads += bridged(clearest(allA), map) + bridged(clearest(allB), map)
                 for (i in familyA.indices) for (j in i + 1 until familyA.size) {
                     for (k in familyB.indices) for (l in k + 1 until familyB.size) {
                         val corners = listOf(
@@ -188,12 +202,64 @@ object CardDetector {
         }
     }
 
+    /**
+     * For each pair of parallel lines, finds the two sides joining their ends: lines between
+     * points near each line's end (within [BRIDGE_REACH] px along it) that best follow real
+     * edges. The pieces a line was found from may stop short of the card's corners.
+     */
+    private fun bridged(family: List<NLine>, map: EdgeMap): List<CardQuad> {
+        val quads = mutableListOf<CardQuad>()
+        for (i in family.indices) for (j in i + 1 until family.size) {
+            val a = family[i]
+            val b = family[j]
+            if (abs(a.rho - b.rho) < 40) continue
+            // Common direction along the lines, ends of each line ordered along it.
+            val dx = b.p2.x - b.p1.x
+            val dy = b.p2.y - b.p1.y
+            fun ordered(l: NLine) = if ((l.p2.x - l.p1.x) * dx + (l.p2.y - l.p1.y) * dy >= 0) l.p1 to l.p2 else l.p2 to l.p1
+            val (a1, a2) = ordered(a)
+            val (b1, b2) = ordered(b)
+            val ua = unit(a1, a2) ?: continue
+            val ub = unit(b1, b2) ?: continue
+            val start = bestJoin(a1, ua, b1, ub, map) ?: continue
+            val end = bestJoin(a2, ua, b2, ub, map) ?: continue
+            quads += order(listOf(start.first, end.first, end.second, start.second))
+        }
+        return quads
+    }
+
+    private fun unit(p: Point, q: Point): Point? {
+        val len = dist(p, q)
+        return if (len < 1) null else Point((q.x - p.x) / len, (q.y - p.y) / len)
+    }
+
+    /** The best-supported segment from near [pa] (along [ua]) to near [pb] (along [ub]). */
+    private fun bestJoin(pa: Point, ua: Point, pb: Point, ub: Point, map: EdgeMap): Pair<Point, Point>? {
+        fun at(s: Int, t: Int, from: Pair<Point, Point>) =
+            Point(from.first.x + ua.x * s, from.first.y + ua.y * s) to Point(from.second.x + ub.x * t, from.second.y + ub.y * t)
+        // Coarse to fine: a quick, sparse look over the whole reach, then denser checks in
+        // smaller steps around the best so far.
+        var best = pa to pb
+        var bestSupport = -1.0
+        for ((reach, step, spacing) in listOf(Triple(BRIDGE_REACH, BRIDGE_STEP, 10.0), Triple(BRIDGE_STEP, 2, 4.0), Triple(2, 1, 2.0))) {
+            val centre = best
+            bestSupport = -1.0
+            for (s in -reach..reach step step) for (t in -reach..reach step step) {
+                val (p, q) = at(s, t, centre)
+                val support = map.segmentSupport(p, q, spacing = spacing)
+                if (support > bestSupport) { bestSupport = support; best = p to q }
+            }
+            if (bestSupport < MIN_SIDE_SUPPORT * 0.8) return null
+        }
+        return best.takeIf { bestSupport >= MIN_SIDE_SUPPORT }
+    }
+
     private fun normalForm(x1: Double, y1: Double, x2: Double, y2: Double): NLine {
         var theta = atan2(x2 - x1, -(y2 - y1)) // normal direction
         var rho = x1 * cos(theta) + y1 * sin(theta)
         if (theta < 0) { theta += PI; rho = -rho }
         if (theta >= PI) { theta -= PI; rho = -rho }
-        return NLine(theta, rho, hypot(x2 - x1, y2 - y1))
+        return NLine(theta, rho, hypot(x2 - x1, y2 - y1), Point(x1, y1), Point(x2, y2))
     }
 
     private fun angleDiff(a: Double, b: Double): Double {
@@ -202,24 +268,46 @@ object CardDetector {
     }
 
     /** Merges near-collinear lines; keeps the strongest and the outermost lines of a direction. */
-    private fun clusterByRho(lines: List<NLine>): List<NLine> {
+    private fun clusterByRho(lines: List<NLine>, map: EdgeMap): List<NLine> {
         if (lines.isEmpty()) return emptyList()
         val ref = lines.maxBy { it.weight }.theta
         // Express every line with the reference angle so rho values are comparable.
-        val aligned = lines.map { l -> if (abs(l.theta - ref) > PI / 2) NLine(if (l.theta < ref) l.theta + PI else l.theta - PI, -l.rho, l.weight) else l }
+        val aligned = lines.map { l -> if (abs(l.theta - ref) > PI / 2) l.copy(theta = if (l.theta < ref) l.theta + PI else l.theta - PI, rho = -l.rho) else l }
             .sortedBy { it.rho }
         val clusters = mutableListOf<MutableList<NLine>>()
         // Compare with the cluster's first line, not its last: a chain of short parallel lines
         // (foil sparkle in a border) must not join the card's edge to the printed face's edge.
-        aligned.forEach { l -> if (clusters.isNotEmpty() && abs(clusters.last().first().rho - l.rho) < 6) clusters.last() += l else clusters += mutableListOf(l) }
+        // Lines join a cluster only if they point the same way too: in a playmat's dot
+        // columns, a line at another angle can pass close by without being the same line.
+        aligned.forEach { l ->
+            val home = clusters.firstOrNull { c -> abs(c.first().rho - l.rho) < 6 && abs(c.first().theta - l.theta) < 1.5 * PI / 180 }
+            if (home != null) home += l else clusters += mutableListOf(l)
+        }
         val merged = clusters.map { c ->
             val w = c.sumOf { it.weight }
-            NLine(c.sumOf { it.theta * it.weight } / w, c.sumOf { it.rho * it.weight } / w, w)
+            val theta = c.sumOf { it.theta * it.weight } / w
+            val rho = c.sumOf { it.rho * it.weight } / w
+            // The stretch of the line its segments cover.
+            val dx = -sin(theta)
+            val dy = cos(theta)
+            val ts = c.flatMap { listOf(it.p1, it.p2) }.map { it.x * dx + it.y * dy }
+            fun at(t: Double) = Point(rho * cos(theta) + t * dx, rho * sin(theta) + t * dy)
+            NLine(theta, rho, w, at(ts.min()), at(ts.max()))
         }
-        // The strongest lines, plus the two outermost on each side: rows of printed text can
-        // be stronger than a card edge that glare has broken up, but they lie inside the card.
-        val byRho = merged.sortedBy { it.rho }
-        return (merged.sortedByDescending { it.weight }.take(7) + byRho.take(2) + byRho.takeLast(2)).distinct()
+        // A card's edge has card on one side and table on the other; a row of dots in a
+        // playmat looks about the same on both sides.
+        return merged.map { it.copy(contrast = map.sideContrast(it.p1, it.p2)) }
+    }
+
+    /**
+     * The lines to combine into quads: the best by length and contrast, plus the two outermost
+     * clear edges on each side (rows of printed text can score higher than a card edge broken
+     * up by glare, but they lie inside the card).
+     */
+    private fun pick(all: List<NLine>): List<NLine> {
+        fun score(l: NLine) = l.weight * l.contrast / (l.contrast + 15)
+        val clear = all.filter { it.contrast >= 15 }.sortedBy { it.rho }
+        return (all.sortedByDescending(::score).take(10) + clear.take(2) + clear.takeLast(2)).distinct()
     }
 
     private fun intersect(a: NLine, b: NLine): Point? {
@@ -288,12 +376,12 @@ object CardDetector {
         }
 
         /** Share of a segment (between [from] and [to] of its length) lying on a matching edge, ±1 px. */
-        fun segmentSupport(a: Point, b: Point, from: Double = 0.08, to: Double = 0.92): Double {
+        fun segmentSupport(a: Point, b: Point, from: Double = 0.08, to: Double = 0.92, spacing: Double = 2.0): Double {
             val len = dist(a, b)
             if (len < 1) return 0.0
             val nx = -(b.y - a.y) / len
             val ny = (b.x - a.x) / len
-            val n = max(10, (len / 2).toInt())
+            val n = max(10, (len / spacing).toInt())
             val hits = (0 until n).count { s ->
                 val t = from + (to - from) * s / (n - 1)
                 val x = a.x + (b.x - a.x) * t
@@ -396,6 +484,37 @@ object CardDetector {
                 }
                 if (count < 4) null else DoubleArray(3) { sum[it] / count }
             }
+        }
+
+        /** Typical colour difference (Lab) between the two sides of the segment a–b, 4–10 px out. */
+        fun sideContrast(a: Point, b: Point): Double {
+            val len = dist(a, b)
+            if (len < 1) return 0.0
+            val nx = -(b.y - a.y) / len
+            val ny = (b.x - a.x) / len
+            val diffs = (0 until 24).mapNotNull { k ->
+                val t = (k + 0.5) / 24
+                val x = a.x + (b.x - a.x) * t
+                val y = a.y + (b.y - a.y) * t
+                val left = meanLab(x, y, nx, ny, 4..10) ?: return@mapNotNull null
+                val right = meanLab(x, y, -nx, -ny, 4..10) ?: return@mapNotNull null
+                colourDistance(left, right)
+            }.sorted()
+            return if (diffs.isEmpty()) 0.0 else diffs[diffs.size / 2]
+        }
+
+        private fun meanLab(x: Double, y: Double, nx: Double, ny: Double, offsets: IntRange): DoubleArray? {
+            val sum = DoubleArray(3)
+            var count = 0
+            for (o in offsets) {
+                val xi = (x + nx * o).roundToInt()
+                val yi = (y + ny * o).roundToInt()
+                if (xi !in 0 until w || yi !in 0 until h) continue
+                val i = (yi * w + xi) * 3
+                for (c in 0..2) sum[c] += (labs[i + c].toInt() and 0xff).toDouble()
+                count++
+            }
+            return if (count == 0) null else DoubleArray(3) { sum[it] / count }
         }
 
         private fun colourDistance(p: DoubleArray, q: DoubleArray): Double =

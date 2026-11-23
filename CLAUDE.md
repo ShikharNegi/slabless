@@ -160,11 +160,13 @@ today).
   stale `scan_*.mp4` removed at app start. Result screen draws the measured border lines.
   `CardDetector` finds edges per colour channel (dark-blue backs on dark mats differ in colour
   only), checks the real (perspective-corrected, phone focal range) 63:88 ratio, counts
-  only edges running across a side, always keeps the outermost Hough lines (text rows can be
-  stronger), and pushes sides out from the inner frame / art window / face edge to the card's
+  only edges running across a side, ranks Hough lines by length × colour contrast across them
+  (merging only lines of the same angle), joins the ends of the clearest parallel pairs to
+  recover broken foil sides, always keeps the outermost clear lines (text rows can be stronger), and pushes sides out from the inner frame / art window / face edge to the card's
   edge (`isCardEdge`: calm band, or table colour beyond and card inside (Lab), compared along the side so
   glare spoils only part; pattern lines that run past the corners are rejected). Centering is
-  the per-side median of 7 frames; the picture is the sharpest frame that agrees. Video is 4K
+  the per-side median of 7 frames (border end = first colour change above a threshold set by
+  how calm the border is: 12–22 ΔE); the picture is the sharpest frame that agrees. Video is 4K
   where available, frames ≤1920 px (card found on a ≤1280 px copy, warped from full size).
   Debug builds keep copies of the last 5 tilt videos (`DebugVideos`) in
   `Android/data/app.slabless/files/debug-videos/` (`scan_<time>_<side>.mp4`) for tuning on real

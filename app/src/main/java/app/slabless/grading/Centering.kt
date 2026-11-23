@@ -34,8 +34,10 @@ data class Centering(
  */
 object CenteringMeasurer {
 
-    /** Lab colour distance that counts as "no longer border". */
+    /** Lab colour distance that counts as "no longer border", for sparkly borders... */
     private const val CHANGE_THRESHOLD = 22.0
+    /** ...and for perfectly calm ones. */
+    private const val MIN_CHANGE_THRESHOLD = 12.0
     /** The change must persist this many pixels (filters out specks). */
     private const val PERSIST_PX = 4
     private const val SAMPLE_FROM_PX = 6        // border colour sampled 0.6–1.4 mm in
@@ -84,10 +86,16 @@ object CenteringMeasurer {
     }
 
     private fun borderWidth(at: (depth: Int) -> FloatArray): Int? {
-        val ref = averageOf((SAMPLE_FROM_PX..SAMPLE_TO_PX).map(at))
+        val samples = (SAMPLE_FROM_PX..SAMPLE_TO_PX).map(at)
+        val ref = averageOf(samples)
+        // How much the border itself varies (foil sparkle, print grain). A calm border is
+        // judged strictly, so a subtle change (a thin lighter strip at the border's end, as on
+        // card backs) counts; a sparkly one needs a bigger change.
+        val noise = samples.map { deltaE(it, ref) }.average()
+        val threshold = (3 * noise + 8).coerceIn(MIN_CHANGE_THRESHOLD, CHANGE_THRESHOLD)
         var run = 0
         for (depth in SAMPLE_TO_PX + 1..MAX_DEPTH_PX) {
-            if (deltaE(at(depth), ref) > CHANGE_THRESHOLD) {
+            if (deltaE(at(depth), ref) > threshold) {
                 run++
                 if (run >= PERSIST_PX) return depth - PERSIST_PX + 1
             } else {
