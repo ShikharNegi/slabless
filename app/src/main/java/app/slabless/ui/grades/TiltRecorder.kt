@@ -89,13 +89,18 @@ class TiltRecorder {
     }
 }
 
+/**
+ * Camera preview + video recording, plus the live-check stream when [liveCheck] is on. Close-ups
+ * don't use the live check; without that third stream most phones can record in 4K again
+ * (with it, many fall back to 1080p). Changing [liveCheck] re-binds the camera (a short blink).
+ */
 @Composable
-fun TiltCameraPreview(recorder: TiltRecorder, torchOn: Boolean, modifier: Modifier = Modifier) {
+fun TiltCameraPreview(recorder: TiltRecorder, torchOn: Boolean, modifier: Modifier = Modifier, liveCheck: Boolean = true) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var surfaceRequest by remember { mutableStateOf<SurfaceRequest?>(null) }
 
-    LaunchedEffect(lifecycleOwner) {
+    LaunchedEffect(lifecycleOwner, liveCheck) {
         val provider = suspendCancellableCoroutine { cont ->
             val future = ProcessCameraProvider.getInstance(context)
             future.addListener({ runCatching { future.get() }.fold(cont::resume, cont::resumeWithException) }, ContextCompat.getMainExecutor(context))
@@ -126,7 +131,11 @@ fun TiltCameraPreview(recorder: TiltRecorder, torchOn: Boolean, modifier: Modifi
         try {
             provider.unbindAll()
             recorder.camera = try {
-                provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture, analysis).also { recorder.liveCoverage = true }
+                if (liveCheck) {
+                    provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture, analysis).also { recorder.liveCoverage = true }
+                } else {
+                    provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture)
+                }
             } catch (e: IllegalArgumentException) {
                 provider.unbindAll()
                 recorder.liveCoverage = false

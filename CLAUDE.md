@@ -177,7 +177,7 @@ today).
   `VideoDecoder` (MediaCodec, decodes the video once in order; only kept frames are converted)
   feeds 3 analysis threads (`SideAnalyzer.offer` is thread-safe); at most 60 frames per video.
   `VideoFrames` (MediaMetadataRetriever, one seek per frame, slow) is the fallback.
-  Debug builds keep copies of the last 5 tilt videos (`DebugVideos`) in
+  Debug builds keep copies of the last 12 tilt videos (`DebugVideos`) in
   `Android/data/app.slabless/files/debug-videos/` (`scan_<time>_<side>.mp4`, plus a `.txt` note
   with decoder, frame counts, timing and centering) for tuning on real footage; release builds keep none. Saved pictures are framed: card + 8 mm margin in `front-m80.jpg` (margin in the name; older
   `front-framed.jpg` = 4 mm, `front.jpg` = none), up to 1100 px.

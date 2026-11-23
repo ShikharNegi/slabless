@@ -14,7 +14,7 @@ class DebugVideosTest {
     @Test
     fun `keeps copies of the newest five, the original stays for deletion`() {
         val out = tmp.newFolder("debug-videos")
-        val keeper = DebugVideos({ out }, enabled = true)
+        val keeper = DebugVideos({ out }, enabled = true, keep = 5)
         (1..7).forEach { i ->
             val v = video(RecordingFiles.newFile(tmp.root, i.toLong(), "front").name)
             keeper.keep(v)

@@ -171,7 +171,10 @@ fun PreGradeFlowScreen(onClose: () -> Unit, onDone: (Long) -> Unit, viewModel: P
                 onDetailed = viewModel::setDetailed,
                 onStartCloseUp = { msLeft = CLOSEUP_MS; viewModel.startCloseUp() },
                 onSkipCloseUps = viewModel::skipCloseUps,
-                camera = { TiltCameraPreview(recorder, torch, Modifier.fillMaxSize()) },
+                camera = {
+                    val closeUp = state is PreGradeFlowState.CloseUpReady || state is PreGradeFlowState.CloseUpRecording
+                    TiltCameraPreview(recorder, torch, Modifier.fillMaxSize(), liveCheck = !closeUp)
+                },
             )
         }
     }

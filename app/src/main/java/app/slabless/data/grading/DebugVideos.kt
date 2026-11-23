@@ -12,11 +12,12 @@ import javax.inject.Singleton
  * Debug builds only: keeps a copy of each tilt video so it can be pulled off the phone and
  * used to tune the pre-grade pipeline. Copies go to the app's folder on shared storage,
  * `Android/data/app.slabless/files/debug-videos/` (visible in Android Studio's Device
- * Explorer and over USB, no permission needed), and only the newest [keep] are kept.
+ * Explorer and over USB, no permission needed), and only the newest [keep] are kept (a
+ * detailed check of both sides makes 10).
  * Release builds keep nothing: the video is deleted as soon as analysis ends.
  */
 @Singleton
-class DebugVideos internal constructor(private val dir: () -> File?, private val enabled: Boolean, private val keep: Int = 5) {
+class DebugVideos internal constructor(private val dir: () -> File?, private val enabled: Boolean, private val keep: Int = 12) {
 
     @Inject constructor(@ApplicationContext context: Context) :
         this({ context.getExternalFilesDir(DIR) }, BuildConfig.DEBUG)
