@@ -1,5 +1,6 @@
 package app.slabless.ui.grades
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -64,14 +67,16 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Everything the result screen shows for one side. */
-data class SideUi(val image: SideImage?, val centering: Centering?)
+data class SideUi(val image: SideImage?, val centering: Centering?, val bitmap: ImageBitmap? = null)
 
 data class PreGradeResultUi(val row: PreGradeWithCard, val front: SideUi, val back: SideUi?)
 
@@ -89,6 +94,10 @@ class PreGradeResultViewModel @Inject constructor(
     private val id = savedStateHandle.toRoute<PreGradeResultRoute>().id
 
     val state: StateFlow<PreGradeResultState> = repository.observe(id).map { row ->
+        // Decoded once per change, off the main thread, for the corner and edge close-ups.
+        suspend fun bitmap(image: SideImage?): ImageBitmap? = image?.let {
+            withContext(Dispatchers.IO) { BitmapFactory.decodeFile(it.file.absolutePath)?.asImageBitmap() }
+        }
         if (row == null) {
             PreGradeResultState.Missing
         } else {
@@ -96,8 +105,8 @@ class PreGradeResultViewModel @Inject constructor(
             PreGradeResultState.Loaded(
                 PreGradeResultUi(
                     row = row,
-                    front = SideUi(repository.sideImage(p, back = false), p.frontCentering()),
-                    back = if (p.hasBack) SideUi(repository.sideImage(p, back = true), p.backCentering()) else null,
+                    front = repository.sideImage(p, back = false).let { SideUi(it, p.frontCentering(), bitmap(it)) },
+                    back = if (p.hasBack) repository.sideImage(p, back = true).let { SideUi(it, p.backCentering(), bitmap(it)) } else null,
                 ),
             )
         }
@@ -169,6 +178,37 @@ fun PreGradeResultContent(ui: PreGradeResultUi, modifier: Modifier = Modifier, o
         }
         item { SideSection("Front", ui.front) { onAdjust(false) } }
         ui.back?.let { item { SideSection("Back", it) { onAdjust(true) } } }
+        val withPictures = listOfNotNull("Front" to ui.front, ui.back?.let { "Back" to it }).filter { it.second.bitmap != null }
+        if (withPictures.isNotEmpty()) {
+            item {
+                Text("Corners", style = MaterialTheme.typography.titleMedium, color = colors.text, modifier = Modifier.semantics { heading() })
+                Text(
+                    "Close-ups from the video. A detailed check with close-ups of each quarter is coming next.",
+                    style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
+                )
+            }
+            withPictures.forEach { (name, side) ->
+                item {
+                    SlablessCard(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("$name corners", style = MaterialTheme.typography.labelLarge, color = colors.mutedText)
+                            CornerCrops(side.bitmap!!, side.image!!.margin, name)
+                        }
+                    }
+                }
+            }
+            item { Text("Edges", style = MaterialTheme.typography.titleMedium, color = colors.text, modifier = Modifier.semantics { heading() }) }
+            withPictures.forEach { (name, side) ->
+                item {
+                    SlablessCard(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("$name edges", style = MaterialTheme.typography.labelLarge, color = colors.mutedText)
+                            EdgeStrips(side.bitmap!!, side.image!!.margin, name)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
