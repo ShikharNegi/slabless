@@ -166,7 +166,9 @@ today).
   glare spoils only part; pattern lines that run past the corners are rejected). Centering is
   the per-side median of 7 frames; the picture is the sharpest frame that agrees. Video is 4K
   where available, frames ≤1920 px (card found on a ≤1280 px copy, warped from full size).
-  Saved pictures are framed: card + 8 mm margin in `front-m80.jpg` (margin in the name; older
+  Debug builds keep copies of the last 5 tilt videos (`DebugVideos`) in
+  `Android/data/app.slabless/files/debug-videos/` (`scan_<time>_<side>.mp4`) for tuning on real
+  footage; release builds keep none. Saved pictures are framed: card + 8 mm margin in `front-m80.jpg` (margin in the name; older
   `front-framed.jpg` = 4 mm, `front.jpg` = none), up to 1100 px.
   "Adjust lines" (`PreGradeAdjustScreen`, `EdgeLines`) lets the user drag/nudge the 4 edge and
   4 border lines; moving an edge re-crops the picture (`ResultImages.recrop`).

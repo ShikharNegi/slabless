@@ -18,6 +18,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.slabless.data.db.dao.PreGradeWithCard
 import app.slabless.data.db.entity.PreGradeEntity
+import app.slabless.data.grading.DebugVideos
 import app.slabless.data.grading.PreGradeAnalyzer
 import app.slabless.data.grading.PreGradeRepository
 import app.slabless.data.grading.SideVideoAnalyzer
@@ -98,7 +99,7 @@ class PreGradeFlowViewModelTest {
         assertThat(vm.state.value).isEqualTo(PreGradeFlowState.Ready(CardSide.FRONT))
         vm.recordNow()
         assertThat(vm.state.first { it == PreGradeFlowState.AskBack }).isEqualTo(PreGradeFlowState.AskBack)
-        assertThat(analyzed.single().name).matches("scan_\\d+\\.mp4")
+        assertThat(analyzed.single().name).matches("scan_\\d+_front\\.mp4")
         assertThat(analyzed.single().exists()).isFalse()
 
         vm.recordBack()
@@ -146,7 +147,7 @@ class PreGradeFlowViewModelTest {
     fun `the real analyzer deletes the video even when analysis fails`() {
         // Android OpenCV can't load on the JVM, so analysis fails at once: the video must still go.
         val video = tmp.newFile("scan_1.mp4").apply { writeText("video") }
-        assertThrows(Throwable::class.java) { runBlocking { PreGradeAnalyzer().analyze(video) {} } }
+        assertThrows(Throwable::class.java) { runBlocking { PreGradeAnalyzer(DebugVideos({ null }, enabled = false)).analyze(video) {} } }
         assertThat(video.exists()).isFalse()
     }
 }

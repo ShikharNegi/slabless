@@ -16,11 +16,12 @@ fun interface SideVideoAnalyzer {
 }
 
 @Singleton
-class PreGradeAnalyzer @Inject constructor() : SideVideoAnalyzer {
+class PreGradeAnalyzer @Inject constructor(private val debugVideos: DebugVideos) : SideVideoAnalyzer {
 
     /**
      * Runs the pipeline over the video's frames on a background thread. The video is always
-     * deleted afterwards (finally), whether analysis succeeds, fails or is cancelled.
+     * deleted afterwards (finally), whether analysis succeeds, fails or is cancelled; debug
+     * builds first keep a copy for testing ([DebugVideos]).
      */
     override suspend fun analyze(video: File, onProgress: (Float) -> Unit): SideAnalysis = withContext(Dispatchers.Default) {
         try {
@@ -32,6 +33,7 @@ class PreGradeAnalyzer @Inject constructor() : SideVideoAnalyzer {
             }
             analyzer.finish()
         } finally {
+            debugVideos.keep(video)
             video.delete()
         }
     }

@@ -50,7 +50,7 @@ class PreGradeFlowViewModel @Inject constructor(
     /** Picks a cache file and switches to Recording; the screen then records into it. */
     fun startRecording() {
         val side = (_state.value as? PreGradeFlowState.Ready)?.side ?: return
-        _state.value = PreGradeFlowState.Recording(side, RecordingFiles.newFile(context.cacheDir, clock.millis()))
+        _state.value = PreGradeFlowState.Recording(side, RecordingFiles.newFile(context.cacheDir, clock.millis(), side.label))
     }
 
     /** Called by the screen when recording ends. */

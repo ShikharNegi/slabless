@@ -11,7 +11,9 @@ object RecordingFiles {
     const val PREFIX = "scan_"
     const val SUFFIX = ".mp4"
 
-    fun newFile(cacheDir: File, now: Long): File = File(cacheDir, "$PREFIX$now$SUFFIX")
+    /** `scan_<time>.mp4`, or `scan_<time>_<side>.mp4` so kept debug copies say which side they are. */
+    fun newFile(cacheDir: File, now: Long, side: String? = null): File =
+        File(cacheDir, "$PREFIX$now${side?.let { "_$it" } ?: ""}$SUFFIX")
 
     /** Deletes stale recordings; returns how many were removed. */
     fun deleteStale(cacheDir: File): Int =
