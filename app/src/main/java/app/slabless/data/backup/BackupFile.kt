@@ -1,0 +1,100 @@
+package app.slabless.data.backup
+
+import kotlinx.serialization.Serializable
+
+/**
+ * The backup file format (JSON). Deliberately separate from the Room entities so the
+ * database can change without breaking old backups: bump [CURRENT_VERSION] and map old
+ * versions when that happens. Money is in cents, times are epoch millis.
+ */
+@Serializable
+data class BackupFile(
+    val format: String = FORMAT,
+    val version: Int = CURRENT_VERSION,
+    val exportedAt: Long,
+    val appVersion: String,
+    val cards: List<BackupCard>,
+    val variants: List<BackupVariant>,
+    val copies: List<BackupCopy>,
+    val history: List<BackupPrice>,
+    val pending: List<BackupPending> = emptyList(),
+) {
+    companion object {
+        const val FORMAT = "slabless-backup"
+        const val CURRENT_VERSION = 1
+    }
+}
+
+@Serializable
+data class BackupCard(
+    val id: String,
+    val name: String,
+    val setId: String,
+    val setName: String,
+    val setCode: String? = null,
+    val number: String,
+    val setPrintedTotal: Int? = null,
+    val rarity: String? = null,
+    val imageSmallUrl: String? = null,
+    val imageLargeUrl: String? = null,
+    val latestPriceCents: Long? = null,
+    val latestPriceCurrency: String? = null,
+    val latestPriceSource: String? = null,
+    val priceUpdatedAt: Long? = null,
+)
+
+@Serializable
+data class BackupVariant(
+    val cardId: String,
+    val variantId: String,
+    val type: String,
+    val label: String,
+    val sortOrder: Int,
+    val cardmarketEurCents: Long? = null,
+    val tcgplayerUsdCents: Long? = null,
+    val pricesUpdatedAt: Long? = null,
+    val cardmarketAvg7Cents: Long? = null,
+    val cardmarketAvg30Cents: Long? = null,
+)
+
+@Serializable
+data class BackupCopy(
+    val id: Long,
+    val cardId: String,
+    val variantId: String = "",
+    val quantity: Int,
+    val condition: String,
+    val purchasePriceCents: Long? = null,
+    val purchaseCurrency: String = "EUR",
+    val dateAdded: Long,
+)
+
+@Serializable
+data class BackupPrice(
+    val cardId: String,
+    val variantId: String = "",
+    val source: String,
+    val priceCents: Long,
+    val currency: String,
+    val recordedDay: Long,
+)
+
+@Serializable
+data class BackupPending(
+    val collectorNumber: String? = null,
+    val printedTotal: String? = null,
+    val nameGuess: String? = null,
+    val createdAt: Long,
+    val status: String,
+    val candidateIds: String? = null,
+)
+
+/** What a backup file contains, shown before restoring. */
+data class BackupSummary(
+    val exportedAt: Long,
+    val distinctCards: Int,
+    val totalCopies: Int,
+    val pendingScans: Int,
+)
+
+class InvalidBackupException(message: String, cause: Throwable? = null) : Exception(message, cause)

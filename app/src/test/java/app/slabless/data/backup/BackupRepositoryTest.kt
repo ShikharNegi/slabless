@@ -1,0 +1,148 @@
+package app.slabless.data.backup
+
+import android.net.Uri
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.slabless.data.collection.CollectionRepository
+import app.slabless.data.db.entity.CardCondition
+import app.slabless.data.db.entity.CardVariantEntity
+import app.slabless.data.db.entity.PendingScanEntity
+import app.slabless.data.db.entity.PendingScanStatus
+import app.slabless.data.db.entity.PriceSource
+import app.slabless.testing.MutableClock
+import app.slabless.testing.card
+import app.slabless.testing.inMemoryDatabase
+import com.google.common.truth.Truth.assertThat
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertThrows
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class BackupRepositoryTest {
+
+    @get:Rule val tmp = TemporaryFolder()
+    private val db = inMemoryDatabase()
+    private val clock = MutableClock()
+    private val collection = CollectionRepository(db, clock)
+    private val backups = BackupRepository(ApplicationProvider.getApplicationContext(), db, clock, Dispatchers.Unconfined)
+
+    @After fun tearDown() = db.close()
+
+    private suspend fun seedCollection() {
+        val leaf = card("s1-7", name = "Leafling, \"the\" first", number = "7", total = 100)
+        db.cardDao().insertIfAbsent(leaf)
+        db.cardVariantDao().upsertAll(listOf(CardVariantEntity("s1-7", "r", "reverse", "Reverse holo", 2, 80, 120)))
+        collection.addToCollection(leaf, quantity = 2, condition = CardCondition.EXCELLENT, purchasePriceCents = 150, variantId = "r")
+        collection.recordVariantPrices("s1-7", "r", 80, 120)
+        db.cardDao().insertIfAbsent(card("s2-1", name = "Candidate"))
+        db.pendingScanDao().insert(
+            PendingScanEntity(collectorNumber = "1", printedTotal = "50", nameGuess = null, createdAt = 5, status = PendingScanStatus.READY, candidateIds = "s2-1"),
+        )
+    }
+
+    @Test
+    fun `round trip restores the same collection into an empty database`() = runTest {
+        seedCollection()
+        val text = backups.encode(backups.build())
+
+        val fresh = inMemoryDatabase()
+        try {
+            val target = BackupRepository(ApplicationProvider.getApplicationContext(), fresh, clock, Dispatchers.Unconfined)
+            val file = target.decode(text)
+            assertThat(target.summarize(file)).isEqualTo(BackupSummary(clock.millis(), distinctCards = 1, totalCopies = 2, pendingScans = 1))
+            target.restore(file)
+
+            val owned = CollectionRepository(fresh, clock).observeCollection().first().single()
+            assertThat(owned.name).isEqualTo("Leafling, \"the\" first")
+            assertThat(owned.variantLabel).isEqualTo("Reverse holo")
+            assertThat(owned.quantity).isEqualTo(2)
+            assertThat(owned.condition).isEqualTo(CardCondition.EXCELLENT)
+            assertThat(owned.purchasePriceCents).isEqualTo(150)
+            assertThat(owned.latestPriceCents).isEqualTo(80)
+            assertThat(fresh.priceHistoryDao().getForCard("s1-7").map { it.source to it.variantId })
+                .containsExactly(PriceSource.CARDMARKET to "r", PriceSource.TCGPLAYER to "r")
+            // The waiting scan comes back with its cached candidate, readable offline.
+            val pending = fresh.pendingScanDao().getByStatus(PendingScanStatus.READY).single()
+            assertThat(fresh.cardDao().getById(pending.candidates.single())).isNotNull()
+        } finally {
+            fresh.close()
+        }
+    }
+
+    @Test
+    fun `restore replaces the current collection and can be undone`() = runTest {
+        seedCollection()
+        val backup = backups.build()
+        // Collection changes after the backup was made…
+        val other = card("s9-9", name = "Later card")
+        collection.addToCollection(other, quantity = 5)
+        collection.removeItem(collection.observeCollection().first().first { it.cardId == "s1-7" }.itemId)
+
+        backups.restore(backup)
+        assertThat(collection.observeCollection().first().map { it.cardId }).containsExactly("s1-7")
+        assertThat(backups.hasSafetyCopy()).isTrue()
+
+        assertThat(backups.undoLastRestore()).isTrue()
+        assertThat(collection.observeCollection().first().map { it.cardId }).containsExactly("s9-9")
+        assertThat(db.pendingScanDao().getByStatus(PendingScanStatus.READY)).hasSize(1)
+        assertThat(backups.hasSafetyCopy()).isFalse()
+        assertThat(backups.undoLastRestore()).isFalse()
+    }
+
+    @Test
+    fun `rejects files that are not valid backups`() {
+        fun bad(text: String) = assertThrows(InvalidBackupException::class.java) { backups.decode(text) }
+        bad("hello")
+        bad("""{"format":"something-else","version":1,"exportedAt":0,"appVersion":"x","cards":[],"variants":[],"copies":[],"history":[]}""")
+        assertThat(
+            bad("""{"format":"slabless-backup","version":99,"exportedAt":0,"appVersion":"x","cards":[],"variants":[],"copies":[],"history":[]}""").message,
+        ).contains("newer version")
+        bad(
+            """{"format":"slabless-backup","version":1,"exportedAt":0,"appVersion":"x","cards":[],"variants":[],
+            "copies":[{"id":1,"cardId":"missing","quantity":1,"condition":"NEAR_MINT","dateAdded":0}],"history":[]}""",
+        )
+        bad(
+            """{"format":"slabless-backup","version":1,"exportedAt":0,"appVersion":"x",
+            "cards":[{"id":"a","name":"A","setId":"s","setName":"S","number":"1"}],"variants":[],
+            "copies":[{"id":1,"cardId":"a","quantity":1,"condition":"SHINY","dateAdded":0}],"history":[]}""",
+        )
+    }
+
+    @Test
+    fun `unknown extra fields from a future compatible version are ignored`() {
+        val file = backups.decode(
+            """{"format":"slabless-backup","version":1,"exportedAt":0,"appVersion":"x","binders":[],"cards":[],"variants":[],"copies":[],"history":[]}""",
+        )
+        assertThat(file.copies).isEmpty()
+    }
+
+    @Test
+    fun `csv has one row per copy with quoting`() = runTest {
+        seedCollection()
+        val lines = BackupRepository.toCsv(backups.build()).trim().lines()
+        assertThat(lines.first()).startsWith("name,set,")
+        assertThat(lines[1]).startsWith("\"Leafling, \"\"the\"\" first\",Sample Set,SMP,7/100,Common,Reverse holo,EXCELLENT,2,1.50,0.80,EUR,")
+        assertThat(lines).hasSize(2)
+    }
+
+    @Test
+    fun `export and read through a file uri`() = runTest {
+        seedCollection()
+        val file = File(tmp.root, "backup.json")
+        val uri = Uri.fromFile(file)
+        assertThat(backups.exportTo(uri).totalCopies).isEqualTo(2)
+        assertThat(file.readText()).contains("\"format\": \"slabless-backup\"")
+        assertThat(backups.read(uri).copies.single().quantity).isEqualTo(2)
+
+        val csv = File(tmp.root, "collection.csv")
+        assertThat(backups.exportCsvTo(Uri.fromFile(csv))).isEqualTo(1)
+        assertThat(csv.readLines()).hasSize(2)
+    }
+}

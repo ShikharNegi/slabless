@@ -3,6 +3,7 @@ package app.slabless.data.db
 import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import app.slabless.data.db.dao.BackupDao
 import app.slabless.data.db.dao.CardDao
 import app.slabless.data.db.dao.CardVariantDao
 import app.slabless.data.db.dao.CollectionDao
@@ -45,6 +46,7 @@ import app.slabless.data.db.entity.SetEntity
 )
 abstract class SlablessDatabase : RoomDatabase() {
     abstract fun cardDao(): CardDao
+    abstract fun backupDao(): BackupDao
     abstract fun cardVariantDao(): CardVariantDao
     abstract fun collectionDao(): CollectionDao
     abstract fun priceHistoryDao(): PriceHistoryDao
