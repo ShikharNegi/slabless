@@ -99,7 +99,7 @@ app/src/main/java/app/slabless/
   scan/                 pure-Kotlin OCR parsing (collector number, name), CameraX/ML Kit analyzer
   theme/                theme JSON model, loader, contrast math, M3 mapping, SlablessTheme
   ui/navigation/        NavHost + bottom bar (Home, Collection, Grades, Settings)
-  ui/home|collection|grades|settings|scan|pending/   screens + ViewModels
+  ui/home|collection|cardpage|search|grades|settings|scan|pending/   screens + ViewModels
 ```
 
 Scan flow: camera frames → ML Kit OCR → `CollectorNumberParser`/`CardNameGuesser` →
@@ -145,8 +145,8 @@ today).
   cards checked >= 24 h ago, oldest first, one request at a time (400 ms apart, max 400
   per run), via `CardCache` (shared with scanning). History is written for owned variants
   only. Offline/5xx stops the run (worker retries with backoff); 404 marks the card checked.
-- Card detail shows a 30/90-day Cardmarket chart (`PriceChart`, plain Canvas) and
-  Cardmarket 7-/30-day averages (`card_variants`, v4).
+- The card page shows a 30/90-day Cardmarket chart (`PriceChart`, plain Canvas, one line
+  per owned variant) and Cardmarket 7-/30-day averages in the ⋮ sheet (`card_variants`, v4).
 - Home still shows no pre-grade card (Phase 4).
 - Collection: grouped by card with one line per owned variant/condition; sort by recent,
   value, name or set (saved in DataStore). Tapping a card opens `CardPageScreen`.
