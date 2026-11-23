@@ -50,6 +50,7 @@ import app.slabless.data.cards.CardMatch
 import app.slabless.data.cards.CollectorNumberFormat
 import app.slabless.data.db.entity.CardCondition
 import app.slabless.data.db.entity.CardVariantEntity
+import app.slabless.ui.binders.BinderSlot
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.components.CardShape
 import app.slabless.ui.components.formatMoney
@@ -66,8 +67,9 @@ fun MatchPicker(
     title: String,
     subtitle: String?,
     matches: List<CardMatch>,
-    onAdd: (CardMatch, variantId: String?, quantity: Int, condition: CardCondition, purchasePriceCents: Long?) -> Unit,
+    onAdd: (CardMatch, variantId: String?, quantity: Int, condition: CardCondition, purchasePriceCents: Long?, binderId: Long?) -> Unit,
     modifier: Modifier = Modifier,
+    binderSlot: BinderSlot? = null,
     footer: @Composable () -> Unit = {},
 ) {
     val colors = SlablessTheme.colors
@@ -114,13 +116,13 @@ fun MatchPicker(
             if (selected != null && selected.variants.size > 1) {
                 item { VariantSelector(selected.variants, variantId, onSelect = { variantId = it }) }
             }
-            item { AddDetailsForm(details) }
+            item { AddDetailsForm(details, binderSlot = binderSlot) }
             item { footer() }
         }
         HorizontalDivider(color = colors.border)
         Surface(color = colors.surface) {
             Button(
-                onClick = { selected?.let { onAdd(it, variantId, details.quantity, details.condition, details.purchasePriceCents) } },
+                onClick = { selected?.let { onAdd(it, variantId, details.quantity, details.condition, details.purchasePriceCents, details.binderId) } },
                 enabled = selected != null && !details.priceError,
                 modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),

@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.components.EmptyState
 import app.slabless.ui.components.SlablessIcons
+import app.slabless.ui.binders.BinderField
 import app.slabless.ui.scan.MatchPicker
 import androidx.compose.runtime.getValue
 
@@ -66,6 +67,7 @@ fun PendingScanScreen(onClose: () -> Unit, viewModel: PendingScanViewModel = hil
             matches = s.matches,
             onAdd = viewModel::add,
             modifier = Modifier.padding(padding),
+            binderSlot = { selected, onSelect -> BinderField(selected, onSelect) },
             footer = {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     TextButton(onClick = viewModel::discard) { Text("None of these, discard scan", color = colors.accentText) }

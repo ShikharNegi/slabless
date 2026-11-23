@@ -16,6 +16,8 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
@@ -61,6 +63,10 @@ class ScanScreensTest {
 
     private var added: Triple<Int, CardCondition, Long?>? = null
     private var addedVariant: String? = null
+    private var addedBinder: Long? = -1
+    private val testBinders = listOf(
+        app.slabless.data.db.entity.BinderEntity(id = 4, name = "Trade", color = "teal", sortOrder = 0, createdAt = 0),
+    )
     private var typeItClicks = 0
 
     @Before fun pinLocale() = Locale.setDefault(Locale.UK)
@@ -91,9 +97,12 @@ class ScanScreensTest {
                     onBack = {}, onRequestPermission = {}, onOpenSettings = {},
                     onFrame = {}, onShutter = {},
                     onTypeIt = { typeItClicks++ },
-                    onAdd = { m, v, q, c, p -> onAddCard(m.card.id); addedVariant = v; added = Triple(q, c, p) },
+                    onAdd = { m, v, q, c, p, b -> onAddCard(m.card.id); addedVariant = v; added = Triple(q, c, p); addedBinder = b },
                     onRescan = {},
                     camera = { _, _ -> FakeCameraPreview() },
+                    binderSlot = { selected, onSelect ->
+                        app.slabless.ui.binders.BinderDropdown(testBinders, selected, onSelect, onNewBinder = {})
+                    },
                 )
             }
         }
@@ -151,6 +160,17 @@ class ScanScreensTest {
         compose.onNode(hasText("Reverse holo · Starburst pattern") and isSelectable()).assertIsSelected()
         compose.onNodeWithText("Add to collection").performClick()
         assertThat(addedVariant).isEqualTo("sb")
+    }
+
+    @Test
+    fun `binder defaults to Unsorted and can be chosen from the drop-down`() {
+        show(ScanUiState.Matches(reading, matches.take(1)))
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Binder: Unsorted"))
+        compose.onNodeWithText("Binder: Unsorted").performClick()
+        compose.onNodeWithText("Trade").performClick()
+        compose.onNodeWithText("Binder: Trade").assertIsDisplayed()
+        compose.onNodeWithText("Add to collection").performClick()
+        assertThat(addedBinder).isEqualTo(4L)
     }
 
     @Test

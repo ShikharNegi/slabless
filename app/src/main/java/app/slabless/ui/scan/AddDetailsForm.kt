@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.slabless.data.db.entity.CardCondition
+import app.slabless.ui.binders.BinderSlot
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.components.SlablessIcons
 import app.slabless.ui.components.parseMoneyInput
@@ -58,10 +59,17 @@ val CardCondition.label: String
  * pinned Add button can read it; [rememberAddDetails] keeps it across rotation.
  */
 @Stable
-class AddDetailsState(quantity: Int = 1, condition: CardCondition = CardCondition.NEAR_MINT, priceText: String = "") {
+class AddDetailsState(
+    quantity: Int = 1,
+    condition: CardCondition = CardCondition.NEAR_MINT,
+    priceText: String = "",
+    binderId: Long? = null,
+) {
     var quantity by mutableIntStateOf(quantity)
     var condition by mutableStateOf(condition)
     var priceText by mutableStateOf(priceText)
+    /** null = Unsorted (the default for new cards). */
+    var binderId by mutableStateOf(binderId)
 
     private val parsedPrice get() = runCatching { parseMoneyInput(priceText) }
     val priceError: Boolean get() = parsedPrice.isFailure
@@ -69,8 +77,12 @@ class AddDetailsState(quantity: Int = 1, condition: CardCondition = CardConditio
 
     companion object {
         val Saver: Saver<AddDetailsState, Any> = Saver(
-            save = { listOf(it.quantity, it.condition.name, it.priceText) },
-            restore = { (it as List<*>).let { v -> AddDetailsState(v[0] as Int, CardCondition.valueOf(v[1] as String), v[2] as String) } },
+            save = { listOf(it.quantity, it.condition.name, it.priceText, it.binderId ?: -1L) },
+            restore = {
+                (it as List<*>).let { v ->
+                    AddDetailsState(v[0] as Int, CardCondition.valueOf(v[1] as String), v[2] as String, (v[3] as Long).takeIf { id -> id >= 0 })
+                }
+            },
         )
     }
 }
@@ -80,7 +92,7 @@ fun rememberAddDetails(key: Any?, initial: () -> AddDetailsState = { AddDetailsS
     rememberSaveable(key, saver = AddDetailsState.Saver, init = initial)
 
 @Composable
-fun AddDetailsForm(state: AddDetailsState, modifier: Modifier = Modifier) {
+fun AddDetailsForm(state: AddDetailsState, modifier: Modifier = Modifier, binderSlot: BinderSlot? = null) {
     val colors = SlablessTheme.colors
     var conditionMenuOpen by rememberSaveable { mutableStateOf(false) }
 
@@ -133,6 +145,8 @@ fun AddDetailsForm(state: AddDetailsState, modifier: Modifier = Modifier) {
                 }
             }
         }
+
+        binderSlot?.invoke(state.binderId) { state.binderId = it }
 
         OutlinedTextField(
             value = state.priceText,

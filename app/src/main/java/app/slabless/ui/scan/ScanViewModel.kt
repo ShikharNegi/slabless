@@ -65,11 +65,19 @@ class ScanViewModel @Inject constructor(
         if (reading == null) _events.trySend(ScanEvent.NothingReadYet) else search(reading)
     }
 
-    fun add(match: CardMatch, variantId: String?, quantity: Int, condition: CardCondition, purchasePriceCents: Long?) {
+    fun add(
+        match: CardMatch,
+        variantId: String?,
+        quantity: Int,
+        condition: CardCondition,
+        purchasePriceCents: Long?,
+        binderId: Long? = null,
+    ) {
         viewModelScope.launch {
             collection.addMatch(
                 match, quantity, condition, purchasePriceCents,
                 variantId = variantId ?: match.defaultVariant?.variantId.orEmpty(),
+                binderId = binderId,
             )
             _events.send(ScanEvent.Added(match.card.name))
             rescan() // ready for the next card: collectors usually scan several in a row

@@ -66,6 +66,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.slabless.data.cards.CardMatch
 import app.slabless.scan.ScanReading
 import app.slabless.theme.SlablessTheme
+import app.slabless.ui.binders.BinderField
+import app.slabless.ui.binders.BinderSlot
 import app.slabless.ui.components.SlablessIcons
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -117,6 +119,7 @@ fun ScanScreen(onBack: () -> Unit, onTypeIt: () -> Unit, viewModel: ScanViewMode
         onAdd = viewModel::add,
         onRescan = viewModel::rescan,
         camera = { onFrame, torch -> CardCamera(onReading = onFrame, torchOn = torch, modifier = Modifier.fillMaxSize()) },
+        binderSlot = { selected, onSelect -> BinderField(selected, onSelect) },
     )
 }
 
@@ -137,9 +140,10 @@ fun ScanContent(
     onFrame: (ScanReading) -> Unit,
     onShutter: () -> Unit,
     onTypeIt: () -> Unit,
-    onAdd: (CardMatch, String?, Int, app.slabless.data.db.entity.CardCondition, Long?) -> Unit,
+    onAdd: (CardMatch, String?, Int, app.slabless.data.db.entity.CardCondition, Long?, Long?) -> Unit,
     onRescan: () -> Unit,
     camera: @Composable (onFrame: (ScanReading) -> Unit, torchOn: Boolean) -> Unit,
+    binderSlot: BinderSlot? = null,
 ) {
     val colors = SlablessTheme.colors
 
@@ -184,6 +188,7 @@ fun ScanContent(
                     subtitle = describe(state.reading)?.let { "Scanned: $it" },
                     matches = state.matches,
                     onAdd = onAdd,
+                    binderSlot = binderSlot,
                     footer = { ScanAgainButtons(onRescan, onType = onTypeIt) },
                 )
                 is ScanUiState.NotFound -> Message(
@@ -221,6 +226,7 @@ private fun CameraStage(
     onFrame: (ScanReading) -> Unit,
     onShutter: () -> Unit,
     camera: @Composable (onFrame: (ScanReading) -> Unit, torchOn: Boolean) -> Unit,
+    binderSlot: BinderSlot? = null,
 ) {
     var torchOn by rememberSaveable { mutableStateOf(false) }
     // Fixed dark scrims: the camera image is unpredictable, so these don't follow the theme.

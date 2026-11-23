@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -168,13 +169,15 @@ class CardPageScreenTest {
         "n" to listOf(4L, 3L, 3L, 2L, 3L).mapIndexed { i, c -> PricePoint(today - 20 + i * 5, c) },
         "r" to listOf(60L, 70L, 65L, 90L, 80L).mapIndexed { i, c -> PricePoint(today - 20 + i * 5, c) },
     )
-    private val data = CardPageData(leafling.copy(priceUpdatedAt = now), variants, copies, history)
+    private val binders = listOf(app.slabless.data.db.entity.BinderEntity(id = 9, name = "Trade", color = "teal", sortOrder = 0, createdAt = 0))
+    private val data = CardPageData(leafling.copy(priceUpdatedAt = now), variants, copies.map { if (it.id == 1L) it.copy(binderId = 9) else it }, history, binders)
 
     @Before fun pinLocale() = Locale.setDefault(Locale.UK)
 
     private val plus = mutableListOf<String>()
     private val minus = mutableListOf<Long?>()
     private var saved: List<Any?>? = null
+    private var moved: Triple<Long, Int, Long?>? = null
 
     private fun show(dark: Boolean = false) {
         compose.setContent {
@@ -188,6 +191,7 @@ class CardPageScreenTest {
                         onMinus = { minus += it.itemId },
                         onSave = { id, v, q, c, p -> saved = listOf(id, v, q, c, p) },
                         onRemove = {},
+                        onMove = { id, q, b -> moved = Triple(id, q, b) },
                         now = now,
                     )
                 }
@@ -221,6 +225,22 @@ class CardPageScreenTest {
         compose.onNodeWithText("Played").performClick()
         compose.onNodeWithText("Save changes").performClick()
         assertThat(saved).containsExactly(2L, "r", 1, CardCondition.PLAYED, 50L).inOrder()
+    }
+
+    @Test
+    fun `rows show their binder and some copies can be moved`() {
+        show()
+        val list = compose.onNode(hasScrollAction())
+        list.performScrollToNode(hasContentDescription("Edit Normal"))
+        compose.onNodeWithText("Trade").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Edit Normal").performClick()
+        compose.onNodeWithText("Move to binder… (now in Trade)").performClick()
+        compose.onNodeWithText("Choose another binder").assertIsNotEnabled()
+        compose.onNodeWithText("Move to: Trade").performClick()
+        compose.onNode(hasText("Unsorted") and hasClickAction()).performClick()
+        compose.onNodeWithContentDescription("Move fewer").performClick()
+        compose.onNodeWithText("Move 2 to Unsorted").performClick()
+        assertThat(moved).isEqualTo(Triple(1L, 2, null))
     }
 
     @Test

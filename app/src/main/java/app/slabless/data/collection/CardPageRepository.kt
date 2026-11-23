@@ -1,6 +1,7 @@
 package app.slabless.data.collection
 
 import app.slabless.data.db.SlablessDatabase
+import app.slabless.data.db.entity.BinderEntity
 import app.slabless.data.db.entity.CardEntity
 import app.slabless.data.db.entity.CardVariantEntity
 import app.slabless.data.db.entity.CollectionItemEntity
@@ -20,7 +21,11 @@ data class CardPageData(
     val copies: List<CollectionItemEntity>,
     /** Cardmarket EUR history per variant id ("" = card-level, pre-variant copies). */
     val history: Map<String, List<PricePoint>>,
+    /** All binders (for names/colours and the move picker). */
+    val binders: List<BinderEntity> = emptyList(),
 ) {
+    fun binder(id: Long?): BinderEntity? = id?.let { b -> binders.firstOrNull { it.id == b } }
+
     fun variant(id: String): CardVariantEntity? = variants.firstOrNull { it.variantId == id }
 
     /** Value of one copy in EUR, or null if there's no Cardmarket price. */
@@ -43,7 +48,8 @@ class CardPageRepository @Inject constructor(private val db: SlablessDatabase) {
         db.cardVariantDao().observeForCard(cardId),
         db.collectionDao().observeForCard(cardId),
         db.priceHistoryDao().observeAllVariants(cardId, PriceSource.CARDMARKET),
-    ) { card, variants, copies, history ->
+        db.binderDao().observeAll(),
+    ) { card, variants, copies, history, binders ->
         card?.let {
             CardPageData(
                 card = it,
@@ -52,6 +58,7 @@ class CardPageRepository @Inject constructor(private val db: SlablessDatabase) {
                 history = history
                     .filter { row -> row.currency == "EUR" }
                     .groupBy({ row -> row.variantId }, { row -> PricePoint(row.recordedDay, row.priceCents) }),
+                binders = binders,
             )
         }
     }

@@ -35,6 +35,9 @@ data class CopyRow(
     val quantity: Int,
     val eurCents: Long?,
     val usdCents: Long?,
+    val binderId: Long? = null,
+    val binderName: String? = null,
+    val binderColor: String? = null,
 )
 
 sealed interface CardPageUiState {
@@ -88,6 +91,11 @@ class CardPageViewModel @Inject constructor(
         viewModelScope.launch { collection.updateCopy(itemId, variantId, quantity, condition, purchasePriceCents) }
     }
 
+    /** Moves [quantity] copies of a row to another binder (null = Unsorted). */
+    fun move(itemId: Long, quantity: Int, binderId: Long?) {
+        viewModelScope.launch { collection.moveCopies(itemId, quantity, binderId) }
+    }
+
     fun remove(itemId: Long) {
         viewModelScope.launch {
             collection.removeItem(itemId)?.let { recentlyRemoved.set(RemovedCopy(it, nameOrCard())) }
@@ -114,6 +122,9 @@ class CardPageViewModel @Inject constructor(
                 } else {
                     data.variant(copy.variantId)?.tcgplayerUsdCents
                 },
+                binderId = copy.binderId,
+                binderName = data.binder(copy.binderId)?.name,
+                binderColor = data.binder(copy.binderId)?.color,
             )
             data.variants.forEach { v ->
                 val owned = data.copies.filter { it.variantId == v.variantId }

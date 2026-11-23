@@ -44,11 +44,19 @@ class PendingScanViewModel @Inject constructor(
         }
     }
 
-    fun add(match: CardMatch, variantId: String?, quantity: Int, condition: CardCondition, purchasePriceCents: Long?) {
+    fun add(
+        match: CardMatch,
+        variantId: String?,
+        quantity: Int,
+        condition: CardCondition,
+        purchasePriceCents: Long?,
+        binderId: Long? = null,
+    ) {
         viewModelScope.launch {
             collection.addMatch(
                 match, quantity, condition, purchasePriceCents,
                 variantId = variantId ?: match.defaultVariant?.variantId.orEmpty(),
+                binderId = binderId,
             )
             pending.remove(id)
             _state.value = _state.value?.copy(finished = true)

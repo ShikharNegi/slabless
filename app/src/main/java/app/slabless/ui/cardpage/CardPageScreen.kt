@@ -70,6 +70,10 @@ import app.slabless.data.collection.CardPageData
 import app.slabless.data.db.entity.CardCondition
 import app.slabless.data.prices.PriceRefreshRepository.CardFetch
 import app.slabless.theme.SlablessTheme
+import app.slabless.ui.binders.BinderDot
+import app.slabless.ui.binders.BinderField
+import app.slabless.ui.binders.BinderSlot
+import app.slabless.ui.binders.UNSORTED_LABEL
 import app.slabless.ui.components.ChartSeries
 import app.slabless.ui.components.EmptyState
 import app.slabless.ui.components.PriceChart
@@ -127,7 +131,9 @@ fun CardPageScreen(onClose: () -> Unit, viewModel: CardPageViewModel = hiltViewM
                 onMinus = viewModel::minus,
                 onSave = viewModel::save,
                 onRemove = viewModel::remove,
+                onMove = viewModel::move,
                 modifier = Modifier.padding(padding),
+                binderSlot = { selected, onSelect -> BinderField(selected, onSelect, label = "Move to") },
             )
         }
     }
@@ -143,11 +149,14 @@ fun CardPageContent(
     onMinus: (CopyRow) -> Unit,
     onSave: (itemId: Long, variantId: String, quantity: Int, condition: CardCondition, purchasePriceCents: Long?) -> Unit,
     onRemove: (itemId: Long) -> Unit,
+    onMove: (itemId: Long, quantity: Int, binderId: Long?) -> Unit,
     modifier: Modifier = Modifier,
+    binderSlot: BinderSlot? = null,
     now: Long = System.currentTimeMillis(),
 ) {
     val colors = SlablessTheme.colors
     val card = data.card
+    var movingItemId by rememberSaveable { mutableStateOf<Long?>(null) }
     var zoomed by rememberSaveable { mutableStateOf(false) }
     var editingItemId by rememberSaveable { mutableStateOf<Long?>(null) }
 
@@ -218,6 +227,23 @@ fun CardPageContent(
                     itemId = id,
                     onSave = { v, q, c, p -> editingItemId = null; onSave(id, v, q, c, p) },
                     onRemove = { editingItemId = null; onRemove(id) },
+                    onMove = { editingItemId = null; movingItemId = id },
+                )
+            }
+        }
+    }
+
+    movingItemId?.let { id ->
+        val copy = data.copies.firstOrNull { it.id == id }
+        if (copy == null) {
+            movingItemId = null
+        } else {
+            ModalBottomSheet(onDismissRequest = { movingItemId = null }, containerColor = colors.surface) {
+                MoveCopiesForm(
+                    data = data,
+                    itemId = id,
+                    binderSlot = binderSlot,
+                    onMove = { qty, binderId -> movingItemId = null; onMove(id, qty, binderId) },
                 )
             }
         }
@@ -308,6 +334,13 @@ private fun CopyRowItem(row: CopyRow, onPlus: () -> Unit, onMinus: () -> Unit, o
                     },
                     style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
                 )
+                if (owned) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        BinderDot(row.binderColor, size = 10.dp)
+                        Spacer(Modifier.width(6.dp))
+                        Text(row.binderName ?: UNSORTED_LABEL, style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
+                    }
+                }
                 Text(
                     when {
                         row.eurCents != null -> formatMoney(row.eurCents, "EUR")
@@ -360,6 +393,7 @@ private fun EditCopyForm(
     itemId: Long,
     onSave: (variantId: String, quantity: Int, condition: CardCondition, purchasePriceCents: Long?) -> Unit,
     onRemove: () -> Unit,
+    onMove: () -> Unit,
 ) {
     val colors = SlablessTheme.colors
     val copy = data.copies.first { it.id == itemId }
@@ -404,11 +438,78 @@ private fun EditCopyForm(
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
             ) { Text(if (changed) "Save changes" else "No changes") }
             HorizontalDivider(color = colors.border, modifier = Modifier.padding(vertical = 8.dp))
+            TextButton(onClick = onMove, modifier = Modifier.heightIn(min = 48.dp)) {
+                BinderDot(data.binder(copy.binderId)?.color)
+                Spacer(Modifier.width(8.dp))
+                Text("Move to binder… (now in ${data.binder(copy.binderId)?.name ?: UNSORTED_LABEL})", color = colors.accentText)
+            }
             TextButton(onClick = onRemove, modifier = Modifier.heightIn(min = 48.dp)) {
                 Icon(Icons.Filled.Delete, contentDescription = null, tint = colors.warningText)
                 Spacer(Modifier.width(8.dp))
                 Text("Remove from collection", color = colors.warningText)
             }
+        }
+    }
+}
+
+/** Choose a binder and how many copies of this row to move there. */
+@Composable
+private fun MoveCopiesForm(
+    data: CardPageData,
+    itemId: Long,
+    binderSlot: BinderSlot?,
+    onMove: (quantity: Int, binderId: Long?) -> Unit,
+) {
+    val colors = SlablessTheme.colors
+    val copy = data.copies.first { it.id == itemId }
+    val variantLabel = data.variant(copy.variantId)?.label ?: CardPageViewModel.NO_VARIANT_LABEL
+    var target by rememberSaveable(itemId) { mutableStateOf(copy.binderId) }
+    var count by rememberSaveable(itemId) { mutableIntStateOf(copy.quantity) }
+    Column(
+        Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text("Move to binder", style = MaterialTheme.typography.titleLarge, color = colors.text)
+        Text(
+            "${data.card.name} · $variantLabel · ${copy.condition.label} · now in ${data.binder(copy.binderId)?.name ?: UNSORTED_LABEL}",
+            style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
+        )
+        if (binderSlot != null) {
+            binderSlot(target) { target = it }
+        } else {
+            app.slabless.ui.binders.BinderDropdown(data.binders, target, { target = it }, onNewBinder = {}, label = "Move to")
+        }
+        if (copy.quantity > 1) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("How many", style = MaterialTheme.typography.bodyLarge, color = colors.text, modifier = Modifier.weight(1f))
+                val stepperColors = IconButtonDefaults.outlinedIconButtonColors(contentColor = colors.text)
+                OutlinedIconButton(
+                    onClick = { if (count > 1) count-- }, enabled = count > 1, colors = stepperColors,
+                    border = BorderStroke(1.dp, if (count > 1) colors.mutedText else colors.border),
+                ) { Icon(SlablessIcons.Minus, contentDescription = "Move fewer") }
+                Text(
+                    "$count of ${copy.quantity}", style = MaterialTheme.typography.titleMedium, color = colors.text,
+                    modifier = Modifier.padding(horizontal = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                )
+                OutlinedIconButton(
+                    onClick = { if (count < copy.quantity) count++ }, enabled = count < copy.quantity, colors = stepperColors,
+                    border = BorderStroke(1.dp, if (count < copy.quantity) colors.mutedText else colors.border),
+                ) { Icon(Icons.Filled.Add, contentDescription = "Move more") }
+            }
+        }
+        Button(
+            onClick = { onMove(count, target) },
+            enabled = target != copy.binderId,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
+        ) {
+            Text(
+                if (target == copy.binderId) {
+                    "Choose another binder"
+                } else {
+                    "Move $count to ${data.binder(target)?.name ?: UNSORTED_LABEL}"
+                },
+            )
         }
     }
 }
