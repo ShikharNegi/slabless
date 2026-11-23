@@ -86,6 +86,51 @@ object SyntheticCard {
         }
     }
 
+    /**
+     * Soft glare spots (like the torch on a foil border) centred on [spots]: the picture fades
+     * to white there, so any edge under a spot disappears without creating new straight edges.
+     */
+    fun glare(photo: Mat, spots: List<Point>, radius: Size) {
+        val mask = Mat.zeros(photo.size(), CvType.CV_32FC1)
+        spots.forEach { Imgproc.ellipse(mask, it, radius, 0.0, 0.0, 360.0, Scalar(1.0), -1) }
+        Imgproc.GaussianBlur(mask, mask, Size(0.0, 0.0), 12.0)
+        val img = Mat()
+        photo.convertTo(img, CvType.CV_32FC3)
+        val mask3 = Mat()
+        org.opencv.core.Core.merge(listOf(mask, mask, mask), mask3)
+        val white = Mat(photo.size(), CvType.CV_32FC3, Scalar(255.0, 255.0, 255.0))
+        // img = img * (1 - m) + 255 * m
+        val inv = Mat()
+        org.opencv.core.Core.subtract(Mat(photo.size(), CvType.CV_32FC3, Scalar(1.0, 1.0, 1.0)), mask3, inv)
+        org.opencv.core.Core.multiply(img, inv, img)
+        org.opencv.core.Core.multiply(white, mask3, white)
+        org.opencv.core.Core.add(img, white, img)
+        img.convertTo(photo, CvType.CV_8UC3)
+        listOf(mask, img, mask3, white, inv).forEach { it.release() }
+    }
+
+    /**
+     * Corners of a real 63 × 88 mm card seen by a pinhole camera (focal length [focal] px,
+     * centred in a 1600×1200 picture): tilted by [tiltX]/[tiltY] degrees, turned by [turn] degrees,
+     * at [distance] mm. Unlike arbitrary corners, these are physically possible views.
+     */
+    fun projected(tiltX: Double, tiltY: Double, turn: Double, distance: Double = 190.0, focal: Double = 1360.0): List<Point> {
+        val hw = CardGeometry.WIDTH_MM / 2
+        val hh = CardGeometry.HEIGHT_MM / 2
+        val (ax, ay, az) = Triple(Math.toRadians(tiltX), Math.toRadians(tiltY), Math.toRadians(turn))
+        return listOf(-hw to -hh, hw to -hh, hw to hh, -hw to hh).map { (x0, y0) ->
+            // turn (z), then tilt about x, then about y
+            var x = x0 * kotlin.math.cos(az) - y0 * kotlin.math.sin(az)
+            var y = x0 * kotlin.math.sin(az) + y0 * kotlin.math.cos(az)
+            var z = 0.0
+            val y1 = y * kotlin.math.cos(ax) - z * kotlin.math.sin(ax); val z1 = y * kotlin.math.sin(ax) + z * kotlin.math.cos(ax)
+            y = y1; z = z1
+            val x2 = x * kotlin.math.cos(ay) + z * kotlin.math.sin(ay); val z2 = -x * kotlin.math.sin(ay) + z * kotlin.math.cos(ay)
+            x = x2; z = z2 + distance
+            Point(800 + focal * x / z, 600 + focal * y / z)
+        }
+    }
+
     /** A card ~45% of the frame, slightly rotated and in perspective. */
     val defaultCorners = listOf(Point(560.0, 180.0), Point(1080.0, 215.0), Point(1050.0, 930.0), Point(520.0, 895.0))
 }

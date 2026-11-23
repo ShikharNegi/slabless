@@ -1,5 +1,6 @@
 package app.slabless.grading
 
+import kotlin.math.abs
 import org.opencv.core.Mat
 import org.opencv.imgproc.Imgproc
 
@@ -19,9 +20,10 @@ class SideAnalysis(
 /**
  * Consumes video frames one at a time (so only a few full frames are ever in memory), keeps
  * the [keep] best flattened card views (sharp and with a clearly found outline), and
- * measures centering on the best few.
+ * measures centering on the best few. The first view returned is the one that agrees best
+ * with the measured result.
  */
-class SideAnalyzer(private val keep: Int = 12, private val centeringFrom: Int = 3) {
+class SideAnalyzer(private val keep: Int = 12, private val centeringFrom: Int = 7) {
 
     private data class Scored(val warp: Mat, val sharpness: Double)
 
@@ -50,18 +52,22 @@ class SideAnalyzer(private val keep: Int = 12, private val centeringFrom: Int = 
 
     fun finish(): SideAnalysis {
         val warps = best.map { it.warp }
-        val measured = warps.take(centeringFrom).map(CenteringMeasurer::measure).filter { it.confidence >= 0.3 }
-        val centering = if (measured.isEmpty()) {
-            null
-        } else {
-            Centering(
-                leftMm = CenteringMeasurer.median(measured.map { it.leftMm }),
-                rightMm = CenteringMeasurer.median(measured.map { it.rightMm }),
-                topMm = CenteringMeasurer.median(measured.map { it.topMm }),
-                bottomMm = CenteringMeasurer.median(measured.map { it.bottomMm }),
-                confidence = measured.map { it.confidence }.average(),
-            )
-        }
-        return SideAnalysis(warps, centering, seen, withCard)
+        val measured = warps.take(centeringFrom).map { it to CenteringMeasurer.measure(it) }.filter { it.second.confidence >= 0.3 }
+        if (measured.isEmpty()) return SideAnalysis(warps, null, seen, withCard)
+        // Each border is the median over several frames, so a frame where glare hid an edge
+        // (and the printed frame was taken for it) is outvoted.
+        val c = measured.map { it.second }
+        val centering = Centering(
+            leftMm = CenteringMeasurer.median(c.map { it.leftMm }),
+            rightMm = CenteringMeasurer.median(c.map { it.rightMm }),
+            topMm = CenteringMeasurer.median(c.map { it.topMm }),
+            bottomMm = CenteringMeasurer.median(c.map { it.bottomMm }),
+            confidence = c.map { it.confidence }.average(),
+        )
+        // Show the frame that agrees best with the result, so the drawn lines fit the picture.
+        val shown = measured.minBy { (_, m) ->
+            abs(m.leftMm - centering.leftMm) + abs(m.rightMm - centering.rightMm) + abs(m.topMm - centering.topMm) + abs(m.bottomMm - centering.bottomMm)
+        }.first
+        return SideAnalysis(listOf(shown) + warps.filter { it !== shown }, centering, seen, withCard)
     }
 }

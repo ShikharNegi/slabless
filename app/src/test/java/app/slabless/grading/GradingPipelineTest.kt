@@ -41,12 +41,51 @@ class GradingPipelineTest {
 
     @Test
     fun `finds a white-bordered card on a playmat at a steeper angle`() {
-        val corners = listOf(Point(500.0, 260.0), Point(1040.0, 150.0), Point(1160.0, 870.0), Point(600.0, 990.0))
+        val corners = SyntheticCard.projected(28.0, -15.0, -12.0)
         val flat = SyntheticCard.flat(offCentre, border = org.opencv.core.Scalar(225.0, 230.0, 232.0))
         val photo = SyntheticCard.photo(flat, corners = corners, patterned = true, blur = 0.8)
         val quad = CardDetector.detect(photo)!!
         quad.corners.zip(corners).forEach { (found, truth) -> assertThat(CardDetector.dist(found, truth)).isLessThan(6.0) }
         photo.release()
+    }
+
+    @Test
+    fun `recovers the real card ratio from tilted views`() {
+        val center = Point(800.0, 600.0)
+        for ((tx, ty, turn) in listOf(Triple(0.0, 0.0, 0.0), Triple(20.0, 0.0, 5.0), Triple(-15.0, 18.0, -10.0), Triple(25.0, -20.0, 30.0))) {
+            val c = SyntheticCard.projected(tx, ty, turn)
+            val q = CardDetector.order(c)
+            assertThat(CardDetector.trueAspect(q, center, 1600.0)!!).isWithin(0.02).of(CardGeometry.ASPECT)
+            assertThat(CardDetector.cardShaped(q, center, 1600.0)).isTrue()
+        }
+    }
+
+    @Test
+    fun `a shape mixing the outer edge with the printed inner frame is not a card`() {
+        // Outer left/right edges (63 mm) but the inner frame's top/bottom (88 - 2 × 3.5 mm).
+        val outer = SyntheticCard.projected(10.0, 5.0, 0.0)
+        val shrink = 3.5 / CardGeometry.HEIGHT_MM
+        fun lerp(a: Point, b: Point, t: Double) = Point(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
+        val mixed = listOf(lerp(outer[0], outer[3], shrink), lerp(outer[1], outer[2], shrink), lerp(outer[2], outer[1], shrink), lerp(outer[3], outer[0], shrink))
+        assertThat(CardDetector.cardShaped(CardDetector.order(mixed), Point(800.0, 600.0), 1600.0)).isFalse()
+    }
+
+    @Test
+    fun `finds the outer edge when glare hides it and the inner frame is stronger`() {
+        val corners = SyntheticCard.projected(12.0, -8.0, 4.0)
+        // The inner frame is a strong straight edge; the outer edge is partly lost in glare.
+        val flat = SyntheticCard.flat(offCentre, border = org.opencv.core.Scalar(120.0, 170.0, 200.0))
+        val photo = SyntheticCard.photo(flat, corners = corners, patterned = true)
+        // Glare over most of the top and bottom edges.
+        val top = Point((corners[0].x + corners[1].x) / 2, (corners[0].y + corners[1].y) / 2)
+        val bottom = Point((corners[2].x + corners[3].x) / 2, (corners[2].y + corners[3].y) / 2)
+        SyntheticCard.glare(photo, listOf(top, bottom), org.opencv.core.Size(120.0, 30.0))
+        val quad = CardDetector.detect(photo)!!
+        quad.corners.zip(corners).forEach { (found, truth) -> assertThat(CardDetector.dist(found, truth)).isLessThan(6.0) }
+        val c = CenteringMeasurer.measure(CardWarper.warp(photo, quad))
+        assertThat(c.leftMm).isWithin(0.5).of(3.6)
+        assertThat(c.rightMm).isWithin(0.5).of(2.4)
+        photo.release(); flat.release()
     }
 
     @Test

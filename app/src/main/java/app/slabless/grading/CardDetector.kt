@@ -9,7 +9,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import org.opencv.core.Core
+import kotlin.math.sqrt
 import org.opencv.core.CvType
 import org.opencv.core.Mat
 import org.opencv.core.MatOfPoint
@@ -27,18 +27,20 @@ data class CardQuad(val tl: Point, val tr: Point, val br: Point, val bl: Point) 
 data class CardDetection(val quad: CardQuad, val support: Double)
 
 /**
- * Finds the card in a photo, robust to busy backgrounds such as patterned playmats.
+ * Finds the card in a photo, robust to busy backgrounds such as patterned playmats and to
+ * glare on foil borders.
  *
  * 1. Candidates come from two sources: closed outlines in the edge map, and long straight
  *    lines (a card's sides are the longest straight edges in view; patterns make short ones)
  *    combined in pairs from two perpendicular directions.
- * 2. Each candidate must be card-shaped (≈63:88) and is scored by edge support: the share of
- *    its four sides that actually lies on an edge in the photo. A shape that cuts across the
- *    background scores low and is rejected.
- * 3. Of the well-supported candidates the largest wins (the card's printed inner frame is a
- *    strong rectangle too, but smaller than the card's outer edge).
- * 4. Each side is re-fitted to the edge pixels along it; corners are where those lines meet,
- *    which also handles the card's rounded corners.
+ * 2. Each candidate must be card-shaped: after undoing the perspective its ratio must be close
+ *    to 63:88 ([trueAspect]). It is scored by edge support: the share of its four sides that
+ *    lies on an edge running across that side. A shape that cuts across the table scores low.
+ * 3. A card's printed inner frame is also a strong rectangle, and where glare hides the outer
+ *    edge a candidate may follow the inner frame on some sides. Each side is therefore pushed
+ *    outwards to a parallel edge further out if only a calm band (the border) lies between.
+ * 4. The largest result wins; each side is re-fitted to the edge pixels along it and the
+ *    corners are where those lines meet, which also handles the card's rounded corners.
  */
 object CardDetector {
 
@@ -47,38 +49,59 @@ object CardDetector {
     /** A side must lie on photo edges for at least this share of its length. */
     private const val MIN_SIDE_SUPPORT = 0.45
     private const val MIN_SUPPORT = 0.65
+    /** Allowed difference from 63/88 after undoing perspective. */
+    private const val ASPECT_TOLERANCE = 0.03
+    /** Typical phone main-camera focal length, in units of the image's longest side. */
+    private const val TYPICAL_FOCAL = 0.85
+    private const val EXPAND_MIN_PX = 4
+    private const val EXPAND_MAX_FRACTION = 0.10
+    private const val EXPAND_MIN_SUPPORT = 0.4
+    private const val EXPAND_MAX_ROUGHNESS = 2.5
 
     fun detect(bgr: Mat): CardQuad? = detectScored(bgr)?.quad
 
     fun detectScored(bgr: Mat): CardDetection? {
         val gray = Mat()
         val edges = Mat()
-        val tolerant = Mat()
+        val gx = Mat()
+        val gy = Mat()
         try {
             Imgproc.cvtColor(bgr, gray, Imgproc.COLOR_BGR2GRAY)
             Imgproc.GaussianBlur(gray, gray, Size(5.0, 5.0), 0.0)
             Imgproc.Canny(gray, edges, 40.0, 120.0)
-            // ±1 px tolerance when checking whether a side lies on an edge.
-            Imgproc.dilate(edges, tolerant, Imgproc.getStructuringElement(Imgproc.MORPH_RECT, Size(3.0, 3.0)))
-            val map = EdgeMap(tolerant)
+            Imgproc.Sobel(gray, gx, CvType.CV_32F, 1, 0)
+            Imgproc.Sobel(gray, gy, CvType.CV_32F, 0, 1)
+            val map = EdgeMap(gray, edges, gx, gy)
 
             val imageArea = bgr.width().toDouble() * bgr.height()
+            val longSide = max(bgr.width(), bgr.height()).toDouble()
+            val center = Point(bgr.width() / 2.0, bgr.height() / 2.0)
+            fun plausible(q: CardQuad): Boolean {
+                val area = area(q)
+                return area >= imageArea * MIN_AREA_FRACTION && area <= imageArea * MAX_AREA_FRACTION &&
+                    convex(q) && cardShaped(q, center, longSide)
+            }
             val candidates = (contourCandidates(edges) + lineCandidates(edges, bgr.width(), bgr.height()))
-                .filter { q ->
-                    val area = area(q)
-                    area >= imageArea * MIN_AREA_FRACTION && area <= imageArea * MAX_AREA_FRACTION && cardShaped(q) && convex(q)
-                }
+                .filter(::plausible)
                 .mapNotNull { q -> map.support(q)?.let { CardDetection(q, it) } }
                 .filter { it.support >= MIN_SUPPORT }
             if (candidates.isEmpty()) return null
 
-            // Largest well-supported outline = the card's outer edge.
+            // Some candidates are the card's printed inner frame on one or more sides (the outer
+            // edge was lost in glare there): push those sides out to the card's real edge. A
+            // side's move is kept only if the result is closer to a real card's shape, so a line
+            // on the table can't win. Then the largest outline is the card's outer edge.
             val bestSupport = candidates.maxOf { it.support }
-            val chosen = candidates.filter { it.support >= bestSupport - 0.15 }.maxBy { area(it.quad) }
-            val refined = refineToEdges(chosen.quad, edges)?.takeIf { cardShaped(it) && convex(it) } ?: chosen.quad
-            return CardDetection(refined, map.support(refined) ?: chosen.support)
+            val expanded = candidates.filter { it.support >= bestSupport - 0.15 }
+                .sortedByDescending { it.support }
+                .take(12)
+                .map { expand(it.quad, map, ::plausible) }
+            val chosen = expanded.maxBy { area(it) }
+            val refined = refineToEdges(chosen, map)?.takeIf(::plausible) ?: chosen
+            val support = map.support(refined, minSide = 0.0) ?: bestSupport
+            return CardDetection(refined, support)
         } finally {
-            gray.release(); edges.release(); tolerant.release()
+            gray.release(); edges.release(); gx.release(); gy.release()
         }
     }
 
@@ -117,7 +140,7 @@ object CardDetector {
     private fun lineCandidates(edges: Mat, width: Int, height: Int): List<CardQuad> {
         val segments = Mat()
         try {
-            val minLen = 0.18 * min(width, height)
+            val minLen = 0.07 * min(width, height)
             Imgproc.HoughLinesP(edges, segments, 1.0, PI / 180, 60, minLen, 12.0)
             val lines = (0 until segments.rows()).map { r ->
                 val v = segments.get(r, 0)
@@ -189,60 +212,170 @@ object CardDetector {
 
     // ---- Scoring & refinement --------------------------------------------------------------
 
-    /** Fast lookups into the (tolerant) edge map. */
-    private class EdgeMap(m: Mat) {
-        val w = m.width()
-        val h = m.height()
-        val data = ByteArray(w * h).also { m.get(0, 0, it) }
+    /**
+     * Fast lookups into the edge map. An edge pixel only counts for a side when its gradient
+     * runs across that side: a card edge does, while a patterned mat's edges point every way.
+     */
+    private class EdgeMap(gray: Mat, edges: Mat, gx: Mat, gy: Mat) {
+        val w = edges.width()
+        val h = edges.height()
+        val data = ByteArray(w * h).also { edges.get(0, 0, it) }
+        val grays = ByteArray(w * h).also { gray.get(0, 0, it) }
+        val gxs = FloatArray(w * h).also { gx.get(0, 0, it) }
+        val gys = FloatArray(w * h).also { gy.get(0, 0, it) }
 
-        fun on(x: Double, y: Double): Boolean {
-            val xi = x.roundToInt()
-            val yi = y.roundToInt()
-            return xi in 0 until w && yi in 0 until h && data[yi * w + xi].toInt() != 0
+        fun isEdge(x: Int, y: Int) = x in 0 until w && y in 0 until h && data[y * w + x].toInt() != 0
+
+        /** An edge at (x, y) whose gradient is within ~30° of the unit normal (nx, ny). */
+        fun isEdgeAcross(x: Int, y: Int, nx: Double, ny: Double): Boolean {
+            if (!isEdge(x, y)) return false
+            val i = y * w + x
+            val gxv = gxs[i].toDouble()
+            val gyv = gys[i].toDouble()
+            return abs(gxv * nx + gyv * ny) >= 0.85 * hypot(gxv, gyv)
+        }
+
+        /** Share of a segment (between [from] and [to] of its length) lying on a matching edge, ±1 px. */
+        fun segmentSupport(a: Point, b: Point, from: Double = 0.08, to: Double = 0.92): Double {
+            val len = dist(a, b)
+            if (len < 1) return 0.0
+            val nx = -(b.y - a.y) / len
+            val ny = (b.x - a.x) / len
+            val n = max(10, (len / 2).toInt())
+            val hits = (0 until n).count { s ->
+                val t = from + (to - from) * s / (n - 1)
+                val x = a.x + (b.x - a.x) * t
+                val y = a.y + (b.y - a.y) * t
+                (-1..1).any { o -> isEdgeAcross((x + nx * o).roundToInt(), (y + ny * o).roundToInt(), nx, ny) }
+            }
+            return hits.toDouble() / n
         }
 
         /** Mean support of the four sides, or null if any side is barely on an edge. */
-        fun support(q: CardQuad): Double? {
+        fun support(q: CardQuad, minSide: Double = MIN_SIDE_SUPPORT): Double? {
             val c = q.corners
-            val sides = (0 until 4).map { i ->
+            // Skip the ends: rounded corners don't lie on the straight side.
+            val sides = (0 until 4).map { i -> segmentSupport(c[i], c[(i + 1) % 4]) }
+            return if (sides.any { it < minSide }) null else sides.average()
+        }
+
+        /**
+         * How much brightness flickers along a strip parallel to a side (mean change per 3 px).
+         * A card's border is calm, even under soft glare; a patterned table flickers.
+         */
+        fun roughness(a: Point, b: Point, nx: Double, ny: Double, fromOffset: Int, toOffset: Int): Double {
+            if (toOffset < fromOffset) return 0.0
+            val len = dist(a, b)
+            val ux = (b.x - a.x) / len
+            val uy = (b.y - a.y) / len
+            var sum = 0.0
+            var count = 0
+            for (o in fromOffset..toOffset step 2) {
+                var s = 0.12 * len
+                while (s + 3 < 0.88 * len) {
+                    val x = a.x + ux * s + nx * o
+                    val y = a.y + uy * s + ny * o
+                    val v1 = gray(x, y)
+                    val v2 = gray(x + ux * 3, y + uy * 3)
+                    if (v1 != null && v2 != null) { sum += abs(v1 - v2); count++ }
+                    s += 3
+                }
+            }
+            return if (count == 0) Double.MAX_VALUE else sum / count
+        }
+
+        private fun gray(x: Double, y: Double): Int? {
+            val xi = x.roundToInt()
+            val yi = y.roundToInt()
+            return if (xi in 0 until w && yi in 0 until h) grays[yi * w + xi].toInt() and 0xff else null
+        }
+
+        /**
+         * For each side, looks outwards for a parallel edge a little further out with only a
+         * calm band (the card's border) in between; the outermost such edge may be the card's
+         * real edge. Beyond the real edge lies the table: no line, or a busy pattern.
+         */
+        fun outwardShifts(q: CardQuad): List<Point?> {
+            val c = q.corners
+            val cx = c.sumOf { it.x } / 4
+            val cy = c.sumOf { it.y } / 4
+            val width = (dist(c[0], c[1]) + dist(c[3], c[2])) / 2
+            val height = (dist(c[0], c[3]) + dist(c[1], c[2])) / 2
+            return (0 until 4).map { i ->
                 val a = c[i]
                 val b = c[(i + 1) % 4]
                 val len = dist(a, b)
-                val n = max(10, (len / 2).toInt())
-                // Skip the ends: rounded corners don't lie on the straight side.
-                val hits = (0 until n).count { s ->
-                    val t = 0.08 + 0.84 * s / (n - 1)
-                    on(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
+                var nx = -(b.y - a.y) / len
+                var ny = (b.x - a.x) / len
+                // Point the normal away from the card's centre.
+                if (((a.x + b.x) / 2 - cx) * nx + ((a.y + b.y) / 2 - cy) * ny < 0) { nx = -nx; ny = -ny }
+                // Borders are at most ~5 mm of 63 × 88 mm: search a little further than that.
+                val maxShift = ((if (i % 2 == 0) height else width) * EXPAND_MAX_FRACTION).toInt()
+                val support = DoubleArray(maxShift + 2) { d ->
+                    if (d < EXPAND_MIN_PX) 0.0 else segmentSupport(Point(a.x + nx * d, a.y + ny * d), Point(b.x + nx * d, b.y + ny * d), 0.12, 0.88)
                 }
-                hits.toDouble() / n
+                val best = (maxShift downTo EXPAND_MIN_PX).firstOrNull { d ->
+                    support[d] >= EXPAND_MIN_SUPPORT && support[d] >= support[d - 1] && support[d] >= support[d + 1] &&
+                        roughness(a, b, nx, ny, 3, d - 3) <= EXPAND_MAX_ROUGHNESS
+                }
+                best?.let { Point(nx * it, ny * it) }
             }
-            return if (sides.any { it < MIN_SIDE_SUPPORT }) null else sides.average()
         }
     }
 
-    /** Re-fits each side to the edge pixels within a few px of it, then intersects the sides. */
-    private fun refineToEdges(q: CardQuad, edges: Mat): CardQuad? {
-        val nonZero = MatOfPoint()
-        try {
-            Core.findNonZero(edges, nonZero)
-            val pts = nonZero.toArray()
-            val c = q.corners
-            val lines = (0 until 4).map { i ->
-                val a = c[i]
-                val b = c[(i + 1) % 4]
-                val band = max(3.0, dist(a, b) * 0.006)
-                val near = pts.filter { p ->
-                    val t = projection(a, b, p)
-                    t in 0.1..0.9 && distanceToLine(a, b, p) <= band
-                }
-                if (near.size < 20) return null
-                fitLine(near)
-            }
-            val corners = (0 until 4).map { i -> intersectFitted(lines[(i + 3) % 4], lines[i]) ?: return null }
-            return CardQuad(corners[0], corners[1], corners[2], corners[3])
-        } finally {
-            nonZero.release()
+    /** The best version of [q] with any of its sides pushed out to a parallel edge further out. */
+    private fun expand(q: CardQuad, map: EdgeMap, plausible: (CardQuad) -> Boolean): CardQuad {
+        val shifts = map.outwardShifts(q)
+        if (shifts.all { it == null }) return q
+        // Prefer moving every side that found an edge; drop moves only if the shape then
+        // can't be a card.
+        return (15 downTo 0)
+            .filter { mask -> (0 until 4).all { i -> mask and (1 shl i) == 0 || shifts[i] != null } }
+            .sortedByDescending { Integer.bitCount(it) }
+            .firstNotNullOfOrNull { mask -> shift(q, List(4) { i -> if (mask and (1 shl i) != 0) shifts[i] else null })?.takeIf(plausible) }
+            ?: q
+    }
+
+    /** Moves each side by its shift (null = stays), re-intersecting neighbouring sides. */
+    private fun shift(q: CardQuad, shifts: List<Point?>): CardQuad? {
+        val c = q.corners
+        val lines = (0 until 4).map { i ->
+            val a = c[i]
+            val b = c[(i + 1) % 4]
+            val s = shifts[i] ?: Point(0.0, 0.0)
+            Fitted(a.x + s.x, a.y + s.y, b.x - a.x, b.y - a.y)
         }
+        val corners = (0 until 4).map { i -> intersectFitted(lines[(i + 3) % 4], lines[i]) ?: return null }
+        return CardQuad(corners[0], corners[1], corners[2], corners[3])
+    }
+
+    /** Re-fits each side to the matching edge pixels within a few px of it, then intersects the sides. */
+    private fun refineToEdges(q: CardQuad, map: EdgeMap): CardQuad? {
+        val c = q.corners
+        val lines = (0 until 4).map { i ->
+            val a = c[i]
+            val b = c[(i + 1) % 4]
+            val len = dist(a, b)
+            val nx = -(b.y - a.y) / len
+            val ny = (b.x - a.x) / len
+            val band = max(3, (len * 0.006).roundToInt())
+            val near = mutableSetOf<Pair<Int, Int>>()
+            val n = len.toInt()
+            for (s in 0 until n) {
+                val t = 0.1 + 0.8 * s / (n - 1)
+                val x = a.x + (b.x - a.x) * t
+                val y = a.y + (b.y - a.y) * t
+                for (o in -band..band) {
+                    val px = (x + nx * o).roundToInt()
+                    val py = (y + ny * o).roundToInt()
+                    if (map.isEdgeAcross(px, py, nx, ny)) near += px to py
+                }
+            }
+            if (near.size < 20) return null
+            fitLine(near.map { Point(it.first.toDouble(), it.second.toDouble()) })
+        }
+        val corners = (0 until 4).map { i -> intersectFitted(lines[(i + 3) % 4], lines[i]) ?: return null }
+        return CardQuad(corners[0], corners[1], corners[2], corners[3])
     }
 
     private data class Fitted(val px: Double, val py: Double, val dx: Double, val dy: Double)
@@ -281,16 +414,48 @@ object CardDetector {
         return q
     }
 
-    private fun cardShaped(q: CardQuad): Boolean {
-        val width = (dist(q.tl, q.tr) + dist(q.bl, q.br)) / 2
-        val height = (dist(q.tl, q.bl) + dist(q.tr, q.br)) / 2
-        if (width < 1 || height < 1) return false
-        // Perspective changes the apparent ratio a little; a tilted phone shouldn't distort more.
-        if (abs(width / height - CardGeometry.ASPECT) > 0.12) return false
-        // Opposite sides of a card seen at a moderate angle have similar lengths.
+    /**
+     * True when the quad could be a 63 × 88 mm card seen through a phone camera. Its ratio in
+     * the photo depends on the viewing angle, so the real ratio is recovered first: from the
+     * quad's vanishing points and the camera's focal length (estimated from the quad itself,
+     * or a typical phone value), the method of Zhang & He for rectangles under perspective.
+     * A shape that mixes the card's outer edge with its printed inner frame fails this.
+     */
+    internal fun cardShaped(q: CardQuad, center: Point, longSide: Double): Boolean {
         val w = dist(q.tl, q.tr) / dist(q.bl, q.br)
         val h = dist(q.tl, q.bl) / dist(q.tr, q.br)
-        return w in 0.75..1.33 && h in 0.75..1.33
+        if (w !in 0.7..1.43 || h !in 0.7..1.43) return false
+        val ratio = trueAspect(q, center, longSide) ?: return false
+        return abs(ratio - CardGeometry.ASPECT) <= ASPECT_TOLERANCE
+    }
+
+    /** Width/height of the real rectangle behind [q], or null if the quad can't be one. */
+    internal fun trueAspect(q: CardQuad, center: Point, longSide: Double): Double? {
+        fun h(p: Point) = doubleArrayOf(p.x - center.x, p.y - center.y, 1.0)
+        fun cross(a: DoubleArray, b: DoubleArray) = doubleArrayOf(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+        fun dot(a: DoubleArray, b: DoubleArray) = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+        val m1 = h(q.tl); val m2 = h(q.tr); val m3 = h(q.bl); val m4 = h(q.br)
+        val c14 = cross(m1, m4)
+        val d2 = dot(cross(m2, m4), m3)
+        val d3 = dot(cross(m3, m4), m2)
+        if (abs(d2) < 1e-9 || abs(d3) < 1e-9) return null
+        val k2 = dot(c14, m3) / d2
+        val k3 = dot(c14, m2) / d3
+        if (k2 <= 0 || k3 <= 0) return null
+        val n2 = DoubleArray(3) { k2 * m2[it] - m1[it] }
+        val n3 = DoubleArray(3) { k3 * m3[it] - m1[it] }
+        val typicalF2 = (TYPICAL_FOCAL * longSide).let { it * it }
+        val f2 = if (abs(n2[2] * n3[2]) < 1e-12) {
+            typicalF2
+        } else {
+            val est = -(n2[0] * n3[0] + n2[1] * n3[1]) / (n2[2] * n3[2])
+            // Nearly front-on views make the estimate unstable: fall back to a typical phone.
+            if (est > (0.5 * longSide).let { it * it } && est < (2.5 * longSide).let { it * it }) est else typicalF2
+        }
+        val num = n2[0] * n2[0] + n2[1] * n2[1] + f2 * n2[2] * n2[2]
+        val den = n3[0] * n3[0] + n3[1] * n3[1] + f2 * n3[2] * n3[2]
+        if (den <= 0) return null
+        return sqrt(num / den)
     }
 
     private fun convex(q: CardQuad): Boolean {
