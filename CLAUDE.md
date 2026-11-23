@@ -152,7 +152,7 @@ today).
   only. Offline/5xx stops the run (worker retries with backoff); 404 marks the card checked.
 - The card page shows a 30/90-day Cardmarket chart (`PriceChart`, plain Canvas, one line
   per owned variant) and Cardmarket 7-/30-day averages in the ⋮ sheet (`card_variants`, v4).
-- Phase 4 (pre-grade) in progress. 4a done: Grades tab → record 10 s tilt video per side
+- Phase 4 (pre-grade) in progress. 4a done: Grades tab → record a tilt video per side
   (front, optional back; CameraX VideoCapture, no audio, torch on) to `cacheDir/scan_*.mp4`
   → `VideoFrames` (~6 fps, ≤1280 px) → `SideAnalyzer` (sharpest flattened views) →
   centering per side → `pre_grades` (v6, border widths in hundredths of a mm) + JPEGs under
@@ -168,6 +168,12 @@ today).
   the per-side median of 7 frames (border end = first colour change above a threshold set by
   how calm the border is: 12–22 ΔE); the picture is the sharpest frame that agrees. Video is 4K
   where available, frames ≤1920 px (card found on a ≤1280 px copy, warped from full size).
+  Recording stops by itself when enough is captured: `LiveCoverageAnalyzer` (CameraX
+  ImageAnalysis, ~1280×720 RGBA, latest frame only) runs the detector at ≤960 px and feeds
+  `CoverageTracker` (card in 15 frames, each edge clearly seen 4×, tilted toward each side 2×;
+  tilt = relative length difference of opposite sides ≥ 0.06). Max 30 s, "Stop" ends early;
+  phones that can't bind the extra stream fall back to a fixed 10 s. `VideoFrames` samples at
+  most 60 frames per video.
   Debug builds keep copies of the last 5 tilt videos (`DebugVideos`) in
   `Android/data/app.slabless/files/debug-videos/` (`scan_<time>_<side>.mp4`) for tuning on real
   footage; release builds keep none. Saved pictures are framed: card + 8 mm margin in `front-m80.jpg` (margin in the name; older
