@@ -95,6 +95,8 @@ app/src/main/java/app/slabless/
   data/cards/           SetRepository (weekly set list), CardLookupRepository (scan → matches)
   data/pending/         offline scan queue + WorkManager worker (resolves when online)
   scan/                 pure-Kotlin OCR parsing (collector number, name), CameraX/ML Kit analyzer
+  grading/              pre-grade image pipeline on OpenCV's Java API only (no Android), JVM-testable
+  data/grading/         pre-grade storage, video frame extraction, analyzer (deletes video in finally)
   theme/                theme JSON model, loader, contrast math, M3 mapping, SlablessTheme
   ui/navigation/        NavHost + bottom bar (Home, Collection, Grades, Settings)
   ui/home|collection|cardpage|search|grades|settings|scan|pending/   screens + ViewModels
@@ -150,7 +152,19 @@ today).
   only. Offline/5xx stops the run (worker retries with backoff); 404 marks the card checked.
 - The card page shows a 30/90-day Cardmarket chart (`PriceChart`, plain Canvas, one line
   per owned variant) and Cardmarket 7-/30-day averages in the ⋮ sheet (`card_variants`, v4).
-- Home still shows no pre-grade card (Phase 4).
+- Phase 4 (pre-grade) in progress. 4a done: Grades tab → record 10 s tilt video per side
+  (front, optional back; CameraX VideoCapture, no audio, torch on) to `cacheDir/scan_*.mp4`
+  → `VideoFrames` (~6 fps, ≤1280 px) → `SideAnalyzer` (sharpest flattened views) →
+  centering per side → `pre_grades` (v6, border widths in hundredths of a mm) + JPEGs under
+  1 MB in `filesDir/pregrades/<imageKey>`. Video deleted in `PreGradeAnalyzer`'s finally;
+  stale `scan_*.mp4` removed at app start. Result screen draws the measured border lines.
+  Next: 4b glare-free composite, surface flaw map, corner/edge whitening; 4c scoring
+  (whole-number range + sub-grades), detailed report with defect close-ups and "Not a
+  flaw", card linking via OCR, Home "Last pre-grade" and card-page summary.
+- OpenCV: Android 4.x AAR in the app; `org.openpnp:opencv` (desktop) in unit tests, with
+  the Android AAR excluded from unit-test runtime classpaths. Load natives in tests with
+  `OpenCvTestSupport.load()`. Release builds ship ARM ABIs only (x86 is emulator-only).
+- Home still shows no pre-grade card yet (4c).
 - Collection: grouped by card with one line per owned variant/condition; sort by recent,
   value, name or set (saved in DataStore). Tapping a card opens `CardPageScreen`.
 - Card page (`ui/cardpage`): one page per card (not per copy). Total value of all copies,
@@ -180,5 +194,6 @@ today).
 - Build: `./gradlew assembleDebug`
 - Unit tests (JVM + Robolectric, no emulator needed): `./gradlew testDebugUnitTest`
 - Lint: `./gradlew lintDebug`
+- Release build (checks R8 rules): `./gradlew assembleRelease`
 - Screenshots of Home in every theme + Settings (Robolectric/Roborazzi, no emulator):
   `./gradlew testDebugUnitTest -Pscreenshots` → `app/build/outputs/roborazzi/`

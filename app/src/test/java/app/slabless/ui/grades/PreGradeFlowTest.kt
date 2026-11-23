@@ -1,0 +1,240 @@
+package app.slabless.ui.grades
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.slabless.data.db.dao.PreGradeWithCard
+import app.slabless.data.db.entity.PreGradeEntity
+import app.slabless.data.grading.PreGradeAnalyzer
+import app.slabless.data.grading.PreGradeRepository
+import app.slabless.data.grading.SideVideoAnalyzer
+import app.slabless.grading.Centering
+import app.slabless.grading.OpenCvTestSupport
+import app.slabless.grading.SideAnalysis
+import app.slabless.grading.SyntheticCard
+import app.slabless.testing.MainDispatcherRule
+import app.slabless.testing.MutableClock
+import app.slabless.testing.inMemoryDatabase
+import app.slabless.theme.SlablessTheme
+import app.slabless.theme.ThemeCatalogParser
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.google.common.truth.Truth.assertThat
+import java.io.File
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertThrows
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(AndroidJUnit4::class)
+class PreGradeFlowViewModelTest {
+
+    @get:Rule val main = MainDispatcherRule()
+    @get:Rule val tmp = TemporaryFolder()
+    private val db = inMemoryDatabase()
+    private val clock = MutableClock()
+    private lateinit var repo: PreGradeRepository
+
+    private val frontCentering = Centering(3.6, 2.4, 3.0, 3.0, 0.9)
+    private val backCentering = Centering(2.0, 2.0, 2.4, 1.6, 0.9)
+    private val analyzed = mutableListOf<File>()
+    private var cardFound = true
+
+    /** Fake analyzer: real (synthetic) flattened card image, chosen centering, and it deletes the video like the real one. */
+    private val fake = SideVideoAnalyzer { video, onProgress ->
+        analyzed += video
+        onProgress(0.5f)
+        video.delete()
+        if (!cardFound) {
+            SideAnalysis(emptyList(), null, 60, 0)
+        } else {
+            val centering = if (analyzed.size == 1) frontCentering else backCentering
+            SideAnalysis(listOf(SyntheticCard.flat(SyntheticCard.Borders(3.0, 3.0, 3.0, 3.0))), centering, 60, 55)
+        }
+    }
+
+    @Before
+    fun setUp() {
+        OpenCvTestSupport.load()
+        repo = PreGradeRepository(db, tmp.newFolder("pregrades"), clock, Dispatchers.Unconfined)
+    }
+
+    @After fun tearDown() = db.close()
+
+    private fun vm() = PreGradeFlowViewModel(fake, repo, ApplicationProvider.getApplicationContext(), clock)
+
+    private fun PreGradeFlowViewModel.recordNow() {
+        startRecording()
+        val file = (state.value as PreGradeFlowState.Recording).file
+        file.writeText("video")
+        onRecorded(true)
+    }
+
+    @Test
+    fun `front then back is saved with both sides`() = runTest {
+        val vm = vm()
+        assertThat(vm.state.value).isEqualTo(PreGradeFlowState.Ready(CardSide.FRONT))
+        vm.recordNow()
+        assertThat(vm.state.first { it == PreGradeFlowState.AskBack }).isEqualTo(PreGradeFlowState.AskBack)
+        assertThat(analyzed.single().name).matches("scan_\\d+\\.mp4")
+        assertThat(analyzed.single().exists()).isFalse()
+
+        vm.recordBack()
+        assertThat(vm.state.value).isEqualTo(PreGradeFlowState.Ready(CardSide.BACK))
+        vm.recordNow()
+        val done = vm.state.first { it is PreGradeFlowState.Done } as PreGradeFlowState.Done
+        val row = repo.observe(done.id).first()!!.preGrade
+        assertThat(row.hasBack).isTrue()
+        assertThat(row.frontLeft).isEqualTo(360)
+        assertThat(row.backTop).isEqualTo(240)
+    }
+
+    @Test
+    fun `front only when the back is skipped`() = runTest {
+        val vm = vm()
+        vm.recordNow()
+        vm.state.first { it == PreGradeFlowState.AskBack }
+        vm.skipBack()
+        val done = vm.state.first { it is PreGradeFlowState.Done } as PreGradeFlowState.Done
+        assertThat(repo.observe(done.id).first()!!.preGrade.hasBack).isFalse()
+    }
+
+    @Test
+    fun `card not found lets the user retry the same side`() = runTest {
+        cardFound = false
+        val vm = vm()
+        vm.recordNow()
+        assertThat(vm.state.first { it is PreGradeFlowState.CardNotFound }).isEqualTo(PreGradeFlowState.CardNotFound(CardSide.FRONT))
+        vm.retry()
+        assertThat(vm.state.value).isEqualTo(PreGradeFlowState.Ready(CardSide.FRONT))
+    }
+
+    @Test
+    fun `a failed recording deletes the file and offers a retry`() {
+        val vm = vm()
+        vm.startRecording()
+        val file = (vm.state.value as PreGradeFlowState.Recording).file.apply { writeText("partial") }
+        vm.onRecorded(false)
+        assertThat(file.exists()).isFalse()
+        assertThat(vm.state.value).isInstanceOf(PreGradeFlowState.Failed::class.java)
+        assertThat(analyzed).isEmpty()
+    }
+
+    @Test
+    fun `the real analyzer deletes the video even when analysis fails`() {
+        // Android OpenCV can't load on the JVM, so analysis fails at once: the video must still go.
+        val video = tmp.newFile("scan_1.mp4").apply { writeText("video") }
+        assertThrows(Throwable::class.java) { runBlocking { PreGradeAnalyzer().analyze(video) {} } }
+        assertThat(video.exists()).isFalse()
+    }
+}
+
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-xxhdpi")
+class PreGradeScreensTest {
+
+    @get:Rule val compose = createComposeRule()
+    private val catalog = ThemeCatalogParser.parse(File("src/main/assets/themes.json").readText())
+
+    @Before fun pinLocale() = Locale.setDefault(Locale.UK)
+
+    private fun flow(state: PreGradeFlowState, events: MutableList<String> = mutableListOf(), msLeft: Long = RECORD_MS) {
+        compose.setContent {
+            SlablessTheme(catalog.default.dark!!) {
+                Box(Modifier.background(SlablessTheme.colors.background)) {
+                    PreGradeFlowContent(
+                        state = state, hasCamera = true, msLeft = msLeft, torch = true, onTorch = {},
+                        onRequestCamera = {}, onStart = { events += "start" }, onRecordBack = { events += "back" },
+                        onSkipBack = { events += "skip" }, onRetry = { events += "retry" },
+                        camera = { Box(Modifier.fillMaxSize().background(Color(0xFF4A5260))) },
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `ready, recording prompts and asking for the back`() {
+        val events = mutableListOf<String>()
+        flow(PreGradeFlowState.Ready(CardSide.FRONT), events)
+        compose.onNodeWithText("Record front").performClick()
+        compose.onNodeWithText("Front: lay the card face up", substring = true).assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_ready_dark.png")
+        assertThat(events).containsExactly("start")
+    }
+
+    @Test
+    fun `recording shows countdown and the current tilt prompt`() {
+        flow(PreGradeFlowState.Recording(CardSide.BACK, File("x")), msLeft = 6_000)
+        compose.onNodeWithText("Now tilt right").assertIsDisplayed()
+        compose.onNodeWithText("6").assertIsDisplayed()
+    }
+
+    @Test
+    fun `asks whether to record the back`() {
+        val events = mutableListOf<String>()
+        flow(PreGradeFlowState.AskBack, events)
+        compose.onNodeWithText("Skip, front only").performClick()
+        compose.onNodeWithText("Record the back").performClick()
+        assertThat(events).containsExactly("skip", "back").inOrder()
+    }
+
+    @Test
+    fun `result shows the estimate warning and centering for both sides`() {
+        val row = PreGradeWithCard(
+            PreGradeEntity(id = 1, imageKey = "k", createdAt = 1_790_000_000_000, frontLeft = 360, frontRight = 240, frontTop = 300, frontBottom = 300, backLeft = 200, backRight = 200, backTop = 240, backBottom = 160, hasBack = true),
+            card = null,
+        )
+        val ui = PreGradeResultUi(
+            row,
+            SideUi(null, Centering(3.6, 2.4, 3.0, 3.0, 1.0)),
+            SideUi(null, Centering(2.0, 2.0, 2.4, 1.6, 1.0)),
+        )
+        compose.setContent {
+            SlablessTheme(catalog.default.light!!) {
+                Box(Modifier.background(SlablessTheme.colors.background)) { PreGradeResultContent(ui) }
+            }
+        }
+        compose.onNodeWithText("Estimate only, not an official grade").assertIsDisplayed()
+        compose.onNodeWithText("Left/right 60/40 · Top/bottom 50/50").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_result_light.png")
+    }
+
+    @Test
+    fun `grades list`() {
+        val opened = mutableListOf<Long>()
+        compose.setContent {
+            SlablessTheme(catalog.default.light!!) {
+                Box(Modifier.background(SlablessTheme.colors.background)) {
+                    GradesContent(
+                        listOf(PreGradeListItem(7, "Leafling", 1_790_000_000_000, null, "Front 60/40 · 50/50", "8–9")),
+                        onNew = {}, onOpen = { opened += it },
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("8–9").assertIsDisplayed()
+        compose.onNodeWithText("Leafling").performClick()
+        assertThat(opened).containsExactly(7L)
+        assertThat(ratioText(41.6)).isEqualTo("58/42")
+    }
+}

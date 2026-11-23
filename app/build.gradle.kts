@@ -28,9 +28,10 @@ android {
 
     buildTypes {
         release {
-            // Real phones are ARM; x86 builds only matter for emulators. Leaving them out of
-            // release builds saves ~60 MB of native code (OpenCV + ML Kit) in universal APKs.
-            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+            // Phones are ARM and Intel Chromebooks are x86_64; 32-bit x86 only exists in old
+            // emulators. Dropping it saves ~55 MB of native code (OpenCV + ML Kit) in universal
+            // APKs. Through Google Play each device only downloads its own ABI anyway.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

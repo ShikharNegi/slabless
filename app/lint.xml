@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- OpenCV stays on 4.x on purpose: its Java API matches the desktop build (org.openpnp)
+         used to run the grading pipeline in JVM unit tests. -->
+    <issue id="NewerVersionAvailable">
+        <ignore regexp="org\.opencv:opencv" />
+    </issue>
+</lint>

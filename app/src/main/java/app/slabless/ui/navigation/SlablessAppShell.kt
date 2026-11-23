@@ -18,7 +18,6 @@ import app.slabless.ui.cardpage.CardPageScreen
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -31,12 +30,13 @@ import androidx.navigation.compose.rememberNavController
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.collection.CollectionScreen
 import app.slabless.ui.grades.GradesScreen
+import app.slabless.ui.grades.PreGradeFlowScreen
+import app.slabless.ui.grades.PreGradeResultScreen
 import app.slabless.ui.home.HomeScreen
 import app.slabless.ui.pending.PendingScanScreen
 import app.slabless.ui.scan.ScanScreen
 import app.slabless.ui.search.SearchScreen
 import app.slabless.ui.settings.SettingsScreen
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 
 /** Top-level layout: the bottom bar plus a NavHost that swaps the screen above it. */
@@ -53,13 +53,6 @@ fun SlablessAppShell(
         snackbar.currentSnackbarData?.dismiss()
         val result = snackbar.showSnackbar("Removed ${copy.cardName}", actionLabel = "Undo", duration = SnackbarDuration.Long)
         if (result == SnackbarResult.ActionPerformed) shellViewModel.undo(copy) else shellViewModel.dismiss(copy)
-    }
-    val scope = rememberCoroutineScope()
-    val comingSoon: (String) -> Unit = { feature ->
-        scope.launch {
-            snackbar.currentSnackbarData?.dismiss()
-            snackbar.showSnackbar("$feature is coming in a later update")
-        }
     }
 
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -78,7 +71,7 @@ fun SlablessAppShell(
                 HomeScreen(
                     onSearch = { navController.navigate(SearchRoute) },
                     onScan = { navController.navigate(ScanRoute) },
-                    onPreGrade = { comingSoon("Pre-grading") },
+                    onPreGrade = { navController.navigate(PreGradeFlowRoute) },
                     onSeeAll = { navController.navigateTopLevel(TopLevelDestination.COLLECTION) },
                     onOpenGrades = { navController.navigateTopLevel(TopLevelDestination.GRADES) },
                     onOpenCard = { id -> navController.navigate(CardPageRoute(id)) },
@@ -93,7 +86,22 @@ fun SlablessAppShell(
                     onManageBinders = { navController.navigate(ManageBindersRoute) },
                 )
             }
-            composable<GradesRoute> { GradesScreen() }
+            composable<GradesRoute> {
+                GradesScreen(
+                    onNew = { navController.navigate(PreGradeFlowRoute) },
+                    onOpen = { id -> navController.navigate(PreGradeResultRoute(id)) },
+                )
+            }
+            composable<PreGradeFlowRoute> {
+                PreGradeFlowScreen(
+                    onClose = { navController.popBackStack() },
+                    // Replace the recording flow with its result, so Back doesn't return to the camera.
+                    onDone = { id ->
+                        navController.navigate(PreGradeResultRoute(id)) { popUpTo<PreGradeFlowRoute> { inclusive = true } }
+                    },
+                )
+            }
+            composable<PreGradeResultRoute> { PreGradeResultScreen(onClose = { navController.popBackStack() }) }
             composable<SettingsRoute> { SettingsScreen() }
             composable<ScanRoute> {
                 ScanScreen(onBack = { navController.popBackStack() }, onTypeIt = { navController.navigate(SearchRoute) })

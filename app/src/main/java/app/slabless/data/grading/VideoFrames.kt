@@ -1,0 +1,56 @@
+package app.slabless.data.grading
+
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
+import android.os.Build
+import androidx.core.graphics.scale
+import java.io.File
+import org.opencv.android.Utils
+import org.opencv.core.Mat
+import org.opencv.imgproc.Imgproc
+
+/**
+ * Pulls frames out of a recorded video with Android's MediaMetadataRetriever, ~[fps] per
+ * second, scaled so the longest side is at most [maxSide] (enough detail at ~10 px/mm once
+ * the card is flattened, and much faster to process than full 1080p).
+ */
+class VideoFrames(private val file: File, private val fps: Double = 6.0, private val maxSide: Int = 1280) {
+
+    /** Calls [onFrame] with each frame as BGR (released right after), then reports progress 0..1. */
+    fun forEach(onProgress: (Float) -> Unit = {}, onFrame: (Mat) -> Unit) {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(file.absolutePath)
+            val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: return
+            val stepMs = (1000 / fps).toLong()
+            val times = (0 until durationMs step stepMs).toList()
+            times.forEachIndexed { index, ms ->
+                val bitmap = frameAt(retriever, ms * 1000) ?: return@forEachIndexed
+                val rgba = Mat()
+                val bgr = Mat()
+                try {
+                    Utils.bitmapToMat(bitmap, rgba)
+                    Imgproc.cvtColor(rgba, bgr, Imgproc.COLOR_RGBA2BGR)
+                    onFrame(bgr)
+                } finally {
+                    rgba.release(); bgr.release(); bitmap.recycle()
+                }
+                onProgress((index + 1f) / times.size)
+            }
+        } finally {
+            retriever.release()
+        }
+    }
+
+    private fun frameAt(retriever: MediaMetadataRetriever, timeUs: Long): Bitmap? {
+        val option = MediaMetadataRetriever.OPTION_CLOSEST
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            retriever.getScaledFrameAtTime(timeUs, option, maxSide, maxSide)
+        } else {
+            retriever.getFrameAtTime(timeUs, option)?.let { full ->
+                val f = maxSide.toFloat() / maxOf(full.width, full.height)
+                if (f >= 1f) full else full.scale((full.width * f).toInt(), (full.height * f).toInt()).also { full.recycle() }
+            }
+        }
+    }
+}

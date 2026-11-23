@@ -17,6 +17,10 @@ import kotlinx.serialization.Serializable
 @Serializable data class PendingScanRoute(val pendingId: Long)
 /** One card with all its variants: owned copies, quick add, prices. */
 @Serializable data class CardPageRoute(val cardId: String)
+/** Record and analyse a card (front, optionally back). */
+@Serializable data object PreGradeFlowRoute
+/** One pre-grade's results. */
+@Serializable data class PreGradeResultRoute(val id: Long)
 /** Create, rename, recolour, reorder and delete binders. */
 @Serializable data object ManageBindersRoute
 /** Find a card by name or number to add it manually. */
