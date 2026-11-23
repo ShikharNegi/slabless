@@ -70,17 +70,20 @@ interface CardDao {
     fun observeLastOwnedPriceUpdate(): kotlinx.coroutines.flow.Flow<Long?>
 
     /**
-     * Searches cards stored on the phone (scanned, searched or owned) by name fragment
-     * or collector number. [numberInt] is 0 when the query has no plain number.
+     * Searches cards stored on the phone (scanned, searched or owned) by name fragment and/or
+     * collector number; when both are given, a card must match both. [numberInt] is 0 when the
+     * query's number isn't purely numeric, [numberRaw] is "" when it is (or there is none).
      */
     @Query(
         """
         SELECT c.*, COALESCE((SELECT SUM(ci.quantity) FROM collection_items ci WHERE ci.card_id = c.id), 0) AS ownedQuantity
         FROM cards c
-        WHERE (:name != '' AND instr(lower(c.name), lower(:name)) > 0)
-           OR (:numberInt > 0 AND CAST(c.number AS INTEGER) = :numberInt
-               AND (:printedTotal IS NULL OR c.set_printed_total = :printedTotal))
-           OR (:numberRaw != '' AND upper(c.number) = upper(:numberRaw))
+        WHERE (:name != '' OR :numberInt > 0 OR :numberRaw != '')
+          AND (:name = '' OR instr(lower(c.name), lower(:name)) > 0)
+          AND ((:numberInt = 0 AND :numberRaw = '')
+               OR (:numberInt > 0 AND CAST(c.number AS INTEGER) = :numberInt
+                   AND (:printedTotal IS NULL OR c.set_printed_total = :printedTotal))
+               OR (:numberRaw != '' AND upper(c.number) = upper(:numberRaw)))
         ORDER BY ownedQuantity DESC, c.name COLLATE NOCASE ASC
         LIMIT 60
         """,

@@ -190,9 +190,12 @@ today).
   variant/quantity/condition/price paid. Opening it calls `ensureFresh` (fetches the card
   if it came from search, refreshes prices older than a day).
 - Manual add = search (`ui/search`, `CardSearchRepository`): reachable from the search box
-  on Home and Collection and "Type it in" on the scan screen. Typing filters cards stored
-  on the phone (offline); pressing Search queries TCGdex once (name → one `cards?name=`
-  request named via the local `sets` table; number → the scan lookup).
+  on Home and Collection and "Type it in" on the scan screen. `SearchQuery` splits the text
+  into name + number in any order ("greninja 100", "100/086 greninja", "TG12"). Typing
+  filters cards stored on the phone (offline; both parts must match); pressing Search queries
+  TCGdex (name → one `cards?name=` request named via the local `sets` table; name + plain
+  number → `cards?name=…&localId=like:N` filtered to exactly N, falling back to name only;
+  number or name + full number → the scan lookup, name matches first).
 - Backup (`data/backup`, Settings → Your data): versioned JSON (`BackupFile`, separate from
   Room entities; bump `CURRENT_VERSION` and map old versions when the DB changes) with
   copies, their cards/variants, price history and waiting scans; CSV export for

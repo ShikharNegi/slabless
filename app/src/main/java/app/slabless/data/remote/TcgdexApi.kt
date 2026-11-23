@@ -33,11 +33,15 @@ interface TcgdexApi {
         @Query("pagination:itemsPerPage") perPage: Int = 30,
     ): List<TcgdexCardBrief>
 
-    /** [filter] e.g. "like:research" (case-insensitive contains). */
+    /**
+     * [filter] e.g. "like:research" (case-insensitive contains); [localId], if given, narrows
+     * by collector number too (e.g. "like:100"). Retrofit leaves a null parameter out.
+     */
     @GET("cards")
     suspend fun searchByName(
         @Query("name") filter: String,
         @Query("pagination:itemsPerPage") perPage: Int = 30,
+        @Query("localId") localId: String? = null,
     ): List<TcgdexCardBrief>
 
     companion object {

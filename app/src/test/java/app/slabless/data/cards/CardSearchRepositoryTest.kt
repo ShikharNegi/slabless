@@ -57,6 +57,40 @@ class CardSearchRepositoryTest {
     }
 
     @Test
+    fun `name with a plain number asks for that number and keeps exact matches`() = runTest {
+        // "like:7" also matches 17 and 70; only the card numbered 7 is kept.
+        tcgdex.routes["cards?name=like%3Aleaf&pagination%3AitemsPerPage=60&localId=like%3A7"] = 200 to "[" +
+            brief("s1-7", "7", "Leafling") + "," + brief("s1-17", "17", "Leafling Max") + "," + brief("s1-70", "70", "Leafy") + "]"
+        val hits = (search.remote("leaf 7") as SearchOutcome.Results).hits
+        assertThat(hits.map { it.cardId }).containsExactly("s1-7")
+        assertThat((search.remote("7 leaf") as SearchOutcome.Results).hits.map { it.cardId }).containsExactly("s1-7")
+    }
+
+    @Test
+    fun `a mistyped number falls back to the name search`() = runTest {
+        tcgdex.routes["cards?name=like%3Aleaf&pagination%3AitemsPerPage=60&localId=like%3A99"] = 200 to "[]"
+        val hits = (search.remote("leaf 99") as SearchOutcome.Results).hits
+        assertThat(hits.map { it.cardId }).containsExactly("s1-8", "s1-7", "swshp-SWSH5")
+    }
+
+    @Test
+    fun `name with a full number uses the lookup`() = runTest {
+        val hits = (search.remote("leafling 7/100") as SearchOutcome.Results).hits
+        assertThat(hits.single().cardId).isEqualTo("s1-7")
+    }
+
+    @Test
+    fun `typing a name and a number filters stored cards by both`() = runTest {
+        search.remote("7/100") // stores s1-7 (Leafling, 7)
+        search.remote("leaf") // name results are not stored, so store another card directly
+        db.cardDao().insertIfAbsent(app.slabless.testing.card("s1-8").copy(name = "Leafling Plus", number = "8", setPrintedTotal = 100))
+        assertThat(search.local("leaf").first().map { it.cardId }).containsExactly("s1-7", "s1-8")
+        assertThat(search.local("leaf 7").first().map { it.cardId }).containsExactly("s1-7")
+        assertThat(search.local("8 leafling").first().map { it.cardId }).containsExactly("s1-8")
+        assertThat(search.local("leaf 9").first()).isEmpty()
+    }
+
+    @Test
     fun `number search uses the lookup and returns prices`() = runTest {
         val hits = (search.remote("7/100") as SearchOutcome.Results).hits
         assertThat(hits.single().cardId).isEqualTo("s1-7")

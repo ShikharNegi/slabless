@@ -115,7 +115,7 @@ fun SearchContent(
             onValueChange = onQueryChange,
             singleLine = true,
             label = { Text("Card name or number") },
-            placeholder = { Text("e.g. Ho-Oh or 012/128") },
+            placeholder = { Text("e.g. a name, 012/128, or both") },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             trailingIcon = {
                 if (query.isNotEmpty()) {

@@ -2,7 +2,7 @@ package app.slabless.data.cards
 
 import app.slabless.data.db.SlablessDatabase
 import app.slabless.data.remote.TcgdexApi
-import app.slabless.scan.CollectorNumberParser
+import app.slabless.data.remote.TcgdexCardBrief
 import app.slabless.scan.NameSimilarity
 import app.slabless.scan.ScanReading
 import java.io.IOException
@@ -34,10 +34,10 @@ sealed interface SearchOutcome {
 }
 
 /**
- * Manual card search by name or collector number.
+ * Manual card search by name, collector number, or both ([SearchQuery]: "greninja 100").
  * - [local]: live while typing, over cards stored on the phone (works offline).
- * - [remote]: on submit. A number ("125/197", "TG12") uses the scanner's lookup; a name uses
- *   one TCGdex search request whose results are named via the locally stored set list.
+ * - [remote]: on submit; see there. Name searches are one TCGdex request whose results are
+ *   named via the locally stored set list.
  *   Full details/prices load when a card's page opens.
  */
 @Singleton
@@ -48,12 +48,11 @@ class CardSearchRepository @Inject constructor(
     private val db: SlablessDatabase,
 ) {
     fun local(query: String): Flow<List<SearchHit>> {
-        val q = query.trim()
-        val number = CollectorNumberParser.parse(q)
-        val numberInt = number?.number?.toIntOrNull() ?: q.toIntOrNull() ?: 0
+        val q = SearchQuery.parse(query)
+        val number = q.number
+        val numberInt = number?.number?.toIntOrNull() ?: 0
         val numberRaw = number?.number?.takeIf { it.toIntOrNull() == null } ?: ""
-        val name = if (number != null || q.toIntOrNull() != null) "" else q
-        return db.cardDao().searchLocal(name, numberInt, numberRaw, number?.numericTotal).map { rows ->
+        return db.cardDao().searchLocal(q.name, numberInt, numberRaw, number?.numericTotal).map { rows ->
             rows.map { row ->
                 val c = row.card
                 SearchHit(
@@ -66,11 +65,32 @@ class CardSearchRepository @Inject constructor(
         }
     }
 
+    /**
+     * - number only ("125/197", "TG12"): the scanner's lookup.
+     * - name and a full number ("greninja 100/086"): the lookup, cards with that name first.
+     * - name and a plain number ("greninja 100"): one name search narrowed by number; if that
+     *   finds nothing (e.g. a mistyped number), the plain name search.
+     * - name only: one name search.
+     */
     suspend fun remote(query: String): SearchOutcome {
-        val q = query.trim()
-        if (q.isEmpty()) return SearchOutcome.Results(emptyList())
-        val number = CollectorNumberParser.parse(q)
-        return if (number != null) byNumber(ScanReading(number, null)) else byName(q)
+        val q = SearchQuery.parse(query)
+        val number = q.number
+        return when {
+            q.isEmpty -> SearchOutcome.Results(emptyList())
+            number == null -> byName(q.name)
+            q.name.isEmpty() -> byNumber(ScanReading(number, null))
+            q.plainNumber != null -> byNameAndNumber(q.name, q.plainNumber!!)
+            else -> byNumber(ScanReading(number, q.name)).let { outcome ->
+                if (outcome !is SearchOutcome.Results) return outcome
+                val (named, others) = outcome.hits.partition { it.name.contains(q.name, ignoreCase = true) }
+                SearchOutcome.Results(named + others)
+            }
+        }
+    }
+
+    private suspend fun byNameAndNumber(name: String, number: Int): SearchOutcome {
+        val narrowed = byName(name, localId = "like:$number") { brief -> brief.localId.filter(Char::isDigit).toIntOrNull() == number }
+        return if (narrowed is SearchOutcome.Results && narrowed.hits.isEmpty()) byName(name) else narrowed
     }
 
     private suspend fun byNumber(reading: ScanReading): SearchOutcome =
@@ -94,10 +114,15 @@ class CardSearchRepository @Inject constructor(
             is LookupResult.Failed -> SearchOutcome.Failed(result.code)
         }
 
-    private suspend fun byName(name: String): SearchOutcome = try {
+    private suspend fun byName(
+        name: String,
+        localId: String? = null,
+        keep: (TcgdexCardBrief) -> Boolean = { true },
+    ): SearchOutcome = try {
         sets.ensureFresh()
-        val briefs = api.searchByName("like:$name", perPage = NAME_RESULTS)
+        val briefs = api.searchByName("like:$name", perPage = NAME_RESULTS, localId = localId)
             .filterNot { TcgdexFilters.isPocketCard(it.id, it.image) }
+            .filter(keep)
             .sortedByDescending { NameSimilarity.score(name, it.name) }
         val owned = ownedById(briefs.map { it.id })
         val cached = db.cardDao().getByIds(briefs.map { it.id }).associateBy { it.id }
