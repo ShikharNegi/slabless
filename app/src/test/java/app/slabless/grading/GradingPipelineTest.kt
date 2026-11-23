@@ -109,6 +109,23 @@ class GradingPipelineTest {
     }
 
     @Test
+    fun `finds a dark blue card back on a dark playmat, not its lighter centre`() {
+        val borders = SyntheticCard.Borders(5.4, 5.0, 8.8, 7.2)
+        val flat = SyntheticCard.back(borders)
+        for (view in listOf(Triple(8.0, -5.0, 2.0), Triple(-12.0, 10.0, -6.0))) {
+            val corners = SyntheticCard.projected(view.first, view.second, view.third)
+            val photo = SyntheticCard.photo(flat, corners = corners, hexMat = true, blur = 0.8)
+            val quad = CardDetector.detect(photo)!!
+            quad.corners.zip(corners).forEach { (found, truth) -> assertThat(CardDetector.dist(found, truth)).isLessThan(7.0) }
+            val c = CenteringMeasurer.measure(CardWarper.warp(photo, quad))
+            assertThat(c.leftMm).isWithin(0.5).of(5.4)
+            assertThat(c.topMm).isWithin(0.5).of(8.8)
+            photo.release()
+        }
+        flat.release()
+    }
+
+    @Test
     fun `no card, no detection`() {
         val empty = SyntheticCard.photo(SyntheticCard.flat(offCentre), corners = listOf(Point(0.0, 0.0), Point(1.0, 0.0), Point(1.0, 1.0), Point(0.0, 1.0)))
         assertThat(CardDetector.detect(empty)).isNull()

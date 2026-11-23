@@ -158,10 +158,11 @@ today).
   centering per side → `pre_grades` (v6, border widths in hundredths of a mm) + JPEGs under
   1 MB in `filesDir/pregrades/<imageKey>`. Video deleted in `PreGradeAnalyzer`'s finally;
   stale `scan_*.mp4` removed at app start. Result screen draws the measured border lines.
-  `CardDetector` checks the real (perspective-corrected, phone focal range) 63:88 ratio, counts
+  `CardDetector` finds edges per colour channel (dark-blue backs on dark mats differ in colour
+  only), checks the real (perspective-corrected, phone focal range) 63:88 ratio, counts
   only edges running across a side, always keeps the outermost Hough lines (text rows can be
   stronger), and pushes sides out from the inner frame / art window / face edge to the card's
-  edge (`isCardEdge`: calm band, or table beyond and card inside, compared along the side so
+  edge (`isCardEdge`: calm band, or table colour beyond and card inside (Lab), compared along the side so
   glare spoils only part; pattern lines that run past the corners are rejected). Centering is
   the per-side median of 7 frames; the picture is the sharpest frame that agrees. Video is 4K
   where available, frames ≤1920 px (card found on a ≤1280 px copy, warped from full size).

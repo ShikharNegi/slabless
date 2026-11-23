@@ -89,12 +89,38 @@ object SyntheticCard {
         return card
     }
 
+    /**
+     * A card back: a dark blue border (about as dark as a dark playmat in black-and-white,
+     * different only in colour) around a much lighter blue swirl.
+     */
+    fun back(borders: Borders): Mat {
+        val w = CardGeometry.WIDTH_PX
+        val h = CardGeometry.HEIGHT_PX
+        val card = Mat(h, w, CvType.CV_8UC3, Scalar(150.0, 45.0, 20.0))
+        val noise = Mat(h, w, CvType.CV_8UC3)
+        Core.randu(noise, 0.0, 12.0)
+        Core.add(card, noise, card)
+        noise.release()
+        val x0 = (borders.left * 10).toInt()
+        val y0 = (borders.top * 10).toInt()
+        val x1 = w - (borders.right * 10).toInt()
+        val y1 = h - (borders.bottom * 10).toInt()
+        val inner = Mat(y1 - y0, x1 - x0, CvType.CV_8UC3)
+        Core.randu(inner, 0.0, 70.0)
+        Core.add(inner, Scalar(190.0, 130.0, 80.0), inner)
+        Imgproc.GaussianBlur(inner, inner, Size(9.0, 9.0), 0.0)
+        inner.copyTo(card.submat(y0, y1, x0, x1))
+        inner.release()
+        return card
+    }
+
     /** Places [flat] onto a 1600×1200 dark background at the given corner positions. */
-    fun photo(flat: Mat, corners: List<Point> = defaultCorners, blur: Double = 0.0, patterned: Boolean = false): Mat {
+    fun photo(flat: Mat, corners: List<Point> = defaultCorners, blur: Double = 0.0, patterned: Boolean = false, hexMat: Boolean = false): Mat {
         val bg = Mat(1200, 1600, CvType.CV_8UC3)
         Core.randu(bg, 0.0, 20.0)
         Core.add(bg, Scalar(25.0, 25.0, 30.0), bg)
         if (patterned) drawPlaymat(bg)
+        if (hexMat) drawHexMat(bg)
         val src = MatOfPoint2f(
             Point(0.0, 0.0), Point(flat.width().toDouble(), 0.0),
             Point(flat.width().toDouble(), flat.height().toDouble()), Point(0.0, flat.height().toDouble()),
@@ -172,6 +198,23 @@ object SyntheticCard {
             val x2 = x * kotlin.math.cos(ay) + z * kotlin.math.sin(ay); val z2 = -x * kotlin.math.sin(ay) + z * kotlin.math.cos(ay)
             x = x2; z = z2 + distance
             Point(800 + focal * x / z, 600 + focal * y / z)
+        }
+    }
+
+    /** A dark mat with dim purple and teal hexagons, like a common playmat. */
+    private fun drawHexMat(bg: Mat) {
+        val colors = listOf(Scalar(110.0, 50.0, 90.0), Scalar(90.0, 100.0, 40.0), Scalar(60.0, 50.0, 60.0))
+        var row = 0
+        var y = 0.0
+        while (y < bg.height() + 20) {
+            var x = if (row % 2 == 0) 0.0 else 17.0
+            while (x < bg.width() + 20) {
+                val pts = (0 until 6).map { k -> Point(x + 13 * Math.cos(Math.PI / 3 * k + Math.PI / 6), y + 13 * Math.sin(Math.PI / 3 * k + Math.PI / 6)) }
+                Imgproc.fillConvexPoly(bg, MatOfPoint(*pts.toTypedArray()), colors[(row * 7 + (x / 34).toInt()) % colors.size])
+                x += 34.0
+            }
+            y += 29.0
+            row++
         }
     }
 

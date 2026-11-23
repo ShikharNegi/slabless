@@ -10,6 +10,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
+import org.opencv.core.Core
 import org.opencv.core.CvType
 import org.opencv.core.Mat
 import org.opencv.core.MatOfPoint
@@ -65,23 +66,26 @@ object CardDetector {
     private const val EXPAND_MIN_SUPPORT = 0.4
     private const val EXPAND_MAX_ROUGHNESS = 2.5
     private const val EXPAND_WEAK_SUPPORT = 0.3
+    /** Colour difference (8-bit Lab units) that counts as "looks different". */
     private const val EXPAND_MIN_CONTRAST = 25.0
     private const val PROFILE_PARTS = 12
 
     fun detect(bgr: Mat): CardQuad? = detectScored(bgr)?.quad
 
     fun detectScored(bgr: Mat): CardDetection? {
+        val smooth = Mat()
         val gray = Mat()
+        val lab = Mat()
         val edges = Mat()
-        val gx = Mat()
-        val gy = Mat()
+        val channels = mutableListOf<Mat>()
         try {
-            Imgproc.cvtColor(bgr, gray, Imgproc.COLOR_BGR2GRAY)
-            Imgproc.GaussianBlur(gray, gray, Size(5.0, 5.0), 0.0)
-            Imgproc.Canny(gray, edges, 40.0, 120.0)
-            Imgproc.Sobel(gray, gx, CvType.CV_32F, 1, 0)
-            Imgproc.Sobel(gray, gy, CvType.CV_32F, 0, 1)
-            val map = EdgeMap(gray, edges, gx, gy)
+            Imgproc.GaussianBlur(bgr, smooth, Size(5.0, 5.0), 0.0)
+            Imgproc.cvtColor(smooth, gray, Imgproc.COLOR_BGR2GRAY)
+            Imgproc.cvtColor(smooth, lab, Imgproc.COLOR_BGR2Lab)
+            // Edges in colour, not just brightness: a dark blue card back on a dark mat differs
+            // in colour only. Each channel is searched and the strongest gradient kept.
+            Core.split(smooth, channels)
+            val map = EdgeMap.fromChannels(channels, gray, lab, edges)
 
             val imageArea = bgr.width().toDouble() * bgr.height()
             val longSide = max(bgr.width(), bgr.height()).toDouble()
@@ -111,7 +115,7 @@ object CardDetector {
             val support = map.support(refined, minSide = 0.0) ?: bestSupport
             return CardDetection(refined, support)
         } finally {
-            gray.release(); edges.release(); gx.release(); gy.release()
+            smooth.release(); gray.release(); lab.release(); edges.release(); channels.forEach { it.release() }
         }
     }
 
@@ -232,13 +236,45 @@ object CardDetector {
      * Fast lookups into the edge map. An edge pixel only counts for a side when its gradient
      * runs across that side: a card edge does, while a patterned mat's edges point every way.
      */
-    private class EdgeMap(gray: Mat, edges: Mat, gx: Mat, gy: Mat) {
+    private class EdgeMap(edges: Mat, gray: Mat, lab: Mat, val gxs: FloatArray, val gys: FloatArray) {
         val w = edges.width()
         val h = edges.height()
         val data = ByteArray(w * h).also { edges.get(0, 0, it) }
         val grays = ByteArray(w * h).also { gray.get(0, 0, it) }
-        val gxs = FloatArray(w * h).also { gx.get(0, 0, it) }
-        val gys = FloatArray(w * h).also { gy.get(0, 0, it) }
+        val labs = ByteArray(w * h * 3).also { lab.get(0, 0, it) }
+
+        companion object {
+            /** Edges of all colour [channels] combined (into [edges]); per pixel, the strongest channel's gradient. */
+            fun fromChannels(channels: List<Mat>, gray: Mat, lab: Mat, edges: Mat): EdgeMap {
+                val w = gray.width()
+                val n = w * gray.height()
+                val gxs = FloatArray(n)
+                val gys = FloatArray(n)
+                val mag = FloatArray(n)
+                val e = Mat()
+                val gx = Mat()
+                val gy = Mat()
+                val bx = FloatArray(n)
+                val by = FloatArray(n)
+                try {
+                    channels.forEachIndexed { i, ch ->
+                        Imgproc.Canny(ch, e, 40.0, 120.0)
+                        if (i == 0) e.copyTo(edges) else Core.bitwise_or(edges, e, edges)
+                        Imgproc.Sobel(ch, gx, CvType.CV_32F, 1, 0)
+                        Imgproc.Sobel(ch, gy, CvType.CV_32F, 0, 1)
+                        gx.get(0, 0, bx)
+                        gy.get(0, 0, by)
+                        for (k in 0 until n) {
+                            val m = bx[k] * bx[k] + by[k] * by[k]
+                            if (m > mag[k]) { mag[k] = m; gxs[k] = bx[k]; gys[k] = by[k] }
+                        }
+                    }
+                } finally {
+                    e.release(); gx.release(); gy.release()
+                }
+                return EdgeMap(edges, gray, lab, gxs, gys)
+            }
+        }
 
         fun isEdge(x: Int, y: Int) = x in 0 until w && y in 0 until h && data[y * w + x].toInt() != 0
 
@@ -303,12 +339,12 @@ object CardDetector {
         /**
          * Whether a parallel edge [d] px outside a side can be the card's real edge. Either the
          * edge is clear and the band in between is calm (a plain border), or the strip beyond
-         * the edge looks like the [table] while the strip just inside it does not (foil or the
+         * the edge has the [table]'s colour while the strip just inside it does not (foil or the
          * name bar against the table); then even an edge mostly hidden by glare counts. A row
          * of printed text has card beyond it; a line on a patterned table has table on both
          * sides and a flickering band, and runs on past the card's corners.
          */
-        fun isCardEdge(a: Point, b: Point, nx: Double, ny: Double, d: Int, support: Double, table: DoubleArray): Boolean {
+        fun isCardEdge(a: Point, b: Point, nx: Double, ny: Double, d: Int, support: Double, table: Array<DoubleArray?>): Boolean {
             // A card's edge stops at its corners; a line in the table's pattern runs on.
             val sa = Point(a.x + nx * d, a.y + ny * d)
             val sb = Point(b.x + nx * d, b.y + ny * d)
@@ -318,38 +354,52 @@ object CardDetector {
             if (d < 10) return false
             // Compared place by place along the side, so glare over part of it (which brightens
             // the table there) only spoils those places.
-            val inside = grayProfile(a, b, nx, ny, max(3, d - 15), d - 3)
-            val beyond = grayProfile(a, b, nx, ny, d + 3, d + 15)
+            val inside = colourProfile(a, b, nx, ny, max(3, d - 15), d - 3)
+            val beyond = colourProfile(a, b, nx, ny, d + 3, d + 15)
             var seen = 0
             var agree = 0
             for (k in table.indices) {
-                if (table[k].isNaN() || inside[k].isNaN() || beyond[k].isNaN()) continue
+                val t = table[k] ?: continue
+                val i = inside[k] ?: continue
+                val o = beyond[k] ?: continue
                 seen++
-                if (abs(beyond[k] - table[k]) < EXPAND_MIN_CONTRAST && abs(inside[k] - table[k]) >= EXPAND_MIN_CONTRAST) agree++
+                if (colourDistance(o, t) < EXPAND_MIN_CONTRAST && colourDistance(i, t) >= EXPAND_MIN_CONTRAST) agree++
             }
             return seen >= 5 && agree >= 0.4 * seen
         }
 
-        /** Mean brightness of a strip parallel to a side, in [PROFILE_PARTS] pieces along it (NaN = outside the picture). */
-        private fun grayProfile(a: Point, b: Point, nx: Double, ny: Double, fromOffset: Int, toOffset: Int): DoubleArray {
+        /**
+         * Mean colour (Lab) of a strip parallel to a side, in [PROFILE_PARTS] pieces along it
+         * (null = outside the picture).
+         */
+        private fun colourProfile(a: Point, b: Point, nx: Double, ny: Double, fromOffset: Int, toOffset: Int): Array<DoubleArray?> {
             val len = dist(a, b)
             val ux = (b.x - a.x) / len
             val uy = (b.y - a.y) / len
-            return DoubleArray(PROFILE_PARTS) { k ->
-                var sum = 0.0
+            return Array(PROFILE_PARTS) { k ->
+                val sum = DoubleArray(3)
                 var count = 0
                 val from = (0.12 + 0.76 * k / PROFILE_PARTS) * len
                 val to = (0.12 + 0.76 * (k + 1) / PROFILE_PARTS) * len
                 for (o in fromOffset..toOffset step 2) {
                     var s = from
                     while (s < to) {
-                        gray(a.x + ux * s + nx * o, a.y + uy * s + ny * o)?.let { sum += it; count++ }
+                        val xi = (a.x + ux * s + nx * o).roundToInt()
+                        val yi = (a.y + uy * s + ny * o).roundToInt()
+                        if (xi in 0 until w && yi in 0 until h) {
+                            val i = (yi * w + xi) * 3
+                            for (c in 0..2) sum[c] += (labs[i + c].toInt() and 0xff).toDouble()
+                            count++
+                        }
                         s += 3
                     }
                 }
-                if (count < 4) Double.NaN else sum / count
+                if (count < 4) null else DoubleArray(3) { sum[it] / count }
             }
         }
+
+        private fun colourDistance(p: DoubleArray, q: DoubleArray): Double =
+            sqrt((p[0] - q[0]) * (p[0] - q[0]) + (p[1] - q[1]) * (p[1] - q[1]) + (p[2] - q[2]) * (p[2] - q[2]))
 
         private fun gray(x: Double, y: Double): Int? {
             val xi = x.roundToInt()
@@ -381,7 +431,7 @@ object CardDetector {
                     if (d < EXPAND_MIN_PX) 0.0 else segmentSupport(Point(a.x + nx * d, a.y + ny * d), Point(b.x + nx * d, b.y + ny * d), 0.12, 0.88)
                 }
                 // What the table looks like, along the side: a strip beyond the whole search range.
-                val table = grayProfile(a, b, nx, ny, maxShift + 12, maxShift + 32)
+                val table = colourProfile(a, b, nx, ny, maxShift + 12, maxShift + 32)
                 // The outermost edge that passes.
                 val best = (maxShift downTo EXPAND_MIN_PX).firstOrNull { d ->
                     support[d] >= EXPAND_WEAK_SUPPORT && support[d] >= support[d - 1] && support[d] >= support[d + 1] &&
