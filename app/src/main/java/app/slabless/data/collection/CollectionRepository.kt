@@ -71,9 +71,10 @@ class CollectionRepository @Inject constructor(
         purchasePriceCents: Long? = null,
         purchaseCurrency: String = PRIMARY_CURRENCY,
         variantId: String = "",
+        binderId: Long? = null,
     ): Long = db.withTransaction {
         if (cards.insertIfAbsent(card) == -1L) cards.updateDetails(card.details())
-        val existing = items.findMergeTarget(card.id, variantId, condition, purchasePriceCents)
+        val existing = items.findMergeTarget(card.id, variantId, condition, purchasePriceCents, binderId)
         if (existing != null) {
             items.update(existing.copy(quantity = (existing.quantity + quantity).coerceAtMost(MAX_QUANTITY), dateAdded = clock.millis()))
             existing.id
@@ -87,6 +88,7 @@ class CollectionRepository @Inject constructor(
                     purchasePriceCents = purchasePriceCents,
                     purchaseCurrency = purchaseCurrency,
                     dateAdded = clock.millis(),
+                    binderId = binderId,
                 ),
             )
         }
@@ -102,8 +104,9 @@ class CollectionRepository @Inject constructor(
         condition: CardCondition,
         purchasePriceCents: Long?,
         variantId: String = match.defaultVariant?.variantId.orEmpty(),
+        binderId: Long? = null,
     ): Long = db.withTransaction {
-        val id = addToCollection(match.card, quantity, condition, purchasePriceCents, variantId = variantId)
+        val id = addToCollection(match.card, quantity, condition, purchasePriceCents, variantId = variantId, binderId = binderId)
         val variant = match.variants.firstOrNull { it.variantId == variantId }
         if (variant != null) {
             recordVariantPrices(match.card.id, variant.variantId, variant.cardmarketEurCents, variant.tcgplayerUsdCents)
@@ -169,9 +172,9 @@ class CollectionRepository @Inject constructor(
      * Quick add from the card page: one Near mint copy of [variantId] with no price paid
      * (merges into an existing such copy). Seeds today's price history for that variant.
      */
-    suspend fun addOneOfVariant(cardId: String, variantId: String): Long = db.withTransaction {
+    suspend fun addOneOfVariant(cardId: String, variantId: String, binderId: Long? = null): Long = db.withTransaction {
         val card = cards.getById(cardId) ?: error("Unknown card $cardId")
-        val id = addToCollection(card, quantity = 1, condition = CardCondition.NEAR_MINT, variantId = variantId)
+        val id = addToCollection(card, quantity = 1, condition = CardCondition.NEAR_MINT, variantId = variantId, binderId = binderId)
         variants.get(cardId, variantId)?.let { recordVariantPrices(cardId, variantId, it.cardmarketEurCents, it.tcgplayerUsdCents) }
         id
     }
@@ -191,6 +194,41 @@ class CollectionRepository @Inject constructor(
             items.deleteById(itemId)
             item
         }
+    }
+
+    /**
+     * Moves [quantity] copies of a row to [toBinderId] (null = Unsorted). Moving fewer than
+     * all splits the row; a moved part merges into an identical row (same card, variant,
+     * condition and price paid) already in the target binder. Returns the target row id.
+     */
+    suspend fun moveCopies(itemId: Long, quantity: Int, toBinderId: Long?): Long? = db.withTransaction {
+        val item = items.getById(itemId) ?: return@withTransaction null
+        if (item.binderId == toBinderId) return@withTransaction item.id
+        val moving = quantity.coerceIn(1, item.quantity)
+        val target = items.findIdentical(item.cardId, item.variantId, item.condition, item.purchasePriceCents, toBinderId, item.id)
+        if (moving == item.quantity) {
+            if (target != null) {
+                items.update(target.copy(quantity = (target.quantity + moving).coerceAtMost(MAX_QUANTITY)))
+                items.deleteById(item.id)
+                target.id
+            } else {
+                items.update(item.copy(binderId = toBinderId))
+                item.id
+            }
+        } else {
+            items.update(item.copy(quantity = item.quantity - moving))
+            if (target != null) {
+                items.update(target.copy(quantity = (target.quantity + moving).coerceAtMost(MAX_QUANTITY)))
+                target.id
+            } else {
+                items.insert(item.copy(id = 0, quantity = moving, binderId = toBinderId))
+            }
+        }
+    }
+
+    /** Bulk move: every copy in [itemIds] goes to [toBinderId] in full. */
+    suspend fun moveAll(itemIds: Collection<Long>, toBinderId: Long?) = db.withTransaction {
+        itemIds.forEach { id -> items.getById(id)?.let { moveCopies(it.id, it.quantity, toBinderId) } }
     }
 
     /** Puts a removed copy back exactly as it was, with its original id and date. */
@@ -228,6 +266,9 @@ class CollectionRepository @Inject constructor(
         imageUrl = card.imageSmallUrl,
         variantId = item.variantId,
         variantLabel = variant?.label,
+        binderId = item.binderId,
+        binderName = binder?.name,
+        binderColor = binder?.color,
         quantity = item.quantity,
         condition = item.condition,
         purchasePriceCents = item.purchasePriceCents,

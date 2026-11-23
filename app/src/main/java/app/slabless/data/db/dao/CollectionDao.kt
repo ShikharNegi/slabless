@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.Relation
 import androidx.room.Transaction
 import androidx.room.Update
+import app.slabless.data.db.entity.BinderEntity
 import app.slabless.data.db.entity.CardEntity
 import app.slabless.data.db.entity.CardCondition
 import app.slabless.data.db.entity.CardVariantEntity
@@ -23,6 +24,8 @@ data class CollectionItemWithCard(
     // variant is picked in Kotlin (cards have only a handful).
     @Relation(parentColumn = "card_id", entityColumn = "card_id")
     val variants: List<CardVariantEntity>,
+    @Relation(parentColumn = "binder_id", entityColumn = "id")
+    val binder: BinderEntity?,
 ) {
     val variant: CardVariantEntity? get() = variants.firstOrNull { it.variantId == item.variantId }
 }
@@ -62,18 +65,44 @@ interface CollectionDao {
     fun observeWithCard(id: Long): Flow<CollectionItemWithCard?>
 
     /**
-     * An existing copy that a new one should merge into: same card, variant and condition,
-     * and the new price paid is empty or identical. Newest first.
+     * An existing copy that a new one should merge into: same card, variant, condition and
+     * binder, and the new price paid is empty or identical. Newest first.
+     * (`IS` instead of `=` so that NULL binder ids — Unsorted — compare equal.)
      */
     @Query(
         """
         SELECT * FROM collection_items
         WHERE card_id = :cardId AND variant_id = :variantId AND condition = :condition
+          AND binder_id IS :binderId
           AND (:purchasePriceCents IS NULL OR purchase_price_cents = :purchasePriceCents)
         ORDER BY date_added DESC, id DESC LIMIT 1
         """,
     )
-    suspend fun findMergeTarget(cardId: String, variantId: String, condition: CardCondition, purchasePriceCents: Long?): CollectionItemEntity?
+    suspend fun findMergeTarget(
+        cardId: String,
+        variantId: String,
+        condition: CardCondition,
+        purchasePriceCents: Long?,
+        binderId: Long?,
+    ): CollectionItemEntity?
+
+    /** An identical copy (same everything incl. price paid) in [binderId], for moves. */
+    @Query(
+        """
+        SELECT * FROM collection_items
+        WHERE card_id = :cardId AND variant_id = :variantId AND condition = :condition
+          AND binder_id IS :binderId AND purchase_price_cents IS :purchasePriceCents AND id != :excludeId
+        ORDER BY id LIMIT 1
+        """,
+    )
+    suspend fun findIdentical(
+        cardId: String,
+        variantId: String,
+        condition: CardCondition,
+        purchasePriceCents: Long?,
+        binderId: Long?,
+        excludeId: Long,
+    ): CollectionItemEntity?
 
     /**
      * Flow queries re-emit whenever any table they read changes, so the UI stays in sync.

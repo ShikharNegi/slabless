@@ -38,6 +38,7 @@ class MigrationTest {
         helper.runMigrationsAndValidate(dbName, 2, true).close()
         helper.runMigrationsAndValidate(dbName, 3, true).close()
         helper.runMigrationsAndValidate(dbName, 4, true).close()
+        helper.runMigrationsAndValidate(dbName, 5, true).close()
 
         val db = Room.databaseBuilder(
             InstrumentationRegistry.getInstrumentation().targetContext, SlablessDatabase::class.java, dbName,
@@ -48,6 +49,7 @@ class MigrationTest {
             db.pendingScanDao().insert(PendingScanEntity(collectorNumber = "1", printedTotal = "100", nameGuess = null, createdAt = 0))
             assertThat(db.pendingScanDao().getById(1)).isNotNull()
             assertThat(db.collectionDao().getById(1)!!.variantId).isEqualTo("")
+            assertThat(db.collectionDao().getById(1)!!.binderId).isNull() // existing cards land in Unsorted
         } finally {
             db.close()
         }
@@ -68,6 +70,7 @@ class MigrationTest {
         }
         helper.runMigrationsAndValidate(dbName, 3, true).close()
         helper.runMigrationsAndValidate(dbName, 4, true).close()
+        helper.runMigrationsAndValidate(dbName, 5, true).close()
 
         val db = Room.databaseBuilder(
             InstrumentationRegistry.getInstrumentation().targetContext, SlablessDatabase::class.java, dbName,

@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.room.withTransaction
 import app.slabless.BuildConfig
 import app.slabless.data.db.SlablessDatabase
+import app.slabless.data.db.entity.BinderColors
+import app.slabless.data.db.entity.BinderEntity
 import app.slabless.data.db.entity.CardCondition
 import app.slabless.data.db.entity.CardEntity
 import app.slabless.data.db.entity.CardVariantEntity
@@ -61,6 +63,7 @@ class BackupRepository @Inject constructor(
                 copies = copies.map { it.toBackup() },
                 history = copies.map { it.cardId }.distinct().chunked(CHUNK).flatMap { dao.history(it) }.map { it.toBackup() },
                 pending = pending.map { it.toBackup() },
+                binders = dao.allBinders().map { BackupBinder(it.id, it.name, it.color, it.sortOrder, it.createdAt) },
             )
         }
     }
@@ -89,7 +92,9 @@ class BackupRepository @Inject constructor(
             }
             if (copy.quantity < 1) throw InvalidBackupException("The backup contains a copy with quantity ${copy.quantity}.")
         }
-        return file
+        // A copy pointing at a binder that isn't in the file goes to Unsorted rather than failing.
+        val binderIds = file.binders.map { it.id }.toSet()
+        return file.copy(copies = file.copies.map { if (it.binderId != null && it.binderId !in binderIds) it.copy(binderId = null) else it })
     }
 
     fun summarize(file: BackupFile) = BackupSummary(
@@ -154,6 +159,12 @@ class BackupRepository @Inject constructor(
         db.withTransaction {
             dao.deleteAllCopies()
             dao.deleteAllPending()
+            dao.deleteAllBinders()
+            dao.insertBinders(
+                backup.binders.map {
+                    BinderEntity(it.id, it.name, it.color.takeIf(BinderColors::isValid) ?: BinderColors.DEFAULT, it.sortOrder, it.createdAt)
+                },
+            )
             dao.upsertCards(backup.cards.map { it.toEntity() })
             dao.upsertVariants(backup.variants.map { it.toEntity() })
             dao.insertCopies(backup.copies.map { it.toEntity() })
@@ -190,7 +201,8 @@ class BackupRepository @Inject constructor(
                 val v = s.orEmpty()
                 return if (v.any { it == ',' || it == '"' || it == '\n' }) "\"" + v.replace("\"", "\"\"") + "\"" else v
             }
-            val header = "name,set,set_code,number,rarity,variant,condition,quantity,price_paid_eur,market_price,market_currency,date_added"
+            val binders = backup.binders.associateBy { it.id }
+            val header = "name,set,set_code,number,rarity,variant,condition,quantity,price_paid_eur,market_price,market_currency,date_added,binder"
             val rows = backup.copies.map { copy ->
                 val card = cards.getValue(copy.cardId)
                 val variant = variants[copy.cardId to copy.variantId]
@@ -206,6 +218,7 @@ class BackupRepository @Inject constructor(
                     cell(variant?.label), copy.condition, copy.quantity.toString(), cents(copy.purchasePriceCents),
                     cents(price), currency.orEmpty(),
                     java.time.Instant.ofEpochMilli(copy.dateAdded).atZone(java.time.ZoneOffset.UTC).toLocalDate().toString(),
+                    cell(copy.binderId?.let { binders[it]?.name } ?: "Unsorted"),
                 ).joinToString(",")
             }
             return (listOf(header) + rows).joinToString("\n", postfix = "\n")
@@ -239,11 +252,12 @@ private fun BackupVariant.toEntity() = CardVariantEntity(
 )
 
 private fun CollectionItemEntity.toBackup() =
-    BackupCopy(id, cardId, variantId, quantity, condition.name, purchasePriceCents, purchaseCurrency, dateAdded)
+    BackupCopy(id, cardId, variantId, quantity, condition.name, purchasePriceCents, purchaseCurrency, dateAdded, binderId)
 
 private fun BackupCopy.toEntity() = CollectionItemEntity(
     id = id, cardId = cardId, variantId = variantId, quantity = quantity, condition = CardCondition.valueOf(condition),
     purchasePriceCents = purchasePriceCents, purchaseCurrency = purchaseCurrency, dateAdded = dateAdded,
+    binderId = binderId,
 )
 
 private fun PriceHistoryEntity.toBackup() = BackupPrice(cardId, variantId, source.name, priceCents, currency, recordedDay)

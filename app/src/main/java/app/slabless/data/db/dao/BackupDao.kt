@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
+import app.slabless.data.db.entity.BinderEntity
 import app.slabless.data.db.entity.CardEntity
 import app.slabless.data.db.entity.CardVariantEntity
 import app.slabless.data.db.entity.CollectionItemEntity
@@ -30,6 +31,15 @@ interface BackupDao {
 
     @Query("SELECT * FROM price_history WHERE card_id IN (:cardIds) ORDER BY card_id, variant_id, source, recorded_day")
     suspend fun history(cardIds: List<String>): List<PriceHistoryEntity>
+
+    @Query("SELECT * FROM binders ORDER BY sort_order, id")
+    suspend fun allBinders(): List<BinderEntity>
+
+    @Query("DELETE FROM binders")
+    suspend fun deleteAllBinders()
+
+    @Insert
+    suspend fun insertBinders(binders: List<BinderEntity>)
 
     @Query("DELETE FROM collection_items")
     suspend fun deleteAllCopies()

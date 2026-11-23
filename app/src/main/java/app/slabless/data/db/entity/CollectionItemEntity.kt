@@ -19,8 +19,18 @@ enum class CardCondition { MINT, NEAR_MINT, EXCELLENT, GOOD, LIGHT_PLAYED, PLAYE
             // A card that is still owned can't be deleted from the cache by accident.
             onDelete = ForeignKey.RESTRICT,
         ),
+        ForeignKey(
+            entity = BinderEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["binder_id"],
+            // Deleting a binder never deletes cards: they become Unsorted.
+            onDelete = ForeignKey.SET_NULL,
+        ),
     ],
-    indices = [Index("card_id"), Index("date_added"), Index(value = ["card_id", "variant_id", "condition"])],
+    indices = [
+        Index("card_id"), Index("date_added"), Index("binder_id"),
+        Index(value = ["card_id", "variant_id", "condition"]),
+    ],
 )
 data class CollectionItemEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -34,6 +44,8 @@ data class CollectionItemEntity(
     @ColumnInfo(name = "purchase_currency") val purchaseCurrency: String = "EUR",
     /** Epoch millis. */
     @ColumnInfo(name = "date_added") val dateAdded: Long,
+    /** null = Unsorted (v5). */
+    @ColumnInfo(name = "binder_id") val binderId: Long? = null,
 ) {
     init {
         require(quantity >= 1) { "quantity must be at least 1" }

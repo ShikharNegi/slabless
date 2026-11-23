@@ -26,6 +26,11 @@ data class OwnedCard(
     val variantId: String,
     /** e.g. "Reverse holo"; null when unknown. */
     val variantLabel: String?,
+    /** null = Unsorted. */
+    val binderId: Long? = null,
+    val binderName: String? = null,
+    /** Key into BinderColors. */
+    val binderColor: String? = null,
     val quantity: Int,
     val condition: CardCondition,
     val purchasePriceCents: Long?,

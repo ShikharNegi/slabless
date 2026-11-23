@@ -97,6 +97,40 @@ class BackupRepositoryTest {
     }
 
     @Test
+    fun `binders round trip, and version-1 files restore into Unsorted`() = runTest {
+        val binders = app.slabless.data.collection.BinderRepository(db, clock)
+        val trade = binders.create("Trade", "teal")
+        collection.addToCollection(card("b-1", name = "Binder card"), quantity = 2, binderId = trade)
+        val backup = backups.build()
+        assertThat(backup.version).isEqualTo(2)
+        assertThat(backup.binders.single().name).isEqualTo("Trade")
+
+        binders.delete(trade)
+        backups.restore(backups.decode(backups.encode(backup)))
+        val owned = collection.observeCollection().first().single()
+        assertThat(owned.binderName).isEqualTo("Trade")
+        assertThat(owned.binderColor).isEqualTo("teal")
+
+        // A version-1 file has no binders: everything goes to Unsorted.
+        val v1 = backups.encode(backup).replace("\"version\": 2", "\"version\": 1")
+            .replace(Regex(",\\s*\"binderId\": \\d+"), "")
+            .replace(Regex(",\\s*\"binders\": \\[[^\\]]*\\]"), "")
+        backups.restore(backups.decode(v1))
+        assertThat(collection.observeCollection().first().single().binderId).isNull()
+        assertThat(binders.all()).isEmpty()
+    }
+
+    @Test
+    fun `copies pointing at a missing binder go to Unsorted`() {
+        val file = backups.decode(
+            """{"format":"slabless-backup","version":2,"exportedAt":0,"appVersion":"x",
+            "cards":[{"id":"a","name":"A","setId":"s","setName":"S","number":"1"}],"variants":[],
+            "copies":[{"id":1,"cardId":"a","quantity":1,"condition":"NEAR_MINT","dateAdded":0,"binderId":7}],"history":[]}""",
+        )
+        assertThat(file.copies.single().binderId).isNull()
+    }
+
+    @Test
     fun `rejects files that are not valid backups`() {
         fun bad(text: String) = assertThrows(InvalidBackupException::class.java) { backups.decode(text) }
         bad("hello")

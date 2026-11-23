@@ -4,12 +4,14 @@ import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import app.slabless.data.db.dao.BackupDao
+import app.slabless.data.db.dao.BinderDao
 import app.slabless.data.db.dao.CardDao
 import app.slabless.data.db.dao.CardVariantDao
 import app.slabless.data.db.dao.CollectionDao
 import app.slabless.data.db.dao.PendingScanDao
 import app.slabless.data.db.dao.PriceHistoryDao
 import app.slabless.data.db.dao.SetDao
+import app.slabless.data.db.entity.BinderEntity
 import app.slabless.data.db.entity.CardEntity
 import app.slabless.data.db.entity.CardVariantEntity
 import app.slabless.data.db.entity.CollectionItemEntity
@@ -26,6 +28,8 @@ import app.slabless.data.db.entity.SetEntity
  * v3: adds `card_variants`, plus `variant_id` (default "") on `collection_items` and
  * `price_history`, whose unique index now includes the variant. Also auto-generated.
  * v4: Cardmarket 7-/30-day averages on `card_variants`.
+ * v5: `binders`, plus `collection_items.binder_id` (null = Unsorted). Adding a foreign key
+ * makes Room rebuild `collection_items` during the auto-migration; data is copied over.
  */
 @Database(
     entities = [
@@ -35,18 +39,21 @@ import app.slabless.data.db.entity.SetEntity
         SetEntity::class,
         PendingScanEntity::class,
         CardVariantEntity::class,
+        BinderEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
     ],
 )
 abstract class SlablessDatabase : RoomDatabase() {
     abstract fun cardDao(): CardDao
     abstract fun backupDao(): BackupDao
+    abstract fun binderDao(): BinderDao
     abstract fun cardVariantDao(): CardVariantDao
     abstract fun collectionDao(): CollectionDao
     abstract fun priceHistoryDao(): PriceHistoryDao

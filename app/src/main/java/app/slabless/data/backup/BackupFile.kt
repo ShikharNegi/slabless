@@ -18,12 +18,24 @@ data class BackupFile(
     val copies: List<BackupCopy>,
     val history: List<BackupPrice>,
     val pending: List<BackupPending> = emptyList(),
+    /** Added in version 2; version-1 files have none (all copies Unsorted). */
+    val binders: List<BackupBinder> = emptyList(),
 ) {
     companion object {
         const val FORMAT = "slabless-backup"
-        const val CURRENT_VERSION = 1
+        /** 2: binders. Older versions still restore (missing fields default). */
+        const val CURRENT_VERSION = 2
     }
 }
+
+@Serializable
+data class BackupBinder(
+    val id: Long,
+    val name: String,
+    val color: String,
+    val sortOrder: Int,
+    val createdAt: Long,
+)
 
 @Serializable
 data class BackupCard(
@@ -67,6 +79,8 @@ data class BackupCopy(
     val purchasePriceCents: Long? = null,
     val purchaseCurrency: String = "EUR",
     val dateAdded: Long,
+    /** null = Unsorted (and always null in version-1 files). */
+    val binderId: Long? = null,
 )
 
 @Serializable
