@@ -1,0 +1,40 @@
+package app.slabless.data.db.entity
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/**
+ * One pre-grade (an estimate, never an official grade). Border widths are whole hundredths
+ * of a millimetre (like money in cents: exact, no floating point in the database). The back
+ * side is optional. Images live in `filesDir/pregrades/<imageKey>/`; the random key (not the
+ * row id) keeps images correct when backups are restored on another phone.
+ */
+@Entity(
+    tableName = "pre_grades",
+    foreignKeys = [
+        ForeignKey(entity = CardEntity::class, parentColumns = ["id"], childColumns = ["card_id"], onDelete = ForeignKey.SET_NULL),
+    ],
+    indices = [Index("card_id"), Index("created_at")],
+)
+data class PreGradeEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "image_key") val imageKey: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    /** Linked card (optional). */
+    @ColumnInfo(name = "card_id") val cardId: String? = null,
+    @ColumnInfo(name = "front_left") val frontLeft: Int?,
+    @ColumnInfo(name = "front_right") val frontRight: Int?,
+    @ColumnInfo(name = "front_top") val frontTop: Int?,
+    @ColumnInfo(name = "front_bottom") val frontBottom: Int?,
+    @ColumnInfo(name = "back_left") val backLeft: Int? = null,
+    @ColumnInfo(name = "back_right") val backRight: Int? = null,
+    @ColumnInfo(name = "back_top") val backTop: Int? = null,
+    @ColumnInfo(name = "back_bottom") val backBottom: Int? = null,
+    @ColumnInfo(name = "has_back") val hasBack: Boolean = false,
+    /** Estimated range (filled in by scoring); whole numbers 1–10. */
+    @ColumnInfo(name = "grade_low") val gradeLow: Int? = null,
+    @ColumnInfo(name = "grade_high") val gradeHigh: Int? = null,
+)

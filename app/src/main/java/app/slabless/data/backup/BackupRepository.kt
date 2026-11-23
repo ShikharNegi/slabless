@@ -13,6 +13,7 @@ import app.slabless.data.db.entity.CardVariantEntity
 import app.slabless.data.db.entity.CollectionItemEntity
 import app.slabless.data.db.entity.PendingScanEntity
 import app.slabless.data.db.entity.PendingScanStatus
+import app.slabless.data.db.entity.PreGradeEntity
 import app.slabless.data.db.entity.PriceHistoryEntity
 import app.slabless.data.db.entity.PriceSource
 import app.slabless.di.IoDispatcher
@@ -54,7 +55,8 @@ class BackupRepository @Inject constructor(
         db.withTransaction {
             val copies = dao.allCopies()
             val pending = dao.allPending()
-            val cardIds = (copies.map { it.cardId } + pending.flatMap { it.candidates }).distinct()
+            val preGrades = db.preGradeDao().all()
+            val cardIds = (copies.map { it.cardId } + pending.flatMap { it.candidates } + preGrades.mapNotNull { it.cardId }).distinct()
             BackupFile(
                 exportedAt = clock.millis(),
                 appVersion = BuildConfig.VERSION_NAME,
@@ -64,6 +66,14 @@ class BackupRepository @Inject constructor(
                 history = copies.map { it.cardId }.distinct().chunked(CHUNK).flatMap { dao.history(it) }.map { it.toBackup() },
                 pending = pending.map { it.toBackup() },
                 binders = dao.allBinders().map { BackupBinder(it.id, it.name, it.color, it.sortOrder, it.createdAt) },
+                preGrades = preGrades.map {
+                    BackupPreGrade(
+                        it.imageKey, it.createdAt, it.cardId,
+                        listOf(it.frontLeft, it.frontRight, it.frontTop, it.frontBottom),
+                        listOf(it.backLeft, it.backRight, it.backTop, it.backBottom),
+                        it.hasBack, it.gradeLow, it.gradeHigh,
+                    )
+                },
             )
         }
     }
@@ -102,6 +112,7 @@ class BackupRepository @Inject constructor(
         distinctCards = file.copies.map { it.cardId }.distinct().size,
         totalCopies = file.copies.sumOf { it.quantity },
         pendingScans = file.pending.size,
+        preGrades = file.preGrades.size,
     )
 
     // ---- Files -------------------------------------------------------------------------
@@ -170,6 +181,21 @@ class BackupRepository @Inject constructor(
             dao.insertCopies(backup.copies.map { it.toEntity() })
             dao.insertHistory(backup.history.map { it.toEntity() })
             dao.insertPending(backup.pending.map { it.toEntity() })
+            // Images stay on the phone (keyed by imageKey): a restore on the same phone shows
+            // them again; on another phone the results appear without pictures.
+            db.preGradeDao().deleteAll()
+            val knownCards = backup.cards.map { it.id }.toSet()
+            db.preGradeDao().insertAll(
+                backup.preGrades.map { p ->
+                    fun side(v: List<Int?>, i: Int) = v.getOrNull(i)
+                    PreGradeEntity(
+                        imageKey = p.imageKey, createdAt = p.createdAt, cardId = p.cardId?.takeIf { it in knownCards },
+                        frontLeft = side(p.front, 0), frontRight = side(p.front, 1), frontTop = side(p.front, 2), frontBottom = side(p.front, 3),
+                        backLeft = side(p.back, 0), backRight = side(p.back, 1), backTop = side(p.back, 2), backBottom = side(p.back, 3),
+                        hasBack = p.hasBack, gradeLow = p.gradeLow, gradeHigh = p.gradeHigh,
+                    )
+                },
+            )
         }
     }
 

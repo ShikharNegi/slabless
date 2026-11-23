@@ -3,12 +3,14 @@ package app.slabless
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import app.slabless.data.grading.RecordingFiles
 import app.slabless.data.pending.PendingScanRepository
 import app.slabless.data.prices.PriceRefreshScheduler
 import app.slabless.di.ApplicationScope
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
@@ -35,5 +37,7 @@ class SlablessApp : Application(), Configuration.Provider {
         appScope.launch { pendingScans.scheduleIfNeeded() }
         // Daily price refresh (no-op if already scheduled).
         priceRefresh.scheduleDaily()
+        // Remove tilt videos left behind if the app was killed mid-analysis.
+        appScope.launch(Dispatchers.IO) { RecordingFiles.deleteStale(cacheDir) }
     }
 }

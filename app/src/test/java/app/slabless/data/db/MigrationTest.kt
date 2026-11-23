@@ -39,6 +39,7 @@ class MigrationTest {
         helper.runMigrationsAndValidate(dbName, 3, true).close()
         helper.runMigrationsAndValidate(dbName, 4, true).close()
         helper.runMigrationsAndValidate(dbName, 5, true).close()
+        helper.runMigrationsAndValidate(dbName, 6, true).close()
 
         val db = Room.databaseBuilder(
             InstrumentationRegistry.getInstrumentation().targetContext, SlablessDatabase::class.java, dbName,
@@ -71,6 +72,7 @@ class MigrationTest {
         helper.runMigrationsAndValidate(dbName, 3, true).close()
         helper.runMigrationsAndValidate(dbName, 4, true).close()
         helper.runMigrationsAndValidate(dbName, 5, true).close()
+        helper.runMigrationsAndValidate(dbName, 6, true).close()
 
         val db = Room.databaseBuilder(
             InstrumentationRegistry.getInstrumentation().targetContext, SlablessDatabase::class.java, dbName,

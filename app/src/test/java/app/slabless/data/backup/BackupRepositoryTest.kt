@@ -102,7 +102,7 @@ class BackupRepositoryTest {
         val trade = binders.create("Trade", "teal")
         collection.addToCollection(card("b-1", name = "Binder card"), quantity = 2, binderId = trade)
         val backup = backups.build()
-        assertThat(backup.version).isEqualTo(2)
+        assertThat(backup.version).isEqualTo(3)
         assertThat(backup.binders.single().name).isEqualTo("Trade")
 
         binders.delete(trade)
@@ -112,7 +112,7 @@ class BackupRepositoryTest {
         assertThat(owned.binderColor).isEqualTo("teal")
 
         // A version-1 file has no binders: everything goes to Unsorted.
-        val v1 = backups.encode(backup).replace("\"version\": 2", "\"version\": 1")
+        val v1 = backups.encode(backup).replace("\"version\": 3", "\"version\": 1")
             .replace(Regex(",\\s*\"binderId\": \\d+"), "")
             .replace(Regex(",\\s*\"binders\": \\[[^\\]]*\\]"), "")
         backups.restore(backups.decode(v1))

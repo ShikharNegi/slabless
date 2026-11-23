@@ -20,13 +20,28 @@ data class BackupFile(
     val pending: List<BackupPending> = emptyList(),
     /** Added in version 2; version-1 files have none (all copies Unsorted). */
     val binders: List<BackupBinder> = emptyList(),
+    /** Added in version 3: pre-grade results (not their images). */
+    val preGrades: List<BackupPreGrade> = emptyList(),
 ) {
     companion object {
         const val FORMAT = "slabless-backup"
-        /** 2: binders. Older versions still restore (missing fields default). */
-        const val CURRENT_VERSION = 2
+        /** 2: binders. 3: pre-grades. Older versions still restore (missing fields default). */
+        const val CURRENT_VERSION = 3
     }
 }
+
+/** Border widths in hundredths of a mm, as stored in the database. */
+@Serializable
+data class BackupPreGrade(
+    val imageKey: String,
+    val createdAt: Long,
+    val cardId: String? = null,
+    val front: List<Int?> = emptyList(),
+    val back: List<Int?> = emptyList(),
+    val hasBack: Boolean = false,
+    val gradeLow: Int? = null,
+    val gradeHigh: Int? = null,
+)
 
 @Serializable
 data class BackupBinder(
@@ -109,6 +124,7 @@ data class BackupSummary(
     val distinctCards: Int,
     val totalCopies: Int,
     val pendingScans: Int,
+    val preGrades: Int = 0,
 )
 
 class InvalidBackupException(message: String, cause: Throwable? = null) : Exception(message, cause)

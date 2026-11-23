@@ -9,6 +9,7 @@ import app.slabless.data.db.dao.CardDao
 import app.slabless.data.db.dao.CardVariantDao
 import app.slabless.data.db.dao.CollectionDao
 import app.slabless.data.db.dao.PendingScanDao
+import app.slabless.data.db.dao.PreGradeDao
 import app.slabless.data.db.dao.PriceHistoryDao
 import app.slabless.data.db.dao.SetDao
 import app.slabless.data.db.entity.BinderEntity
@@ -16,6 +17,7 @@ import app.slabless.data.db.entity.CardEntity
 import app.slabless.data.db.entity.CardVariantEntity
 import app.slabless.data.db.entity.CollectionItemEntity
 import app.slabless.data.db.entity.PendingScanEntity
+import app.slabless.data.db.entity.PreGradeEntity
 import app.slabless.data.db.entity.PriceHistoryEntity
 import app.slabless.data.db.entity.SetEntity
 
@@ -30,6 +32,7 @@ import app.slabless.data.db.entity.SetEntity
  * v4: Cardmarket 7-/30-day averages on `card_variants`.
  * v5: `binders`, plus `collection_items.binder_id` (null = Unsorted). Adding a foreign key
  * makes Room rebuild `collection_items` during the auto-migration; data is copied over.
+ * v6: `pre_grades` (centering per side, optional card link, estimated range).
  */
 @Database(
     entities = [
@@ -40,20 +43,23 @@ import app.slabless.data.db.entity.SetEntity
         PendingScanEntity::class,
         CardVariantEntity::class,
         BinderEntity::class,
+        PreGradeEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 5, to = 6),
     ],
 )
 abstract class SlablessDatabase : RoomDatabase() {
     abstract fun cardDao(): CardDao
     abstract fun backupDao(): BackupDao
     abstract fun binderDao(): BinderDao
+    abstract fun preGradeDao(): PreGradeDao
     abstract fun cardVariantDao(): CardVariantDao
     abstract fun collectionDao(): CollectionDao
     abstract fun priceHistoryDao(): PriceHistoryDao
