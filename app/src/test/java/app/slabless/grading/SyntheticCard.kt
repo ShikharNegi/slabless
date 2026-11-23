@@ -45,6 +45,50 @@ object SyntheticCard {
         return card
     }
 
+    /**
+     * A modern foil card: a textured silver border, a cream face with a name bar of "text",
+     * an art window starting ~11 mm from the top, and a text box. The art window is a much
+     * stronger rectangle than the card's own edge.
+     */
+    fun foil(borders: Borders): Mat {
+        val w = CardGeometry.WIDTH_PX
+        val h = CardGeometry.HEIGHT_PX
+        val card = Mat(h, w, CvType.CV_8UC3)
+        Core.randu(card, 0.0, 90.0)
+        Imgproc.GaussianBlur(card, card, Size(3.0, 3.0), 0.0)
+        Core.add(card, Scalar(120.0, 125.0, 130.0), card) // sparkly silver foil
+        val x0 = (borders.left * 10).toInt()
+        val y0 = (borders.top * 10).toInt()
+        val x1 = w - (borders.right * 10).toInt()
+        val y1 = h - (borders.bottom * 10).toInt()
+        card.submat(y0, y1, x0, x1).setTo(Scalar(205.0, 220.0, 232.0)) // cream face
+        val rng = java.util.Random(3)
+        fun words(top: Int, bottom: Int, size: Int) {
+            var y = top
+            while (y + size <= bottom) {
+                var x = x0 + 25
+                while (x < x1 - 60) {
+                    val len = 20 + rng.nextInt(60)
+                    Imgproc.rectangle(card, Point(x.toDouble(), y.toDouble()), Point(minOf(x + len, x1 - 25).toDouble(), (y + size).toDouble()), Scalar(50.0, 50.0, 60.0), -1)
+                    x += len + 12
+                }
+                y += size + 10
+            }
+        }
+        words(y0 + 20, y0 + 60, 32) // name and HP
+        val artTop = y0 + 80
+        val artBottom = artTop + 380
+        val art = Mat(artBottom - artTop, x1 - x0 - 50, CvType.CV_8UC3)
+        Core.randu(art, 0.0, 120.0)
+        Core.add(art, Scalar(30.0, 90.0, 40.0), art)
+        Imgproc.GaussianBlur(art, art, Size(7.0, 7.0), 0.0)
+        art.copyTo(card.submat(artTop, artBottom, x0 + 25, x1 - 25))
+        art.release()
+        Imgproc.rectangle(card, Point(x0 + 25.0, artTop.toDouble()), Point(x1 - 25.0, artBottom.toDouble()), Scalar(60.0, 60.0, 70.0), 4)
+        words(artBottom + 40, y1 - 60, 14) // attack text
+        return card
+    }
+
     /** Places [flat] onto a 1600×1200 dark background at the given corner positions. */
     fun photo(flat: Mat, corners: List<Point> = defaultCorners, blur: Double = 0.0, patterned: Boolean = false): Mat {
         val bg = Mat(1200, 1600, CvType.CV_8UC3)

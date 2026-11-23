@@ -14,10 +14,10 @@ object CardGeometry {
     const val ASPECT = WIDTH_MM / HEIGHT_MM
 
     /**
-     * Saved result pictures include 4 mm of the table around the card, so the card's own
-     * edge is visible (and can be corrected by hand if it was detected wrongly).
+     * Saved result pictures include 8 mm of the table around the card, so the card's own
+     * edge is visible and can be corrected by hand even if detection was several mm off.
      */
-    const val MARGIN_PX = 40
+    const val MARGIN_PX = 80
     const val FRAMED_WIDTH_PX = WIDTH_PX + 2 * MARGIN_PX
     const val FRAMED_HEIGHT_PX = HEIGHT_PX + 2 * MARGIN_PX
 }

@@ -13,46 +13,51 @@ import org.opencv.imgproc.Imgproc
 
 /**
  * Writes a pre-grade's result images as JPEGs, keeping the folder under [budgetBytes] in total
- * (the roadmap caps results at 1 MB). Images are scaled to [maxSide] and the JPEG quality is
- * stepped down until everything fits.
+ * (the roadmap caps results at 1 MB). Images are kept at up to [maxSide] px and the JPEG
+ * quality is stepped down until everything fits; only if that isn't enough are they shrunk.
  */
-class ResultImages(private val budgetBytes: Long = 1_000_000, private val maxSide: Int = 700) {
+class ResultImages(private val budgetBytes: Long = 1_000_000, private val maxSide: Int = 1100) {
 
     /** Encodes and writes [images] (file name → image); returns the total size written. */
     fun write(dir: File, images: Map<String, Mat>): Long {
         dir.mkdirs()
-        val scaled = images.mapValues { (_, m) -> scaleDown(m) }
-        try {
-            for (quality in listOf(85, 75, 65, 55, 45, 35)) {
-                val encoded = scaled.mapValues { (_, m) -> encode(m, quality) }
-                val total = encoded.values.sumOf { it.size.toLong() }
-                if (total <= budgetBytes || quality == 35) {
-                    encoded.forEach { (name, bytes) -> File(dir, name).writeBytes(bytes) }
-                    return total
+        // Lower the JPEG quality first; only if even that doesn't fit, use fewer pixels.
+        for (shrink in listOf(1.0, 0.75, 0.5)) {
+            val scaled = images.mapValues { (_, m) -> scaleDown(m, shrink) }
+            try {
+                for (quality in QUALITIES) {
+                    val encoded = scaled.mapValues { (_, m) -> encode(m, quality) }
+                    val total = encoded.values.sumOf { it.size.toLong() }
+                    if (total <= budgetBytes || (quality == QUALITIES.last() && shrink == 0.5)) {
+                        encoded.forEach { (name, bytes) -> File(dir, name).writeBytes(bytes) }
+                        return total
+                    }
                 }
+            } finally {
+                scaled.forEach { (name, m) -> if (m !== images[name]) m.release() }
             }
-            error("unreachable")
-        } finally {
-            scaled.forEach { (name, m) -> if (m !== images[name]) m.release() }
         }
+        error("unreachable")
     }
 
     /** Replaces one image in [dir], keeping the folder as a whole under the budget. */
     fun replace(dir: File, name: String, image: Mat): Long {
         val others = dir.listFiles().orEmpty().filter { it.name != name }.sumOf { it.length() }
-        val scaled = scaleDown(image)
-        try {
-            for (quality in listOf(85, 75, 65, 55, 45, 35)) {
-                val bytes = encode(scaled, quality)
-                if (others + bytes.size <= budgetBytes || quality == 35) {
-                    File(dir, name).writeBytes(bytes)
-                    return others + bytes.size
+        for (shrink in listOf(1.0, 0.75, 0.5)) {
+            val scaled = scaleDown(image, shrink)
+            try {
+                for (quality in QUALITIES) {
+                    val bytes = encode(scaled, quality)
+                    if (others + bytes.size <= budgetBytes || (quality == QUALITIES.last() && shrink == 0.5)) {
+                        File(dir, name).writeBytes(bytes)
+                        return others + bytes.size
+                    }
                 }
+            } finally {
+                if (scaled !== image) scaled.release()
             }
-            error("unreachable")
-        } finally {
-            if (scaled !== image) scaled.release()
         }
+        error("unreachable")
     }
 
     /**
@@ -77,10 +82,11 @@ class ResultImages(private val budgetBytes: Long = 1_000_000, private val maxSid
         }
     }
 
-    private fun scaleDown(m: Mat): Mat {
+    private fun scaleDown(m: Mat, shrink: Double = 1.0): Mat {
         val longest = maxOf(m.width(), m.height())
-        if (longest <= maxSide) return m
-        val f = maxSide.toDouble() / longest
+        val target = maxSide.coerceAtMost(longest) * shrink
+        if (longest <= target) return m
+        val f = target / longest
         val out = Mat()
         Imgproc.resize(m, out, Size(m.width() * f, m.height() * f), 0.0, 0.0, Imgproc.INTER_AREA)
         return out
@@ -98,9 +104,13 @@ class ResultImages(private val budgetBytes: Long = 1_000_000, private val maxSid
     }
 
     companion object {
-        /** Card plus [CardGeometry.MARGIN_PX] of its surroundings. */
-        const val FRONT = "front-framed.jpg"
-        const val BACK = "back-framed.jpg"
+        private val QUALITIES = listOf(88, 80, 70, 60, 50, 40)
+        /** Card plus [CardGeometry.MARGIN_PX] of its surroundings; the margin is in the name. */
+        const val FRONT = "front-m${CardGeometry.MARGIN_PX}.jpg"
+        const val BACK = "back-m${CardGeometry.MARGIN_PX}.jpg"
+        /** Pictures saved with a 4 mm margin, before the margin was in the name. */
+        const val FRAMED40_FRONT = "front-framed.jpg"
+        const val FRAMED40_BACK = "back-framed.jpg"
         /** First pictures saved, cropped exactly to the detected card (no margin). */
         const val LEGACY_FRONT = "front.jpg"
         const val LEGACY_BACK = "back.jpg"

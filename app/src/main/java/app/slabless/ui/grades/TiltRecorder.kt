@@ -85,9 +85,13 @@ fun TiltCameraPreview(recorder: TiltRecorder, torchOn: Boolean, modifier: Modifi
             future.addListener({ runCatching { future.get() }.fold(cont::resume, cont::resumeWithException) }, ContextCompat.getMainExecutor(context))
         }
         val preview = Preview.Builder().build().apply { setSurfaceProvider { surfaceRequest = it } }
-        // 1080p if available: at the card's size in frame that's roughly 10 px per mm.
+        // 4K where the phone can record it, else 1080p: more pixels per mm of card means
+        // sharper result pictures and, later, finer surface and corner checks. The video
+        // only lives for a few seconds in the cache, so its size doesn't matter.
         val videoRecorder = Recorder.Builder()
-            .setQualitySelector(QualitySelector.from(Quality.FHD, FallbackStrategy.lowerQualityOrHigherThan(Quality.HD)))
+            .setQualitySelector(
+                QualitySelector.fromOrderedList(listOf(Quality.UHD, Quality.FHD, Quality.HD), FallbackStrategy.lowerQualityOrHigherThan(Quality.HD)),
+            )
             .build()
         val capture = VideoCapture.withOutput(videoRecorder)
         try {

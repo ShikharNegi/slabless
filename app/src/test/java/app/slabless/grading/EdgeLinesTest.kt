@@ -15,13 +15,13 @@ class EdgeLinesTest {
         assertThat(c.topMm).isWithin(1e-9).of(3.2)
         assertThat(c.bottomMm).isWithin(1e-9).of(2.8)
         assertThat(lines.edgesMoved).isFalse()
-        assertThat(lines.width).isEqualTo(710.0)
+        assertThat(lines.width).isEqualTo(630.0 + 2 * CardGeometry.MARGIN_PX)
     }
 
     @Test
     fun `lines stay in order and inside the picture`() {
         assertThat(lines.moved(EdgeLine.INNER_LEFT, 0.0).innerLeft).isEqualTo(lines.outerLeft + 2)
-        assertThat(lines.moved(EdgeLine.OUTER_RIGHT, 5000.0).outerRight).isEqualTo(710.0)
+        assertThat(lines.moved(EdgeLine.OUTER_RIGHT, 5000.0).outerRight).isEqualTo(lines.width)
         assertThat(lines.moved(EdgeLine.INNER_BOTTOM, 2000.0).innerBottom).isEqualTo(lines.outerBottom - 2)
         assertThat(lines.moved(EdgeLine.OUTER_TOP, -9.0).outerTop).isEqualTo(0.0)
     }
@@ -43,7 +43,7 @@ class EdgeLinesTest {
         assertThat(c.rightMm).isWithin(1e-6).of(24.0 / (640.0 / 63))
         val r = moved.recrop()
         // The new edge maps to the standard place, and the right edge stays put.
-        assertThat(moved.outerLeft * r.scaleX + r.offsetX).isWithin(1e-9).of(40.0)
-        assertThat(moved.outerRight * r.scaleX + r.offsetX).isWithin(1e-9).of(670.0)
+        assertThat(moved.outerLeft * r.scaleX + r.offsetX).isWithin(1e-9).of(CardGeometry.MARGIN_PX.toDouble())
+        assertThat(moved.outerRight * r.scaleX + r.offsetX).isWithin(1e-9).of(CardGeometry.MARGIN_PX + 630.0)
     }
 }

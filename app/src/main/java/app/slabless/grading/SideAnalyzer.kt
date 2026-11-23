@@ -2,6 +2,7 @@ package app.slabless.grading
 
 import kotlin.math.abs
 import org.opencv.core.Mat
+import org.opencv.core.Size
 import org.opencv.imgproc.Imgproc
 
 /** Result for one side (front or back) of the card. */
@@ -23,10 +24,10 @@ class SideAnalysis(
 /**
  * Consumes video frames one at a time (so only a few full frames are ever in memory), keeps
  * the [keep] best flattened card views (sharp and with a clearly found outline), and
- * measures centering on the best few. The first view returned is the one that agrees best
- * with the measured result.
+ * measures centering on the best few. The first view returned is the sharpest one that
+ * agrees with the measured result.
  */
-class SideAnalyzer(private val keep: Int = 12, private val centeringFrom: Int = 7) {
+class SideAnalyzer(private val keep: Int = 12, private val centeringFrom: Int = 7, private val detectMaxSide: Int = 1280) {
 
     private data class Scored(val warp: Mat, val sharpness: Double)
 
@@ -37,7 +38,21 @@ class SideAnalyzer(private val keep: Int = 12, private val centeringFrom: Int = 
     /** Offers one frame (BGR). The frame itself is not kept; the caller may release it. */
     fun offer(frameBgr: Mat) {
         seen++
-        val detection = CardDetector.detectScored(frameBgr) ?: return
+        // Find the card on a smaller copy (fast), but flatten it from the full-size frame
+        // (sharp): the corners are simply scaled back up.
+        val longest = maxOf(frameBgr.width(), frameBgr.height())
+        val factor = if (longest > detectMaxSide) detectMaxSide.toDouble() / longest else 1.0
+        val detection = if (factor < 1.0) {
+            val small = Mat()
+            try {
+                Imgproc.resize(frameBgr, small, Size(frameBgr.width() * factor, frameBgr.height() * factor), 0.0, 0.0, Imgproc.INTER_AREA)
+                CardDetector.detectScored(small)?.let { d -> d.copy(quad = d.quad.scaled(1 / factor)) }
+            } finally {
+                small.release()
+            }
+        } else {
+            CardDetector.detectScored(frameBgr)
+        } ?: return
         withCard++
         val warp = CardWarper.warp(frameBgr, detection.quad, CardGeometry.MARGIN_PX)
         val card = CardWarper.cardArea(warp)
@@ -71,10 +86,11 @@ class SideAnalyzer(private val keep: Int = 12, private val centeringFrom: Int = 
             bottomMm = CenteringMeasurer.median(c.map { it.bottomMm }),
             confidence = c.map { it.confidence }.average(),
         )
-        // Show the frame that agrees best with the result, so the drawn lines fit the picture.
-        val shown = measured.minBy { (_, m) ->
+        // Show the sharpest frame that agrees with the result, so the drawn lines fit the
+        // picture (frames are already in best-first order); if none agrees, the closest one.
+        fun disagreement(m: Centering) =
             abs(m.leftMm - centering.leftMm) + abs(m.rightMm - centering.rightMm) + abs(m.topMm - centering.topMm) + abs(m.bottomMm - centering.bottomMm)
-        }.first
+        val shown = (measured.firstOrNull { disagreement(it.second) <= 0.6 } ?: measured.minBy { disagreement(it.second) }).first
         return SideAnalysis(listOf(shown) + warps.filter { it !== shown }, centering, seen, withCard)
     }
 }

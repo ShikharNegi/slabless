@@ -11,10 +11,11 @@ import org.opencv.imgproc.Imgproc
 
 /**
  * Pulls frames out of a recorded video with Android's MediaMetadataRetriever, ~[fps] per
- * second, scaled so the longest side is at most [maxSide] (enough detail at ~10 px/mm once
- * the card is flattened, and much faster to process than full 1080p).
+ * second, scaled so the longest side is at most [maxSide]. At 1920 a card filling most of
+ * the picture has ~12 px per mm, a little more than the 10 px/mm it is flattened to; the
+ * card is found on a smaller copy, so this costs little extra time.
  */
-class VideoFrames(private val file: File, private val fps: Double = 6.0, private val maxSide: Int = 1280) {
+class VideoFrames(private val file: File, private val fps: Double = 6.0, private val maxSide: Int = 1920) {
 
     /** Calls [onFrame] with each frame as BGR (released right after), then reports progress 0..1. */
     fun forEach(onProgress: (Float) -> Unit = {}, onFrame: (Mat) -> Unit) {

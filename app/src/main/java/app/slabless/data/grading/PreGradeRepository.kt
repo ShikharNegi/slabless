@@ -92,6 +92,7 @@ class PreGradeRepository internal constructor(
     /** The saved picture of one side (framed, or a first-version picture without margin). */
     fun sideImage(row: PreGradeEntity, back: Boolean): SideImage? {
         imageFile(row, if (back) ResultImages.BACK else ResultImages.FRONT)?.let { return SideImage(it, CardGeometry.MARGIN_PX) }
+        imageFile(row, if (back) ResultImages.FRAMED40_BACK else ResultImages.FRAMED40_FRONT)?.let { return SideImage(it, 40) }
         return imageFile(row, if (back) ResultImages.LEGACY_BACK else ResultImages.LEGACY_FRONT)?.let { SideImage(it, 0) }
     }
 

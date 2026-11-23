@@ -85,7 +85,8 @@ class PreGradeStorageTest {
     /** A framed picture: grey table, then a red card edge band at the standard place. */
     private fun framed(): Mat {
         val m = Mat(CardGeometry.FRAMED_HEIGHT_PX, CardGeometry.FRAMED_WIDTH_PX, CvType.CV_8UC3, Scalar(90.0, 90.0, 90.0))
-        m.submat(40, 920, 40, 670).setTo(Scalar(30.0, 30.0, 220.0))
+        val mg = CardGeometry.MARGIN_PX
+        m.submat(mg, mg + 880, mg, mg + 630).setTo(Scalar(30.0, 30.0, 220.0))
         return m
     }
 
@@ -98,12 +99,14 @@ class PreGradeStorageTest {
     }
 
     @Test
-    fun `first-version pictures without margin are still found`() = runTest {
+    fun `older pictures with a 4 mm margin or none are still found`() = runTest {
         val id = repo.save(SideResult(front, null), back = null)
         val row = repo.observe(id).first()!!.preGrade
         repo.imageDir(row.imageKey).mkdirs()
         File(repo.imageDir(row.imageKey), ResultImages.LEGACY_FRONT).writeText("jpeg")
         assertThat(repo.sideImage(row, back = false)!!.margin).isEqualTo(0)
+        File(repo.imageDir(row.imageKey), ResultImages.FRAMED40_FRONT).writeText("jpeg")
+        assertThat(repo.sideImage(row, back = false)!!.margin).isEqualTo(40)
     }
 
     @Test
@@ -134,9 +137,10 @@ class PreGradeStorageTest {
         // The grey table strip that was 1 mm wide inside the new edge is now inside the card area:
         // just inside the standard edge position it's grey, not red.
         val scale = image.width().toDouble() / CardGeometry.FRAMED_WIDTH_PX
-        val pixel = image.get((440 * scale).toInt(), (44 * scale).toInt())
+        val mg = CardGeometry.MARGIN_PX
+        val pixel = image.get((440 * scale).toInt(), ((mg + 4) * scale).toInt())
         assertThat(pixel[2]).isLessThan(150.0)
-        val inside = image.get((440 * scale).toInt(), (70 * scale).toInt())
+        val inside = image.get((440 * scale).toInt(), ((mg + 30) * scale).toInt())
         assertThat(inside[2]).isGreaterThan(180.0)
         assertThat(repo.imageDir(row.imageKey).listFiles()!!.sumOf { it.length() }).isAtMost(1_000_000)
     }

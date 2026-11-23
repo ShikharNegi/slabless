@@ -1,6 +1,7 @@
 package app.slabless.grading
 
 import com.google.common.truth.Truth.assertThat
+import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Test
 import org.opencv.core.Mat
@@ -13,6 +14,9 @@ class GradingPipelineTest {
     companion object {
         @BeforeClass @JvmStatic fun loadOpenCv() = OpenCvTestSupport.load()
     }
+
+    /** Synthetic pictures use OpenCV's random noise: the same noise every run, whatever ran before. */
+    @Before fun seedNoise() = org.opencv.core.Core.setRNGSeed(42)
 
     private val offCentre = SyntheticCard.Borders(left = 3.6, right = 2.4, top = 3.2, bottom = 2.8)
 
@@ -89,6 +93,22 @@ class GradingPipelineTest {
     }
 
     @Test
+    fun `finds the edge of a foil card above its name bar, not the art window`() {
+        val borders = SyntheticCard.Borders(3.0, 2.6, 3.4, 2.8)
+        val flat = SyntheticCard.foil(borders)
+        for ((i, view) in listOf(Triple(10.0, -6.0, 2.0), Triple(-14.0, 8.0, -5.0), Triple(4.0, 15.0, 12.0)).withIndex()) {
+            val corners = SyntheticCard.projected(view.first, view.second, view.third)
+            val photo = SyntheticCard.photo(flat, corners = corners, patterned = i == 1, blur = 0.8)
+            // Torch glare over the top edge.
+            SyntheticCard.glare(photo, listOf(Point((corners[0].x + corners[1].x) / 2, (corners[0].y + corners[1].y) / 2)), org.opencv.core.Size(90.0, 25.0))
+            val quad = CardDetector.detect(photo)!!
+            quad.corners.zip(corners).forEach { (found, truth) -> assertThat(CardDetector.dist(found, truth)).isLessThan(7.0) }
+            photo.release()
+        }
+        flat.release()
+    }
+
+    @Test
     fun `no card, no detection`() {
         val empty = SyntheticCard.photo(SyntheticCard.flat(offCentre), corners = listOf(Point(0.0, 0.0), Point(1.0, 0.0), Point(1.0, 1.0), Point(0.0, 1.0)))
         assertThat(CardDetector.detect(empty)).isNull()
@@ -144,8 +164,9 @@ class GradingPipelineTest {
         val card = CardWarper.cardArea(framed)
         assertThat(CenteringMeasurer.measure(card).leftMm).isWithin(0.4).of(3.6)
         // The margin shows the dark table, the card area starts with the yellow border.
-        assertThat(framed.get(440, 20)[2]).isLessThan(80.0)
-        assertThat(framed.get(440, 50)[2]).isGreaterThan(200.0)
+        val mg = CardGeometry.MARGIN_PX
+        assertThat(framed.get(440, mg - 20)[2]).isLessThan(80.0)
+        assertThat(framed.get(440, mg + 10)[2]).isGreaterThan(200.0)
         card.release(); framed.release(); photo.release()
     }
 
@@ -167,6 +188,18 @@ class GradingPipelineTest {
         Imgproc.GaussianBlur(gray, blurred, org.opencv.core.Size(0.0, 0.0), 3.0)
         assertThat(Sharpness.score(gray)).isGreaterThan(Sharpness.score(blurred) * 3)
         listOf(flat, gray, blurred).forEach { it.release() }
+    }
+
+    @Test
+    fun `big frames are searched at a smaller size but flattened from full size`() {
+        val photo = SyntheticCard.photo(SyntheticCard.flat(offCentre))
+        val analyzer = SideAnalyzer(keep = 2, centeringFrom = 1, detectMaxSide = 800)
+        analyzer.offer(photo)
+        val result = analyzer.finish()
+        assertThat(result.framesWithCard).isEqualTo(1)
+        assertThat(result.centering!!.leftMm).isWithin(0.4).of(3.6)
+        assertThat(result.centering!!.bottomMm).isWithin(0.4).of(2.8)
+        result.release(); photo.release()
     }
 
     @Test

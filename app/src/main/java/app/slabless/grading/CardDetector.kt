@@ -21,6 +21,11 @@ import org.opencv.imgproc.Imgproc
 /** The card's four outer corners in the source image: top-left, top-right, bottom-right, bottom-left. */
 data class CardQuad(val tl: Point, val tr: Point, val br: Point, val bl: Point) {
     val corners: List<Point> get() = listOf(tl, tr, br, bl)
+
+    /** The same quad in an image [factor] times as large. */
+    fun scaled(factor: Double) = CardQuad(tl * factor, tr * factor, br * factor, bl * factor)
+
+    private operator fun Point.times(f: Double) = Point(x * f, y * f)
 }
 
 /** A detected card plus how well its outline matches real edges in the photo (0..1). */
@@ -53,10 +58,15 @@ object CardDetector {
     private const val ASPECT_TOLERANCE = 0.03
     /** Typical phone main-camera focal length, in units of the image's longest side. */
     private const val TYPICAL_FOCAL = 0.85
+    private val FOCAL_RANGE = listOf(0.6, 0.75, 0.9, 1.1, 1.3)
     private const val EXPAND_MIN_PX = 4
-    private const val EXPAND_MAX_FRACTION = 0.10
+    /** Up to ~13 mm: the art window's top edge can be that far below the card's top. */
+    private const val EXPAND_MAX_FRACTION = 0.15
     private const val EXPAND_MIN_SUPPORT = 0.4
     private const val EXPAND_MAX_ROUGHNESS = 2.5
+    private const val EXPAND_WEAK_SUPPORT = 0.3
+    private const val EXPAND_MIN_CONTRAST = 25.0
+    private const val PROFILE_PARTS = 12
 
     fun detect(bgr: Mat): CardQuad? = detectScored(bgr)?.quad
 
@@ -187,7 +197,7 @@ object CardDetector {
         return min(d, PI - d)
     }
 
-    /** Merges near-collinear lines; keeps the 7 strongest distinct lines of a direction. */
+    /** Merges near-collinear lines; keeps the strongest and the outermost lines of a direction. */
     private fun clusterByRho(lines: List<NLine>): List<NLine> {
         if (lines.isEmpty()) return emptyList()
         val ref = lines.maxBy { it.weight }.theta
@@ -195,11 +205,17 @@ object CardDetector {
         val aligned = lines.map { l -> if (abs(l.theta - ref) > PI / 2) NLine(if (l.theta < ref) l.theta + PI else l.theta - PI, -l.rho, l.weight) else l }
             .sortedBy { it.rho }
         val clusters = mutableListOf<MutableList<NLine>>()
-        aligned.forEach { l -> if (clusters.isNotEmpty() && abs(clusters.last().last().rho - l.rho) < 8) clusters.last() += l else clusters += mutableListOf(l) }
-        return clusters.map { c ->
+        // Compare with the cluster's first line, not its last: a chain of short parallel lines
+        // (foil sparkle in a border) must not join the card's edge to the printed face's edge.
+        aligned.forEach { l -> if (clusters.isNotEmpty() && abs(clusters.last().first().rho - l.rho) < 6) clusters.last() += l else clusters += mutableListOf(l) }
+        val merged = clusters.map { c ->
             val w = c.sumOf { it.weight }
             NLine(c.sumOf { it.theta * it.weight } / w, c.sumOf { it.rho * it.weight } / w, w)
-        }.sortedByDescending { it.weight }.take(7)
+        }
+        // The strongest lines, plus the two outermost on each side: rows of printed text can
+        // be stronger than a card edge that glare has broken up, but they lie inside the card.
+        val byRho = merged.sortedBy { it.rho }
+        return (merged.sortedByDescending { it.weight }.take(7) + byRho.take(2) + byRho.takeLast(2)).distinct()
     }
 
     private fun intersect(a: NLine, b: NLine): Point? {
@@ -284,6 +300,57 @@ object CardDetector {
             return if (count == 0) Double.MAX_VALUE else sum / count
         }
 
+        /**
+         * Whether a parallel edge [d] px outside a side can be the card's real edge. Either the
+         * edge is clear and the band in between is calm (a plain border), or the strip beyond
+         * the edge looks like the [table] while the strip just inside it does not (foil or the
+         * name bar against the table); then even an edge mostly hidden by glare counts. A row
+         * of printed text has card beyond it; a line on a patterned table has table on both
+         * sides and a flickering band, and runs on past the card's corners.
+         */
+        fun isCardEdge(a: Point, b: Point, nx: Double, ny: Double, d: Int, support: Double, table: DoubleArray): Boolean {
+            // A card's edge stops at its corners; a line in the table's pattern runs on.
+            val sa = Point(a.x + nx * d, a.y + ny * d)
+            val sb = Point(b.x + nx * d, b.y + ny * d)
+            val runsOn = max(segmentSupport(sa, sb, 1.12, 1.35), segmentSupport(sa, sb, -0.35, -0.12))
+            if (runsOn > 0.6 * support + 0.05) return false
+            if (support >= EXPAND_MIN_SUPPORT && roughness(a, b, nx, ny, 3, d - 3) <= EXPAND_MAX_ROUGHNESS) return true
+            if (d < 10) return false
+            // Compared place by place along the side, so glare over part of it (which brightens
+            // the table there) only spoils those places.
+            val inside = grayProfile(a, b, nx, ny, max(3, d - 15), d - 3)
+            val beyond = grayProfile(a, b, nx, ny, d + 3, d + 15)
+            var seen = 0
+            var agree = 0
+            for (k in table.indices) {
+                if (table[k].isNaN() || inside[k].isNaN() || beyond[k].isNaN()) continue
+                seen++
+                if (abs(beyond[k] - table[k]) < EXPAND_MIN_CONTRAST && abs(inside[k] - table[k]) >= EXPAND_MIN_CONTRAST) agree++
+            }
+            return seen >= 5 && agree >= 0.4 * seen
+        }
+
+        /** Mean brightness of a strip parallel to a side, in [PROFILE_PARTS] pieces along it (NaN = outside the picture). */
+        private fun grayProfile(a: Point, b: Point, nx: Double, ny: Double, fromOffset: Int, toOffset: Int): DoubleArray {
+            val len = dist(a, b)
+            val ux = (b.x - a.x) / len
+            val uy = (b.y - a.y) / len
+            return DoubleArray(PROFILE_PARTS) { k ->
+                var sum = 0.0
+                var count = 0
+                val from = (0.12 + 0.76 * k / PROFILE_PARTS) * len
+                val to = (0.12 + 0.76 * (k + 1) / PROFILE_PARTS) * len
+                for (o in fromOffset..toOffset step 2) {
+                    var s = from
+                    while (s < to) {
+                        gray(a.x + ux * s + nx * o, a.y + uy * s + ny * o)?.let { sum += it; count++ }
+                        s += 3
+                    }
+                }
+                if (count < 4) Double.NaN else sum / count
+            }
+        }
+
         private fun gray(x: Double, y: Double): Int? {
             val xi = x.roundToInt()
             val yi = y.roundToInt()
@@ -291,9 +358,9 @@ object CardDetector {
         }
 
         /**
-         * For each side, looks outwards for a parallel edge a little further out with only a
-         * calm band (the card's border) in between; the outermost such edge may be the card's
-         * real edge. Beyond the real edge lies the table: no line, or a busy pattern.
+         * For each side, looks outwards for a parallel edge a little further out that is the
+         * card's real edge ([isCardEdge]); the side may currently be on the printed inner
+         * frame, the art window or the face edge.
          */
         fun outwardShifts(q: CardQuad): List<Point?> {
             val c = q.corners
@@ -309,14 +376,16 @@ object CardDetector {
                 var ny = (b.x - a.x) / len
                 // Point the normal away from the card's centre.
                 if (((a.x + b.x) / 2 - cx) * nx + ((a.y + b.y) / 2 - cy) * ny < 0) { nx = -nx; ny = -ny }
-                // Borders are at most ~5 mm of 63 × 88 mm: search a little further than that.
                 val maxShift = ((if (i % 2 == 0) height else width) * EXPAND_MAX_FRACTION).toInt()
                 val support = DoubleArray(maxShift + 2) { d ->
                     if (d < EXPAND_MIN_PX) 0.0 else segmentSupport(Point(a.x + nx * d, a.y + ny * d), Point(b.x + nx * d, b.y + ny * d), 0.12, 0.88)
                 }
+                // What the table looks like, along the side: a strip beyond the whole search range.
+                val table = grayProfile(a, b, nx, ny, maxShift + 12, maxShift + 32)
+                // The outermost edge that passes.
                 val best = (maxShift downTo EXPAND_MIN_PX).firstOrNull { d ->
-                    support[d] >= EXPAND_MIN_SUPPORT && support[d] >= support[d - 1] && support[d] >= support[d + 1] &&
-                        roughness(a, b, nx, ny, 3, d - 3) <= EXPAND_MAX_ROUGHNESS
+                    support[d] >= EXPAND_WEAK_SUPPORT && support[d] >= support[d - 1] && support[d] >= support[d + 1] &&
+                        isCardEdge(a, b, nx, ny, d, support[d], table)
                 }
                 best?.let { Point(nx * it, ny * it) }
             }
@@ -425,12 +494,21 @@ object CardDetector {
         val w = dist(q.tl, q.tr) / dist(q.bl, q.br)
         val h = dist(q.tl, q.bl) / dist(q.tr, q.br)
         if (w !in 0.7..1.43 || h !in 0.7..1.43) return false
-        val ratio = trueAspect(q, center, longSide) ?: return false
-        return abs(ratio - CardGeometry.ASPECT) <= ASPECT_TOLERANCE
+        val error = aspectError(q, center, longSide) ?: return false
+        return error <= ASPECT_TOLERANCE
     }
 
-    /** Width/height of the real rectangle behind [q], or null if the quad can't be one. */
-    internal fun trueAspect(q: CardQuad, center: Point, longSide: Double): Double? {
+    /**
+     * How far the real ratio behind [q] is from 63:88, for the phone focal length that fits
+     * best. Phone cameras range from about 0.6 to 1.3 image widths (more zoom or a cropped,
+     * stabilised video); estimating it from a single quad is too sensitive to small errors.
+     */
+    internal fun aspectError(q: CardQuad, center: Point, longSide: Double): Double? =
+        FOCAL_RANGE.mapNotNull { f -> trueAspect(q, center, longSide, f * longSide) }
+            .minOfOrNull { abs(it - CardGeometry.ASPECT) }
+
+    /** Width/height of the real rectangle behind [q] for a camera with [focal] px, or null if the quad can't be one. */
+    internal fun trueAspect(q: CardQuad, center: Point, longSide: Double, focal: Double = TYPICAL_FOCAL * longSide): Double? {
         fun h(p: Point) = doubleArrayOf(p.x - center.x, p.y - center.y, 1.0)
         fun cross(a: DoubleArray, b: DoubleArray) = doubleArrayOf(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
         fun dot(a: DoubleArray, b: DoubleArray) = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -444,14 +522,7 @@ object CardDetector {
         if (k2 <= 0 || k3 <= 0) return null
         val n2 = DoubleArray(3) { k2 * m2[it] - m1[it] }
         val n3 = DoubleArray(3) { k3 * m3[it] - m1[it] }
-        val typicalF2 = (TYPICAL_FOCAL * longSide).let { it * it }
-        val f2 = if (abs(n2[2] * n3[2]) < 1e-12) {
-            typicalF2
-        } else {
-            val est = -(n2[0] * n3[0] + n2[1] * n3[1]) / (n2[2] * n3[2])
-            // Nearly front-on views make the estimate unstable: fall back to a typical phone.
-            if (est > (0.5 * longSide).let { it * it } && est < (2.5 * longSide).let { it * it }) est else typicalF2
-        }
+        val f2 = focal * focal
         val num = n2[0] * n2[0] + n2[1] * n2[1] + f2 * n2[2] * n2[2]
         val den = n3[0] * n3[0] + n3[1] * n3[1] + f2 * n3[2] * n3[2]
         if (den <= 0) return null
