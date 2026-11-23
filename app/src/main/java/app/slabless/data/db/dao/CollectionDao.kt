@@ -8,16 +8,24 @@ import androidx.room.Relation
 import androidx.room.Transaction
 import androidx.room.Update
 import app.slabless.data.db.entity.CardEntity
+import app.slabless.data.db.entity.CardCondition
+import app.slabless.data.db.entity.CardVariantEntity
 import app.slabless.data.db.entity.CollectionItemEntity
 import app.slabless.data.db.entity.PriceSource
 import kotlinx.coroutines.flow.Flow
 
-/** An owned copy joined with its card. */
+/** An owned copy joined with its card and that card's variants. */
 data class CollectionItemWithCard(
     @Embedded val item: CollectionItemEntity,
     @Relation(parentColumn = "card_id", entityColumn = "id")
     val card: CardEntity,
-)
+    // Room can't join on two columns, so all variants of the card load and the copy's own
+    // variant is picked in Kotlin (cards have only a handful).
+    @Relation(parentColumn = "card_id", entityColumn = "card_id")
+    val variants: List<CardVariantEntity>,
+) {
+    val variant: CardVariantEntity? get() = variants.firstOrNull { it.variantId == item.variantId }
+}
 
 /** Aggregate figures for the Home "Collection value" card. */
 data class CollectionTotals(
@@ -42,6 +50,24 @@ interface CollectionDao {
     @Query("SELECT * FROM collection_items WHERE id = :id")
     suspend fun getById(id: Long): CollectionItemEntity?
 
+    @Transaction
+    @Query("SELECT * FROM collection_items WHERE id = :id")
+    fun observeWithCard(id: Long): Flow<CollectionItemWithCard?>
+
+    /**
+     * An existing copy that a new one should merge into: same card, variant and condition,
+     * and the new price paid is empty or identical. Newest first.
+     */
+    @Query(
+        """
+        SELECT * FROM collection_items
+        WHERE card_id = :cardId AND variant_id = :variantId AND condition = :condition
+          AND (:purchasePriceCents IS NULL OR purchase_price_cents = :purchasePriceCents)
+        ORDER BY date_added DESC, id DESC LIMIT 1
+        """,
+    )
+    suspend fun findMergeTarget(cardId: String, variantId: String, condition: CardCondition, purchasePriceCents: Long?): CollectionItemEntity?
+
     /**
      * Flow queries re-emit whenever any table they read changes, so the UI stays in sync.
      * @Transaction makes Room load the items and their related cards in one consistent read.
@@ -54,18 +80,22 @@ interface CollectionDao {
     @Query("SELECT * FROM collection_items ORDER BY date_added DESC, id DESC")
     fun observeAll(): Flow<List<CollectionItemWithCard>>
 
+    /** Value in EUR (Cardmarket): each copy at its own variant's price; copies without a variant use the card price. */
     @Query(
         """
         SELECT
-            COALESCE(SUM(CASE WHEN c.latest_price_currency = :currency
-                              THEN ci.quantity * c.latest_price_cents END), 0) AS totalValueCents,
+            COALESCE(SUM(ci.quantity * (CASE
+                WHEN ci.variant_id != '' THEN v.cardmarket_eur_cents
+                WHEN c.latest_price_currency = 'EUR' THEN c.latest_price_cents
+            END)), 0) AS totalValueCents,
             COALESCE(SUM(ci.quantity), 0) AS cardCount,
             COUNT(DISTINCT c.set_id) AS setCount
         FROM collection_items ci
         JOIN cards c ON c.id = ci.card_id
+        LEFT JOIN card_variants v ON v.card_id = ci.card_id AND v.variant_id = ci.variant_id
         """,
     )
-    fun observeTotals(currency: String): Flow<CollectionTotals>
+    fun observeTotalsEur(): Flow<CollectionTotals>
 
     /**
      * What the collection was worth on [day]: each copy is valued at the most recent
@@ -75,7 +105,8 @@ interface CollectionDao {
         """
         SELECT COALESCE(SUM(ci.quantity * (
             SELECT ph.price_cents FROM price_history ph
-            WHERE ph.card_id = ci.card_id AND ph.source = :source AND ph.currency = :currency
+            WHERE ph.card_id = ci.card_id AND ph.variant_id = ci.variant_id
+              AND ph.source = :source AND ph.currency = :currency
               AND ph.recorded_day <= :day
             ORDER BY ph.recorded_day DESC LIMIT 1
         )), 0)

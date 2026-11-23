@@ -54,7 +54,7 @@ class CollectionDaoTest {
         own("a-2")
         own("b-1")
 
-        val totals = items.observeTotals("EUR").first()
+        val totals = items.observeTotalsEur().first()
         assertThat(totals.totalValueCents).isEqualTo(3 * 500 + 250)
         assertThat(totals.cardCount).isEqualTo(5)
         assertThat(totals.setCount).isEqualTo(2)
@@ -62,7 +62,7 @@ class CollectionDaoTest {
 
     @Test
     fun `totals are zero for an empty collection`() = runTest {
-        val totals = items.observeTotals("EUR").first()
+        val totals = items.observeTotalsEur().first()
         assertThat(totals.totalValueCents).isEqualTo(0)
         assertThat(totals.cardCount).isEqualTo(0)
         assertThat(totals.setCount).isEqualTo(0)
@@ -87,7 +87,7 @@ class CollectionDaoTest {
     @Test
     fun `flows re-emit when the collection changes`() = runTest {
         cards.insertIfAbsent(card("a-1"))
-        items.observeTotals("EUR").test {
+        items.observeTotalsEur().test {
             assertThat(awaitItem().cardCount).isEqualTo(0)
             val id = own("a-1", quantity = 2)
             assertThat(awaitItem().cardCount).isEqualTo(2)

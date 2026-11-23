@@ -20,11 +20,13 @@ enum class CardCondition { MINT, NEAR_MINT, EXCELLENT, GOOD, LIGHT_PLAYED, PLAYE
             onDelete = ForeignKey.RESTRICT,
         ),
     ],
-    indices = [Index("card_id"), Index("date_added")],
+    indices = [Index("card_id"), Index("date_added"), Index(value = ["card_id", "variant_id", "condition"])],
 )
 data class CollectionItemEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     @ColumnInfo(name = "card_id") val cardId: String,
+    /** Printing variant (see `card_variants`); "" = not chosen (copies added before v3). */
+    @ColumnInfo(name = "variant_id", defaultValue = "") val variantId: String = "",
     val quantity: Int = 1,
     val condition: CardCondition = CardCondition.NEAR_MINT,
     /** Price paid per copy in minor units (cents). */

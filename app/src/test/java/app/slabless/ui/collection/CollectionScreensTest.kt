@@ -40,13 +40,23 @@ class CollectionScreensTest {
     @Before fun pinLocale() = Locale.setDefault(Locale.UK)
 
     private val cards = listOf(
-        OwnedCard(1, "a-1", "Flarebeast ex", "Ember Crown", "OBF", "125/197", null, 2, CardCondition.NEAR_MINT, 388, "EUR", 0),
-        OwnedCard(2, "b-1", "Mossling", "Gallery A", "ASR:TG", "TG12/TG30", null, 1, CardCondition.PLAYED, null, null, 0),
+        owned(1, "a-1", "Flarebeast ex", "Ember Crown", "OBF", "125/197", 2, CardCondition.NEAR_MINT, 388, "EUR"),
+        owned(2, "b-1", "Mossling", "Gallery A", "ASR:TG", "TG12/TG30", 1, CardCondition.PLAYED, null, null),
     )
     private val pending = listOf(
         PendingScanEntity(10, "7", "100", "Leafling", 5, PendingScanStatus.READY, "a,b"),
         PendingScanEntity(11, "88", "198", null, 4, PendingScanStatus.PENDING),
         PendingScanEntity(12, null, null, "Blurry", 3, PendingScanStatus.NO_MATCH),
+    )
+
+    private fun owned(
+        id: Long, cardId: String, name: String, setName: String, setCode: String?, number: String,
+        quantity: Int, condition: CardCondition, price: Long?, currency: String?,
+        variantLabel: String? = null,
+    ) = OwnedCard(
+        itemId = id, cardId = cardId, name = name, setName = setName, setCode = setCode, displayNumber = number,
+        imageUrl = null, variantId = "", variantLabel = variantLabel, quantity = quantity, condition = condition,
+        purchasePriceCents = null, latestPriceCents = price, latestPriceCurrency = currency, dateAdded = 0,
     )
 
     @Test

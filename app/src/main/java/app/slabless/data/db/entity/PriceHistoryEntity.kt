@@ -19,12 +19,14 @@ enum class PriceSource { CARDMARKET, TCGPLAYER }
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    // At most one price per card, source and day.
-    indices = [Index(value = ["card_id", "source", "recorded_day"], unique = true)],
+    // At most one price per card variant, source and day.
+    indices = [Index(value = ["card_id", "variant_id", "source", "recorded_day"], unique = true)],
 )
 data class PriceHistoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     @ColumnInfo(name = "card_id") val cardId: String,
+    /** "" = card-level price (no specific variant), as recorded before v3. */
+    @ColumnInfo(name = "variant_id", defaultValue = "") val variantId: String = "",
     val source: PriceSource,
     @ColumnInfo(name = "price_cents") val priceCents: Long,
     val currency: String,

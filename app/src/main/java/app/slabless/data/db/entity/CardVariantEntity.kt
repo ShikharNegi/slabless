@@ -1,0 +1,31 @@
+package app.slabless.data.db.entity
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+
+/**
+ * A printing variant of a card (normal, reverse holo, patterned reverse, stamped…), each
+ * with its own prices. Composite primary key: TCGdex's variant id repeats across cards.
+ */
+@Entity(
+    tableName = "card_variants",
+    primaryKeys = ["card_id", "variant_id"],
+    foreignKeys = [
+        ForeignKey(entity = CardEntity::class, parentColumns = ["id"], childColumns = ["card_id"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("card_id")],
+)
+data class CardVariantEntity(
+    @ColumnInfo(name = "card_id") val cardId: String,
+    @ColumnInfo(name = "variant_id") val variantId: String,
+    /** "normal", "reverse" or "holo". */
+    val type: String,
+    /** Readable label built from API data, e.g. "Reverse holo · Cosmos pattern". */
+    val label: String,
+    @ColumnInfo(name = "sort_order") val sortOrder: Int,
+    @ColumnInfo(name = "cardmarket_eur_cents") val cardmarketEurCents: Long? = null,
+    @ColumnInfo(name = "tcgplayer_usd_cents") val tcgplayerUsdCents: Long? = null,
+    @ColumnInfo(name = "prices_updated_at") val pricesUpdatedAt: Long? = null,
+)

@@ -21,7 +21,7 @@ class MigrationTest {
     val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), SlablessDatabase::class.java)
 
     @Test
-    fun `v1 to v2 keeps the collection and adds the new tables`() = runTest {
+    fun `v1 to v3 keeps the collection and adds the new tables`() = runTest {
         helper.createDatabase(dbName, 1).apply {
             execSQL(
                 "INSERT INTO cards (id, name, set_id, set_name, set_code, number, set_printed_total, rarity, " +
@@ -34,8 +34,9 @@ class MigrationTest {
             close()
         }
 
-        // Validates that the migrated schema exactly matches what v2 expects.
+        // Validates that each migrated schema exactly matches what that version expects.
         helper.runMigrationsAndValidate(dbName, 2, true).close()
+        helper.runMigrationsAndValidate(dbName, 3, true).close()
 
         val db = Room.databaseBuilder(
             InstrumentationRegistry.getInstrumentation().targetContext, SlablessDatabase::class.java, dbName,
@@ -45,6 +46,35 @@ class MigrationTest {
             assertThat(db.setDao().count()).isEqualTo(0)
             db.pendingScanDao().insert(PendingScanEntity(collectorNumber = "1", printedTotal = "100", nameGuess = null, createdAt = 0))
             assertThat(db.pendingScanDao().getById(1)).isNotNull()
+            assertThat(db.collectionDao().getById(1)!!.variantId).isEqualTo("")
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `v2 to v3 keeps price history and allows per-variant prices on the same day`() = runTest {
+        helper.createDatabase(dbName, 2).apply {
+            execSQL(
+                "INSERT INTO cards (id, name, set_id, set_name, set_code, number, set_printed_total, rarity, " +
+                    "image_small_url, image_large_url) VALUES ('s-1', 'Card', 's', 'Set', NULL, '1', 100, NULL, NULL, NULL)",
+            )
+            execSQL(
+                "INSERT INTO price_history (card_id, source, price_cents, currency, recorded_day) " +
+                    "VALUES ('s-1', 'CARDMARKET', 120, 'EUR', 20000)",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 3, true).close()
+
+        val db = Room.databaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext, SlablessDatabase::class.java, dbName,
+        ).allowMainThreadQueries().build()
+        try {
+            val dao = db.priceHistoryDao()
+            dao.record("s-1", app.slabless.data.db.entity.PriceSource.CARDMARKET, 900, "EUR", 20000, variantId = "rev")
+            val history = dao.getForCard("s-1")
+            assertThat(history.map { it.variantId to it.priceCents }).containsExactly("" to 120L, "rev" to 900L)
         } finally {
             db.close()
         }

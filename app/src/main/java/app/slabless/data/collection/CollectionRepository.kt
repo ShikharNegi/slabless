@@ -31,11 +31,14 @@ class CollectionRepository @Inject constructor(
     private val cards = db.cardDao()
     private val items = db.collectionDao()
     private val prices = db.priceHistoryDao()
+    private val variants = db.cardVariantDao()
 
-    fun observeSummary(currency: String = PRIMARY_CURRENCY): Flow<CollectionSummary> {
+    /** Collection value. Always EUR: Cardmarket is the primary price source. */
+    fun observeSummary(): Flow<CollectionSummary> {
+        val currency = PRIMARY_CURRENCY
         val weekAgo = LocalDate.now(clock).minusDays(7).toEpochDay()
         return combine(
-            items.observeTotals(currency),
+            items.observeTotalsEur(),
             items.observeValueOnDay(weekAgo, PriceSource.CARDMARKET, currency),
         ) { totals, valueWeekAgo ->
             CollectionSummary(
@@ -55,8 +58,10 @@ class CollectionRepository @Inject constructor(
         items.observeAll().map { rows -> rows.map { it.toOwnedCard() } }
 
     /**
-     * Adds an owned copy. The card row is created if new; if it already exists its catalogue
-     * details are refreshed but its cached price is kept.
+     * Adds an owned copy, or merges it into an existing one with the same card, variant and
+     * condition when the price paid is empty or the same (its quantity grows and it moves to
+     * the top of "Recently added"). The card row is created if new; an existing card keeps
+     * its cached price. Returns the id of the new or merged copy.
      */
     suspend fun addToCollection(
         card: CardEntity,
@@ -64,31 +69,58 @@ class CollectionRepository @Inject constructor(
         condition: CardCondition = CardCondition.NEAR_MINT,
         purchasePriceCents: Long? = null,
         purchaseCurrency: String = PRIMARY_CURRENCY,
+        variantId: String = "",
     ): Long = db.withTransaction {
         if (cards.insertIfAbsent(card) == -1L) cards.updateDetails(card.details())
-        items.insert(
-            CollectionItemEntity(
-                cardId = card.id,
-                quantity = quantity,
-                condition = condition,
-                purchasePriceCents = purchasePriceCents,
-                purchaseCurrency = purchaseCurrency,
-                dateAdded = clock.millis(),
-            ),
-        )
+        val existing = items.findMergeTarget(card.id, variantId, condition, purchasePriceCents)
+        if (existing != null) {
+            items.update(existing.copy(quantity = (existing.quantity + quantity).coerceAtMost(MAX_QUANTITY), dateAdded = clock.millis()))
+            existing.id
+        } else {
+            items.insert(
+                CollectionItemEntity(
+                    cardId = card.id,
+                    variantId = variantId,
+                    quantity = quantity,
+                    condition = condition,
+                    purchasePriceCents = purchasePriceCents,
+                    purchaseCurrency = purchaseCurrency,
+                    dateAdded = clock.millis(),
+                ),
+            )
+        }
     }
 
-    /** Adds a scanned match and records the prices that came with it as its first history. */
+    /**
+     * Adds a scanned match in the chosen variant and records that variant's prices as its
+     * first history entry.
+     */
     suspend fun addMatch(
         match: CardMatch,
         quantity: Int,
         condition: CardCondition,
         purchasePriceCents: Long?,
+        variantId: String = match.defaultVariant?.variantId.orEmpty(),
     ): Long = db.withTransaction {
-        val id = addToCollection(match.card, quantity, condition, purchasePriceCents)
-        match.cardmarketEurCents?.let { recordPrice(match.card.id, PriceSource.CARDMARKET, it, "EUR") }
-        match.tcgplayerUsdCents?.let { recordPrice(match.card.id, PriceSource.TCGPLAYER, it, "USD") }
+        val id = addToCollection(match.card, quantity, condition, purchasePriceCents, variantId = variantId)
+        val variant = match.variants.firstOrNull { it.variantId == variantId }
+        if (variant != null) {
+            recordVariantPrices(match.card.id, variant.variantId, variant.cardmarketEurCents, variant.tcgplayerUsdCents)
+        } else {
+            match.cardmarketEurCents?.let { recordPrice(match.card.id, PriceSource.CARDMARKET, it, "EUR") }
+            match.tcgplayerUsdCents?.let { recordPrice(match.card.id, PriceSource.TCGPLAYER, it, "USD") }
+        }
         id
+    }
+
+    /** Stores a variant's current prices on the variant and as today's history entries. */
+    suspend fun recordVariantPrices(cardId: String, variantId: String, eurCents: Long?, usdCents: Long?) {
+        db.withTransaction {
+            val day = LocalDate.now(clock).toEpochDay()
+            eurCents?.let { prices.record(cardId, PriceSource.CARDMARKET, it, "EUR", day, variantId) }
+            usdCents?.let { prices.record(cardId, PriceSource.TCGPLAYER, it, "USD", day, variantId) }
+            if (eurCents != null || usdCents != null) variants.updatePrices(cardId, variantId, eurCents, usdCents, clock.millis())
+        }
     }
 
     suspend fun updateItem(item: CollectionItemEntity) = items.update(item)
@@ -124,15 +156,27 @@ class CollectionRepository @Inject constructor(
         setCode = card.setCode,
         displayNumber = CollectorNumberFormat.display(card.number, card.setPrintedTotal),
         imageUrl = card.imageSmallUrl,
+        variantId = item.variantId,
+        variantLabel = variant?.label,
         quantity = item.quantity,
         condition = item.condition,
-        latestPriceCents = card.latestPriceCents,
-        latestPriceCurrency = card.latestPriceCurrency,
+        purchasePriceCents = item.purchasePriceCents,
+        latestPriceCents = when {
+            item.variantId.isEmpty() -> card.latestPriceCents
+            else -> variant?.cardmarketEurCents ?: variant?.tcgplayerUsdCents
+        },
+        latestPriceCurrency = when {
+            item.variantId.isEmpty() -> card.latestPriceCurrency
+            variant?.cardmarketEurCents != null -> "EUR"
+            variant?.tcgplayerUsdCents != null -> "USD"
+            else -> null
+        },
         dateAdded = item.dateAdded,
     )
 
     companion object {
         const val PRIMARY_CURRENCY = "EUR"
+        const val MAX_QUANTITY = 999
         val PRICE_MAX_AGE: Duration = Duration.ofDays(1)
     }
 }

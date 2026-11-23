@@ -22,8 +22,14 @@ data class OwnedCard(
     /** As printed: "125/197", "TG12/TG30", or just "SWSH123" for promos. */
     val displayNumber: String,
     val imageUrl: String?,
+    /** "" when no variant was chosen (copies added before variants existed). */
+    val variantId: String,
+    /** e.g. "Reverse holo"; null when unknown. */
+    val variantLabel: String?,
     val quantity: Int,
     val condition: CardCondition,
+    val purchasePriceCents: Long?,
+    /** Price of this copy's variant: Cardmarket EUR if known, else TCGplayer USD. */
     val latestPriceCents: Long?,
     val latestPriceCurrency: String?,
     val dateAdded: Long,

@@ -64,6 +64,27 @@ class CardLookupRepositoryTest {
     }
 
     @Test
+    fun `variants are cached with their own prices and the plain one sets the headline price`() = runTest {
+        tcgdex.routes["sets/sv03/125"] = 200 to card(
+            "sv03-125", "125", "Flarebeast ex", "sv03", "Ember Crown", 197,
+            pricing = PRICING,
+        ).replace(
+            "\"newField\":\"ignored\"",
+            "\"variants_detailed\":[" +
+                "{\"type\":\"reverse\",\"variantId\":\"r\",\"pricing\":{\"cardmarket\":{\"unit\":\"EUR\",\"trend\":0.5,\"trend-holo\":1.25}}}," +
+                "{\"type\":\"normal\",\"variantId\":\"n\",\"pricing\":{\"cardmarket\":{\"unit\":\"EUR\",\"trend\":0.5,\"trend-holo\":1.25}}}]",
+        )
+        val match = (repo.lookup(ScanReading(CollectorNumber("125", "197"), null)) as LookupResult.Found).matches.single()
+        assertThat(match.variants.map { it.variantId to it.cardmarketEurCents }).containsExactly("n" to 50L, "r" to 125L).inOrder()
+        assertThat(match.defaultVariant!!.variantId).isEqualTo("n")
+        assertThat(match.cardmarketEurCents).isEqualTo(50) // not the card-level 2.85, not the reverse
+        assertThat(db.cardVariantDao().forCard("sv03-125")).hasSize(2)
+        // Offline rebuild keeps the variants.
+        assertThat(repo.cachedMatches(listOf("sv03-125")).single().variants.map { it.label })
+            .containsExactly("Normal", "Reverse holo").inOrder()
+    }
+
+    @Test
     fun `leading zeros are dropped and sets without the card are skipped`() = runTest {
         val result = repo.lookup(ScanReading(CollectorNumber("025", "165"), null))
         val ids = (result as LookupResult.Found).matches.map { it.card.id }

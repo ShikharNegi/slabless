@@ -2,11 +2,13 @@ package app.slabless.data.cards
 
 import app.slabless.data.db.SlablessDatabase
 import app.slabless.data.db.entity.CardEntity
+import app.slabless.data.db.entity.CardVariantEntity
 import app.slabless.data.db.entity.PriceSource
 import app.slabless.data.db.entity.details
 import app.slabless.data.remote.TcgdexApi
 import app.slabless.data.remote.TcgdexCard
 import app.slabless.data.remote.TcgdexPrices
+import app.slabless.data.remote.TcgdexVariants
 import app.slabless.scan.CollectorNumber
 import app.slabless.scan.NameSimilarity
 import app.slabless.scan.ScanReading
@@ -18,12 +20,17 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import retrofit2.HttpException
 
-/** A candidate card for a scan, already cached in the `cards` table. */
+/** A candidate card for a scan, already cached in the `cards` table, with its variants. */
 data class CardMatch(
     val card: CardEntity,
     val cardmarketEurCents: Long?,
     val tcgplayerUsdCents: Long?,
-)
+    /** Printing variants, plain ones first; empty if TCGdex lists none. */
+    val variants: List<CardVariantEntity> = emptyList(),
+) {
+    /** The variant most people own (plain normal, else plain holo). */
+    val defaultVariant: CardVariantEntity? get() = variants.minByOrNull { it.sortOrder }
+}
 
 /** What screens and the pending-scan queue need from card lookup; faked in ViewModel tests. */
 interface CardLookup {
@@ -74,6 +81,7 @@ class CardLookupRepository @Inject constructor(
                 card = card,
                 cardmarketEurCents = card.latestPriceCents.takeIf { card.latestPriceSource == PriceSource.CARDMARKET },
                 tcgplayerUsdCents = card.latestPriceCents.takeIf { card.latestPriceSource == PriceSource.TCGPLAYER },
+                variants = db.cardVariantDao().forCard(card.id),
             )
         }
     }
@@ -128,8 +136,24 @@ class CardLookupRepository @Inject constructor(
         }
         val now = clock.millis()
         val matches = cards.map { remote ->
-            val eur = TcgdexPrices.cardmarketEurCents(remote.pricing)
-            val usd = TcgdexPrices.tcgplayerUsdCents(remote.pricing)
+            val variantInfos = TcgdexVariants.parse(remote.variantsDetailed)
+            val default = TcgdexVariants.default(variantInfos)
+            // Headline price = the default variant's, so a reverse-holo price never stands in
+            // for the normal card. Cards without variant data use the card-level price.
+            val eur = if (default != null) default.cardmarketEurCents else TcgdexPrices.cardmarketEurCents(remote.pricing)
+            val usd = if (default != null) default.tcgplayerUsdCents else TcgdexPrices.tcgplayerUsdCents(remote.pricing)
+            val variantRows = variantInfos.map {
+                CardVariantEntity(
+                    cardId = remote.id,
+                    variantId = it.key,
+                    type = it.type,
+                    label = it.label,
+                    sortOrder = it.sortOrder,
+                    cardmarketEurCents = it.cardmarketEurCents,
+                    tcgplayerUsdCents = it.tcgplayerUsdCents,
+                    pricesUpdatedAt = now,
+                )
+            }
             val card = CardEntity(
                 id = remote.id,
                 name = remote.name,
@@ -147,11 +171,11 @@ class CardLookupRepository @Inject constructor(
                 latestPriceSource = when { eur != null -> PriceSource.CARDMARKET; usd != null -> PriceSource.TCGPLAYER; else -> null },
                 priceUpdatedAt = if (eur != null || usd != null) now else null,
             )
-            CardMatch(card, eur, usd)
+            CardMatch(card, eur, usd, variantRows)
         }
         db.withTransaction {
             val dao = db.cardDao()
-            matches.forEach { (card) ->
+            matches.forEach { (card, _, _, variantRows) ->
                 val existing = dao.getById(card.id)
                 if (existing == null) {
                     dao.insertIfAbsent(card)
@@ -164,6 +188,7 @@ class CardLookupRepository @Inject constructor(
                         dao.updateLatestPrice(card.id, card.latestPriceCents, card.latestPriceCurrency!!, card.latestPriceSource!!, now)
                     }
                 }
+                db.cardVariantDao().upsertAll(variantRows)
             }
         }
         return matches.sortedWith(

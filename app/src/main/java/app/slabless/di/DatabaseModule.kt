@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import app.slabless.data.db.SlablessDatabase
 import app.slabless.data.db.dao.CardDao
+import app.slabless.data.db.dao.CardVariantDao
 import app.slabless.data.db.dao.CollectionDao
 import app.slabless.data.db.dao.PendingScanDao
 import app.slabless.data.db.dao.PriceHistoryDao
@@ -25,6 +26,7 @@ object DatabaseModule {
         Room.databaseBuilder(context, SlablessDatabase::class.java, SlablessDatabase.NAME).build()
 
     @Provides fun provideCardDao(db: SlablessDatabase): CardDao = db.cardDao()
+    @Provides fun provideCardVariantDao(db: SlablessDatabase): CardVariantDao = db.cardVariantDao()
     @Provides fun provideCollectionDao(db: SlablessDatabase): CollectionDao = db.collectionDao()
     @Provides fun providePriceHistoryDao(db: SlablessDatabase): PriceHistoryDao = db.priceHistoryDao()
     @Provides fun provideSetDao(db: SlablessDatabase): SetDao = db.setDao()
