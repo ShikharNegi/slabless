@@ -165,6 +165,34 @@ class CollectionRepository @Inject constructor(
         items.getById(itemId)?.also { items.deleteById(itemId) }
     }
 
+    /**
+     * Quick add from the card page: one Near mint copy of [variantId] with no price paid
+     * (merges into an existing such copy). Seeds today's price history for that variant.
+     */
+    suspend fun addOneOfVariant(cardId: String, variantId: String): Long = db.withTransaction {
+        val card = cards.getById(cardId) ?: error("Unknown card $cardId")
+        val id = addToCollection(card, quantity = 1, condition = CardCondition.NEAR_MINT, variantId = variantId)
+        variants.get(cardId, variantId)?.let { recordVariantPrices(cardId, variantId, it.cardmarketEurCents, it.tcgplayerUsdCents) }
+        id
+    }
+
+    suspend fun increment(itemId: Long) {
+        val item = items.getById(itemId) ?: return
+        if (item.quantity < MAX_QUANTITY) items.update(item.copy(quantity = item.quantity + 1))
+    }
+
+    /** One fewer copy; at zero the copy is removed and returned (for Undo). */
+    suspend fun decrement(itemId: Long): CollectionItemEntity? = db.withTransaction {
+        val item = items.getById(itemId) ?: return@withTransaction null
+        if (item.quantity > 1) {
+            items.update(item.copy(quantity = item.quantity - 1))
+            null
+        } else {
+            items.deleteById(itemId)
+            item
+        }
+    }
+
     /** Puts a removed copy back exactly as it was, with its original id and date. */
     suspend fun restore(item: CollectionItemEntity) {
         items.insert(item)

@@ -67,6 +67,29 @@ class PriceRefreshRepository @Inject constructor(
         return RefreshResult(refreshed, stale.size - batch.size, RefreshResult.Outcome.DONE)
     }
 
+    enum class CardFetch { FRESH, UPDATED, OFFLINE, NOT_FOUND, FAILED }
+
+    /**
+     * Makes sure one card is stored and its prices are at most a day old (used when its
+     * page opens, e.g. from search). One request at most; does nothing if already fresh.
+     */
+    suspend fun ensureFresh(cardId: String): CardFetch {
+        val cached = db.cardDao().getById(cardId)
+        val checked = cached?.priceUpdatedAt
+        if (cached != null && checked != null && clock.millis() - checked < MAX_AGE.toMillis()) return CardFetch.FRESH
+        return try {
+            cache.store(listOf(api.card(cardId)))
+            recordOwnedHistory(cardId)
+            CardFetch.UPDATED
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            CardFetch.OFFLINE
+        } catch (e: HttpException) {
+            if (e.code() == 404) CardFetch.NOT_FOUND else CardFetch.FAILED
+        }
+    }
+
     /** Today's history entries for each owned variant (and card-level for unset variants). */
     private suspend fun recordOwnedHistory(cardId: String) {
         val day = LocalDate.now(clock).toEpochDay()

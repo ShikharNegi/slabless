@@ -1,6 +1,7 @@
 package app.slabless.data.db.dao
 
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -11,6 +12,15 @@ import app.slabless.data.db.entity.PriceSource
 import kotlinx.coroutines.flow.Flow
 
 /** DAOs are interfaces; Room generates the implementation at build time (like Spring Data repositories). */
+/** A cached card plus how many copies the user owns (search results). */
+data class LocalCardHit(
+    @Embedded val card: CardEntity,
+    val ownedQuantity: Int,
+)
+
+/** Copies owned per card. */
+data class OwnedQuantity(val cardId: String, val quantity: Int)
+
 @Dao
 interface CardDao {
 
@@ -58,6 +68,27 @@ interface CardDao {
     /** Most recent price check among owned cards, for "updated today" labels. */
     @Query("SELECT MAX(c.price_updated_at) FROM cards c JOIN collection_items ci ON ci.card_id = c.id")
     fun observeLastOwnedPriceUpdate(): kotlinx.coroutines.flow.Flow<Long?>
+
+    /**
+     * Searches cards stored on the phone (scanned, searched or owned) by name fragment
+     * or collector number. [numberInt] is 0 when the query has no plain number.
+     */
+    @Query(
+        """
+        SELECT c.*, COALESCE((SELECT SUM(ci.quantity) FROM collection_items ci WHERE ci.card_id = c.id), 0) AS ownedQuantity
+        FROM cards c
+        WHERE (:name != '' AND instr(lower(c.name), lower(:name)) > 0)
+           OR (:numberInt > 0 AND CAST(c.number AS INTEGER) = :numberInt
+               AND (:printedTotal IS NULL OR c.set_printed_total = :printedTotal))
+           OR (:numberRaw != '' AND upper(c.number) = upper(:numberRaw))
+        ORDER BY ownedQuantity DESC, c.name COLLATE NOCASE ASC
+        LIMIT 60
+        """,
+    )
+    fun searchLocal(name: String, numberInt: Int, numberRaw: String, printedTotal: Int?): kotlinx.coroutines.flow.Flow<List<LocalCardHit>>
+
+    @Query("SELECT card_id AS cardId, SUM(quantity) AS quantity FROM collection_items WHERE card_id IN (:ids) GROUP BY card_id")
+    suspend fun ownedQuantities(ids: List<String>): List<OwnedQuantity>
 
     @Query("DELETE FROM cards WHERE id = :id")
     suspend fun deleteById(id: String)

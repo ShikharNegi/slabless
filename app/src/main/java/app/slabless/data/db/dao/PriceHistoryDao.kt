@@ -56,6 +56,9 @@ interface PriceHistoryDao {
     )
     fun observeForCard(cardId: String, source: PriceSource, variantId: String = ""): Flow<List<PriceHistoryEntity>>
 
+    @Query("SELECT * FROM price_history WHERE card_id = :cardId AND source = :source ORDER BY recorded_day ASC")
+    fun observeAllVariants(cardId: String, source: PriceSource): Flow<List<PriceHistoryEntity>>
+
     @Query("SELECT * FROM price_history WHERE card_id = :cardId ORDER BY recorded_day ASC, source ASC")
     suspend fun getForCard(cardId: String): List<PriceHistoryEntity>
 }
