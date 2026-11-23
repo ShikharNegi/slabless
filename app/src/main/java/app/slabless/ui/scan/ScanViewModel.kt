@@ -8,7 +8,6 @@ import app.slabless.data.cards.LookupResult
 import app.slabless.data.collection.CollectionRepository
 import app.slabless.data.db.entity.CardCondition
 import app.slabless.data.pending.PendingScanRepository
-import app.slabless.scan.CollectorNumberParser
 import app.slabless.scan.ScanReading
 import app.slabless.scan.ScanStabilizer
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -35,7 +34,6 @@ sealed interface ScanUiState {
 sealed interface ScanEvent {
     data class Added(val cardName: String) : ScanEvent
     data object NothingReadYet : ScanEvent
-    data object InvalidEntry : ScanEvent
 }
 
 @HiltViewModel
@@ -65,18 +63,6 @@ class ScanViewModel @Inject constructor(
     fun onShutter() {
         val reading = latest
         if (reading == null) _events.trySend(ScanEvent.NothingReadYet) else search(reading)
-    }
-
-    fun onManualEntry(numberText: String, nameText: String) {
-        val reading = ScanReading(
-            collectorNumber = CollectorNumberParser.parse(numberText.trim()),
-            name = nameText.trim().ifBlank { null },
-        )
-        if (reading.isEmpty) {
-            _events.trySend(ScanEvent.InvalidEntry)
-        } else {
-            search(reading)
-        }
     }
 
     fun add(match: CardMatch, variantId: String?, quantity: Int, condition: CardCondition, purchasePriceCents: Long?) {

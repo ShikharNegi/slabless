@@ -66,7 +66,7 @@ class ScreensTest {
         compose.onNodeWithText("Pre-grade").assertIsDisplayed()
         compose.onNodeWithText("Sample Card A").assertIsDisplayed()
         compose.onNodeWithText("SMP 125/197").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Search collection").assertIsDisplayed()
+        compose.onNodeWithText("Search cards to add by name or number").assertIsDisplayed()
     }
 
     @Test
@@ -82,7 +82,7 @@ class ScreensTest {
                 onOpenGrades = { clicks += "grades" },
             )
         }
-        compose.onNodeWithContentDescription("Search collection").performClick()
+        compose.onNodeWithText("Search cards to add by name or number").performClick()
         compose.onNodeWithText("Scan a card").performClick()
         compose.onNodeWithText("Pre-grade").performClick()
         compose.onNodeWithText("See all").performClick()

@@ -1,7 +1,6 @@
 package app.slabless.ui.collection
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +18,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -38,15 +36,12 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import app.slabless.ui.components.formatUpdated
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,15 +56,19 @@ import app.slabless.data.db.entity.PendingScanStatus
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.components.EmptyState
 import app.slabless.ui.components.SlablessCard
+import app.slabless.ui.components.SearchBox
 import app.slabless.ui.components.SlablessIcons
 import app.slabless.ui.components.formatMoney
 import app.slabless.ui.scan.label
 import coil3.compose.AsyncImage
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun CollectionScreen(
     onScan: () -> Unit,
+    onSearch: () -> Unit,
     onOpenPending: (Long) -> Unit,
     onOpenCard: (String) -> Unit,
     viewModel: CollectionViewModel = hiltViewModel(),
@@ -86,6 +85,7 @@ fun CollectionScreen(
             CollectionContent(
                 state = it,
                 onScan = onScan,
+                onSearch = onSearch,
                 onOpenPending = onOpenPending,
                 onOpenCard = onOpenCard,
                 onSort = viewModel::setSort,
@@ -101,6 +101,7 @@ fun CollectionScreen(
 fun CollectionContent(
     state: CollectionUiState,
     onScan: () -> Unit,
+    onSearch: () -> Unit,
     onOpenPending: (Long) -> Unit,
     onOpenCard: (String) -> Unit,
     onSort: (CollectionSort) -> Unit,
@@ -111,6 +112,7 @@ fun CollectionContent(
     if (state.groups.isEmpty() && state.pending.isEmpty()) {
         // verticalScroll keeps pull-to-refresh working on the empty screen too.
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+            SearchBox(onClick = onSearch, modifier = Modifier.padding(16.dp))
             EmptyState(
                 icon = SlablessIcons.Collection,
                 title = "Your collection is empty",
@@ -130,6 +132,7 @@ fun CollectionContent(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        item { SearchBox(onClick = onSearch) }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

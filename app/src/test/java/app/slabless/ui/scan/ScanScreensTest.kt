@@ -61,7 +61,7 @@ class ScanScreensTest {
 
     private var added: Triple<Int, CardCondition, Long?>? = null
     private var addedVariant: String? = null
-    private var manual: Pair<String, String>? = null
+    private var typeItClicks = 0
 
     @Before fun pinLocale() = Locale.setDefault(Locale.UK)
 
@@ -90,7 +90,7 @@ class ScanScreensTest {
                     snackbar = SnackbarHostState(),
                     onBack = {}, onRequestPermission = {}, onOpenSettings = {},
                     onFrame = {}, onShutter = {},
-                    onManualEntry = { n, name -> manual = n to name },
+                    onTypeIt = { typeItClicks++ },
                     onAdd = { m, v, q, c, p -> onAddCard(m.card.id); addedVariant = v; added = Triple(q, c, p) },
                     onRescan = {},
                     camera = { _, _ -> FakeCameraPreview() },
@@ -180,9 +180,7 @@ class ScanScreensTest {
         compose.onNodeWithText("Camera access needed").assertIsDisplayed()
         compose.onNodeWithText("Open app settings").assertIsDisplayed()
         compose.onNodeWithText("Type the number instead").performClick()
-        compose.onNodeWithText("Card number").performTextInput("TG12/TG30")
-        compose.onNodeWithText("Search").performClick()
-        assertThat(manual).isEqualTo("TG12/TG30" to "")
+        assertThat(typeItClicks).isEqualTo(1)
     }
 
     @Test
@@ -191,7 +189,8 @@ class ScanScreensTest {
         compose.onNodeWithContentDescription("Scan now").assertIsDisplayed()
         compose.onNodeWithContentDescription("Turn torch on").performClick()
         compose.onNodeWithContentDescription("Turn torch off").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Type card number").assertIsDisplayed()
+        compose.onNodeWithText("Type it in").performClick()
+        assertThat(typeItClicks).isEqualTo(1)
     }
 
     @Test

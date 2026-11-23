@@ -46,6 +46,12 @@ class ScanViewModelTest {
 
     @After fun tearDown() = db.close()
 
+    /** Triggers a lookup the way the shutter does: one frame read, then "Scan now". */
+    private fun searchFor(number: String, total: String, name: String? = null) {
+        vm.onFrame(ScanReading(CollectorNumber(number, total), name))
+        vm.onShutter()
+    }
+
     /** Lookups that save pending scans finish on Room's threads; wait for the final state. */
     private suspend fun settled() = vm.state.first { it !is ScanUiState.LookingUp }
 
@@ -74,22 +80,9 @@ class ScanViewModelTest {
     }
 
     @Test
-    fun `manual entry parses the number and rejects empty input`() = runTest {
-        vm.onManualEntry(" 125 / 197 ", "")
-        assertThat(lookups.single()).isEqualTo(ScanReading(CollectorNumber("125", "197"), null))
-        vm.rescan()
-        vm.events.test {
-            vm.onManualEntry("   ", "  ")
-            assertThat(awaitItem()).isEqualTo(ScanEvent.InvalidEntry)
-        }
-        vm.onManualEntry("", "Leafling")
-        assertThat(lookups.last()).isEqualTo(ScanReading(null, "Leafling"))
-    }
-
-    @Test
     fun `offline scans are saved as pending`() = runTest {
         result = LookupResult.Offline
-        vm.onManualEntry("7/100", "Leafling")
+        searchFor("7", "100", "Leafling")
         assertThat(settled()).isEqualTo(ScanUiState.SavedForLater(ScanReading(CollectorNumber("7", "100"), "Leafling"), offline = true))
         val saved = pending.observe().first().single()
         assertThat(saved.collectorNumber).isEqualTo("7")
@@ -99,11 +92,11 @@ class ScanViewModelTest {
     @Test
     fun `server outage saves pending, client error does not`() = runTest {
         result = LookupResult.Failed(503, retryable = true)
-        vm.onManualEntry("7/100", "")
+        searchFor("7", "100")
         assertThat(settled()).isInstanceOf(ScanUiState.SavedForLater::class.java)
         vm.rescan()
         result = LookupResult.Failed(400, retryable = false)
-        vm.onManualEntry("7/100", "")
+        searchFor("7", "100")
         assertThat(settled()).isInstanceOf(ScanUiState.Error::class.java)
         assertThat(pending.observe().first()).hasSize(1)
     }
@@ -111,7 +104,7 @@ class ScanViewModelTest {
     @Test
     fun `adding a match stores it with its prices and returns to scanning`() = runTest {
         db.cardDao().insertIfAbsent(match.card) // cached by the lookup in real use
-        vm.onManualEntry("7/100", "")
+        searchFor("7", "100")
         vm.events.test {
             vm.add(match, variantId = null, quantity = 2, condition = CardCondition.EXCELLENT, purchasePriceCents = 199)
             assertThat(awaitItem()).isEqualTo(ScanEvent.Added("Leafling"))

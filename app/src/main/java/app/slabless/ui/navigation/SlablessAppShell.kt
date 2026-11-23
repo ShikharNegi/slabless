@@ -16,7 +16,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.slabless.ui.cardpage.CardPageScreen
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -34,8 +33,10 @@ import app.slabless.ui.grades.GradesScreen
 import app.slabless.ui.home.HomeScreen
 import app.slabless.ui.pending.PendingScanScreen
 import app.slabless.ui.scan.ScanScreen
+import app.slabless.ui.search.SearchScreen
 import app.slabless.ui.settings.SettingsScreen
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.getValue
 
 /** Top-level layout: the bottom bar plus a NavHost that swaps the screen above it. */
 @Composable
@@ -74,7 +75,7 @@ fun SlablessAppShell(
         NavHost(navController, startDestination = HomeRoute, modifier = Modifier.padding(padding)) {
             composable<HomeRoute> {
                 HomeScreen(
-                    onSearch = { comingSoon("Search") },
+                    onSearch = { navController.navigate(SearchRoute) },
                     onScan = { navController.navigate(ScanRoute) },
                     onPreGrade = { comingSoon("Pre-grading") },
                     onSeeAll = { navController.navigateTopLevel(TopLevelDestination.COLLECTION) },
@@ -85,13 +86,22 @@ fun SlablessAppShell(
             composable<CollectionRoute> {
                 CollectionScreen(
                     onScan = { navController.navigate(ScanRoute) },
+                    onSearch = { navController.navigate(SearchRoute) },
                     onOpenPending = { id -> navController.navigate(PendingScanRoute(id)) },
                     onOpenCard = { id -> navController.navigate(CardPageRoute(id)) },
                 )
             }
             composable<GradesRoute> { GradesScreen() }
             composable<SettingsRoute> { SettingsScreen() }
-            composable<ScanRoute> { ScanScreen(onBack = { navController.popBackStack() }) }
+            composable<ScanRoute> {
+                ScanScreen(onBack = { navController.popBackStack() }, onTypeIt = { navController.navigate(SearchRoute) })
+            }
+            composable<SearchRoute> {
+                SearchScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenCard = { id -> navController.navigate(CardPageRoute(id)) },
+                )
+            }
             composable<PendingScanRoute> { PendingScanScreen(onClose = { navController.popBackStack() }) }
             composable<CardPageRoute> { CardPageScreen(onClose = { navController.popBackStack() }) }
         }

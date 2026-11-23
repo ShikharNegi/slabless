@@ -16,18 +16,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,11 +43,13 @@ import app.slabless.theme.SlablessTheme
 import app.slabless.ui.components.GradeRing
 import app.slabless.ui.components.SlablessCard
 import app.slabless.ui.components.SlablessIcons
+import app.slabless.ui.components.SearchBox
 import app.slabless.ui.components.SlablessLogo
 import app.slabless.ui.components.formatMoney
 import app.slabless.ui.components.formatMoneyChange
 import app.slabless.ui.components.formatUpdated
 import coil3.compose.AsyncImage
+import androidx.compose.runtime.getValue
 
 /** Stateful entry point: gets its ViewModel from Hilt and passes plain state down. */
 @Composable
@@ -85,22 +84,13 @@ fun HomeContent(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Header(onSearch)
+        SlablessLogo()
+        SearchBox(onClick = onSearch)
         ValueCard(state.summary)
         ActionButtons(onScan, onPreGrade)
         if (state.recentlyAdded.isEmpty()) EmptyCollectionHint() else RecentlyAdded(state.recentlyAdded, onSeeAll, onOpenCard)
         state.lastPreGrade?.let { LastPreGrade(it, onOpenGrades) }
         Spacer(Modifier.padding(4.dp))
-    }
-}
-
-@Composable
-private fun Header(onSearch: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        SlablessLogo(Modifier.weight(1f))
-        IconButton(onClick = onSearch) {
-            Icon(Icons.Filled.Search, contentDescription = "Search collection", tint = SlablessTheme.colors.text)
-        }
     }
 }
 

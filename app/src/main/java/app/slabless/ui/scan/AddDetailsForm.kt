@@ -23,12 +23,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -41,6 +39,8 @@ import app.slabless.data.db.entity.CardCondition
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.components.SlablessIcons
 import app.slabless.ui.components.parseMoneyInput
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 val CardCondition.label: String
     get() = when (this) {

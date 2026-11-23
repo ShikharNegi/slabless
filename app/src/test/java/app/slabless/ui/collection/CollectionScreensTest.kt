@@ -72,7 +72,7 @@ class CollectionScreensTest {
                 Box(Modifier.background(SlablessTheme.colors.background)) {
                     CollectionContent(
                         CollectionUiState(CollectionGrouping.group(cards, CollectionSort.RECENT), pending),
-                        onScan = {}, onOpenPending = { opened += it }, onOpenCard = { cards2 += it },
+                        onScan = {}, onSearch = {}, onOpenPending = { opened += it }, onOpenCard = { cards2 += it },
                         onSort = {}, onRetry = { retried += it }, onDiscard = {},
                     )
                 }
@@ -103,7 +103,7 @@ class CollectionScreensTest {
                 Box(Modifier.background(SlablessTheme.colors.background)) {
                     CollectionContent(
                         CollectionUiState(emptyList(), emptyList()),
-                        onScan = { scans++ }, onOpenPending = {}, onOpenCard = {}, onSort = {}, onRetry = {}, onDiscard = {},
+                        onScan = { scans++ }, onSearch = {}, onOpenPending = {}, onOpenCard = {}, onSort = {}, onRetry = {}, onDiscard = {},
                     )
                 }
             }

@@ -18,12 +18,10 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
@@ -36,9 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -48,11 +44,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -64,7 +58,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -74,9 +67,11 @@ import app.slabless.data.cards.CardMatch
 import app.slabless.scan.ScanReading
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.components.SlablessIcons
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 @Composable
-fun ScanScreen(onBack: () -> Unit, viewModel: ScanViewModel = hiltViewModel()) {
+fun ScanScreen(onBack: () -> Unit, onTypeIt: () -> Unit, viewModel: ScanViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -88,7 +83,6 @@ fun ScanScreen(onBack: () -> Unit, viewModel: ScanViewModel = hiltViewModel()) {
                 when (event) {
                     is ScanEvent.Added -> "Added ${event.cardName} to your collection"
                     ScanEvent.NothingReadYet -> "Couldn't read the card yet. Hold it steady, or type the number."
-                    ScanEvent.InvalidEntry -> "Enter a card number like 125/197, or a name"
                 },
             )
         }
@@ -119,7 +113,7 @@ fun ScanScreen(onBack: () -> Unit, viewModel: ScanViewModel = hiltViewModel()) {
         },
         onFrame = viewModel::onFrame,
         onShutter = viewModel::onShutter,
-        onManualEntry = viewModel::onManualEntry,
+        onTypeIt = onTypeIt,
         onAdd = viewModel::add,
         onRescan = viewModel::rescan,
         camera = { onFrame, torch -> CardCamera(onReading = onFrame, torchOn = torch, modifier = Modifier.fillMaxSize()) },
@@ -142,13 +136,12 @@ fun ScanContent(
     onOpenSettings: () -> Unit,
     onFrame: (ScanReading) -> Unit,
     onShutter: () -> Unit,
-    onManualEntry: (number: String, name: String) -> Unit,
+    onTypeIt: () -> Unit,
     onAdd: (CardMatch, String?, Int, app.slabless.data.db.entity.CardCondition, Long?) -> Unit,
     onRescan: () -> Unit,
     camera: @Composable (onFrame: (ScanReading) -> Unit, torchOn: Boolean) -> Unit,
 ) {
     val colors = SlablessTheme.colors
-    var showManualEntry by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         containerColor = colors.background,
@@ -163,8 +156,10 @@ fun ScanContent(
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
                 },
                 actions = {
-                    IconButton(onClick = { showManualEntry = true }) {
-                        Icon(SlablessIcons.Keyboard, contentDescription = "Type card number")
+                    TextButton(onClick = onTypeIt) {
+                        Icon(SlablessIcons.Keyboard, contentDescription = null, tint = colors.accentText)
+                        Spacer(Modifier.size(8.dp))
+                        Text("Type it in", color = colors.accentText)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -182,20 +177,20 @@ fun ScanContent(
                     if (hasCameraPermission) {
                         CameraStage(state is ScanUiState.LookingUp, onFrame, onShutter, camera)
                     } else {
-                        PermissionNeeded(permissionAsked, onRequestPermission, onOpenSettings, onTypeInstead = { showManualEntry = true })
+                        PermissionNeeded(permissionAsked, onRequestPermission, onOpenSettings, onTypeInstead = onTypeIt)
                     }
                 is ScanUiState.Matches -> MatchPicker(
                     title = if (state.matches.size == 1) "Is this your card?" else "Which card is it?",
                     subtitle = describe(state.reading)?.let { "Scanned: $it" },
                     matches = state.matches,
                     onAdd = onAdd,
-                    footer = { ScanAgainButtons(onRescan, onType = { showManualEntry = true }) },
+                    footer = { ScanAgainButtons(onRescan, onType = onTypeIt) },
                 )
                 is ScanUiState.NotFound -> Message(
                     title = "No matching card found",
                     body = "Nothing matched ${describe(state.reading) ?: "that scan"}. Try again with the number in focus, or type it in.",
                     onRescan = onRescan,
-                    onType = { showManualEntry = true },
+                    onType = onTypeIt,
                 )
                 is ScanUiState.SavedForLater -> Message(
                     title = "Saved for later",
@@ -209,18 +204,12 @@ fun ScanContent(
                     title = "Lookup failed",
                     body = "The card database returned an error (${state.code}). Please try again.",
                     onRescan = onRescan,
-                    onType = { showManualEntry = true },
+                    onType = onTypeIt,
                 )
             }
         }
     }
 
-    if (showManualEntry) {
-        ManualEntrySheet(
-            onDismiss = { showManualEntry = false },
-            onSearch = { number, name -> showManualEntry = false; onManualEntry(number, name) },
-        )
-    }
 }
 
 private fun describe(reading: ScanReading): String? =
@@ -367,39 +356,3 @@ private fun ScanAgainButtons(onRescan: () -> Unit, onType: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ManualEntrySheet(onDismiss: () -> Unit, onSearch: (String, String) -> Unit) {
-    val colors = SlablessTheme.colors
-    var number by rememberSaveable { mutableStateOf("") }
-    var name by rememberSaveable { mutableStateOf("") }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surface) {
-        Column(
-            Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text("Type the card details", style = MaterialTheme.typography.titleLarge, color = colors.text)
-            Text(
-                "The number is printed at the bottom of the card, e.g. 125/197 or TG12/TG30.",
-                style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
-            )
-            OutlinedTextField(
-                value = number, onValueChange = { number = it }, singleLine = true,
-                label = { Text("Card number") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = name, onValueChange = { name = it }, singleLine = true,
-                label = { Text("Name (optional)") },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Button(
-                onClick = { onSearch(number, name) },
-                enabled = number.isNotBlank() || name.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
-            ) { Text("Search") }
-        }
-    }
-}

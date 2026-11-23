@@ -42,6 +42,10 @@ Android-specific decisions when making them.
    official grade.
 5. Themes picker in Settings. Structure the code so fun themes could become
    a one-time unlock later, but don't build any payments now.
+6. Later: binders. Users create named collections ("binders") and sort their
+   cards into them. Likely a `binders` table plus a binder id on
+   `collection_items` (a copy lives in one binder); the main collection stays
+   the union of all binders.
 
 ## Themes
 Each theme is a set of colour tokens: background, surface, border, text,
@@ -143,11 +147,19 @@ today).
   only. Offline/5xx stops the run (worker retries with backoff); 404 marks the card checked.
 - Card detail shows a 30/90-day Cardmarket chart (`PriceChart`, plain Canvas) and
   Cardmarket 7-/30-day averages (`card_variants`, v4).
-- Home still shows no pre-grade card (Phase 4); Search shows "coming later".
+- Home still shows no pre-grade card (Phase 4).
 - Collection: grouped by card with one line per owned variant/condition; sort by recent,
-  value, name or set (saved in DataStore). Tap a line → `CardDetailScreen` to edit
-  variant/quantity/condition/price paid or remove it ("Undo" snackbar in the app shell,
-  via `RecentlyRemoved`).
+  value, name or set (saved in DataStore). Tapping a card opens `CardPageScreen`.
+- Card page (`ui/cardpage`): one page per card (not per copy). Total value of all copies,
+  chart with a line per owned variant, and a row for every variant TCGdex lists with a
+  −/+ stepper: + on an unowned variant adds Near mint, no price paid (merge rule applies);
+  − to zero removes with Undo (app-shell snackbar via `RecentlyRemoved`); ⋮ edits
+  variant/quantity/condition/price paid. Opening it calls `ensureFresh` (fetches the card
+  if it came from search, refreshes prices older than a day).
+- Manual add = search (`ui/search`, `CardSearchRepository`): reachable from the search box
+  on Home and Collection and "Type it in" on the scan screen. Typing filters cards stored
+  on the phone (offline); pressing Search queries TCGdex once (name → one `cards?name=`
+  request named via the local `sets` table; number → the scan lookup).
 - Camera/OCR can only be verified on a real device (no emulator in CI/cloud sessions).
 
 ## Commands

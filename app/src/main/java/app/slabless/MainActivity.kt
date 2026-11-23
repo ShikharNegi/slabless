@@ -9,12 +9,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.navigation.SlablessAppShell
 import dagger.hilt.android.AndroidEntryPoint
+import androidx.compose.runtime.getValue
 
 /**
  * The only Activity. Compose draws every screen inside it; navigation swaps composables
