@@ -3,25 +3,27 @@ package app.slabless.ui.grades
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.slabless.data.db.dao.PreGradeWithCard
 import app.slabless.data.db.entity.PreGradeEntity
+import app.slabless.data.grading.CloseUpVideos
 import app.slabless.data.grading.DebugVideos
 import app.slabless.data.grading.PreGradeAnalyzer
 import app.slabless.data.grading.PreGradeRepository
 import app.slabless.data.grading.SideVideoAnalyzer
+import app.slabless.grading.CardCorner
 import app.slabless.grading.Centering
 import app.slabless.grading.Coverage
 import app.slabless.grading.OpenCvTestSupport
@@ -86,7 +88,17 @@ class PreGradeFlowViewModelTest {
 
     @After fun tearDown() = db.close()
 
-    private fun vm() = PreGradeFlowViewModel(fake, repo, ApplicationProvider.getApplicationContext(), clock)
+    private val closeUps = mutableListOf<String>()
+    private val fakeCloseUps = CloseUpVideos { video -> closeUps += video.name; video.delete() }
+
+    private fun vm() = PreGradeFlowViewModel(fake, fakeCloseUps, repo, ApplicationProvider.getApplicationContext(), clock)
+
+    private fun PreGradeFlowViewModel.recordCloseUp() {
+        startCloseUp()
+        val file = (state.value as PreGradeFlowState.CloseUpRecording).file
+        file.writeText("close-up")
+        onCloseUpRecorded(true)
+    }
 
     private fun PreGradeFlowViewModel.recordNow() {
         startRecording()
@@ -112,6 +124,46 @@ class PreGradeFlowViewModelTest {
         assertThat(row.hasBack).isTrue()
         assertThat(row.frontLeft).isEqualTo(360)
         assertThat(row.backTop).isEqualTo(240)
+    }
+
+    @Test
+    fun `detailed check adds four close-ups after each side`() = runTest {
+        val vm = vm()
+        vm.setDetailed(true)
+        vm.recordNow()
+        for (quarter in CardCorner.entries) {
+            assertThat(vm.state.first { it is PreGradeFlowState.CloseUpReady }).isEqualTo(PreGradeFlowState.CloseUpReady(CardSide.FRONT, quarter))
+            vm.recordCloseUp()
+        }
+        vm.state.first { it == PreGradeFlowState.AskBack }
+        assertThat(closeUps).hasSize(4)
+        assertThat(closeUps[0]).matches("scan_\\d+_front_q1\\.mp4")
+        assertThat(closeUps[3]).matches("scan_\\d+_front_q4\\.mp4")
+
+        vm.recordBack()
+        vm.recordNow()
+        vm.state.first { it is PreGradeFlowState.CloseUpReady }
+        vm.recordCloseUp()
+        assertThat(vm.state.first { it is PreGradeFlowState.CloseUpReady }).isEqualTo(PreGradeFlowState.CloseUpReady(CardSide.BACK, CardCorner.TOP_RIGHT))
+        vm.skipCloseUps()
+        val done = vm.state.first { it is PreGradeFlowState.Done } as PreGradeFlowState.Done
+        assertThat(repo.observe(done.id).first()!!.preGrade.hasBack).isTrue()
+        assertThat(closeUps).hasSize(5)
+    }
+
+    @Test
+    fun `a failed close-up is offered again, and detailed can only be chosen before the front`() = runTest {
+        val vm = vm()
+        vm.setDetailed(true)
+        vm.recordNow()
+        vm.state.first { it is PreGradeFlowState.CloseUpReady }
+        vm.startCloseUp()
+        val file = (vm.state.value as PreGradeFlowState.CloseUpRecording).file.apply { writeText("partial") }
+        vm.onCloseUpRecorded(false)
+        assertThat(file.exists()).isFalse()
+        assertThat(vm.state.value).isEqualTo(PreGradeFlowState.CloseUpReady(CardSide.FRONT, CardCorner.TOP_LEFT))
+        vm.setDetailed(false) // too late: ignored
+        assertThat(vm.detailed.value).isTrue()
     }
 
     @Test
@@ -213,6 +265,34 @@ class PreGradeScreensTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_recording_dark.png")
         compose.onNodeWithText("Stop").performClick()
         assertThat(events).containsExactly("stop")
+    }
+
+    @Test
+    fun `detailed check switch and a quarter close-up step`() {
+        val events = mutableListOf<String>()
+        compose.setContent {
+            var detailed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            var state by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<PreGradeFlowState>(PreGradeFlowState.Ready(CardSide.FRONT)) }
+            SlablessTheme(catalog.default.dark!!) {
+                Box(Modifier.background(SlablessTheme.colors.background)) {
+                    PreGradeFlowContent(
+                        state = state, hasCamera = true, progress = RecordingProgress(true, Coverage.EMPTY, CLOSEUP_MS), torch = true, onTorch = {},
+                        onRequestCamera = {}, onStart = { state = PreGradeFlowState.CloseUpReady(CardSide.FRONT, CardCorner.TOP_RIGHT) },
+                        onStop = {}, onRecordBack = {}, onSkipBack = {}, onRetry = {},
+                        detailed = detailed, onDetailed = { detailed = it; events += "detailed $it" },
+                        onStartCloseUp = { events += "closeup" }, onSkipCloseUps = { events += "skip" },
+                        camera = { Box(Modifier.fillMaxSize().background(Color(0xFF4A5260))) },
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Detailed check").performClick()
+        compose.onNodeWithText("Record front").performClick()
+        compose.onNodeWithText("Close-up 2 of 4 (front): the top right corner", substring = true).assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_closeup_dark.png")
+        compose.onNodeWithText("Record close-up 2 of 4").performClick()
+        compose.onNodeWithText("Skip close-ups").performClick()
+        assertThat(events).containsExactly("detailed true", "closeup", "skip").inOrder()
     }
 
     @Test

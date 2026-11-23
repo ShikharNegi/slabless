@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -37,7 +38,10 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -56,8 +60,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -66,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.slabless.grading.CardCorner
 import app.slabless.grading.Coverage
 import app.slabless.grading.Tilt
 import app.slabless.theme.SlablessTheme
@@ -79,6 +86,9 @@ const val MAX_RECORD_MS = 30_000L
 
 /** Prompts for fixed-length recordings, each for a quarter of the time. */
 val TILT_PROMPTS = listOf("Slowly tilt left", "Now tilt right", "Tilt forward", "Tilt back")
+
+/** Length of each quarter close-up in a detailed check. */
+const val CLOSEUP_MS = 5_000L
 
 /** What the recording screen shows while recording. */
 data class RecordingProgress(val live: Boolean, val coverage: Coverage, val msLeft: Long)
@@ -94,6 +104,7 @@ fun PreGradeFlowScreen(onClose: () -> Unit, onDone: (Long) -> Unit, viewModel: P
     var msLeft by remember { mutableLongStateOf(RECORD_MS) }
     var stopRequested by remember { mutableStateOf(false) }
     val coverage by recorder.analyzer.coverage.collectAsStateWithLifecycle()
+    val detailed by viewModel.detailed.collectAsStateWithLifecycle()
 
     var hasCamera by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
@@ -118,6 +129,11 @@ fun PreGradeFlowScreen(onClose: () -> Unit, onDone: (Long) -> Unit, viewModel: P
                 recorder.analyzer.stop()
             }
             viewModel.onRecorded(ok)
+        }
+        if (current is PreGradeFlowState.CloseUpRecording) {
+            stopRequested = false
+            val ok = recorder.record(context, current.file, durationMs = CLOSEUP_MS, shouldStop = { stopRequested }) { msLeft = it }
+            viewModel.onCloseUpRecorded(ok)
         }
         if (current is PreGradeFlowState.Done) onDone(current.id)
     }
@@ -151,6 +167,10 @@ fun PreGradeFlowScreen(onClose: () -> Unit, onDone: (Long) -> Unit, viewModel: P
                 onRecordBack = viewModel::recordBack,
                 onSkipBack = viewModel::skipBack,
                 onRetry = viewModel::retry,
+                detailed = detailed,
+                onDetailed = viewModel::setDetailed,
+                onStartCloseUp = { msLeft = CLOSEUP_MS; viewModel.startCloseUp() },
+                onSkipCloseUps = viewModel::skipCloseUps,
                 camera = { TiltCameraPreview(recorder, torch, Modifier.fillMaxSize()) },
             )
         }
@@ -171,13 +191,23 @@ fun PreGradeFlowContent(
     onRecordBack: () -> Unit,
     onSkipBack: () -> Unit,
     onRetry: () -> Unit,
+    detailed: Boolean = false,
+    onDetailed: (Boolean) -> Unit = {},
+    onStartCloseUp: () -> Unit = {},
+    onSkipCloseUps: () -> Unit = {},
     camera: @Composable () -> Unit,
 ) {
     val colors = SlablessTheme.colors
     when (state) {
-        is PreGradeFlowState.Ready, is PreGradeFlowState.Recording -> {
-            val side = if (state is PreGradeFlowState.Ready) state.side else (state as PreGradeFlowState.Recording).side
-            val recording = state is PreGradeFlowState.Recording
+        is PreGradeFlowState.Ready, is PreGradeFlowState.Recording, is PreGradeFlowState.CloseUpReady, is PreGradeFlowState.CloseUpRecording -> {
+            val side = when (state) {
+                is PreGradeFlowState.Ready -> state.side
+                is PreGradeFlowState.Recording -> state.side
+                is PreGradeFlowState.CloseUpReady -> state.side
+                else -> (state as PreGradeFlowState.CloseUpRecording).side
+            }
+            val quarter = (state as? PreGradeFlowState.CloseUpReady)?.quarter ?: (state as? PreGradeFlowState.CloseUpRecording)?.quarter
+            val recording = state is PreGradeFlowState.Recording || state is PreGradeFlowState.CloseUpRecording
             if (!hasCamera) {
                 Message(
                     "Camera access needed",
@@ -188,11 +218,15 @@ fun PreGradeFlowContent(
             }
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 camera()
-                CardGuide(Modifier.fillMaxSize())
+                if (quarter == null) CardGuide(Modifier.fillMaxSize()) else QuarterGuide(quarter, Modifier.fillMaxSize())
                 val scrim = Color.Black.copy(alpha = 0.72f)
                 val live = progress.live
                 Text(
                     when {
+                        quarter != null && !recording -> "Close-up ${quarter.ordinal + 1} of 4 (${side.label}): the ${quarter.label.lowercase()} corner. " +
+                            "Hold the phone about 10–12 cm away so this corner and half of its two edges fill the frame, as shown. " +
+                            "Then press Record and tilt gently."
+                        quarter != null -> "Tilt gently, keeping the ${quarter.label.lowercase()} corner in the frame"
                         !recording -> "${side.label.replaceFirstChar { it.uppercase() }}: lay the card ${if (side == CardSide.FRONT) "face up" else "face down"} on a plain, " +
                             "dark surface and fit it in the frame. Then press Record and slowly tilt the phone toward each side. " +
                             if (live) "Recording stops by itself once it has everything, usually within 10 seconds." else "Recording takes 10 seconds."
@@ -215,6 +249,23 @@ fun PreGradeFlowContent(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     when {
+                        quarter != null && recording -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            ProgressRing(progress.msLeft.toFloat() / CLOSEUP_MS, "${((progress.msLeft + 999) / 1000).toInt()}")
+                            OutlinedButton(
+                                onClick = onStop,
+                                modifier = Modifier.heightIn(min = 48.dp).background(scrim, RoundedCornerShape(50)),
+                            ) { Text("Stop", color = Color.White) }
+                        }
+                        quarter != null -> {
+                            Button(
+                                onClick = onStartCloseUp,
+                                modifier = Modifier.heightIn(min = 56.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
+                            ) { Text("Record close-up ${quarter.ordinal + 1} of 4") }
+                            TextButton(onClick = onSkipCloseUps, modifier = Modifier.background(scrim, RoundedCornerShape(50))) {
+                                Text("Skip close-ups", color = Color.White)
+                            }
+                        }
                         recording && live -> {
                             CoverageChecklist(progress.coverage)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -226,11 +277,32 @@ fun PreGradeFlowContent(
                             }
                         }
                         recording -> ProgressRing(progress.msLeft.toFloat() / RECORD_MS, "${((progress.msLeft + 999) / 1000).toInt()}")
-                        else -> Button(
-                            onClick = onStart,
-                            modifier = Modifier.heightIn(min = 56.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
-                        ) { Text("Record ${side.label}") }
+                        else -> {
+                            if (side == CardSide.FRONT) {
+                                Row(
+                                    Modifier
+                                        .background(scrim, RoundedCornerShape(12.dp))
+                                        .toggleable(value = detailed, role = Role.Switch, onValueChange = onDetailed)
+                                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Column {
+                                        Text("Detailed check", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                                        Text("Also close-ups of each quarter, ~30 s more per side", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    Switch(
+                                        checked = detailed, onCheckedChange = null,
+                                        colors = SwitchDefaults.colors(checkedTrackColor = colors.primary, checkedThumbColor = colors.onPrimary),
+                                    )
+                                }
+                            }
+                            Button(
+                                onClick = onStart,
+                                modifier = Modifier.heightIn(min = 56.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
+                            ) { Text("Record ${side.label}") }
+                        }
                     }
                 }
                 IconToggleButton(
@@ -349,6 +421,30 @@ private fun CoverageChecklist(c: Coverage) {
                 Tilt.LEFT to Icons.AutoMirrored.Filled.KeyboardArrowLeft, Tilt.TOP to Icons.Filled.KeyboardArrowUp,
                 Tilt.BOTTOM to Icons.Filled.KeyboardArrowDown, Tilt.RIGHT to Icons.AutoMirrored.Filled.KeyboardArrowRight,
             ).forEach { (tilt, icon) -> Icon(icon, contentDescription = null, tint = if (tilt in tiltsDone) done else todo) }
+        }
+    }
+}
+
+/**
+ * Guide for a quarter close-up: the frame shows a card twice the usual size, placed so that
+ * [quarter]'s corner sits in the matching corner of the frame and the rest runs off-screen.
+ */
+@Composable
+private fun QuarterGuide(quarter: CardCorner, modifier: Modifier) {
+    val outline = SlablessTheme.colors.primary
+    Canvas(modifier) {
+        val h = minOf(size.height * 0.68f, size.width * 0.8f * 88f / 63f)
+        val w = h * 63f / 88f
+        val frame = Offset((size.width - w) / 2, (size.height - h) / 2)
+        drawRect(Color.Black.copy(alpha = 0.35f), size = Size(size.width, frame.y))
+        drawRect(Color.Black.copy(alpha = 0.35f), topLeft = Offset(0f, frame.y + h), size = Size(size.width, size.height - frame.y - h))
+        drawRect(Color.White.copy(alpha = 0.5f), frame, Size(w, h), style = Stroke(1.dp.toPx()))
+        val inset = 0.12f
+        val big = Size(w * 2, h * 2)
+        val left = if (quarter == CardCorner.TOP_LEFT || quarter == CardCorner.BOTTOM_LEFT) frame.x + w * inset else frame.x + w * (1 - inset) - big.width
+        val top = if (quarter == CardCorner.TOP_LEFT || quarter == CardCorner.TOP_RIGHT) frame.y + h * inset else frame.y + h * (1 - inset) - big.height
+        clipRect(frame.x, frame.y, frame.x + w, frame.y + h) {
+            drawRoundRect(outline, Offset(left, top), big, CornerRadius(big.width * 0.045f), style = Stroke(3.dp.toPx()))
         }
     }
 }

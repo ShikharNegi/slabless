@@ -3,10 +3,12 @@ package app.slabless.ui.grades
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.slabless.data.grading.CloseUpVideos
 import app.slabless.data.grading.PreGradeRepository
 import app.slabless.data.grading.RecordingFiles
 import app.slabless.data.grading.SideResult
 import app.slabless.data.grading.SideVideoAnalyzer
+import app.slabless.grading.CardCorner
 import app.slabless.grading.SideAnalysis
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -31,11 +33,15 @@ sealed interface PreGradeFlowState {
     data object Saving : PreGradeFlowState
     data class Done(val id: Long) : PreGradeFlowState
     data class Failed(val side: CardSide, val message: String) : PreGradeFlowState
+    /** Detailed check: about to record the close-up of one quarter of a side. */
+    data class CloseUpReady(val side: CardSide, val quarter: CardCorner) : PreGradeFlowState
+    data class CloseUpRecording(val side: CardSide, val quarter: CardCorner, val file: File) : PreGradeFlowState
 }
 
 @HiltViewModel
 class PreGradeFlowViewModel @Inject constructor(
     private val analyzer: SideVideoAnalyzer,
+    private val closeUps: CloseUpVideos,
     private val repository: PreGradeRepository,
     @ApplicationContext private val context: Context,
     private val clock: Clock,
@@ -46,6 +52,15 @@ class PreGradeFlowViewModel @Inject constructor(
 
     private var front: SideAnalysis? = null
     private var back: SideAnalysis? = null
+
+    private val _detailed = MutableStateFlow(false)
+    /** Detailed check: after each side's video, close-ups of its four quarters. */
+    val detailed: StateFlow<Boolean> = _detailed.asStateFlow()
+
+    /** Chosen before the front is recorded. */
+    fun setDetailed(on: Boolean) {
+        if (_state.value == PreGradeFlowState.Ready(CardSide.FRONT)) _detailed.value = on
+    }
 
     /** Picks a cache file and switches to Recording; the screen then records into it. */
     fun startRecording() {
@@ -81,10 +96,46 @@ class PreGradeFlowViewModel @Inject constructor(
                 return@launch
             }
             when (side) {
-                CardSide.FRONT -> { front?.release(); front = result; _state.value = PreGradeFlowState.AskBack }
-                CardSide.BACK -> { back?.release(); back = result; save() }
+                CardSide.FRONT -> { front?.release(); front = result }
+                CardSide.BACK -> { back?.release(); back = result }
             }
+            if (_detailed.value) _state.value = PreGradeFlowState.CloseUpReady(side, CardCorner.entries.first()) else sideDone(side)
         }
+    }
+
+    /** After a side (and its close-ups, if any): ask for the back, or save. */
+    private fun sideDone(side: CardSide) {
+        when (side) {
+            CardSide.FRONT -> _state.value = PreGradeFlowState.AskBack
+            CardSide.BACK -> save()
+        }
+    }
+
+    fun startCloseUp() {
+        val ready = _state.value as? PreGradeFlowState.CloseUpReady ?: return
+        val file = RecordingFiles.newFile(context.cacheDir, clock.millis(), "${ready.side.label}_q${ready.quarter.ordinal + 1}")
+        _state.value = PreGradeFlowState.CloseUpRecording(ready.side, ready.quarter, file)
+    }
+
+    /** Called by the screen when a close-up recording ends: on to the next quarter. */
+    fun onCloseUpRecorded(success: Boolean) {
+        val recording = _state.value as? PreGradeFlowState.CloseUpRecording ?: return
+        if (!success) {
+            recording.file.delete()
+            _state.value = PreGradeFlowState.CloseUpReady(recording.side, recording.quarter)
+            return
+        }
+        viewModelScope.launch {
+            closeUps.accept(recording.file)
+            val next = CardCorner.entries.getOrNull(recording.quarter.ordinal + 1)
+            if (next != null) _state.value = PreGradeFlowState.CloseUpReady(recording.side, next) else sideDone(recording.side)
+        }
+    }
+
+    /** Skips the remaining close-ups of this side. */
+    fun skipCloseUps() {
+        val ready = _state.value as? PreGradeFlowState.CloseUpReady ?: return
+        sideDone(ready.side)
     }
 
     fun recordBack() {
@@ -126,5 +177,6 @@ class PreGradeFlowViewModel @Inject constructor(
     override fun onCleared() {
         releaseAll()
         (_state.value as? PreGradeFlowState.Recording)?.file?.delete()
+        (_state.value as? PreGradeFlowState.CloseUpRecording)?.file?.delete()
     }
 }

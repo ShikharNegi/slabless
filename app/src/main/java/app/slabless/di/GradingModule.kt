@@ -1,5 +1,7 @@
 package app.slabless.di
 
+import app.slabless.data.grading.CloseUpVideos
+import app.slabless.data.grading.CollectedCloseUps
 import app.slabless.data.grading.PreGradeAnalyzer
 import app.slabless.data.grading.SideVideoAnalyzer
 import dagger.Binds
@@ -12,4 +14,7 @@ import dagger.hilt.components.SingletonComponent
 abstract class GradingModule {
     @Binds
     abstract fun bindSideAnalyzer(impl: PreGradeAnalyzer): SideVideoAnalyzer
+
+    @Binds
+    abstract fun bindCloseUps(impl: CollectedCloseUps): CloseUpVideos
 }

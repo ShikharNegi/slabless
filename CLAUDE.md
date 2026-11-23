@@ -185,7 +185,10 @@ today).
   4 border lines; moving an edge re-crops the picture (`ResultImages.recrop`).
   Result screen also shows TAG-report-style Corners (12 mm crops) and Edges (strips with 3 mm
   of table, left/right turned so the edge is on top), cut from the saved picture at display
-  time (`ReportCrops`, `CornersAndEdges.kt`); no scores yet. Agreed 4b plan: optional guided
+  time (`ReportCrops`, `CornersAndEdges.kt`); no scores yet. "Detailed check" switch (front
+  Ready screen) adds 4 guided 5 s quarter close-ups after each side (`CloseUpReady/Recording`
+  states, `QuarterGuide`, files `scan_<time>_<side>_q<1-4>.mp4`); for now `CollectedCloseUps`
+  only keeps debug copies and deletes them (analysis comes next). Agreed 4b plan: optional guided
   close-ups of the 4 quarters per side (live check, auto-stop), registered to the full card;
   per corner/edge levels (Clean / Minor / Visible) rather than lab-style 0–1000 scores.
   Next: 4b glare-free composite, surface flaw map, corner/edge whitening; 4c scoring
