@@ -187,7 +187,8 @@ today).
   of table, left/right turned so the edge is on top), cut from the saved picture at display
   time (`ReportCrops`, `CornersAndEdges.kt`); no scores yet. "Detailed check" switch (front
   Ready screen) adds 4 guided 5 s quarter close-ups after each side (`CloseUpReady/Recording`
-  states, `QuarterGuide`, files `scan_<time>_<side>_q<1-4>.mp4`); for now `CollectedCloseUps`
+  states, `QuarterGuide`, 2× zoom from the usual distance because phones can't focus closer
+  than ~10 cm, 4K without the live-check stream, files `scan_<time>_<side>_q<1-4>.mp4`); for now `CollectedCloseUps`
   only keeps debug copies and deletes them (analysis comes next). Agreed 4b plan: optional guided
   close-ups of the 4 quarters per side (live check, auto-stop), registered to the full card;
   per corner/edge levels (Clean / Minor / Visible) rather than lab-style 0–1000 scores.

@@ -227,8 +227,8 @@ fun PreGradeFlowContent(
                 Text(
                     when {
                         quarter != null && !recording -> "Close-up ${quarter.ordinal + 1} of 4 (${side.label}): the ${quarter.label.lowercase()} corner. " +
-                            "Hold the phone about 10–12 cm away so this corner and half of its two edges fill the frame, as shown. " +
-                            "Then press Record and tilt gently."
+                            "The camera zooms in 2×: keep the phone at the usual distance and move it so this corner and half of its two edges " +
+                            "fill the frame, as shown. Then press Record and tilt gently."
                         quarter != null -> "Tilt gently, keeping the ${quarter.label.lowercase()} corner in the frame"
                         !recording -> "${side.label.replaceFirstChar { it.uppercase() }}: lay the card ${if (side == CardSide.FRONT) "face up" else "face down"} on a plain, " +
                             "dark surface and fit it in the frame. Then press Record and slowly tilt the phone toward each side. " +

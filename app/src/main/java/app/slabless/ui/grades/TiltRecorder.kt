@@ -58,6 +58,17 @@ class TiltRecorder {
 
     val ready: Boolean get() = videoCapture != null
 
+    /**
+     * Zooms in by [ratio] (clamped to what the camera supports). Phones with a telephoto lens
+     * switch to it on their own; others crop their high-resolution sensor.
+     */
+    fun setZoom(ratio: Float) {
+        val camera = camera ?: return
+        val state = camera.cameraInfo.zoomState.value
+        val clamped = if (state == null) ratio else ratio.coerceIn(state.minZoomRatio, state.maxZoomRatio)
+        camera.cameraControl.setZoomRatio(clamped)
+    }
+
     fun setTorch(on: Boolean) {
         camera?.takeIf { it.cameraInfo.hasFlashUnit() }?.cameraControl?.enableTorch(on)
     }
@@ -94,6 +105,9 @@ class TiltRecorder {
  * don't use the live check; without that third stream most phones can record in 4K again
  * (with it, many fall back to 1080p). Changing [liveCheck] re-binds the camera (a short blink).
  */
+/** Zoom for quarter close-ups. */
+const val CLOSEUP_ZOOM = 2f
+
 @Composable
 fun TiltCameraPreview(recorder: TiltRecorder, torchOn: Boolean, modifier: Modifier = Modifier, liveCheck: Boolean = true) {
     val context = LocalContext.current
@@ -153,6 +167,10 @@ fun TiltCameraPreview(recorder: TiltRecorder, torchOn: Boolean, modifier: Modifi
         }
     }
     LaunchedEffect(torchOn, recorder.camera) { recorder.setTorch(torchOn) }
+    // Close-ups zoom in instead of asking the user to move closer: phone cameras can't focus
+    // closer than about 10 cm, so at the usual distance a 2x zoom fills the frame with one
+    // quarter of the card and stays sharp.
+    LaunchedEffect(liveCheck, recorder.camera) { recorder.setZoom(if (liveCheck) 1f else CLOSEUP_ZOOM) }
 
     surfaceRequest?.let { CameraXViewfinder(surfaceRequest = it, modifier = modifier) }
 }
