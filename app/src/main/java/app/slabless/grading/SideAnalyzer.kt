@@ -18,7 +18,8 @@ class SideAnalysis(
 
 /**
  * Consumes video frames one at a time (so only a few full frames are ever in memory), keeps
- * the [keep] sharpest flattened card views, and measures centering on the sharpest few.
+ * the [keep] best flattened card views (sharp and with a clearly found outline), and
+ * measures centering on the best few.
  */
 class SideAnalyzer(private val keep: Int = 12, private val centeringFrom: Int = 3) {
 
@@ -31,9 +32,9 @@ class SideAnalyzer(private val keep: Int = 12, private val centeringFrom: Int = 
     /** Offers one frame (BGR). The frame itself is not kept; the caller may release it. */
     fun offer(frameBgr: Mat) {
         seen++
-        val quad = CardDetector.detect(frameBgr) ?: return
+        val detection = CardDetector.detectScored(frameBgr) ?: return
         withCard++
-        val warp = CardWarper.warp(frameBgr, quad)
+        val warp = CardWarper.warp(frameBgr, detection.quad)
         val gray = Mat()
         val score = try {
             Imgproc.cvtColor(warp, gray, Imgproc.COLOR_BGR2GRAY)
@@ -41,7 +42,8 @@ class SideAnalyzer(private val keep: Int = 12, private val centeringFrom: Int = 
         } finally {
             gray.release()
         }
-        best += Scored(warp, score)
+        // Prefer frames where the outline was found most clearly, not just the sharpest.
+        best += Scored(warp, score * detection.support * detection.support)
         best.sortByDescending { it.sharpness }
         while (best.size > keep) best.removeAt(best.lastIndex).warp.release()
     }

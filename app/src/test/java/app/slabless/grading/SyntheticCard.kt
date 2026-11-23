@@ -46,10 +46,11 @@ object SyntheticCard {
     }
 
     /** Places [flat] onto a 1600×1200 dark background at the given corner positions. */
-    fun photo(flat: Mat, corners: List<Point> = defaultCorners, blur: Double = 0.0): Mat {
+    fun photo(flat: Mat, corners: List<Point> = defaultCorners, blur: Double = 0.0, patterned: Boolean = false): Mat {
         val bg = Mat(1200, 1600, CvType.CV_8UC3)
         Core.randu(bg, 0.0, 20.0)
         Core.add(bg, Scalar(25.0, 25.0, 30.0), bg)
+        if (patterned) drawPlaymat(bg)
         val src = MatOfPoint2f(
             Point(0.0, 0.0), Point(flat.width().toDouble(), 0.0),
             Point(flat.width().toDouble(), flat.height().toDouble()), Point(0.0, flat.height().toDouble()),
@@ -64,6 +65,25 @@ object SyntheticCard {
         if (blur > 0) Imgproc.GaussianBlur(bg, bg, Size(0.0, 0.0), blur)
         listOf(src, dst, t, warped, mask).forEach { it.release() }
         return bg
+    }
+
+    /**
+     * A busy playmat: staggered rows of teal and purple rounded dashes, the kind of pattern
+     * that produces many edges right up to the card.
+     */
+    private fun drawPlaymat(bg: Mat) {
+        val colors = listOf(Scalar(170.0, 160.0, 60.0), Scalar(150.0, 70.0, 120.0), Scalar(120.0, 140.0, 70.0))
+        var row = 0
+        var y = 10
+        while (y < bg.height()) {
+            var x = if (row % 2 == 0) 8 else 28
+            while (x < bg.width()) {
+                Imgproc.ellipse(bg, Point(x.toDouble(), y.toDouble()), Size(14.0, 7.0), -25.0, 0.0, 360.0, colors[(row + x / 40) % colors.size], -1)
+                x += 40
+            }
+            y += 22
+            row++
+        }
     }
 
     /** A card ~45% of the frame, slightly rotated and in perspective. */
