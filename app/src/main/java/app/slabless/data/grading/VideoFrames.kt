@@ -15,7 +15,13 @@ import org.opencv.imgproc.Imgproc
  * the picture has ~12 px per mm, a little more than the 10 px/mm it is flattened to; the
  * card is found on a smaller copy, so this costs little extra time.
  */
-class VideoFrames(private val file: File, private val fps: Double = 6.0, private val maxSide: Int = 1920) {
+class VideoFrames(
+    private val file: File,
+    private val fps: Double = 6.0,
+    private val maxSide: Int = 1920,
+    /** Longer videos are sampled more sparsely so analysis time stays about the same. */
+    private val maxFrames: Int = 60,
+) {
 
     /** Calls [onFrame] with each frame as BGR (released right after), then reports progress 0..1. */
     fun forEach(onProgress: (Float) -> Unit = {}, onFrame: (Mat) -> Unit) {
@@ -23,7 +29,7 @@ class VideoFrames(private val file: File, private val fps: Double = 6.0, private
         try {
             retriever.setDataSource(file.absolutePath)
             val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: return
-            val stepMs = (1000 / fps).toLong()
+            val stepMs = maxOf((1000 / fps).toLong(), durationMs / maxFrames)
             val times = (0 until durationMs step stepMs).toList()
             times.forEachIndexed { index, ms ->
                 val bitmap = frameAt(retriever, ms * 1000) ?: return@forEachIndexed

@@ -1,11 +1,15 @@
 package app.slabless.ui.grades
 
 import android.content.Context
+import android.util.Size
 import androidx.camera.compose.CameraXViewfinder
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.core.SurfaceRequest
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.FallbackStrategy
 import androidx.camera.video.FileOutputOptions
@@ -25,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.io.File
+import java.util.concurrent.Executors
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CompletableDeferred
@@ -40,6 +45,16 @@ class TiltRecorder {
     internal var videoCapture: VideoCapture<Recorder>? = null
     internal var camera: Camera? = null
 
+    /** Live check of what has been captured; only used if [liveCoverage]. */
+    val analyzer = LiveCoverageAnalyzer()
+
+    /**
+     * Whether the phone could run the analysis stream next to preview and recording. If not,
+     * recordings fall back to a fixed length.
+     */
+    @Volatile var liveCoverage: Boolean = false
+        internal set
+
     val ready: Boolean get() = videoCapture != null
 
     fun setTorch(on: Boolean) {
@@ -47,10 +62,10 @@ class TiltRecorder {
     }
 
     /**
-     * Records [durationMs] into [file], calling [onTick] with the milliseconds left.
-     * Returns true when the file was written successfully.
+     * Records into [file] until [shouldStop] says so or [durationMs] has passed, calling [onTick]
+     * with the milliseconds left. Returns true when the file was written successfully.
      */
-    suspend fun record(context: Context, file: File, durationMs: Long, onTick: (Long) -> Unit): Boolean {
+    suspend fun record(context: Context, file: File, durationMs: Long, shouldStop: () -> Boolean = { false }, onTick: (Long) -> Unit): Boolean {
         val capture = videoCapture ?: return false
         val finished = CompletableDeferred<Boolean>()
         val recording = capture.output
@@ -62,7 +77,7 @@ class TiltRecorder {
             val start = System.currentTimeMillis()
             while (true) {
                 val left = durationMs - (System.currentTimeMillis() - start)
-                if (left <= 0) break
+                if (left <= 0 || shouldStop()) break
                 onTick(left)
                 delay(100)
             }
@@ -94,9 +109,28 @@ fun TiltCameraPreview(recorder: TiltRecorder, torchOn: Boolean, modifier: Modifi
             )
             .build()
         val capture = VideoCapture.withOutput(videoRecorder)
+        // A small extra stream for the live check (most phones handle three streams; CameraX
+        // shares streams where needed). If binding with it fails, record without it.
+        val analysis = ImageAnalysis.Builder()
+            .setResolutionSelector(
+                ResolutionSelector.Builder()
+                    .setResolutionStrategy(ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER))
+                    .build(),
+            )
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+            .build()
+        val executor = Executors.newSingleThreadExecutor()
+        analysis.setAnalyzer(executor, recorder.analyzer)
         try {
             provider.unbindAll()
-            recorder.camera = provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture)
+            recorder.camera = try {
+                provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture, analysis).also { recorder.liveCoverage = true }
+            } catch (e: IllegalArgumentException) {
+                provider.unbindAll()
+                recorder.liveCoverage = false
+                provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture)
+            }
             recorder.videoCapture = capture
             recorder.setTorch(torchOn)
             awaitCancellation()
@@ -104,6 +138,8 @@ fun TiltCameraPreview(recorder: TiltRecorder, torchOn: Boolean, modifier: Modifi
             recorder.videoCapture = null
             recorder.camera = null
             provider.unbindAll()
+            analysis.clearAnalyzer()
+            executor.shutdown()
         }
     }
     LaunchedEffect(torchOn, recorder.camera) { recorder.setTorch(torchOn) }

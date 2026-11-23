@@ -29,8 +29,11 @@ data class CardQuad(val tl: Point, val tr: Point, val br: Point, val bl: Point) 
     private operator fun Point.times(f: Double) = Point(x * f, y * f)
 }
 
-/** A detected card plus how well its outline matches real edges in the photo (0..1). */
-data class CardDetection(val quad: CardQuad, val support: Double)
+/**
+ * A detected card plus how well its outline matches real edges in the photo (0..1), overall
+ * and per side ([sides]: top, right, bottom, left).
+ */
+data class CardDetection(val quad: CardQuad, val support: Double, val sides: List<Double> = emptyList())
 
 /**
  * Finds the card in a photo, robust to busy backgrounds such as patterned playmats and to
@@ -118,8 +121,8 @@ object CardDetector {
                 .map { expand(it.quad, map, ::plausible) }
             val chosen = expanded.maxBy { area(it) }
             val refined = refineToEdges(chosen, map)?.takeIf(::plausible) ?: chosen
-            val support = map.support(refined, minSide = 0.0) ?: bestSupport
-            return CardDetection(refined, support)
+            val sides = refined.corners.indices.map { i -> map.segmentSupport(refined.corners[i], refined.corners[(i + 1) % 4]) }
+            return CardDetection(refined, sides.average(), sides)
         } finally {
             smooth.release(); gray.release(); lab.release(); edges.release(); channels.forEach { it.release() }
         }

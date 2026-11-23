@@ -23,9 +23,11 @@ import app.slabless.data.grading.PreGradeAnalyzer
 import app.slabless.data.grading.PreGradeRepository
 import app.slabless.data.grading.SideVideoAnalyzer
 import app.slabless.grading.Centering
+import app.slabless.grading.Coverage
 import app.slabless.grading.OpenCvTestSupport
 import app.slabless.grading.SideAnalysis
 import app.slabless.grading.SyntheticCard
+import app.slabless.grading.Tilt
 import app.slabless.testing.MainDispatcherRule
 import app.slabless.testing.MutableClock
 import app.slabless.testing.inMemoryDatabase
@@ -162,13 +164,17 @@ class PreGradeScreensTest {
 
     @Before fun pinLocale() = Locale.setDefault(Locale.UK)
 
-    private fun flow(state: PreGradeFlowState, events: MutableList<String> = mutableListOf(), msLeft: Long = RECORD_MS) {
+    private fun flow(
+        state: PreGradeFlowState,
+        events: MutableList<String> = mutableListOf(),
+        progress: RecordingProgress = RecordingProgress(live = true, coverage = Coverage.EMPTY, msLeft = MAX_RECORD_MS),
+    ) {
         compose.setContent {
             SlablessTheme(catalog.default.dark!!) {
                 Box(Modifier.background(SlablessTheme.colors.background)) {
                     PreGradeFlowContent(
-                        state = state, hasCamera = true, msLeft = msLeft, torch = true, onTorch = {},
-                        onRequestCamera = {}, onStart = { events += "start" }, onRecordBack = { events += "back" },
+                        state = state, hasCamera = true, progress = progress, torch = true, onTorch = {},
+                        onRequestCamera = {}, onStart = { events += "start" }, onStop = { events += "stop" }, onRecordBack = { events += "back" },
                         onSkipBack = { events += "skip" }, onRetry = { events += "retry" },
                         camera = { Box(Modifier.fillMaxSize().background(Color(0xFF4A5260))) },
                     )
@@ -188,10 +194,25 @@ class PreGradeScreensTest {
     }
 
     @Test
-    fun `recording shows countdown and the current tilt prompt`() {
-        flow(PreGradeFlowState.Recording(CardSide.BACK, File("x")), msLeft = 6_000)
+    fun `phones without the live check record a fixed 10 s with tilt prompts`() {
+        flow(PreGradeFlowState.Recording(CardSide.BACK, File("x")), progress = RecordingProgress(live = false, coverage = Coverage.EMPTY, msLeft = 6_000))
         compose.onNodeWithText("Now tilt right").assertIsDisplayed()
         compose.onNodeWithText("6").assertIsDisplayed()
+    }
+
+    @Test
+    fun `live recording shows what is still needed and can be stopped early`() {
+        val events = mutableListOf<String>()
+        val coverage = Coverage(
+            framesWithCard = 15, edgesSeen = listOf(4, 4, 4, 4), tilts = mapOf(Tilt.TOP to 2, Tilt.BOTTOM to 3),
+            needFrames = 15, needPerEdge = 4, needPerTilt = 2, cardLost = false,
+        )
+        flow(PreGradeFlowState.Recording(CardSide.FRONT, File("x")), events, RecordingProgress(live = true, coverage = coverage, msLeft = 20_000))
+        compose.onNodeWithText(Tilt.RIGHT.hint).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Card 15 of 15, edges 4 of 4, still tilt toward right, left").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_recording_dark.png")
+        compose.onNodeWithText("Stop").performClick()
+        assertThat(events).containsExactly("stop")
     }
 
     @Test

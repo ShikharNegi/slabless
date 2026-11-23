@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,10 +17,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -52,6 +58,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -59,13 +66,22 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.slabless.grading.Coverage
+import app.slabless.grading.Tilt
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.components.SlablessIcons
 
+/** Fixed length, used only on phones that can't run the live check next to recording. */
 const val RECORD_MS = 10_000L
 
-/** Prompts shown while recording, each for a quarter of the time. */
+/** With the live check, recording stops when everything is captured, or after this. */
+const val MAX_RECORD_MS = 30_000L
+
+/** Prompts for fixed-length recordings, each for a quarter of the time. */
 val TILT_PROMPTS = listOf("Slowly tilt left", "Now tilt right", "Tilt forward", "Tilt back")
+
+/** What the recording screen shows while recording. */
+data class RecordingProgress(val live: Boolean, val coverage: Coverage, val msLeft: Long)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,6 +92,8 @@ fun PreGradeFlowScreen(onClose: () -> Unit, onDone: (Long) -> Unit, viewModel: P
     val recorder = remember { TiltRecorder() }
     var torch by rememberSaveable { mutableStateOf(true) }
     var msLeft by remember { mutableLongStateOf(RECORD_MS) }
+    var stopRequested by remember { mutableStateOf(false) }
+    val coverage by recorder.analyzer.coverage.collectAsStateWithLifecycle()
 
     var hasCamera by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
@@ -87,7 +105,18 @@ fun PreGradeFlowScreen(onClose: () -> Unit, onDone: (Long) -> Unit, viewModel: P
     val current = state
     LaunchedEffect(current) {
         if (current is PreGradeFlowState.Recording) {
-            val ok = recorder.record(context, current.file, RECORD_MS) { msLeft = it }
+            val live = recorder.liveCoverage
+            stopRequested = false
+            if (live) recorder.analyzer.start()
+            val ok = try {
+                recorder.record(
+                    context, current.file,
+                    durationMs = if (live) MAX_RECORD_MS else RECORD_MS,
+                    shouldStop = { stopRequested || (live && recorder.analyzer.coverage.value.done) },
+                ) { msLeft = it }
+            } finally {
+                recorder.analyzer.stop()
+            }
             viewModel.onRecorded(ok)
         }
         if (current is PreGradeFlowState.Done) onDone(current.id)
@@ -113,11 +142,12 @@ fun PreGradeFlowScreen(onClose: () -> Unit, onDone: (Long) -> Unit, viewModel: P
             PreGradeFlowContent(
                 state = state,
                 hasCamera = hasCamera,
-                msLeft = msLeft,
+                progress = RecordingProgress(recorder.liveCoverage, coverage, msLeft),
                 torch = torch,
                 onTorch = { torch = it },
                 onRequestCamera = { permission.launch(Manifest.permission.CAMERA) },
                 onStart = { msLeft = RECORD_MS; viewModel.startRecording() },
+                onStop = { stopRequested = true },
                 onRecordBack = viewModel::recordBack,
                 onSkipBack = viewModel::skipBack,
                 onRetry = viewModel::retry,
@@ -132,11 +162,12 @@ fun PreGradeFlowScreen(onClose: () -> Unit, onDone: (Long) -> Unit, viewModel: P
 fun PreGradeFlowContent(
     state: PreGradeFlowState,
     hasCamera: Boolean,
-    msLeft: Long,
+    progress: RecordingProgress,
     torch: Boolean,
     onTorch: (Boolean) -> Unit,
     onRequestCamera: () -> Unit,
     onStart: () -> Unit,
+    onStop: () -> Unit,
     onRecordBack: () -> Unit,
     onSkipBack: () -> Unit,
     onRetry: () -> Unit,
@@ -159,12 +190,14 @@ fun PreGradeFlowContent(
                 camera()
                 CardGuide(Modifier.fillMaxSize())
                 val scrim = Color.Black.copy(alpha = 0.72f)
+                val live = progress.live
                 Text(
-                    if (recording) {
-                        TILT_PROMPTS[((RECORD_MS - msLeft) * TILT_PROMPTS.size / RECORD_MS).toInt().coerceIn(0, TILT_PROMPTS.lastIndex)]
-                    } else {
-                        "${side.label.replaceFirstChar { it.uppercase() }}: lay the card ${if (side == CardSide.FRONT) "face up" else "face down"} on a plain, " +
-                            "dark surface and fit it in the frame. Then press Record and slowly tilt the phone for 10 seconds."
+                    when {
+                        !recording -> "${side.label.replaceFirstChar { it.uppercase() }}: lay the card ${if (side == CardSide.FRONT) "face up" else "face down"} on a plain, " +
+                            "dark surface and fit it in the frame. Then press Record and slowly tilt the phone toward each side. " +
+                            if (live) "Recording stops by itself once it has everything, usually within 10 seconds." else "Recording takes 10 seconds."
+                        live -> progress.coverage.hint ?: "Got everything"
+                        else -> TILT_PROMPTS[((RECORD_MS - progress.msLeft) * TILT_PROMPTS.size / RECORD_MS).toInt().coerceIn(0, TILT_PROMPTS.lastIndex)]
                     },
                     color = Color.White,
                     style = if (recording) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyMedium,
@@ -176,11 +209,24 @@ fun PreGradeFlowContent(
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                         .semantics { liveRegion = LiveRegionMode.Polite },
                 )
-                Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (recording) {
-                        CountdownRing(msLeft)
-                    } else {
-                        Button(
+                Column(
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    when {
+                        recording && live -> {
+                            CoverageChecklist(progress.coverage)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                ProgressRing(progress.coverage.progress, "${(progress.coverage.progress * 100).toInt()}%")
+                                OutlinedButton(
+                                    onClick = onStop,
+                                    modifier = Modifier.heightIn(min = 48.dp).background(scrim, RoundedCornerShape(50)),
+                                ) { Text("Stop", color = Color.White) }
+                            }
+                        }
+                        recording -> ProgressRing(progress.msLeft.toFloat() / RECORD_MS, "${((progress.msLeft + 999) / 1000).toInt()}")
+                        else -> Button(
                             onClick = onStart,
                             modifier = Modifier.heightIn(min = 56.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
@@ -263,16 +309,47 @@ private fun Message(title: String, body: String, action: String, onAction: () ->
 }
 
 @Composable
-private fun CountdownRing(msLeft: Long) {
+private fun ProgressRing(fraction: Float, label: String) {
     val colors = SlablessTheme.colors
-    val seconds = ((msLeft + 999) / 1000).toInt()
     Box(Modifier.size(84.dp).background(Color.Black.copy(alpha = 0.72f), CircleShape), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(76.dp)) {
             val stroke = 6.dp.toPx()
             drawArc(Color.White.copy(alpha = 0.3f), 0f, 360f, false, style = Stroke(stroke))
-            drawArc(colors.primary, -90f, 360f * msLeft / RECORD_MS, false, style = Stroke(stroke, cap = StrokeCap.Round))
+            drawArc(colors.primary, -90f, 360f * fraction.coerceIn(0f, 1f), false, style = Stroke(stroke, cap = StrokeCap.Round))
         }
-        Text("$seconds", style = MaterialTheme.typography.headlineSmall, color = Color.White)
+        Text(label, style = MaterialTheme.typography.titleMedium, color = Color.White)
+    }
+}
+
+/** Card found, edges seen and tilt directions covered, on a dark scrim over the camera. */
+@Composable
+private fun CoverageChecklist(c: Coverage) {
+    val colors = SlablessTheme.colors
+    val done = colors.primary
+    val todo = Color.White.copy(alpha = 0.45f)
+    val tiltsDone = c.tiltsDone
+    val missing = Tilt.entries.filter { it !in tiltsDone }
+    Row(
+        Modifier
+            .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "Card ${minOf(c.framesWithCard, c.needFrames)} of ${c.needFrames}, edges ${c.edgesDone} of 4, " +
+                    if (missing.isEmpty()) "tilted every way" else "still tilt toward " + missing.joinToString(", ") { it.name.lowercase() }
+            },
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(if (c.framesDone) "Card ✓" else "Card ${c.framesWithCard}/${c.needFrames}", color = Color.White, style = MaterialTheme.typography.labelLarge)
+        Text("Edges ${c.edgesDone}/4", color = Color.White, style = MaterialTheme.typography.labelLarge)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Tilt", color = Color.White, style = MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.width(4.dp))
+            listOf(
+                Tilt.LEFT to Icons.AutoMirrored.Filled.KeyboardArrowLeft, Tilt.TOP to Icons.Filled.KeyboardArrowUp,
+                Tilt.BOTTOM to Icons.Filled.KeyboardArrowDown, Tilt.RIGHT to Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            ).forEach { (tilt, icon) -> Icon(icon, contentDescription = null, tint = if (tilt in tiltsDone) done else todo) }
+        }
     }
 }
 
