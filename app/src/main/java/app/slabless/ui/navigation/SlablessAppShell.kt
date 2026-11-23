@@ -13,6 +13,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.LaunchedEffect
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.slabless.ui.binders.ManageBindersScreen
 import app.slabless.ui.cardpage.CardPageScreen
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -89,6 +90,7 @@ fun SlablessAppShell(
                     onSearch = { navController.navigate(SearchRoute) },
                     onOpenPending = { id -> navController.navigate(PendingScanRoute(id)) },
                     onOpenCard = { id -> navController.navigate(CardPageRoute(id)) },
+                    onManageBinders = { navController.navigate(ManageBindersRoute) },
                 )
             }
             composable<GradesRoute> { GradesScreen() }
@@ -104,6 +106,7 @@ fun SlablessAppShell(
             }
             composable<PendingScanRoute> { PendingScanScreen(onClose = { navController.popBackStack() }) }
             composable<CardPageRoute> { CardPageScreen(onClose = { navController.popBackStack() }) }
+            composable<ManageBindersRoute> { ManageBindersScreen(onBack = { navController.popBackStack() }) }
         }
     }
 }

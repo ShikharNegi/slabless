@@ -1,6 +1,10 @@
 package app.slabless.ui.collection
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,38 +15,57 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import app.slabless.ui.components.formatUpdated
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,23 +77,29 @@ import app.slabless.data.collection.OwnedCard
 import app.slabless.data.db.entity.PendingScanEntity
 import app.slabless.data.db.entity.PendingScanStatus
 import app.slabless.theme.SlablessTheme
+import app.slabless.ui.binders.BinderDot
+import app.slabless.ui.binders.BinderDropdown
+import app.slabless.ui.binders.BinderField
+import app.slabless.ui.binders.BinderSlot
+import app.slabless.ui.binders.UNSORTED_LABEL
+import app.slabless.ui.components.CardShape
 import app.slabless.ui.components.EmptyState
-import app.slabless.ui.components.SlablessCard
 import app.slabless.ui.components.SearchBox
+import app.slabless.ui.components.SlablessCard
 import app.slabless.ui.components.SlablessIcons
 import app.slabless.ui.components.formatMoney
+import app.slabless.ui.components.formatUpdated
 import app.slabless.ui.scan.label
 import coil3.compose.AsyncImage
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CollectionScreen(
     onScan: () -> Unit,
     onSearch: () -> Unit,
     onOpenPending: (Long) -> Unit,
     onOpenCard: (String) -> Unit,
+    onManageBinders: () -> Unit,
     viewModel: CollectionViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -79,6 +108,9 @@ fun CollectionScreen(
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(it) }
     }
+    // While selecting, the system Back gesture leaves selection mode instead of the tab.
+    BackHandler(enabled = state?.selecting == true) { viewModel.clearSelection() }
+
     // Pull down to refresh prices (Material's standard swipe-to-refresh gesture).
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = viewModel::refreshPrices, modifier = Modifier.fillMaxSize()) {
         state?.let {
@@ -91,12 +123,20 @@ fun CollectionScreen(
                 onSort = viewModel::setSort,
                 onRetry = viewModel::retryPending,
                 onDiscard = viewModel::discardPending,
+                onFilter = viewModel::setFilter,
+                onManageBinders = onManageBinders,
+                onToggleSelected = viewModel::toggleSelected,
+                onSelectAll = viewModel::selectAll,
+                onClearSelection = viewModel::clearSelection,
+                onMoveSelected = viewModel::moveSelected,
+                binderSlot = { selected, onSelect -> BinderField(selected, onSelect, label = "Move to") },
             )
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CollectionContent(
     state: CollectionUiState,
@@ -107,9 +147,19 @@ fun CollectionContent(
     onSort: (CollectionSort) -> Unit,
     onRetry: (Long) -> Unit,
     onDiscard: (Long) -> Unit,
+    onFilter: (BinderFilter) -> Unit = {},
+    onManageBinders: () -> Unit = {},
+    onToggleSelected: (String) -> Unit = {},
+    onSelectAll: () -> Unit = {},
+    onClearSelection: () -> Unit = {},
+    onMoveSelected: (Long?) -> Unit = {},
+    binderSlot: BinderSlot? = null,
 ) {
     val colors = SlablessTheme.colors
-    if (state.groups.isEmpty() && state.pending.isEmpty()) {
+    var moving by rememberSaveable { mutableStateOf(false) }
+    val nothingAtAll = state.chips.firstOrNull { it.filter == BinderFilter.All }?.copies == 0 && state.pending.isEmpty()
+
+    if (nothingAtAll || (state.chips.isEmpty() && state.groups.isEmpty() && state.pending.isEmpty())) {
         // verticalScroll keeps pull-to-refresh working on the empty screen too.
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             SearchBox(onClick = onSearch, modifier = Modifier.padding(16.dp))
@@ -127,34 +177,173 @@ fun CollectionContent(
         }
         return
     }
+
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { SearchBox(onClick = onSearch) }
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        "Collection", style = MaterialTheme.typography.headlineSmall, color = colors.text,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    Text(
-                        "${state.copyCount} ${if (state.copyCount == 1) "card" else "cards"}" +
-                            (state.pricesUpdatedAt?.let { " · prices updated ${formatUpdated(it)}" } ?: ""),
-                        style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
-                    )
-                }
-                if (state.groups.size > 1) SortMenu(state.sort, onSort)
-            }
+        if (state.selecting) {
+            item { SelectionBar(state, onSelectAll, onClearSelection, onMove = { moving = true }) }
+        } else {
+            item { SearchBox(onClick = onSearch) }
+            item { BinderChips(state, onFilter, onManageBinders) }
+            item { Header(state, onSort) }
         }
-        if (state.pending.isNotEmpty()) {
+        if (state.pending.isNotEmpty() && !state.selecting) {
             item { SectionTitle("Waiting (${state.pending.size})") }
             items(state.pending, key = { "p${it.id}" }) { PendingRow(it, onOpenPending, onRetry, onDiscard) }
             if (state.groups.isNotEmpty()) item { SectionTitle("Your cards") }
         }
-        items(state.groups, key = { "g${it.cardId}" }) { CardGroupRow(it, onOpen = { onOpenCard(it.cardId) }) }
+        if (state.groups.isEmpty()) {
+            item {
+                Text(
+                    "No cards in ${state.currentChip?.label ?: "this binder"} yet. Long-press cards under All to select them, then move them here.",
+                    style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
+                )
+            }
+        }
+        items(state.groups, key = { "g${it.cardId}" }) { group ->
+            CardGroupRow(
+                group = group,
+                selecting = state.selecting,
+                selected = group.cardId in state.selected,
+                showBinder = state.filter == BinderFilter.All,
+                onClick = { if (state.selecting) onToggleSelected(group.cardId) else onOpenCard(group.cardId) },
+                onLongClick = { onToggleSelected(group.cardId) },
+            )
+        }
+    }
+
+    if (moving) {
+        ModalBottomSheet(onDismissRequest = { moving = false }, containerColor = colors.surface) {
+            MoveSelectedForm(
+                count = state.selected.size,
+                binderSlot = binderSlot,
+                binders = state.binders,
+                onMove = { target -> moving = false; onMoveSelected(target) },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BinderChips(state: CollectionUiState, onFilter: (BinderFilter) -> Unit, onManage: () -> Unit) {
+    val colors = SlablessTheme.colors
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(state.chips, key = { it.filter.toString() }) { chip ->
+                val selected = chip.filter == state.filter
+                FilterChip(
+                    selected = selected,
+                    onClick = { onFilter(chip.filter) },
+                    label = { Text("${chip.label} · ${chip.copies}") },
+                    leadingIcon = if (chip.filter is BinderFilter.Binder) {
+                        { BinderDot(chip.colorKey, size = 10.dp) }
+                    } else {
+                        null
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = colors.surface,
+                        labelColor = colors.text,
+                        selectedContainerColor = colors.primary,
+                        selectedLabelColor = colors.onPrimary,
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true, selected = selected, borderColor = colors.mutedText, selectedBorderColor = colors.primary,
+                    ),
+                )
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        // Always visible (not scrolled away with the chips), so binders are easy to find.
+        AssistChip(
+            onClick = onManage,
+            label = { Text("Binders") },
+            leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            colors = AssistChipDefaults.assistChipColors(
+                containerColor = colors.surface, labelColor = colors.accentText, leadingIconContentColor = colors.accentText,
+            ),
+            border = AssistChipDefaults.assistChipBorder(enabled = true, borderColor = colors.mutedText),
+        )
+    }
+}
+
+@Composable
+private fun Header(state: CollectionUiState, onSort: (CollectionSort) -> Unit) {
+    val colors = SlablessTheme.colors
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (state.filter is BinderFilter.Binder) {
+                    BinderDot(state.currentChip?.colorKey, size = 14.dp)
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(
+                    when (state.filter) {
+                        BinderFilter.All -> "Collection"
+                        else -> state.currentChip?.label ?: "Collection"
+                    },
+                    style = MaterialTheme.typography.headlineSmall, color = colors.text,
+                    modifier = Modifier.semantics { heading() },
+                )
+            }
+            Text(
+                "${state.copyCount} ${if (state.copyCount == 1) "card" else "cards"} · ${formatMoney(state.valueEurCents, "EUR")}" +
+                    (state.pricesUpdatedAt?.let { " · prices updated ${formatUpdated(it)}" } ?: ""),
+                style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
+            )
+        }
+        if (state.groups.size > 1) SortMenu(state.sort, onSort)
+    }
+}
+
+@Composable
+private fun SelectionBar(state: CollectionUiState, onSelectAll: () -> Unit, onClear: () -> Unit, onMove: () -> Unit) {
+    val colors = SlablessTheme.colors
+    Surface(shape = CardShape, color = colors.surface, border = BorderStroke(1.dp, colors.accent)) {
+        Row(Modifier.padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onClear) { Icon(Icons.Filled.Close, contentDescription = "Cancel selection", tint = colors.text) }
+            Text(
+                "${state.selected.size} selected",
+                style = MaterialTheme.typography.titleMedium, color = colors.text,
+                modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            if (state.selected.size < state.groups.size) {
+                TextButton(onClick = onSelectAll) { Text("All", color = colors.accentText) }
+            }
+            Button(
+                onClick = onMove,
+                colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
+            ) { Text("Move to binder") }
+        }
+    }
+}
+
+@Composable
+private fun MoveSelectedForm(
+    count: Int,
+    binderSlot: BinderSlot?,
+    binders: List<app.slabless.data.db.entity.BinderEntity>,
+    onMove: (Long?) -> Unit,
+) {
+    val colors = SlablessTheme.colors
+    var target by rememberSaveable { mutableStateOf<Long?>(null) }
+    Column(
+        Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(
+            "Move $count ${if (count == 1) "card" else "cards"}", style = MaterialTheme.typography.titleLarge, color = colors.text,
+        )
+        Text("All copies of the selected cards shown in this view will move.", style = MaterialTheme.typography.bodyMedium, color = colors.mutedText)
+        if (binderSlot != null) binderSlot(target) { target = it } else BinderDropdown(binders, target, { target = it }, onNewBinder = {}, label = "Move to")
+        Button(
+            onClick = { onMove(target) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
+        ) { Text("Move to ${binders.firstOrNull { it.id == target }?.name ?: UNSORTED_LABEL}") }
     }
 }
 
@@ -186,11 +375,37 @@ private fun SectionTitle(text: String) {
     )
 }
 
-/** One card with each owned variant/condition beneath it; tap to open the card page. */
+/**
+ * One card with each owned variant/condition beneath it. Tap opens the card page; long-press
+ * starts selecting (then taps toggle selection).
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CardGroupRow(group: CardGroup, onOpen: () -> Unit) {
+private fun CardGroupRow(
+    group: CardGroup,
+    selecting: Boolean,
+    selected: Boolean,
+    showBinder: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
     val colors = SlablessTheme.colors
-    SlablessCard(Modifier.fillMaxWidth(), onClick = onOpen) {
+    Surface(
+        shape = CardShape,
+        color = colors.surface,
+        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) colors.accent else colors.border),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(CardShape)
+            .combinedClickable(
+                role = if (selecting) Role.Checkbox else Role.Button,
+                onClickLabel = if (selecting) "Select" else "Open",
+                onLongClickLabel = "Select",
+                onClick = onClick,
+                onLongClick = onLongClick,
+            )
+            .semantics { if (selecting) this.selected = selected },
+    ) {
         Column {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 val thumb = Modifier.width(48.dp).aspectRatio(63f / 88f).clip(RoundedCornerShape(5.dp))
@@ -215,22 +430,28 @@ private fun CardGroupRow(group: CardGroup, onOpen: () -> Unit) {
                     )
                     Text("×${group.totalQuantity}", style = MaterialTheme.typography.bodySmall, color = colors.text)
                 }
+                if (selecting) {
+                    Spacer(Modifier.width(8.dp))
+                    if (selected) {
+                        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = colors.accent)
+                    } else {
+                        Box(Modifier.size(22.dp).clip(RoundedCornerShape(11.dp)).background(colors.border))
+                    }
+                }
             }
             group.entries.forEach { entry ->
                 HorizontalDivider(color = colors.border)
-                CopyRow(entry)
+                CopyLine(entry, showBinder)
             }
         }
     }
 }
 
 @Composable
-private fun CopyRow(entry: OwnedCard) {
+private fun CopyLine(entry: OwnedCard, showBinder: Boolean) {
     val colors = SlablessTheme.colors
     Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 72.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().padding(start = 72.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -245,6 +466,11 @@ private fun CopyRow(entry: OwnedCard) {
                 },
                 style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
             )
+        }
+        if (showBinder) {
+            BinderDot(entry.binderColor, size = 10.dp)
+            Spacer(Modifier.width(6.dp))
+            Text(entry.binderName ?: UNSORTED_LABEL, style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
         }
     }
 }

@@ -42,10 +42,8 @@ Android-specific decisions when making them.
    official grade.
 5. Themes picker in Settings. Structure the code so fun themes could become
    a one-time unlock later, but don't build any payments now.
-6. Later: binders. Users create named collections ("binders") and sort their
-   cards into them. Likely a `binders` table plus a binder id on
-   `collection_items` (a copy lives in one binder); the main collection stays
-   the union of all binders.
+6. Binders (done): users create named, coloured binders and sort copies into
+   them; the main collection is the union of all binders plus Unsorted.
 
 ## Themes
 Each theme is a set of colour tokens: background, surface, border, text,
@@ -130,6 +128,11 @@ Data model (Room, schema JSON exported to `app/schemas/`):
   pattern/stamp names. Price rules per variant are documented in `TcgdexVariants`.
 - Adding a copy merges into an existing one with the same card + variant + condition when
   the new price paid is empty or identical (`CollectionDao.findMergeTarget`).
+- `binders` (v5) + `collection_items.binder_id` (null = Unsorted, FK ON DELETE SET NULL:
+  deleting a binder never deletes cards). Binder colours are keys into a fixed,
+  theme-independent palette (`BinderColors`); dots always have an outline and the name
+  next to them. Merging happens only within one binder; `moveCopies` splits a row when
+  moving some copies and merges into an identical row (incl. price paid) in the target.
 - Schema changes: bump the version, add a migration, extend `MigrationTest`. Exported
   schemas are also added to debug assets so Robolectric migration tests can read them.
 - Money is stored as `Long` cents plus a currency code; never floating point.
@@ -166,6 +169,11 @@ today).
   spreadsheets. Files go through the system file picker (SAF Uris, no permissions).
   Restore replaces the collection after saving a safety copy in `filesDir/backups`
   (last 3); "Undo" restores it. Android Auto Backup (`allowBackup`) also covers the DB.
+- Binders UI: binder drop-down (default Unsorted, "New binder…") in the add form
+  (`BinderField`, passed to forms as a `BinderSlot` so forms stay Hilt-free in tests);
+  card page rows show their binder and ⋮ → "Move to binder…" (how many); Collection has
+  binder filter chips with totals, a pinned "Binders" button (`ManageBindersScreen`:
+  create/rename/recolour/reorder/delete), and long-press multi-select → "Move to binder".
 - Camera/OCR can only be verified on a real device (no emulator in CI/cloud sessions).
 
 ## Commands

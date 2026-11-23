@@ -17,6 +17,8 @@ import kotlinx.serialization.Serializable
 @Serializable data class PendingScanRoute(val pendingId: Long)
 /** One card with all its variants: owned copies, quick add, prices. */
 @Serializable data class CardPageRoute(val cardId: String)
+/** Create, rename, recolour, reorder and delete binders. */
+@Serializable data object ManageBindersRoute
 /** Find a card by name or number to add it manually. */
 @Serializable data object SearchRoute
 

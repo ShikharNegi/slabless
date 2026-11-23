@@ -78,7 +78,7 @@ class CollectionScreensTest {
                 }
             }
         }
-        compose.onNodeWithText("3 cards").assertIsDisplayed()
+        compose.onNodeWithText("3 cards ·", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Waiting (3)").assertIsDisplayed()
         compose.onNodeWithText("Found 2 matches · tap to choose").performClick()
         compose.onNodeWithText("Waiting for a connection").assertIsDisplayed()
