@@ -12,6 +12,8 @@ data class SummaryUi(
     val weeklyChangeCents: Long?,
     val cardCount: Int,
     val setCount: Int,
+    /** Most recent price refresh of an owned card. */
+    val pricesUpdatedAt: Long? = null,
 )
 
 data class RecentCardUi(

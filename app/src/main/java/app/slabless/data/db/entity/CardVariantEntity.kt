@@ -28,4 +28,7 @@ data class CardVariantEntity(
     @ColumnInfo(name = "cardmarket_eur_cents") val cardmarketEurCents: Long? = null,
     @ColumnInfo(name = "tcgplayer_usd_cents") val tcgplayerUsdCents: Long? = null,
     @ColumnInfo(name = "prices_updated_at") val pricesUpdatedAt: Long? = null,
+    /** Cardmarket 7-/30-day average sale prices (v4). */
+    @ColumnInfo(name = "cardmarket_avg7_cents") val cardmarketAvg7Cents: Long? = null,
+    @ColumnInfo(name = "cardmarket_avg30_cents") val cardmarketAvg30Cents: Long? = null,
 )

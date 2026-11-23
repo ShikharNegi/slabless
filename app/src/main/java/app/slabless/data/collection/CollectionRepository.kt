@@ -2,6 +2,7 @@ package app.slabless.data.collection
 
 import androidx.room.withTransaction
 import app.slabless.data.cards.CardMatch
+import app.slabless.data.prices.PricePoint
 import app.slabless.data.cards.CollectorNumberFormat
 import app.slabless.data.db.SlablessDatabase
 import app.slabless.data.db.dao.CollectionItemWithCard
@@ -127,6 +128,15 @@ class CollectionRepository @Inject constructor(
 
     /** One owned copy with its card and the card's variants, for the detail screen. */
     fun observeCopy(itemId: Long): Flow<CollectionItemWithCard?> = items.observeWithCard(itemId)
+
+    /** Cardmarket (EUR) price history of one card variant, oldest first. */
+    fun observeHistory(cardId: String, variantId: String): Flow<List<PricePoint>> =
+        prices.observeForCard(cardId, PriceSource.CARDMARKET, variantId).map { rows ->
+            rows.filter { it.currency == PRIMARY_CURRENCY }.map { PricePoint(it.recordedDay, it.priceCents) }
+        }
+
+    /** Most recent price check among owned cards (null if never). */
+    fun observeLastPriceUpdate(): Flow<Long?> = cards.observeLastOwnedPriceUpdate()
 
     /** Saves edits to a copy. Quantity is kept within 1..[MAX_QUANTITY]. */
     suspend fun updateCopy(

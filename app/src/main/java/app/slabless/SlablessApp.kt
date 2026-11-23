@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import app.slabless.data.pending.PendingScanRepository
+import app.slabless.data.prices.PriceRefreshScheduler
 import app.slabless.di.ApplicationScope
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
@@ -22,6 +23,7 @@ class SlablessApp : Application(), Configuration.Provider {
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
     @Inject lateinit var pendingScans: PendingScanRepository
+    @Inject lateinit var priceRefresh: PriceRefreshScheduler
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
 
     override val workManagerConfiguration: Configuration
@@ -31,5 +33,7 @@ class SlablessApp : Application(), Configuration.Provider {
         super.onCreate()
         // Safety net: re-queue resolution for any scans saved before the app was closed.
         appScope.launch { pendingScans.scheduleIfNeeded() }
+        // Daily price refresh (no-op if already scheduled).
+        priceRefresh.scheduleDaily()
     }
 }

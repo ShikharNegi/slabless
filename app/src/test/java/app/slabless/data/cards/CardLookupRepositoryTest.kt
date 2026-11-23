@@ -25,7 +25,7 @@ class CardLookupRepositoryTest {
     private val tcgdex = FakeTcgdex()
     private val api = tcgdex.api()
     private val sets = SetRepository(api, db.setDao(), clock)
-    private val repo = CardLookupRepository(api, sets, db, clock)
+    private val repo = CardLookupRepository(api, sets, db, CardCache(db, sets, clock))
 
     @Before
     fun routes() {

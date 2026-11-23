@@ -50,6 +50,10 @@ interface CollectionDao {
     @Query("SELECT * FROM collection_items WHERE id = :id")
     suspend fun getById(id: Long): CollectionItemEntity?
 
+    /** Variants owned of one card ("" = copies without a chosen variant). */
+    @Query("SELECT DISTINCT variant_id FROM collection_items WHERE card_id = :cardId")
+    suspend fun ownedVariantIds(cardId: String): List<String>
+
     @Transaction
     @Query("SELECT * FROM collection_items WHERE id = :id")
     fun observeWithCard(id: Long): Flow<CollectionItemWithCard?>

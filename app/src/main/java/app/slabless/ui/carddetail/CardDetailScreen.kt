@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
@@ -28,6 +29,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,7 +61,9 @@ import app.slabless.data.db.dao.CollectionItemWithCard
 import app.slabless.data.db.entity.CardCondition
 import app.slabless.data.db.entity.PriceSource
 import app.slabless.theme.SlablessTheme
+import app.slabless.data.prices.PricePoint
 import app.slabless.ui.components.EmptyState
+import app.slabless.ui.components.PriceChart
 import app.slabless.ui.components.SlablessCard
 import app.slabless.ui.components.SlablessIcons
 import app.slabless.ui.components.formatMoney
@@ -104,6 +110,7 @@ fun CardDetailScreen(onClose: () -> Unit, viewModel: CardDetailViewModel = hiltV
             )
             is CardDetailUiState.Loaded -> CardDetailContent(
                 copy = s.copy,
+                history = s.history,
                 onSave = viewModel::save,
                 onRemove = viewModel::remove,
                 modifier = Modifier.padding(padding),
@@ -118,6 +125,7 @@ fun CardDetailContent(
     onSave: (variantId: String, quantity: Int, condition: CardCondition, purchasePriceCents: Long?) -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
+    history: List<PricePoint> = emptyList(),
     now: Long = System.currentTimeMillis(),
 ) {
     val colors = SlablessTheme.colors
@@ -170,6 +178,7 @@ fun CardDetailContent(
                 )
             }
             item { PriceCard(copy, variantId, now) }
+            item { HistoryCard(history, now) }
             item {
                 Text(
                     "Your copy", style = MaterialTheme.typography.titleMedium, color = colors.text,
@@ -226,6 +235,44 @@ fun CardDetailContent(
     }
 }
 
+/** Cardmarket price history with a 30/90-day range toggle. */
+@Composable
+private fun HistoryCard(history: List<PricePoint>, now: Long) {
+    val colors = SlablessTheme.colors
+    var days by rememberSaveable { mutableStateOf(30) }
+    val today = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
+    val visible = history.filter { it.epochDay > today - days }
+    SlablessCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Price history (Cardmarket)", style = MaterialTheme.typography.labelLarge, color = colors.mutedText,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                SingleChoiceSegmentedButtonRow {
+                    listOf(30, 90).forEachIndexed { index, option ->
+                        SegmentedButton(
+                            selected = days == option,
+                            onClick = { days = option },
+                            shape = SegmentedButtonDefaults.itemShape(index, 2),
+                            colors = SegmentedButtonDefaults.colors(
+                                activeContainerColor = colors.primary,
+                                activeContentColor = colors.onPrimary,
+                                activeBorderColor = colors.border,
+                                inactiveContainerColor = colors.surface,
+                                inactiveContentColor = colors.text,
+                                inactiveBorderColor = colors.border,
+                            ),
+                            icon = {},
+                        ) { Text("${option}d") }
+                    }
+                }
+            }
+            PriceChart(visible, "EUR")
+        }
+    }
+}
+
 /** Current market price of the selected variant (or the card, if no variant is set). */
 @Composable
 private fun PriceCard(copy: CollectionItemWithCard, variantId: String, now: Long) {
@@ -250,6 +297,13 @@ private fun PriceCard(copy: CollectionItemWithCard, variantId: String, now: Long
                 color = if (eur != null) colors.text else colors.mutedText,
             )
             usd?.let { Text("TCGplayer ${formatMoney(it, "USD")}", style = MaterialTheme.typography.bodyMedium, color = colors.text) }
+            val averages = listOfNotNull(
+                variant?.cardmarketAvg7Cents?.let { "7-day avg ${formatMoney(it, "EUR")}" },
+                variant?.cardmarketAvg30Cents?.let { "30-day avg ${formatMoney(it, "EUR")}" },
+            )
+            if (averages.isNotEmpty()) {
+                Text(averages.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
+            }
             updatedAt?.let {
                 Text("Updated ${formatUpdated(it, now)}", style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
             }

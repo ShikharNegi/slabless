@@ -11,6 +11,9 @@ data class VariantInfo(
     val cardmarketEurCents: Long?,
     val tcgplayerUsdCents: Long?,
     val sortOrder: Int,
+    /** Cardmarket 7- and 30-day average sale prices (EUR cents), when known. */
+    val cardmarketAvg7Cents: Long? = null,
+    val cardmarketAvg30Cents: Long? = null,
 )
 
 /**
@@ -38,6 +41,8 @@ object TcgdexVariants {
                     cardmarketEurCents = cardmarketEurCents(v),
                     tcgplayerUsdCents = tcgplayerUsdCents(v),
                     sortOrder = sortOrder(v),
+                    cardmarketAvg7Cents = cardmarketAverage(v, "avg7"),
+                    cardmarketAvg30Cents = cardmarketAverage(v, "avg30"),
                 )
             }
             .sortedBy { it.sortOrder }
@@ -68,6 +73,17 @@ object TcgdexVariants {
             // Plain reverse shares the product with the normal card: only the holo fields apply.
             v.type == "reverse" -> listOf("trend-holo", "avg-holo")
             else -> listOf("trend", "avg")
+        }
+        return keys.firstNotNullOfOrNull { TcgdexPrices.cents(cm[it]) }
+    }
+
+    /** Same product/field logic as [cardmarketEurCents], for the "avg7"/"avg30" fields. */
+    fun cardmarketAverage(v: TcgdexVariant, field: String): Long? {
+        val cm = v.pricing?.get("cardmarket") as? JsonObject ?: return null
+        val keys = when {
+            v.type == "reverse" && v.foil != null -> listOf("$field-holo", field)
+            v.type == "reverse" -> listOf("$field-holo")
+            else -> listOf(field)
         }
         return keys.firstNotNullOfOrNull { TcgdexPrices.cents(cm[it]) }
     }

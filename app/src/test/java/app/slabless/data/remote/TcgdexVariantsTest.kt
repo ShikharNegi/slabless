@@ -73,6 +73,21 @@ class TcgdexVariantsTest {
     }
 
     @Test
+    fun `averages follow the same normal-vs-holo field rules`() {
+        val v = variants(
+            """
+            {"type":"normal","variantId":"n","pricing":{"cardmarket":{"avg7":0.2,"avg30":0.3,"avg7-holo":1.2,"avg30-holo":1.3}}},
+            {"type":"reverse","variantId":"r","pricing":{"cardmarket":{"avg7":0.2,"avg30":0.3,"avg7-holo":1.2,"avg30-holo":1.3}}}
+            """,
+        )
+        val parsed = TcgdexVariants.parse(v).associateBy { it.key }
+        assertThat(parsed.getValue("n").cardmarketAvg7Cents).isEqualTo(20)
+        assertThat(parsed.getValue("n").cardmarketAvg30Cents).isEqualTo(30)
+        assertThat(parsed.getValue("r").cardmarketAvg7Cents).isEqualTo(120)
+        assertThat(parsed.getValue("r").cardmarketAvg30Cents).isEqualTo(130)
+    }
+
+    @Test
     fun `plain reverse without holo prices has no Cardmarket price rather than the normal one`() {
         val reverse = variants(
             """{"type":"reverse","variantId":"r","pricing":{"cardmarket":{"unit":"EUR","trend":0.5}}}""",

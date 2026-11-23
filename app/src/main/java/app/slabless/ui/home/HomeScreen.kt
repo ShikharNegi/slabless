@@ -49,6 +49,7 @@ import app.slabless.ui.components.SlablessIcons
 import app.slabless.ui.components.SlablessLogo
 import app.slabless.ui.components.formatMoney
 import app.slabless.ui.components.formatMoneyChange
+import app.slabless.ui.components.formatUpdated
 import coil3.compose.AsyncImage
 
 /** Stateful entry point: gets its ViewModel from Hilt and passes plain state down. */
@@ -128,7 +129,11 @@ private fun ValueCard(summary: SummaryUi) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.text,
             )
-            Text("Prices from Cardmarket", style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
+            Text(
+                "Prices from Cardmarket" + (summary.pricesUpdatedAt?.let { " · updated ${formatUpdated(it)}" } ?: ""),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.mutedText,
+            )
         }
     }
 }

@@ -24,6 +24,7 @@ import app.slabless.data.db.entity.SetEntity
  * migration itself (AutoMigration) by diffing the v1 and v2 schema files.
  * v3: adds `card_variants`, plus `variant_id` (default "") on `collection_items` and
  * `price_history`, whose unique index now includes the variant. Also auto-generated.
+ * v4: Cardmarket 7-/30-day averages on `card_variants`.
  */
 @Database(
     entities = [
@@ -34,9 +35,13 @@ import app.slabless.data.db.entity.SetEntity
         PendingScanEntity::class,
         CardVariantEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4),
+    ],
 )
 abstract class SlablessDatabase : RoomDatabase() {
     abstract fun cardDao(): CardDao

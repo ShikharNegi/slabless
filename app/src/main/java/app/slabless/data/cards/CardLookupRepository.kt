@@ -4,17 +4,12 @@ import app.slabless.data.db.SlablessDatabase
 import app.slabless.data.db.entity.CardEntity
 import app.slabless.data.db.entity.CardVariantEntity
 import app.slabless.data.db.entity.PriceSource
-import app.slabless.data.db.entity.details
 import app.slabless.data.remote.TcgdexApi
 import app.slabless.data.remote.TcgdexCard
-import app.slabless.data.remote.TcgdexPrices
-import app.slabless.data.remote.TcgdexVariants
 import app.slabless.scan.CollectorNumber
 import app.slabless.scan.NameSimilarity
 import app.slabless.scan.ScanReading
-import androidx.room.withTransaction
 import java.io.IOException
-import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -59,7 +54,7 @@ class CardLookupRepository @Inject constructor(
     private val api: TcgdexApi,
     private val sets: SetRepository,
     private val db: SlablessDatabase,
-    private val clock: Clock,
+    private val cache: CardCache,
 ) : CardLookup {
     override suspend fun lookup(reading: ScanReading): LookupResult = try {
         val cards = findCandidates(reading)
@@ -124,78 +119,14 @@ class CardLookupRepository @Inject constructor(
             .take(MAX_DETAILS)
             .mapNotNull { notFoundAsNull { api.card(it.id) } }
 
-    /**
-     * Stores candidates (with set code and prices) in `cards`, without touching owned copies,
-     * and orders them: best name match first, then newest set (ties are common, e.g. two
-     * different sets both have 165 cards).
-     */
-    private suspend fun cacheAndRank(cards: List<TcgdexCard>, name: String?): List<CardMatch> {
-        val setInfo = cards.map { it.set.id }.distinct().associateWith { setId ->
-            // Best effort: missing set details must not fail the whole lookup.
-            runCatching { sets.details(setId) }.getOrNull()
-        }
-        val now = clock.millis()
-        val matches = cards.map { remote ->
-            val variantInfos = TcgdexVariants.parse(remote.variantsDetailed)
-            val default = TcgdexVariants.default(variantInfos)
-            // Headline price = the default variant's, so a reverse-holo price never stands in
-            // for the normal card. Cards without variant data use the card-level price.
-            val eur = if (default != null) default.cardmarketEurCents else TcgdexPrices.cardmarketEurCents(remote.pricing)
-            val usd = if (default != null) default.tcgplayerUsdCents else TcgdexPrices.tcgplayerUsdCents(remote.pricing)
-            val variantRows = variantInfos.map {
-                CardVariantEntity(
-                    cardId = remote.id,
-                    variantId = it.key,
-                    type = it.type,
-                    label = it.label,
-                    sortOrder = it.sortOrder,
-                    cardmarketEurCents = it.cardmarketEurCents,
-                    tcgplayerUsdCents = it.tcgplayerUsdCents,
-                    pricesUpdatedAt = now,
-                )
-            }
-            val card = CardEntity(
-                id = remote.id,
-                name = remote.name,
-                setId = remote.set.id,
-                setName = remote.set.name,
-                setCode = setInfo[remote.set.id]?.abbreviation,
-                number = remote.localId,
-                setPrintedTotal = remote.set.cardCount.official
-                    .takeUnless { remote.set.id in CollectorNumberFormat.PROMO_SETS },
-                rarity = remote.rarity,
-                imageSmallUrl = remote.image?.let { "$it/low.webp" },
-                imageLargeUrl = remote.image?.let { "$it/high.webp" },
-                latestPriceCents = eur ?: usd,
-                latestPriceCurrency = when { eur != null -> "EUR"; usd != null -> "USD"; else -> null },
-                latestPriceSource = when { eur != null -> PriceSource.CARDMARKET; usd != null -> PriceSource.TCGPLAYER; else -> null },
-                priceUpdatedAt = if (eur != null || usd != null) now else null,
+    /** Stores candidates, then orders them: best name match first, then newest set. */
+    private suspend fun cacheAndRank(cards: List<TcgdexCard>, name: String?): List<CardMatch> =
+        cache.store(cards)
+            .sortedWith(
+                compareByDescending<StoredCard> { s -> name?.let { NameSimilarity.score(it, s.match.card.name) } ?: 0.0 }
+                    .thenByDescending { it.setReleaseDate.orEmpty() },
             )
-            CardMatch(card, eur, usd, variantRows)
-        }
-        db.withTransaction {
-            val dao = db.cardDao()
-            matches.forEach { (card, _, _, variantRows) ->
-                val existing = dao.getById(card.id)
-                if (existing == null) {
-                    dao.insertIfAbsent(card)
-                } else {
-                    dao.updateDetails(card.details())
-                    // Same rule as CollectionRepository: a TCGplayer price never replaces a Cardmarket one.
-                    val replaces = card.latestPriceSource == PriceSource.CARDMARKET ||
-                        existing.latestPriceSource != PriceSource.CARDMARKET
-                    if (card.latestPriceCents != null && replaces) {
-                        dao.updateLatestPrice(card.id, card.latestPriceCents, card.latestPriceCurrency!!, card.latestPriceSource!!, now)
-                    }
-                }
-                db.cardVariantDao().upsertAll(variantRows)
-            }
-        }
-        return matches.sortedWith(
-            compareByDescending<CardMatch> { m -> name?.let { NameSimilarity.score(it, m.card.name) } ?: 0.0 }
-                .thenByDescending { m -> setInfo[m.card.setId]?.releaseDate.orEmpty() },
-        )
-    }
+            .map { it.match }
 
     private suspend fun <T> notFoundAsNull(block: suspend () -> T): T? = try {
         block()

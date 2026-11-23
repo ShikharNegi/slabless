@@ -7,6 +7,7 @@ import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
+import app.slabless.data.cards.CardCache
 import app.slabless.data.cards.CardLookupRepository
 import app.slabless.data.cards.SetRepository
 import app.slabless.data.db.entity.PendingScanStatus
@@ -34,7 +35,7 @@ class PendingScanRepositoryTest {
     private var scheduled = 0
     private val repo = PendingScanRepository(
         db.pendingScanDao(),
-        CardLookupRepository(api, SetRepository(api, db.setDao(), clock), db, clock),
+        CardLookupRepository(api, SetRepository(api, db.setDao(), clock), db, CardCache(db, SetRepository(api, db.setDao(), clock), clock)),
         { scheduled++ },
         clock,
     )

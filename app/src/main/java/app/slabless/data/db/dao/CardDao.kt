@@ -40,6 +40,25 @@ interface CardDao {
     )
     suspend fun updateLatestPrice(cardId: String, priceCents: Long, currency: String, source: PriceSource, updatedAt: Long)
 
+    /** Records that prices were checked even though nothing changed (or none exist). */
+    @Query("UPDATE cards SET price_updated_at = :checkedAt WHERE id = :cardId")
+    suspend fun markPriceChecked(cardId: String, checkedAt: Long)
+
+    /** Owned cards whose prices are missing or were last checked at/before [olderThan], oldest first. */
+    @Query(
+        """
+        SELECT DISTINCT c.* FROM cards c
+        JOIN collection_items ci ON ci.card_id = c.id
+        WHERE c.price_updated_at IS NULL OR c.price_updated_at <= :olderThan
+        ORDER BY COALESCE(c.price_updated_at, 0) ASC
+        """,
+    )
+    suspend fun ownedCardsNeedingPrices(olderThan: Long): List<CardEntity>
+
+    /** Most recent price check among owned cards, for "updated today" labels. */
+    @Query("SELECT MAX(c.price_updated_at) FROM cards c JOIN collection_items ci ON ci.card_id = c.id")
+    fun observeLastOwnedPriceUpdate(): kotlinx.coroutines.flow.Flow<Long?>
+
     @Query("DELETE FROM cards WHERE id = :id")
     suspend fun deleteById(id: String)
 }

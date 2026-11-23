@@ -30,6 +30,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import app.slabless.ui.components.formatUpdated
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,6 +66,7 @@ import app.slabless.ui.components.formatMoney
 import app.slabless.ui.scan.label
 import coil3.compose.AsyncImage
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun CollectionScreen(
     onScan: () -> Unit,
@@ -66,7 +75,13 @@ fun CollectionScreen(
     viewModel: CollectionViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    Box(Modifier.fillMaxSize()) {
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(viewModel) {
+        viewModel.messages.collect { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(it) }
+    }
+    // Pull down to refresh prices (Material's standard swipe-to-refresh gesture).
+    PullToRefreshBox(isRefreshing = refreshing, onRefresh = viewModel::refreshPrices, modifier = Modifier.fillMaxSize()) {
         state?.let {
             CollectionContent(
                 state = it,
@@ -78,6 +93,7 @@ fun CollectionScreen(
                 onDiscard = viewModel::discardPending,
             )
         }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -93,12 +109,13 @@ fun CollectionContent(
 ) {
     val colors = SlablessTheme.colors
     if (state.groups.isEmpty() && state.pending.isEmpty()) {
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        // verticalScroll keeps pull-to-refresh working on the empty screen too.
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             EmptyState(
                 icon = SlablessIcons.Collection,
                 title = "Your collection is empty",
                 message = "Scan a card to add it. Its price comes along automatically.",
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.heightIn(min = 400.dp),
             )
             Button(
                 onClick = onScan,
@@ -121,7 +138,8 @@ fun CollectionContent(
                         modifier = Modifier.semantics { heading() },
                     )
                     Text(
-                        "${state.copyCount} ${if (state.copyCount == 1) "card" else "cards"}",
+                        "${state.copyCount} ${if (state.copyCount == 1) "card" else "cards"}" +
+                            (state.pricesUpdatedAt?.let { " · prices updated ${formatUpdated(it)}" } ?: ""),
                         style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
                     )
                 }

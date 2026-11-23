@@ -37,6 +37,7 @@ class MigrationTest {
         // Validates that each migrated schema exactly matches what that version expects.
         helper.runMigrationsAndValidate(dbName, 2, true).close()
         helper.runMigrationsAndValidate(dbName, 3, true).close()
+        helper.runMigrationsAndValidate(dbName, 4, true).close()
 
         val db = Room.databaseBuilder(
             InstrumentationRegistry.getInstrumentation().targetContext, SlablessDatabase::class.java, dbName,
@@ -66,6 +67,7 @@ class MigrationTest {
             close()
         }
         helper.runMigrationsAndValidate(dbName, 3, true).close()
+        helper.runMigrationsAndValidate(dbName, 4, true).close()
 
         val db = Room.databaseBuilder(
             InstrumentationRegistry.getInstrumentation().targetContext, SlablessDatabase::class.java, dbName,

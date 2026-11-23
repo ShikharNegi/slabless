@@ -134,7 +134,15 @@ Fun-theme gating goes through `ThemeEntitlements` (everything unlocked
 today).
 
 ## Status
-- Phase 1 (foundation, themes, Room schema, Home) and Phase 2 (scan) are done.
+- Phase 1 (foundation, themes, Room schema, Home), Phase 2 (scan), collection editing and
+  Phase 3 (prices) are done.
+- Prices: `PriceRefreshWorker` (daily periodic WorkManager job, network + battery not low)
+  and pull-to-refresh on Collection call `PriceRefreshRepository.refreshStale()`: owned
+  cards checked >= 24 h ago, oldest first, one request at a time (400 ms apart, max 400
+  per run), via `CardCache` (shared with scanning). History is written for owned variants
+  only. Offline/5xx stops the run (worker retries with backoff); 404 marks the card checked.
+- Card detail shows a 30/90-day Cardmarket chart (`PriceChart`, plain Canvas) and
+  Cardmarket 7-/30-day averages (`card_variants`, v4).
 - Home still shows no pre-grade card (Phase 4); Search shows "coming later".
 - Collection: grouped by card with one line per owned variant/condition; sort by recent,
   value, name or set (saved in DataStore). Tap a line → `CardDetailScreen` to edit

@@ -13,7 +13,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.slabless.data.collection.CollectionRepository
@@ -63,6 +66,11 @@ class CardDetailTest {
         variants = variants,
     )
 
+    private val today = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
+    private val history = listOf(60L, 64L, 61L, 70L, 75L, 72L, 80L).mapIndexed { i, cents ->
+        app.slabless.data.prices.PricePoint(today - 24 + i * 4, cents)
+    }
+
     @Before fun pinLocale() = Locale.setDefault(Locale.UK)
 
     @Test
@@ -81,9 +89,13 @@ class CardDetailTest {
         compose.onNodeWithText("Your 2 copies: €1.60").assertIsDisplayed()
         compose.onNodeWithText("No changes").assertIsNotEnabled()
 
-        compose.onNodeWithText("Normal").performScrollTo().performClick()
+        val list = compose.onNode(hasScrollAction())
+        list.performScrollToNode(hasText("Normal"))
+        compose.onNodeWithText("Normal").performClick()
+        list.performScrollToNode(hasContentDescription("Increase quantity"))
+        compose.onNodeWithContentDescription("Increase quantity").performClick()
+        list.performScrollToNode(hasText("Market price · Normal"))
         compose.onNodeWithText("Market price · Normal").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Increase quantity").performScrollTo().performClick()
         compose.onNodeWithText("Save changes").assertIsEnabled().performClick()
         assertThat(saved).containsExactly("n", 3, CardCondition.NEAR_MINT, 150L).inOrder()
     }
@@ -93,10 +105,12 @@ class CardDetailTest {
         compose.setContent {
             SlablessTheme(catalog.byId("ember")!!.dark!!) {
                 Box(Modifier.background(SlablessTheme.colors.background)) {
-                    CardDetailContent(copy, onSave = { _, _, _, _ -> }, onRemove = {}, now = now)
+                    CardDetailContent(copy, history = history, onSave = { _, _, _, _ -> }, onRemove = {}, now = now)
                 }
             }
         }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Price history (Cardmarket)"))
+        compose.onNodeWithContentDescription("Price went from", substring = true).assertExists()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/card_detail_ember_dark.png")
     }
 }

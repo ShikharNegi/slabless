@@ -21,7 +21,8 @@ class HomeViewModel @Inject constructor(collection: CollectionRepository) : View
     val state: StateFlow<HomeUiState?> = combine(
         collection.observeSummary(),
         collection.observeRecentlyAdded(limit = 3),
-    ) { summary, recent ->
+        collection.observeLastPriceUpdate(),
+    ) { summary, recent, updated ->
         HomeUiState(
             summary = SummaryUi(
                 totalValueCents = summary.totalValueCents,
@@ -29,6 +30,7 @@ class HomeViewModel @Inject constructor(collection: CollectionRepository) : View
                 weeklyChangeCents = summary.weeklyChangeCents,
                 cardCount = summary.cardCount,
                 setCount = summary.setCount,
+                pricesUpdatedAt = updated,
             ),
             recentlyAdded = recent.map {
                 RecentCardUi(
