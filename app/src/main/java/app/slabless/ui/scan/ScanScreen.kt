@@ -143,7 +143,7 @@ fun ScanContent(
     onFrame: (ScanReading) -> Unit,
     onShutter: () -> Unit,
     onManualEntry: (number: String, name: String) -> Unit,
-    onAdd: (CardMatch, Int, app.slabless.data.db.entity.CardCondition, Long?) -> Unit,
+    onAdd: (CardMatch, String?, Int, app.slabless.data.db.entity.CardCondition, Long?) -> Unit,
     onRescan: () -> Unit,
     camera: @Composable (onFrame: (ScanReading) -> Unit, torchOn: Boolean) -> Unit,
 ) {

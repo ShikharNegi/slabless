@@ -113,7 +113,7 @@ class ScanViewModelTest {
         db.cardDao().insertIfAbsent(match.card) // cached by the lookup in real use
         vm.onManualEntry("7/100", "")
         vm.events.test {
-            vm.add(match, quantity = 2, condition = CardCondition.EXCELLENT, purchasePriceCents = 199)
+            vm.add(match, variantId = null, quantity = 2, condition = CardCondition.EXCELLENT, purchasePriceCents = 199)
             assertThat(awaitItem()).isEqualTo(ScanEvent.Added("Leafling"))
         }
         assertThat(vm.state.value).isEqualTo(ScanUiState.Scanning)

@@ -28,6 +28,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.slabless.data.cards.CardMatch
 import app.slabless.data.db.entity.CardCondition
+import app.slabless.data.db.entity.CardVariantEntity
 import app.slabless.scan.CollectorNumber
 import app.slabless.scan.ScanReading
 import app.slabless.theme.SlablessTheme
@@ -59,6 +60,7 @@ class ScanScreensTest {
     )
 
     private var added: Triple<Int, CardCondition, Long?>? = null
+    private var addedVariant: String? = null
     private var manual: Pair<String, String>? = null
 
     @Before fun pinLocale() = Locale.setDefault(Locale.UK)
@@ -89,7 +91,7 @@ class ScanScreensTest {
                     onBack = {}, onRequestPermission = {}, onOpenSettings = {},
                     onFrame = {}, onShutter = {},
                     onManualEntry = { n, name -> manual = n to name },
-                    onAdd = { m, q, c, p -> onAddCard(m.card.id); added = Triple(q, c, p) },
+                    onAdd = { m, v, q, c, p -> onAddCard(m.card.id); addedVariant = v; added = Triple(q, c, p) },
                     onRescan = {},
                     camera = { _, _ -> FakeCameraPreview() },
                 )
@@ -129,6 +131,40 @@ class ScanScreensTest {
         compose.onNodeWithText("Add 2 to collection").performClick()
         assertThat(addedId).isEqualTo("x-125")
         assertThat(added).isEqualTo(Triple(2, CardCondition.EXCELLENT, 450L))
+    }
+
+    private val withVariants = matches[0].copy(
+        variants = listOf(
+            CardVariantEntity("sv03-125", "n", "normal", "Normal", 0, 3, 6),
+            CardVariantEntity("sv03-125", "r", "reverse", "Reverse holo", 2, 8, 12),
+            CardVariantEntity("sv03-125", "sb", "reverse", "Reverse holo · Starburst pattern", 12, 190, 97),
+        ),
+    )
+
+    @Test
+    fun `variants are listed with their prices and the chosen one is added`() {
+        show(ScanUiState.Matches(reading, listOf(withVariants)))
+        compose.onNodeWithText("Variant").performScrollTo().assertIsDisplayed()
+        compose.onNode(hasText("Normal") and isSelectable()).assertIsSelected()
+        compose.onNodeWithText("€1.90").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Reverse holo · Starburst pattern").performScrollTo().performClick()
+        compose.onNode(hasText("Reverse holo · Starburst pattern") and isSelectable()).assertIsSelected()
+        compose.onNodeWithText("Add to collection").performClick()
+        assertThat(addedVariant).isEqualTo("sb")
+    }
+
+    @Test
+    fun `cards with one variant show no variant choice`() {
+        show(ScanUiState.Matches(reading, matches.take(1)))
+        compose.onNodeWithText("Variant").assertDoesNotExist()
+    }
+
+    @Test
+    fun `screenshot of variant choice`() {
+        show(ScanUiState.Matches(reading, listOf(withVariants)))
+        compose.onNodeWithText("Reverse holo · Starburst pattern").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/scan_variants_light.png")
     }
 
     @Test

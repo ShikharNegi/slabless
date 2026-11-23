@@ -30,6 +30,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import app.slabless.data.cards.CardMatch
 import app.slabless.data.cards.CollectorNumberFormat
 import app.slabless.data.db.entity.CardCondition
+import app.slabless.data.db.entity.CardVariantEntity
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.components.CardShape
 import app.slabless.ui.components.formatMoney
@@ -63,7 +66,7 @@ fun MatchPicker(
     title: String,
     subtitle: String?,
     matches: List<CardMatch>,
-    onAdd: (CardMatch, quantity: Int, condition: CardCondition, purchasePriceCents: Long?) -> Unit,
+    onAdd: (CardMatch, variantId: String?, quantity: Int, condition: CardCondition, purchasePriceCents: Long?) -> Unit,
     modifier: Modifier = Modifier,
     footer: @Composable () -> Unit = {},
 ) {
@@ -73,6 +76,8 @@ fun MatchPicker(
     var selectedId by rememberSaveable(key) { mutableStateOf(matches.firstOrNull()?.card?.id) }
     val details = rememberAddDetails(key)
     val selected = matches.firstOrNull { it.card.id == selectedId }
+    // Variant choice resets to the plain variant whenever a different card is selected.
+    var variantId by rememberSaveable(key, selectedId) { mutableStateOf(selected?.defaultVariant?.variantId) }
 
     Column(modifier.fillMaxSize().imePadding()) {
         LazyColumn(
@@ -106,13 +111,16 @@ fun MatchPicker(
                     modifier = Modifier.padding(top = 8.dp).semantics { heading() },
                 )
             }
+            if (selected != null && selected.variants.size > 1) {
+                item { VariantSelector(selected.variants, variantId, onSelect = { variantId = it }) }
+            }
             item { AddDetailsForm(details) }
             item { footer() }
         }
         HorizontalDivider(color = colors.border)
         Surface(color = colors.surface) {
             Button(
-                onClick = { selected?.let { onAdd(it, details.quantity, details.condition, details.purchasePriceCents) } },
+                onClick = { selected?.let { onAdd(it, variantId, details.quantity, details.condition, details.purchasePriceCents) } },
                 enabled = selected != null && !details.priceError,
                 modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
@@ -168,6 +176,47 @@ private fun MatchRow(match: CardMatch, selected: Boolean, showSelection: Boolean
             }
         }
     }
+}
+
+/**
+ * Printing variants as a radio list (labels can be long, e.g. "Reverse holo · Cosmos
+ * pattern"), each with its own price, since they can differ a lot.
+ */
+@Composable
+fun VariantSelector(variants: List<CardVariantEntity>, selectedId: String?, onSelect: (String) -> Unit) {
+    val colors = SlablessTheme.colors
+    Column(Modifier.selectableGroup()) {
+        Text("Variant", style = MaterialTheme.typography.bodyLarge, color = colors.text)
+        variants.forEach { v ->
+            val selected = v.variantId == selectedId
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .selectable(selected = selected, role = Role.RadioButton, onClick = { onSelect(v.variantId) }),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(
+                    selected = selected,
+                    onClick = null, // the whole row is clickable
+                    colors = RadioButtonDefaults.colors(selectedColor = colors.accent, unselectedColor = colors.mutedText),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(v.label, style = MaterialTheme.typography.bodyMedium, color = colors.text, modifier = Modifier.weight(1f))
+                Text(
+                    variantPriceText(v) ?: "No price",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (variantPriceText(v) != null) colors.accentText else colors.mutedText,
+                )
+            }
+        }
+    }
+}
+
+fun variantPriceText(v: CardVariantEntity): String? = when {
+    v.cardmarketEurCents != null -> formatMoney(v.cardmarketEurCents, "EUR")
+    v.tcgplayerUsdCents != null -> formatMoney(v.tcgplayerUsdCents, "USD")
+    else -> null
 }
 
 @Composable

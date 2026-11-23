@@ -57,7 +57,7 @@ class PendingScanViewModelTest {
         val loaded = vm.state.filterNotNull().first()
         assertThat(loaded.matches).containsExactly(match)
 
-        vm.add(match, 1, CardCondition.GOOD, null)
+        vm.add(match, null, 1, CardCondition.GOOD, null)
         assertThat(vm.state.filterNotNull().first { it.finished }.finished).isTrue()
         assertThat(pending.get(id)).isNull()
         assertThat(collection.observeCollection().first().single().condition).isEqualTo(CardCondition.GOOD)
