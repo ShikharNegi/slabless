@@ -160,6 +160,12 @@ today).
   on Home and Collection and "Type it in" on the scan screen. Typing filters cards stored
   on the phone (offline); pressing Search queries TCGdex once (name → one `cards?name=`
   request named via the local `sets` table; number → the scan lookup).
+- Backup (`data/backup`, Settings → Your data): versioned JSON (`BackupFile`, separate from
+  Room entities; bump `CURRENT_VERSION` and map old versions when the DB changes) with
+  copies, their cards/variants, price history and waiting scans; CSV export for
+  spreadsheets. Files go through the system file picker (SAF Uris, no permissions).
+  Restore replaces the collection after saving a safety copy in `filesDir/backups`
+  (last 3); "Undo" restores it. Android Auto Backup (`allowBackup`) also covers the DB.
 - Camera/OCR can only be verified on a real device (no emulator in CI/cloud sessions).
 
 ## Commands

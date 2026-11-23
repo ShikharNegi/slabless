@@ -30,6 +30,12 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -52,9 +58,41 @@ import app.slabless.ui.components.CardShape
 import androidx.compose.runtime.getValue
 
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(
+    viewModel: SettingsViewModel = hiltViewModel(),
+    backupViewModel: BackupViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    state?.let { SettingsContent(it, viewModel::selectTheme, viewModel::setAppearance) }
+    val backupState by backupViewModel.state.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(backupViewModel) {
+        backupViewModel.messages.collect { message ->
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar(
+                message.text,
+                actionLabel = if (message.offerUndo) "Undo" else null,
+                duration = if (message.offerUndo) SnackbarDuration.Long else SnackbarDuration.Short,
+            )
+            if (result == SnackbarResult.ActionPerformed && message.offerUndo) backupViewModel.undoRestore()
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        state?.let {
+            SettingsContent(it, viewModel::selectTheme, viewModel::setAppearance) {
+                BackupSection(
+                    state = backupState,
+                    backupFileName = backupViewModel.backupFileName(),
+                    csvFileName = backupViewModel.csvFileName(),
+                    onExport = backupViewModel::export,
+                    onExportCsv = backupViewModel::exportCsv,
+                    onPickRestore = backupViewModel::pickForRestore,
+                    onConfirmRestore = backupViewModel::confirmRestore,
+                    onCancelRestore = backupViewModel::cancelRestore,
+                )
+            }
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
 }
 
 @Composable
@@ -62,6 +100,7 @@ fun SettingsContent(
     state: SettingsUiState,
     onSelectTheme: (String) -> Unit,
     onAppearance: (Appearance) -> Unit,
+    dataSection: @Composable () -> Unit = {},
 ) {
     val colors = SlablessTheme.colors
     val systemDark = isSystemInDarkTheme()
@@ -95,6 +134,8 @@ fun SettingsContent(
                 onClick = { onSelectTheme(option.theme.id) },
             )
         }
+        item { SectionTitle("Your data") }
+        item { dataSection() }
         item { SectionTitle("About") }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
