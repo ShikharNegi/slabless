@@ -50,9 +50,10 @@ class TiltRecorder {
 
     /**
      * Whether the phone could run the analysis stream next to preview and recording. If not,
-     * recordings fall back to a fixed length.
+     * recordings fall back to a fixed length. Compose state, so the screen's instructions update
+     * once the camera has started (assumed true until then: most phones can).
      */
-    @Volatile var liveCoverage: Boolean = false
+    var liveCoverage: Boolean by mutableStateOf(true)
         internal set
 
     val ready: Boolean get() = videoCapture != null
