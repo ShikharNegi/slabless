@@ -220,6 +220,20 @@ class GradingPipelineTest {
     }
 
     @Test
+    fun `frames can be analysed on several threads at once`() {
+        val flat = SyntheticCard.flat(offCentre)
+        val frames = (0 until 6).map { SyntheticCard.photo(flat, blur = 0.3 * it) }
+        val analyzer = SideAnalyzer(keep = 4, centeringFrom = 3)
+        frames.map { f -> Thread { analyzer.offer(f) }.apply { start() } }.forEach { it.join() }
+        val result = analyzer.finish()
+        assertThat(result.framesSeen).isEqualTo(6)
+        assertThat(result.framesWithCard).isAtLeast(5)
+        assertThat(result.bestWarps).hasSize(4)
+        assertThat(result.centering!!.leftRightPercent).isWithin(3.0).of(60.0)
+        result.release(); frames.forEach { it.release() }; flat.release()
+    }
+
+    @Test
     fun `side analyzer keeps the sharpest views and measures centering from them`() {
         val flat = SyntheticCard.flat(offCentre)
         val analyzer = SideAnalyzer(keep = 3, centeringFrom = 2)

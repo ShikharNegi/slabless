@@ -27,6 +27,17 @@ class DebugVideosTest {
     }
 
     @Test
+    fun `a note is kept next to the video and pruned with it`() {
+        val out = tmp.newFolder("debug-videos")
+        val keeper = DebugVideos({ out }, enabled = true, keep = 1)
+        keeper.keep(video("scan_1_front.mp4"), "total: 900 ms\n")
+        File(out, "scan_1_front.mp4").setLastModified(1000)
+        assertThat(File(out, "scan_1_front.txt").readText()).isEqualTo("total: 900 ms\n")
+        keeper.keep(video("scan_2_back.mp4"))
+        assertThat(out.list()!!.toList()).containsExactly("scan_2_back.mp4")
+    }
+
+    @Test
     fun `release builds keep nothing and a missing folder is harmless`() {
         val out = tmp.newFolder("debug-videos")
         DebugVideos({ out }, enabled = false).keep(video("scan_1.mp4"))

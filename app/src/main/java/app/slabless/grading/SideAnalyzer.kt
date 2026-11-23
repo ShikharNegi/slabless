@@ -35,9 +35,12 @@ class SideAnalyzer(private val keep: Int = 12, private val centeringFrom: Int = 
     private var seen = 0
     private var withCard = 0
 
-    /** Offers one frame (BGR). The frame itself is not kept; the caller may release it. */
+    /**
+     * Offers one frame (BGR). The frame itself is not kept; the caller may release it.
+     * Safe to call from several threads at once: the heavy work runs outside the lock.
+     */
     fun offer(frameBgr: Mat) {
-        seen++
+        synchronized(this) { seen++ }
         // Find the card on a smaller copy (fast), but flatten it from the full-size frame
         // (sharp): the corners are simply scaled back up.
         val longest = maxOf(frameBgr.width(), frameBgr.height())
@@ -53,7 +56,7 @@ class SideAnalyzer(private val keep: Int = 12, private val centeringFrom: Int = 
         } else {
             CardDetector.detectScored(frameBgr)
         } ?: return
-        withCard++
+        synchronized(this) { withCard++ }
         val warp = CardWarper.warp(frameBgr, detection.quad, CardGeometry.MARGIN_PX)
         val card = CardWarper.cardArea(warp)
         val gray = Mat()
@@ -64,11 +67,14 @@ class SideAnalyzer(private val keep: Int = 12, private val centeringFrom: Int = 
             gray.release(); card.release()
         }
         // Prefer frames where the outline was found most clearly, not just the sharpest.
-        best += Scored(warp, score * detection.support * detection.support)
-        best.sortByDescending { it.sharpness }
-        while (best.size > keep) best.removeAt(best.lastIndex).warp.release()
+        synchronized(this) {
+            best += Scored(warp, score * detection.support * detection.support)
+            best.sortByDescending { it.sharpness }
+            while (best.size > keep) best.removeAt(best.lastIndex).warp.release()
+        }
     }
 
+    @Synchronized
     fun finish(): SideAnalysis {
         val warps = best.map { it.warp }
         val measured = warps.take(centeringFrom).map { w ->

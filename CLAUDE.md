@@ -171,12 +171,15 @@ today).
   Recording stops by itself when enough is captured: `LiveCoverageAnalyzer` (CameraX
   ImageAnalysis, ~1280×720 RGBA, latest frame only) runs the detector at ≤960 px and feeds
   `CoverageTracker` (card in 15 frames, each edge clearly seen 4×, tilted toward each side 2×;
-  tilt = relative length difference of opposite sides ≥ 0.06). Max 30 s, "Stop" ends early;
-  phones that can't bind the extra stream fall back to a fixed 10 s. `VideoFrames` samples at
-  most 60 frames per video.
+  tilt = relative length difference of opposite sides, ≥ 0.06 away from the median of the
+  recording so far, because phones are rarely held exactly parallel). Max 30 s, "Stop" ends early;
+  phones that can't bind the extra stream fall back to a fixed 10 s. After recording,
+  `VideoDecoder` (MediaCodec, decodes the video once in order; only kept frames are converted)
+  feeds 3 analysis threads (`SideAnalyzer.offer` is thread-safe); at most 60 frames per video.
+  `VideoFrames` (MediaMetadataRetriever, one seek per frame, slow) is the fallback.
   Debug builds keep copies of the last 5 tilt videos (`DebugVideos`) in
-  `Android/data/app.slabless/files/debug-videos/` (`scan_<time>_<side>.mp4`) for tuning on real
-  footage; release builds keep none. Saved pictures are framed: card + 8 mm margin in `front-m80.jpg` (margin in the name; older
+  `Android/data/app.slabless/files/debug-videos/` (`scan_<time>_<side>.mp4`, plus a `.txt` note
+  with decoder, frame counts, timing and centering) for tuning on real footage; release builds keep none. Saved pictures are framed: card + 8 mm margin in `front-m80.jpg` (margin in the name; older
   `front-framed.jpg` = 4 mm, `front.jpg` = none), up to 1100 px.
   "Adjust lines" (`PreGradeAdjustScreen`, `EdgeLines`) lets the user drag/nudge the 4 edge and
   4 border lines; moving an edge re-crops the picture (`ResultImages.recrop`).

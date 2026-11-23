@@ -21,13 +21,17 @@ class DebugVideos internal constructor(private val dir: () -> File?, private val
     @Inject constructor(@ApplicationContext context: Context) :
         this({ context.getExternalFilesDir(DIR) }, BuildConfig.DEBUG)
 
-    /** Copies [video] (its name says when and which side) if enabled; never throws. */
-    fun keep(video: File) {
+    /**
+     * Copies [video] (its name says when and which side) if enabled, plus [note] (e.g. how long
+     * analysis took) as a .txt file next to it; never throws.
+     */
+    fun keep(video: File, note: String = "") {
         if (!enabled || !video.exists()) return
         try {
             val target = dir() ?: return
             target.mkdirs()
             video.copyTo(File(target, video.name), overwrite = true)
+            if (note.isNotEmpty()) File(target, video.nameWithoutExtension + ".txt").writeText(note)
             prune(target)
         } catch (e: Exception) {
             // Debug aid only: a full disk must never break pre-grading.
@@ -39,7 +43,7 @@ class DebugVideos internal constructor(private val dir: () -> File?, private val
         target.listFiles { f -> f.isFile && f.name.endsWith(".mp4") }
             ?.sortedByDescending { it.lastModified() }
             ?.drop(keep)
-            ?.forEach { it.delete() }
+            ?.forEach { File(target, it.nameWithoutExtension + ".txt").delete(); it.delete() }
     }
 
     companion object {

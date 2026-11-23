@@ -17,13 +17,24 @@ class CoverageTrackerTest {
     }
 
     @Test
-    fun `tilt direction follows the side that looks longer`() {
+    fun `the side nearer the camera looks longer`() {
         val t = CoverageTracker()
-        assertThat(t.tiltOf(seen(topScale = 1.15).quad)).containsExactly(Tilt.TOP)
-        assertThat(t.tiltOf(seen(topScale = 0.85).quad)).containsExactly(Tilt.BOTTOM)
-        assertThat(t.tiltOf(seen(rightScale = 1.12).quad)).contains(Tilt.RIGHT)
-        assertThat(t.tiltOf(seen(rightScale = 0.88).quad)).contains(Tilt.LEFT)
-        assertThat(t.tiltOf(seen().quad)).isEmpty()
+        assertThat(t.shape(seen(topScale = 1.15).quad).first).isGreaterThan(0.1)
+        assertThat(t.shape(seen(topScale = 0.85).quad).first).isLessThan(-0.1)
+        assertThat(t.shape(seen(rightScale = 1.12).quad).second).isGreaterThan(0.1)
+        assertThat(t.shape(seen().quad).first).isWithin(1e-9).of(0.0)
+    }
+
+    @Test
+    fun `tilts count from how the phone is usually held, not from perfectly flat`() {
+        // Held with a constant lean to the right (+4%): leaning further right and back past the
+        // usual position to the left both count, though "left" never gets below 0.
+        val t = CoverageTracker(needFrames = 1, needPerEdge = 1, needPerTilt = 1)
+        repeat(5) { t.add(seen(rightScale = 1.04)) }
+        t.add(seen(rightScale = 1.12))
+        assertThat(t.coverage().tilts.keys).containsExactly(Tilt.RIGHT)
+        t.add(seen(rightScale = 0.96))
+        assertThat(t.coverage().tilts.keys).containsExactly(Tilt.RIGHT, Tilt.LEFT)
     }
 
     @Test
@@ -53,7 +64,7 @@ class CoverageTrackerTest {
         repeat(4) { t.add(seen(sides = listOf(0.5, 1.0, 1.0, 1.0))) }
         assertThat(t.coverage().hint).isEqualTo("Glare is hiding the top edge: tilt a little less")
         repeat(5) { t.add(null) }
-        assertThat(t.coverage().hint).isEqualTo("Keep the whole card inside the frame")
+        assertThat(t.coverage().hint).isEqualTo("Can't see the card's edges: tilt a little less, keep it in the frame")
         t.add(seen())
         assertThat(t.coverage().cardLost).isFalse()
     }

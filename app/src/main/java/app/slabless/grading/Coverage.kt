@@ -41,6 +41,7 @@ data class Coverage(
     val hint: String?
         get() = when {
             done -> null
+            cardLost && framesWithCard > 0 -> "Can't see the card's edges: tilt a little less, keep it in the frame"
             cardLost -> "Keep the whole card inside the frame"
             framesWithCard < 3 -> "Fit the card inside the frame"
             edgesDone < 4 && framesWithCard >= needFrames / 2 -> {
@@ -67,14 +68,15 @@ class CoverageTracker(
     private val needFrames: Int = 15,
     private val needPerEdge: Int = 4,
     private val needPerTilt: Int = 2,
-    /** Relative difference of opposite sides' lengths that counts as tilted (held still it is ~0.03). */
+    /** Tilt, as relative length difference of opposite sides, that counts as "tilted that way". */
     private val tiltThreshold: Double = 0.06,
     /** Per-side edge support that counts as "clearly seen". */
     private val clearEdge: Double = 0.85,
 ) {
     private var frames = 0
     private val edges = IntArray(4)
-    private val tilts = mutableMapOf<Tilt, Int>()
+    private val verticals = mutableListOf<Double>()
+    private val horizontals = mutableListOf<Double>()
     private var missesInARow = 0
 
     fun add(detection: CardDetection?): Coverage {
@@ -85,27 +87,46 @@ class CoverageTracker(
         missesInARow = 0
         frames++
         detection.sides.forEachIndexed { i, s -> if (i < 4 && s >= clearEdge) edges[i]++ }
-        tiltOf(detection.quad).forEach { tilts[it] = (tilts[it] ?: 0) + 1 }
+        val (v, h) = shape(detection.quad)
+        verticals += v
+        horizontals += h
         return coverage()
     }
 
-    fun coverage() = Coverage(frames, edges.toList(), tilts.toMap(), needFrames, needPerEdge, needPerTilt, cardLost = missesInARow >= 5)
+    fun coverage() = Coverage(frames, edges.toList(), tilts(), needFrames, needPerEdge, needPerTilt, cardLost = missesInARow >= 5)
 
     /**
-     * The phone's tilt from the card's perspective in the picture: the side nearer the camera
-     * looks longer. Tilting toward the top brings the camera over the top edge, so the top
-     * edge looks longer than the bottom one.
+     * Tilt counts are relative to how the phone is usually held (the median of all frames so
+     * far), not to perfectly flat: a phone is rarely exactly parallel to the card, and that
+     * offset would make one direction easy and the opposite one nearly impossible.
      */
-    internal fun tiltOf(q: CardQuad): List<Tilt> {
+    private fun tilts(): Map<Tilt, Int> {
+        if (verticals.isEmpty()) return emptyMap()
+        val vMid = median(verticals)
+        val hMid = median(horizontals)
+        return buildMap {
+            put(Tilt.TOP, verticals.count { it >= vMid + tiltThreshold })
+            put(Tilt.BOTTOM, verticals.count { it <= vMid - tiltThreshold })
+            put(Tilt.RIGHT, horizontals.count { it >= hMid + tiltThreshold })
+            put(Tilt.LEFT, horizontals.count { it <= hMid - tiltThreshold })
+        }.filterValues { it > 0 }
+    }
+
+    private fun median(values: List<Double>): Double {
+        val s = values.sorted()
+        return if (s.size % 2 == 1) s[s.size / 2] else (s[s.size / 2 - 1] + s[s.size / 2]) / 2
+    }
+
+    /**
+     * The card's shape in the picture: the side nearer the camera looks longer. Tilting toward
+     * the top brings the camera over the top edge, so the top edge looks longer than the
+     * bottom one. Returns (vertical, horizontal) relative length differences.
+     */
+    internal fun shape(q: CardQuad): Pair<Double, Double> {
         val top = CardDetector.dist(q.tl, q.tr)
         val bottom = CardDetector.dist(q.bl, q.br)
         val left = CardDetector.dist(q.tl, q.bl)
         val right = CardDetector.dist(q.tr, q.br)
-        val vertical = (top - bottom) / ((top + bottom) / 2)
-        val horizontal = (right - left) / ((right + left) / 2)
-        return buildList {
-            if (abs(vertical) >= tiltThreshold) add(if (vertical > 0) Tilt.TOP else Tilt.BOTTOM)
-            if (abs(horizontal) >= tiltThreshold) add(if (horizontal > 0) Tilt.RIGHT else Tilt.LEFT)
-        }
+        return (top - bottom) / ((top + bottom) / 2) to (right - left) / ((right + left) / 2)
     }
 }
