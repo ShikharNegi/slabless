@@ -221,6 +221,12 @@ today).
   along the edge, are grain unless compact at the corner; ANGLE marks must be scratch-shaped. Areas
   glared in nearly every frame are reported as unchecked. On the damaged test card (back) it finds
   the chip, fold whitening, both corner scratches and right-edge marks, with no left-edge false marks.
+  Scoring: `GradeEstimator` (pure Kotlin, tested) turns centering + close-up marks into 1–10
+  corner/edge grades (marks starting within 4 mm of both edges = corner, else the nearer edge;
+  by worst mark's area, ANGLE marks ×0.6, ≥3 marks on an edge −1), categories (worst spot;
+  Surface null until a surface map exists), overall likely = weakest (+1 only when the mean of the
+  others is ≥1.5 higher), range likely..likely+1 with close-ups, quick check (no close-ups) LOW
+  confidence, likely ≤9 and range likely−2..likely; reasons sorted worst first. Not wired in yet.
   Next: 4b glare-free composite, surface flaw map, corner/edge whitening; 4c scoring
   (whole-number range + sub-grades), detailed report with defect close-ups and "Not a
   flaw", card linking via OCR, Home "Last pre-grade" and card-page summary.

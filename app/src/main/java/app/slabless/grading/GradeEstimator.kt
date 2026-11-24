@@ -1,0 +1,220 @@
+package app.slabless.grading
+
+import kotlin.math.max
+import kotlin.math.min
+
+/** Which side of the card. (The UI's own CardSide stays in the UI layer.) */
+enum class CardFace(val label: String) { FRONT("Front"), BACK("Back") }
+
+enum class GradeCategory(val label: String) { CENTERING("Centering"), CORNERS("Corners"), EDGES("Edges"), SURFACE("Surface") }
+
+enum class Confidence(val label: String) { HIGH("High"), MEDIUM("Medium"), LOW("Low") }
+
+/** What was measured for one side: its centering and, after a detailed check, its corner close-ups. */
+data class SideInput(val centering: Centering, val closeUps: Map<CardCorner, FlawMap> = emptyMap())
+
+data class CornerGrade(val face: CardFace, val corner: CardCorner, val grade: Int, val worst: FlawMark?)
+
+data class EdgeGrade(val face: CardFace, val edge: CardEdge, val grade: Int, val worst: FlawMark?, val marks: Int)
+
+/** One line of "what's holding it back", worst first. */
+data class GradeReason(val category: GradeCategory, val grade: Int, val text: String)
+
+data class GradeEstimate(
+    /** Whole-number range, e.g. 7..8. */
+    val low: Int,
+    val high: Int,
+    val likely: Int,
+    val confidence: Confidence,
+    /** Null when the category wasn't checked (e.g. corners in a quick check). */
+    val categories: Map<GradeCategory, Int?>,
+    val corners: List<CornerGrade>,
+    val edges: List<EdgeGrade>,
+    val reasons: List<GradeReason>,
+)
+
+/**
+ * Turns measurements into an estimate on the 1–10 scale used everywhere in the app. Rough,
+ * public grading conventions, kept deliberately simple and conservative:
+ * - Centering: front ≤55/45 → 10, ≤60/40 → 9, ≤65/35 → 8, ≤70/30 → 7, then a point per 5;
+ *   the back is allowed more (≤75/25 → 10, ≤90/10 → 9). The category is the worse side.
+ * - Each corner and edge: by its worst mark's area (marks seen only at some angles count at
+ *   [ANGLE_WEIGHT] of their area: a light scratch is less than whitening), an edge with several
+ *   marks loses a point. Corners and Edges are each their worst spot.
+ * - Surface: not measured yet (only the border band is), so it's left out rather than guessed.
+ * - Overall: set by the weakest category; one point higher only when the others are clearly
+ *   better. The range is that and one above with close-ups of everything, wider without.
+ * The app never says whether a card is worth grading: it shows this and its reasons only.
+ */
+object GradeEstimator {
+    private const val ANGLE_WEIGHT = 0.6
+    /** Marks starting within this distance of both edges belong to the corner. */
+    private const val CORNER_MM = 4.0
+    private const val MAX_UNCHECKED = 0.3
+
+    fun estimate(front: SideInput, back: SideInput? = null): GradeEstimate {
+        val sides = listOfNotNull(CardFace.FRONT to front, back?.let { CardFace.BACK to it })
+
+        val centeringGrades = sides.map { (face, s) -> face to centeringGrade(s.centering, face) }
+        val centering = centeringGrades.minOf { it.second }
+
+        val corners = ArrayList<CornerGrade>()
+        val edgeMarks = HashMap<Pair<CardFace, CardEdge>, MutableList<FlawMark>>()
+        for ((face, side) in sides) for ((quarter, map) in side.closeUps) {
+            val cornerMarks = ArrayList<FlawMark>()
+            for (mark in map.marks) {
+                if (mark.xMm < CORNER_MM && mark.yMm < CORNER_MM) {
+                    cornerMarks += mark
+                } else {
+                    val edge = if (mark.xMm < mark.yMm) sideEdge(quarter) else topEdge(quarter)
+                    edgeMarks.getOrPut(face to edge) { ArrayList() } += mark
+                }
+            }
+            val worst = cornerMarks.maxByOrNull(::weight)
+            corners += CornerGrade(face, quarter, cornerGrade(worst?.let(::weight) ?: 0.0), worst)
+        }
+        // an edge counts as checked when a close-up of either of its corners was analysed
+        val edges = ArrayList<EdgeGrade>()
+        for ((face, side) in sides) for (edge in CardEdge.entries) {
+            if (side.closeUps.keys.none { sideEdge(it) == edge || topEdge(it) == edge }) continue
+            val marks = edgeMarks[face to edge].orEmpty()
+            val worst = marks.maxByOrNull(::weight)
+            var grade = edgeGrade(worst?.let(::weight) ?: 0.0)
+            if (marks.size >= 3) grade -= 1
+            edges += EdgeGrade(face, edge, grade.coerceIn(1, 10), worst, marks.size)
+        }
+
+        val categories = linkedMapOf<GradeCategory, Int?>(
+            GradeCategory.CENTERING to centering,
+            GradeCategory.CORNERS to corners.minOfOrNull { it.grade },
+            GradeCategory.EDGES to edges.minOfOrNull { it.grade },
+            GradeCategory.SURFACE to null,
+        )
+        val known = categories.values.filterNotNull()
+        val weakest = known.min()
+        val others = known.average()
+
+        val expected = sides.size * 4 // quarters
+        val analysed = sides.sumOf { (_, s) -> s.closeUps.size }
+        val wellSeen = sides.sumOf { (_, s) -> s.closeUps.values.count { it.uncheckedFraction <= MAX_UNCHECKED } }
+        val confidence = when {
+            analysed == 0 -> Confidence.LOW
+            back != null && wellSeen == expected -> Confidence.HIGH
+            else -> Confidence.MEDIUM
+        }
+
+        val likely: Int
+        val low: Int
+        val high: Int
+        when (confidence) {
+            Confidence.LOW -> {
+                // Corners and edges unseen up close: centering alone can't promise a top grade.
+                likely = min(weakest, 9)
+                low = max(1, likely - 2)
+                high = likely
+            }
+            else -> {
+                likely = if (others - weakest >= 1.5) min(10, weakest + 1) else weakest
+                low = if (likely == 10) 9 else likely
+                high = if (likely == 10) 10 else likely + 1
+            }
+        }
+        val reasons = reasons(centeringGrades, sides, corners, edges, analysed == 0)
+        return GradeEstimate(low, high, likely, confidence, categories, corners, edges, reasons)
+    }
+
+    fun centeringGrade(c: Centering, face: CardFace): Int {
+        val worst = c.worstPercent
+        return if (face == CardFace.FRONT) {
+            when {
+                worst <= 55.5 -> 10
+                worst <= 60.5 -> 9
+                worst <= 65.5 -> 8
+                worst <= 70.5 -> 7
+                worst <= 75.5 -> 6
+                worst <= 80.5 -> 5
+                worst <= 85.5 -> 4
+                else -> 3
+            }
+        } else {
+            when {
+                worst <= 75.5 -> 10
+                worst <= 90.5 -> 9
+                else -> 8
+            }
+        }
+    }
+
+    /** By the worst mark's weighted area in mm². */
+    fun cornerGrade(area: Double) = when {
+        area <= 0.0 -> 10
+        area < 0.3 -> 9
+        area < 0.8 -> 8
+        area < 1.5 -> 7
+        area < 3.0 -> 6
+        area < 6.0 -> 5
+        else -> 4
+    }
+
+    fun edgeGrade(area: Double) = when {
+        area <= 0.0 -> 10
+        area < 0.4 -> 9
+        area < 1.0 -> 8
+        area < 2.5 -> 7
+        area < 5.0 -> 6
+        else -> 5
+    }
+
+    private fun weight(m: FlawMark) = m.areaMm2 * if (m.kind == MarkKind.ANGLE) ANGLE_WEIGHT else 1.0
+
+    /** The edge running down from a quarter's corner (left or right). */
+    fun sideEdge(q: CardCorner) = if (q == CardCorner.TOP_LEFT || q == CardCorner.BOTTOM_LEFT) CardEdge.LEFT else CardEdge.RIGHT
+
+    /** The edge running across from a quarter's corner (top or bottom). */
+    fun topEdge(q: CardCorner) = if (q == CardCorner.TOP_LEFT || q == CardCorner.TOP_RIGHT) CardEdge.TOP else CardEdge.BOTTOM
+
+    private fun reasons(
+        centering: List<Pair<CardFace, Int>>,
+        sides: List<Pair<CardFace, SideInput>>,
+        corners: List<CornerGrade>,
+        edges: List<EdgeGrade>,
+        quick: Boolean,
+    ): List<GradeReason> {
+        val out = ArrayList<GradeReason>()
+        for ((face, grade) in centering) {
+            if (grade >= 10) continue
+            val c = sides.first { it.first == face }.second.centering
+            out += GradeReason(
+                GradeCategory.CENTERING, grade,
+                "${face.label} centering: left/right %s, top/bottom %s".format(ratio(c.leftRightPercent), ratio(c.topBottomPercent)),
+            )
+        }
+        for (c in corners) {
+            val m = c.worst ?: continue
+            if (c.grade >= 10) continue
+            out += GradeReason(
+                GradeCategory.CORNERS, c.grade,
+                "${c.face.label} ${c.corner.label.lowercase()} corner: %s (%.1f mm²)".format(describe(m), m.areaMm2),
+            )
+        }
+        for (e in edges) {
+            val m = e.worst ?: continue
+            if (e.grade >= 10) continue
+            val more = if (e.marks > 1) ", ${e.marks} marks in all" else ""
+            out += GradeReason(
+                GradeCategory.EDGES, e.grade,
+                "${e.face.label} ${e.edge.label.lowercase()} edge: %s (%.1f mm²%s)".format(describe(m), m.areaMm2, more),
+            )
+        }
+        out.sortWith(compareBy<GradeReason> { it.grade }.thenBy { it.category.ordinal })
+        if (quick) out += GradeReason(GradeCategory.CORNERS, 10, "Corners and edges weren't checked up close: the detailed check narrows the range")
+        return out
+    }
+
+    private fun describe(m: FlawMark) = if (m.kind == MarkKind.ANGLE) "a scratch-like mark seen at some angles" else "a bright mark (whitening, a chip or a scratch)"
+
+    private fun ratio(leftPercent: Double): String {
+        val a = Math.round(leftPercent).toInt()
+        return "$a/${100 - a}"
+    }
+}
