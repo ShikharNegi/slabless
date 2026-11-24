@@ -118,6 +118,32 @@ object CenteringMeasurer {
         return sqrt(dl * dl + da * da + db * db)
     }
 
+    /**
+     * The value most readings agree on: the largest group within [CONSENSUS_MM] of each other
+     * (its mean), ties going to the group with less spread. Good readings of a border agree
+     * tightly; misreadings (a faint boundary missed, glare) scatter, so a plain median can be
+     * pulled off when half the frames miss.
+     */
+    fun consensus(values: List<Double>): Double {
+        if (values.isEmpty()) return Double.NaN
+        val s = values.sorted()
+        var best = s
+        var bestSpread = Double.MAX_VALUE
+        var bestSize = 0
+        for (i in s.indices) {
+            val group = s.filter { it >= s[i] && it <= s[i] + 2 * CONSENSUS_MM }
+            val spread = group.last() - group.first()
+            if (group.size > bestSize || (group.size == bestSize && spread < bestSpread)) {
+                best = group
+                bestSize = group.size
+                bestSpread = spread
+            }
+        }
+        return best.average()
+    }
+
+    private const val CONSENSUS_MM = 0.2
+
     internal fun median(values: List<Double>): Double {
         val s = values.sorted()
         return if (s.size % 2 == 1) s[s.size / 2] else (s[s.size / 2 - 1] + s[s.size / 2]) / 2

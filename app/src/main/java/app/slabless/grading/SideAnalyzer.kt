@@ -31,7 +31,7 @@ class SideAnalysis(
  */
 class SideAnalyzer(
     private val keep: Int = 12,
-    private val centeringFrom: Int = 7,
+    private val centeringFrom: Int = 12,
     private val detectMaxSide: Int = 1280,
     /** Frames kept, spread over the whole recording, to fill in the picture's glare. */
     private val spreadKeep: Int = 24,
@@ -122,14 +122,14 @@ class SideAnalyzer(
             spread.clear()
             return SideAnalysis(warps, null, seen, withCard)
         }
-        // Each border is the median over several frames, so a frame where glare hid an edge
-        // (and the printed frame was taken for it) is outvoted.
+        // Each border is what most frames agree on (see CenteringMeasurer.consensus): a frame where
+        // glare hid an edge, or a faint border/art boundary was missed, is outvoted.
         val c = measured.map { it.second }
         val centering = Centering(
-            leftMm = CenteringMeasurer.median(c.map { it.leftMm }),
-            rightMm = CenteringMeasurer.median(c.map { it.rightMm }),
-            topMm = CenteringMeasurer.median(c.map { it.topMm }),
-            bottomMm = CenteringMeasurer.median(c.map { it.bottomMm }),
+            leftMm = CenteringMeasurer.consensus(c.map { it.leftMm }),
+            rightMm = CenteringMeasurer.consensus(c.map { it.rightMm }),
+            topMm = CenteringMeasurer.consensus(c.map { it.topMm }),
+            bottomMm = CenteringMeasurer.consensus(c.map { it.bottomMm }),
             confidence = c.map { it.confidence }.average(),
         )
         // Show the sharpest frame that agrees with the result, so the drawn lines fit the

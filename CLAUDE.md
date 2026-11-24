@@ -165,7 +165,9 @@ today).
   recover broken foil sides, always keeps the outermost clear lines (text rows can be stronger), and pushes sides out from the inner frame / art window / face edge to the card's
   edge (`isCardEdge`: calm band, or table colour beyond and card inside (Lab), compared along the side so
   glare spoils only part; pattern lines that run past the corners are rejected). Centering is
-  the per-side median of 7 frames (border end = first colour change above a threshold set by
+  per side the consensus of all 12 kept frames (`CenteringMeasurer.consensus`: largest group of
+  readings within ±0.2 mm, its mean; a faint border/art boundary missed in half the frames — silver
+  holo border next to a light name bar — no longer drags it off as a median did) (border end = first colour change above a threshold set by
   how calm the border is: 12–22 ΔE); the picture is the sharpest frame that agrees. Video is 4K
   where available, frames ≤1920 px (card found on a ≤1280 px copy, warped from full size).
   Recording stops by itself when enough is captured: `LiveCoverageAnalyzer` (CameraX
