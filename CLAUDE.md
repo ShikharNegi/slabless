@@ -204,8 +204,9 @@ today).
   with close-up and "Not a flaw") → linked card. Sub-grade tiles and "holding it back"
   lines jump to their section/finding; sections with nothing flagged fold to one line;
   Findings always shown.
-  Close-up analysis: registration is still an offline prototype (corner found by table→card scans
-  + robust line fit, scale from the measured border widths, frames flattened to 30 px/mm).
+  Close-up analysis: `CloseUpRegistration` (corner found by table→card scans + robust line fit,
+  scale from the border widths measured on the full-card video, frames flattened to 30 px/mm with
+  the corner at 2 mm; other corners mirrored into the same view; constants for 4K, scaled).
   `FlawMapper` (in the app, JVM-tested) takes those flattened frames and finds marks in the border
   band: per-frame top-hat, per-frame glare masks (wide blur, so small white chips aren't glare),
   per-pixel stacks from glare-free frames only (median = PERSISTENT marks, robust high − median =

@@ -1,0 +1,104 @@
+package app.slabless.grading
+
+import com.google.common.truth.Truth.assertThat
+import java.util.Random
+import kotlin.math.cos
+import kotlin.math.sin
+import org.junit.BeforeClass
+import org.junit.Test
+import org.opencv.core.Core
+import org.opencv.core.CvType
+import org.opencv.core.Mat
+
+class CloseUpRegistrationTest {
+    companion object {
+        @BeforeClass @JvmStatic fun loadOpenCv() = OpenCvTestSupport.load()
+        private val TABLE = intArrayOf(70, 120, 160) // BGR, light wood
+        private val BORDER = intArrayOf(120, 40, 25) // dark blue
+        private val ART = intArrayOf(215, 170, 130)
+    }
+
+    /**
+     * A 1080 × 1920 close-up of a card's top-left corner (half of 4K): [pxPerMm] px per mm,
+     * corner at (260, 330), turned by [degrees], 3 mm border, grainy table with streaks.
+     */
+    private fun topLeftCloseUp(pxPerMm: Double = 24.0, degrees: Double = 2.0): Mat {
+        val w = 1080
+        val h = 1920
+        val a = Math.toRadians(degrees)
+        val rng = Random(3)
+        val data = ByteArray(w * h * 3)
+        for (y in 0 until h) for (x in 0 until w) {
+            // card coordinates in mm
+            val dx = x - 260.0
+            val dy = y - 330.0
+            val u = (dx * cos(a) + dy * sin(a)) / pxPerMm
+            val v = (-dx * sin(a) + dy * cos(a)) / pxPerMm
+            val r = 3.0 // rounded corner radius
+            val inCard = u >= 0 && v >= 0 && u <= 63 && v <= 88 &&
+                !(u < r && v < r && (r - u) * (r - u) + (r - v) * (r - v) > r * r)
+            val base = when {
+                !inCard -> TABLE
+                u < 3.0 || v < 3.0 -> BORDER
+                else -> ART
+            }
+            val grain = rng.nextInt(13) - 6 + if (!inCard && (y / 7) % 5 == 0) 10 else 0
+            val i = (y * w + x) * 3
+            for (c in 0..2) data[i + c] = (base[c] + grain).coerceIn(0, 255).toByte()
+        }
+        return Mat(h, w, CvType.CV_8UC3).apply { put(0, 0, data) }
+    }
+
+    private fun colourAt(m: Mat, xMm: Double, yMm: Double): IntArray {
+        val s = CloseUpRegistration.PX_PER_MM
+        val c = CloseUpRegistration.CORNER_MM
+        // average a 0.3 mm square to smooth the grain
+        val sum = IntArray(3)
+        var n = 0
+        for (dy in -4..4) for (dx in -4..4) {
+            val p = m.get(((c + yMm) * s).toInt() + dy, ((c + xMm) * s).toInt() + dx)
+            for (j in 0..2) sum[j] += p[j].toInt()
+            n++
+        }
+        return IntArray(3) { sum[it] / n }
+    }
+
+    private fun near(a: IntArray, b: IntArray) = (0..2).all { kotlin.math.abs(a[it] - b[it]) <= 25 }
+
+    private fun assertLinedUp(flat: Mat?) {
+        checkNotNull(flat)
+        // table just outside each edge, border just inside, art past 3 mm
+        assertThat(near(colourAt(flat, -0.8, 15.0), TABLE)).isTrue()
+        assertThat(near(colourAt(flat, 0.5, 15.0), BORDER)).isTrue()
+        assertThat(near(colourAt(flat, 2.5, 15.0), BORDER)).isTrue()
+        assertThat(near(colourAt(flat, 3.6, 15.0), ART)).isTrue()
+        assertThat(near(colourAt(flat, 15.0, -0.8), TABLE)).isTrue()
+        assertThat(near(colourAt(flat, 15.0, 0.5), BORDER)).isTrue()
+        assertThat(near(colourAt(flat, 15.0, 2.5), BORDER)).isTrue()
+        assertThat(near(colourAt(flat, 15.0, 3.6), ART)).isTrue()
+        // the scale holds well away from the corner too
+        assertThat(near(colourAt(flat, 2.5, 35.0), BORDER)).isTrue()
+        assertThat(near(colourAt(flat, 3.6, 35.0), ART)).isTrue()
+    }
+
+    @Test
+    fun `a turned corner is flattened with the corner at the standard spot`() {
+        assertLinedUp(CloseUpRegistration.flatten(topLeftCloseUp(), CardCorner.TOP_LEFT, 3.0, 3.0))
+    }
+
+    @Test
+    fun `every corner comes out mirrored into the same view`() {
+        val src = topLeftCloseUp(pxPerMm = 26.0, degrees = -1.5)
+        for ((corner, flip) in listOf(CardCorner.TOP_RIGHT to 1, CardCorner.BOTTOM_LEFT to 0, CardCorner.BOTTOM_RIGHT to -1)) {
+            val mirrored = Mat()
+            Core.flip(src, mirrored, flip)
+            assertLinedUp(CloseUpRegistration.flatten(mirrored, corner, 3.0, 3.0))
+        }
+    }
+
+    @Test
+    fun `no card, no result`() {
+        val table = Mat(1920, 1080, CvType.CV_8UC3, org.opencv.core.Scalar(70.0, 120.0, 160.0))
+        assertThat(CloseUpRegistration.flatten(table, CardCorner.TOP_LEFT, 3.0, 3.0)).isNull()
+    }
+}
