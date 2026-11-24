@@ -183,7 +183,8 @@ class PreGradeFlowViewModel @Inject constructor(
             val id = repository.save(
                 SideResult(f.centering, f.bestWarps.firstOrNull()),
                 back?.let { b -> SideResult(b.centering, b.bestWarps.firstOrNull()) },
-                closeUps = closeUpMaps.mapKeys { (key, _) -> key.first.face to key.second },
+                // kept (even when none could be lined up) so the result knows a detailed check was done
+                closeUps = if (_detailed.value) closeUpMaps.mapKeys { (key, _) -> key.first.face to key.second } else null,
             )
             releaseAll()
             _state.value = PreGradeFlowState.Done(id)

@@ -228,6 +228,15 @@ class PreGradeStorageTest {
     }
 
     @Test
+    fun `a detailed check whose close-ups all failed is still known as detailed`() = runTest {
+        val centred = Centering(2.5, 2.5, 2.5, 2.5, 1.0)
+        val detailed = repo.save(SideResult(centred, null), back = null, closeUps = emptyMap())
+        val quick = repo.save(SideResult(centred, null), back = null)
+        assertThat(repo.observe(detailed).first()!!.preGrade.closeUpCorners()).isEmpty()
+        assertThat(repo.observe(quick).first()!!.preGrade.closeUpCorners()).isNull()
+    }
+
+    @Test
     fun `hand edits are saved, change the estimate, and survive a backup`() = runTest {
         val chip = FlawMark(MarkKind.PERSISTENT, 0.3, 0.3, 1.5, 1.5, 2.4, contrast = 43.0)
         val closeUps = CardCorner.entries.associate { (CardFace.FRONT to it) to FlawMap(if (it == CardCorner.TOP_LEFT) listOf(chip) else emptyList(), 0.0) }

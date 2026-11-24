@@ -69,7 +69,7 @@ class PreGradeReportTest {
                 ReportSide(CardFace.FRONT, picture(), CardGeometry.MARGIN_PX, Centering(3.0, 3.0, 3.0, 2.4, 1.0)),
                 ReportSide(CardFace.BACK, picture(border = 34f), CardGeometry.MARGIN_PX, Centering(3.1, 3.2, 3.5, 3.7, 1.0)),
             ),
-            userFlaws = flaws, detailed = detailed,
+            userFlaws = flaws, measured = if (detailed) CardCorner.entries.map { CardFace.FRONT to it }.toSet() + (CardFace.BACK to CardCorner.TOP_LEFT) else null,
         )
     }
 
@@ -111,6 +111,7 @@ class PreGradeReportTest {
         assertThat(image.name).isEqualTo("pre-grade-test-card-24-nov-2026.jpg")
         assertThat(BitmapFactory.decodeFile(image.absolutePath).width).isEqualTo(1080)
         assertThat(PreGradeSharer.fileName("Zorua / Ex: \"Promo\"", "1 Jan 2027")).isEqualTo("pre-grade-zorua-ex-promo-1-jan-2027")
+        assertThat(PreGradeSharer.fileName("Pre-grade", "24 Nov 2026")).isEqualTo("pre-grade-24-nov-2026")
     }
 
     @Test

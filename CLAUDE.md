@@ -293,7 +293,10 @@ today).
   result page via `grading/ReportContent`. Files go to `cache/share/` (older than a day removed) and out
   through a `FileProvider` (`res/xml/share_paths.xml`) + ACTION_SEND chooser; nothing uploaded. Pages are
   tested by drawing them to bitmaps (`PreGradeReportTest`, PNGs in `build/outputs/roborazzi/share_*`);
-  Robolectric has no PdfDocument.
+  Robolectric has no PdfDocument. PDF crops are scaled to ≤ 2× their drawn size (a 3-page report was 1.9 MB before).
+  `pre_grades.close_ups` is null for a quick check and kept (possibly with no quarters) after a detailed
+  one, so "detailed but no close-up lined up" is known (`closeUpCorners()`); corner labels on the page
+  and in the PDF come from `ReportContent.cornerGrades` (quick check: only hand-added grades, no "–").
 - Collection: grouped by card with one line per owned variant/condition; sort by recent,
   value, name or set (saved in DataStore). Tapping a card opens `CardPageScreen`.
 - Card page (`ui/cardpage`): one page per card (not per copy). Total value of all copies,

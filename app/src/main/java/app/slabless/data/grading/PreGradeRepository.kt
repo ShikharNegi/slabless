@@ -65,7 +65,8 @@ class PreGradeRepository internal constructor(
         front: SideResult,
         back: SideResult?,
         cardId: String? = null,
-        closeUps: Map<Pair<CardFace, CardCorner>, FlawMap> = emptyMap(),
+        /** Null for a quick check; after a detailed check, the close-ups that could be lined up (maybe none). */
+        closeUps: Map<Pair<CardFace, CardCorner>, FlawMap>? = null,
     ): Long = withContext(io) {
         val key = UUID.randomUUID().toString()
         val images = buildMap {
@@ -87,7 +88,7 @@ class PreGradeRepository internal constructor(
                 backTop = back?.centering?.topMm?.hundredths(),
                 backBottom = back?.centering?.bottomMm?.hundredths(),
                 hasBack = back != null,
-                closeUps = closeUps.takeIf { it.isNotEmpty() }?.let { StoredCloseUps.of(it).encode() },
+                closeUps = closeUps?.let { StoredCloseUps.of(it).encode() },
             ).withEstimate(),
         )
     }
@@ -187,6 +188,12 @@ fun PreGradeEntity.withEstimate(): PreGradeEntity {
 }
 
 /** mm from hundredths stored in the database. */
+/**
+ * The corners measured up close: null after a quick check, else the close-ups that could be lined
+ * up (empty when a detailed check's close-ups all failed).
+ */
+fun PreGradeEntity.closeUpCorners(): Set<Pair<CardFace, CardCorner>>? = StoredCloseUps.decode(closeUps)?.toMaps()?.keys
+
 fun Int.mmFromHundredths(): Double = this / 100.0
 
 /** Centering of one side from the stored columns, or null if not measured. */

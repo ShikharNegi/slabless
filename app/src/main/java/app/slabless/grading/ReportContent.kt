@@ -22,6 +22,8 @@ data class ReportFinding(
         get() = "%.1f × %.1f mm · %.1f mm² · %s %d".format(mark.widthMm, mark.heightMm, mark.areaMm2, category.label, grade)
 }
 
+class CornerLabels(val grades: Map<CardCorner, Int?>, val missing: List<CardCorner>)
+
 /** Wording shared by the result page and the share image/PDF, so they never disagree. */
 object ReportContent {
     const val WARNING_TITLE = "Estimate only, not an official grade"
@@ -37,6 +39,18 @@ object ReportContent {
         } else {
             null
         }
+
+    /**
+     * What to print under each corner picture of [face]. [measured]: corners checked up close (null
+     * for a quick check). A quick check shows only grades from flaws added by hand; after a detailed
+     * check every corner gets its grade, or null ("–") where the close-up couldn't be lined up,
+     * and those are also returned as `missing`.
+     */
+    fun cornerGrades(face: CardFace, corners: List<CornerGrade>, measured: Set<Pair<CardFace, CardCorner>>?): CornerLabels {
+        val graded = corners.filter { it.face == face }.associate { it.corner to it.grade }
+        if (measured == null) return CornerLabels(graded, emptyList())
+        return CornerLabels(CardCorner.entries.associateWith { graded[it] }, CardCorner.entries.filter { (face to it) !in measured })
+    }
 
     /** Flagged corners and edges from the close-ups, worst first. */
     fun findings(e: GradeEstimate): List<ReportFinding> {

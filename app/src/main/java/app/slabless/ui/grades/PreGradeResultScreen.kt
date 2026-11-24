@@ -87,6 +87,7 @@ import androidx.navigation.toRoute
 import app.slabless.data.db.dao.PreGradeWithCard
 import app.slabless.data.grading.PreGradeRepository
 import app.slabless.data.grading.SideImage
+import app.slabless.data.grading.closeUpCorners
 import app.slabless.data.grading.backCentering
 import app.slabless.data.grading.frontCentering
 import app.slabless.grading.Centering
@@ -340,6 +341,7 @@ fun PreGradeResultContent(
     }
     fun Modifier.anchor(key: String) = onGloballyPositioned { anchors[key] = it.positionInParent().y.toInt() }
     val findings = e?.let { findingsOf(it) }.orEmpty()
+    val measured = remember(p.closeUps) { p.closeUpCorners() }
     val sides = listOfNotNull(CardFace.FRONT to ui.front, ui.back?.let { CardFace.BACK to it })
 
     Column(
@@ -390,11 +392,10 @@ fun PreGradeResultContent(
                 SlablessCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("${face.label} corners", style = MaterialTheme.typography.labelLarge, color = colors.mutedText)
-                        val graded = cornerGrades.filter { it.face == face }.associate { it.corner to it.grade }
                         // after a detailed check, corners whose close-up couldn't be lined up show "–"
-                        val grades: Map<CardCorner, Int?> = if (graded.isEmpty()) emptyMap() else CardCorner.entries.associateWith { graded[it] }
-                        CornerCrops(side.bitmap!!, side.image!!.margin, face.label, grades = grades)
-                        val missing = CardCorner.entries.filter { graded.isNotEmpty() && it !in graded }
+                        val labels = ReportContent.cornerGrades(face, cornerGrades, measured)
+                        CornerCrops(side.bitmap!!, side.image!!.margin, face.label, grades = labels.grades)
+                        val missing = labels.missing
                         if (missing.isNotEmpty()) {
                             Text(
                                 "Not checked up close: ${missing.joinToString { it.label.lowercase() }}. The close-up couldn't be lined up " +

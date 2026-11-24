@@ -94,7 +94,9 @@ class PreGradeSharer @Inject constructor(
 
         /** "pre-grade-<card>-<date>", safe for any file system. */
         internal fun fileName(title: String, date: String): String {
-            val safe = "pre-grade-$title-$date".lowercase()
+            // an unlinked pre-grade is just titled "Pre-grade"
+            val name = if (title.equals("pre-grade", ignoreCase = true)) "" else "$title-"
+            val safe = "pre-grade-$name$date".lowercase()
                 .replace(Regex("[^\\p{L}\\p{N}]+"), "-").trim('-')
             return safe.take(80).trimEnd('-')
         }

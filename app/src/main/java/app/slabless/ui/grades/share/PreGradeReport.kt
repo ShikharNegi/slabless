@@ -29,6 +29,7 @@ import app.slabless.grading.UserFlaw
 import app.slabless.grading.UserFlawPicture
 import app.slabless.grading.UserFlaws
 import app.slabless.ui.grades.PreGradeResultUi
+import app.slabless.data.grading.closeUpCorners
 import app.slabless.ui.grades.ratioText
 import java.time.Instant
 import java.time.ZoneId
@@ -50,9 +51,12 @@ class PreGradeReport(
     val estimate: GradeEstimate?,
     val sides: List<ReportSide>,
     val userFlaws: List<UserFlaw>,
-    /** A detailed check (close-ups) rather than a quick one. */
-    val detailed: Boolean,
+    /** Corners checked up close; null for a quick check. */
+    val measured: Set<Pair<CardFace, CardCorner>>?,
 ) {
+    /** A detailed check (close-ups) rather than a quick one. */
+    val detailed: Boolean get() = measured != null
+
     fun side(face: CardFace) = sides.firstOrNull { it.face == face }
 
     companion object {
@@ -67,7 +71,7 @@ class PreGradeReport(
                 estimate = ui.estimate,
                 sides = listOfNotNull(side(CardFace.FRONT, ui.front), side(CardFace.BACK, ui.back)),
                 userFlaws = ui.userFlaws,
-                detailed = p.closeUps != null,
+                measured = p.closeUpCorners(),
             )
         }
     }
@@ -143,7 +147,16 @@ internal class Painter(val canvas: Canvas) {
         }
         val src = srcRect(picture, side.margin, rect)
         // A cropped copy, so a PDF embeds only this piece rather than the whole picture each time.
-        val piece = Bitmap.createBitmap(picture, src.left, src.top, src.width(), src.height())
+        // Scaled down to at most twice the drawn size (sharp in print, keeps the PDF small).
+        val turned = rotation != 0
+        val maxW = ((if (turned) dst.height() else dst.width()) * 2).roundToInt().coerceAtLeast(1)
+        val cut = Bitmap.createBitmap(picture, src.left, src.top, src.width(), src.height())
+        val piece = if (cut.width > maxW) {
+            Bitmap.createScaledBitmap(cut, maxW, (cut.height * maxW.toFloat() / cut.width).roundToInt().coerceAtLeast(1), true)
+                .also { if (cut !== picture) cut.recycle() }
+        } else {
+            cut
+        }
         canvas.save()
         canvas.clipPath(Path().apply { addRoundRect(dst, radius, radius, Path.Direction.CW) })
         when (rotation) {
@@ -425,25 +438,26 @@ object ReportPages {
         var y = top
         y += sectionTitle(p, "Corners", e?.categories?.get(GradeCategory.CORNERS), y)
         val corners = e?.corners.orEmpty()
-        if (corners.isEmpty()) {
-            y += p.text("Not checked up close (quick check). Close-ups from the video:", M, y, CW, 9f, Ink.MUTED) + 6f
+        when {
+            !r.detailed -> y += p.text("Not checked up close (quick check). Close-ups from the video:", M, y, CW, 9f, Ink.MUTED) + 6f
+            r.measured.isNullOrEmpty() -> y += p.text(
+                "Detailed check, but none of the close-ups could be lined up, so corners and edges weren't measured. Close-ups from the video:",
+                M, y, CW, 9f, Ink.MUTED,
+            ) + 6f
         }
         val cell = (CW - 3 * 8f) / 4
         r.sides.forEach { side ->
             y += p.text("${side.face.label} corners", M, y, CW, 9.5f, Ink.MUTED, bold = true) + 4f
-            val graded = corners.filter { it.face == side.face }.associate { it.corner to it.grade }
+            val labels = app.slabless.grading.ReportContent.cornerGrades(side.face, corners, r.measured)
             CardCorner.entries.forEachIndexed { i, corner ->
                 val x = M + i * (cell + 8f)
                 p.crop(side, ReportCrops.corner(corner, side.margin), RectF(x, y, x + cell, y + cell))
-                val label = when {
-                    graded.isEmpty() -> corner.label
-                    else -> "${corner.label} · ${graded[corner]?.toString() ?: "–"}"
-                }
+                val label = if (labels.grades.containsKey(corner)) "${corner.label} · ${labels.grades[corner]?.toString() ?: "–"}" else corner.label
                 p.text(label, x, y + cell + 3f, cell, 9f, align = Layout.Alignment.ALIGN_CENTER, maxLines = 1)
             }
             y += cell + 20f
-            val missing = CardCorner.entries.filter { graded.isNotEmpty() && it !in graded }
-            if (missing.isNotEmpty()) {
+            val missing = labels.missing
+            if (missing.isNotEmpty() && missing.size < CardCorner.entries.size) {
                 y += p.text(
                     "Not checked up close: ${missing.joinToString { it.label.lowercase() }} (the close-up couldn't be lined up).",
                     M, y, CW, 8.5f, Ink.MUTED,

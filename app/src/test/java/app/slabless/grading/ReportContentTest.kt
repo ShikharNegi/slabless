@@ -41,4 +41,22 @@ class ReportContentTest {
         assertThat(ReportContent.method(detailed = false).joinToString()).contains("quick check")
         assertThat(ReportContent.method(detailed = true).joinToString()).contains("close-up videos")
     }
+
+    @Test
+    fun `quick check shows only hand-added corner grades, detailed marks corners it couldn't line up`() {
+        val whitening = UserFlaw(CardFace.FRONT, FlawType.WHITENING, FlawSeverity.CLEAR, 1.0, 1.0)
+        val quick = GradeEstimator.estimate(SideInput(Centering(3.0, 3.0, 3.0, 3.0, 1.0)), userFlaws = listOf(whitening))
+        val q = ReportContent.cornerGrades(CardFace.FRONT, quick.corners, measured = null)
+        assertThat(q.grades).containsExactly(CardCorner.TOP_LEFT, 7)
+        assertThat(q.missing).isEmpty()
+
+        val oneMeasured = SideInput(Centering(3.0, 3.0, 3.0, 3.0, 1.0), mapOf(CardCorner.BOTTOM_RIGHT to FlawMap(emptyList(), 0.0)))
+        val detailed = GradeEstimator.estimate(oneMeasured, userFlaws = listOf(whitening))
+        val d = ReportContent.cornerGrades(CardFace.FRONT, detailed.corners, setOf(CardFace.FRONT to CardCorner.BOTTOM_RIGHT))
+        assertThat(d.grades[CardCorner.BOTTOM_RIGHT]).isEqualTo(10)
+        assertThat(d.grades[CardCorner.TOP_LEFT]).isEqualTo(7)
+        assertThat(d.grades.containsKey(CardCorner.TOP_RIGHT)).isTrue()
+        assertThat(d.grades[CardCorner.TOP_RIGHT]).isNull()
+        assertThat(d.missing).containsExactly(CardCorner.TOP_LEFT, CardCorner.TOP_RIGHT, CardCorner.BOTTOM_LEFT)
+    }
 }
