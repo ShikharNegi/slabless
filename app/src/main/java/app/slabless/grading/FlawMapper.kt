@@ -28,6 +28,12 @@ data class FlawMark(
     val widthMm: Double,
     val heightMm: Double,
     val areaMm2: Double,
+    /**
+     * How strongly it stands out: its mean brightness above the band's typical level, in units of
+     * the band's typical spread (the detection threshold is [FlawMapper]'s 8). Grain and sheen
+     * barely clear the threshold; chips and whitening stand out far more. 0 when not measured.
+     */
+    val contrast: Double = 0.0,
 ) {
     val lengthMm get() = max(widthMm, heightMm)
 }
@@ -206,6 +212,7 @@ object FlawMapper {
             val stats = Mat()
             val centroids = Mat()
             val count = Imgproc.connectedComponentsWithStats(mask, labels, stats, centroids)
+            val labelData = IntArray(w * h).also { labels.get(0, 0, it) }
             for (c in 1 until count) {
                 val area = stats.get(c, Imgproc.CC_STAT_AREA)[0] / (s * s)
                 if (area < MIN_AREA_MM2) continue
@@ -213,7 +220,15 @@ object FlawMapper {
                 val top = stats.get(c, Imgproc.CC_STAT_TOP)[0]
                 val bw = stats.get(c, Imgproc.CC_STAT_WIDTH)[0]
                 val bh = stats.get(c, Imgproc.CC_STAT_HEIGHT)[0]
-                val mark = FlawMark(kind, left / s - cornerMm, top / s - cornerMm, bw / s, bh / s, area)
+                var sum = 0.0
+                var cnt = 0
+                for (yy in top.toInt() until (top + bh).toInt()) for (xx in left.toInt() until (left + bw).toInt()) {
+                    val i = yy * w + xx
+                    if (labelData[i] != c) continue
+                    sum += (data[i].toInt() and 0xff) - median
+                    cnt++
+                }
+                val mark = FlawMark(kind, left / s - cornerMm, top / s - cornerMm, bw / s, bh / s, area, if (cnt == 0) 0.0 else sum / cnt / mad)
                 // a chip or fold at the corner is compact; a long patch starting there is grain
                 val atCorner = mark.xMm < CORNER_ZONE_MM && mark.yMm < CORNER_ZONE_MM && mark.lengthMm <= CORNER_MAX_MM
                 // depth across the border and length along it, for the side edge and the top edge
@@ -228,7 +243,7 @@ object FlawMapper {
                     var on = 0
                     var all = 0
                     for (yy in top.toInt() until (top + bh).toInt()) for (xx in left.toInt() until (left + bw).toInt()) {
-                        if (labels.get(yy, xx)[0].toInt() != c) continue
+                        if (labelData[yy * w + xx] != c) continue
                         all++
                         if (onRim(xx, yy)) on++
                     }
