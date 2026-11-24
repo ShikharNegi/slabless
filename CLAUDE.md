@@ -179,7 +179,8 @@ today).
   `VideoFrames` (MediaMetadataRetriever, one seek per frame, slow) is the fallback.
   Debug builds keep copies of the last 12 tilt videos (`DebugVideos`) in
   `Android/data/app.slabless/files/debug-videos/` (`scan_<time>_<side>.mp4`, plus a `.txt` note
-  with decoder, frame counts, timing and centering) for tuning on real footage; release builds keep none. Saved pictures are framed: card + 8 mm margin in `front-m80.jpg` (margin in the name; older
+  with decoder, frame counts, timing, centering and its per-frame readings, plus `_w0-2.jpg`, the
+  flattened views centering was read from) for tuning on real footage; release builds keep none. Saved pictures are framed: card + 8 mm margin in `front-m80.jpg` (margin in the name; older
   `front-framed.jpg` = 4 mm, `front.jpg` = none), up to 1100 px.
   "Adjust lines" (`PreGradeAdjustScreen`, `EdgeLines`) lets the user drag/nudge the 4 edge and
   4 border lines; moving an edge re-crops the picture (`ResultImages.recrop`).
@@ -207,7 +208,9 @@ today).
   with close-up and "Not a flaw") → linked card. Sub-grade tiles and "holding it back"
   lines jump to their section/finding; sections with nothing flagged fold to one line;
   Findings always shown.
-  Close-up analysis: `CloseUpRegistration` (corner found by table→card scans + robust line fit;
+  Close-up analysis: `CloseUpRegistration` (corner found by table→card scans; each edge = the line
+  most hits agree on (angle sweep ±25°, 4 px bins; wood grain along an edge trips scans but its hits
+  scatter), then a robust fit on those hits;
   frames whose edges aren't square (>3°) or whose corner/angle disagree with the close-up's median
   are dropped; scale = border width in px (colour profile averaged along the edge, first strong
   step, so holo sparkle averages out) ÷ the width measured on the full-card video, ONE scale per
@@ -219,7 +222,9 @@ today).
   per-pixel stacks from glare-free frames only (median = PERSISTENT marks, robust high − median =
   ANGLE marks), band ends 0.3 mm short of the measured border width, long runs along each edge
   removed, local normalisation, then rules: band-deep marks beside glare, or band-deep and ≥3 mm
-  along the edge, are grain unless compact at the corner; ANGLE marks must be scratch-shaped. Areas
+  along the edge, are grain unless compact at the corner; ANGLE marks must be scratch-shaped;
+  PERSISTENT marks running along the edge (≥2.5 mm, ≥3× longer than deep) without touching it are
+  print (copyright line), since print doesn't change with tilt. Areas
   glared in nearly every frame are reported as unchecked. On the damaged test card (back) it finds
   the chip, fold whitening, both corner scratches and right-edge marks, with no left-edge false marks.
   Scoring: `GradeEstimator` (pure Kotlin, tested) turns centering + close-up marks into 1–10
@@ -235,7 +240,8 @@ today).
   estimate card (range, most likely, confidence, tappable "what's holding it back") → 4 sub-grade
   tiles (tap = jump) → Centering (per side, grade, Adjust lines) → Corners/Edges (crops with grades;
   fold to one line when nothing flagged) → Surface ("not checked yet") → Findings (crop of the saved
-  picture around each flagged corner/edge mark, `GradeEstimator.markInPicture`). "Not a flaw" and
+  picture around each flagged corner/edge mark, `GradeEstimator.markInPicture`). After a detailed
+  check, corners whose close-up couldn't be lined up show "–" with a note. "Not a flaw" and
   the linked-card row are still to do.
   Next: 4b glare-free composite, surface flaw map, corner/edge whitening; 4c scoring
   (whole-number range + sub-grades), detailed report with defect close-ups and "Not a
