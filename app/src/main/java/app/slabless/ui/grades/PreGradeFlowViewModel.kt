@@ -9,13 +9,18 @@ import app.slabless.data.grading.RecordingFiles
 import app.slabless.data.grading.SideResult
 import app.slabless.data.grading.SideVideoAnalyzer
 import app.slabless.grading.CardCorner
+import app.slabless.grading.FlawMap
 import app.slabless.grading.SideAnalysis
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.time.Clock
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -52,6 +57,9 @@ class PreGradeFlowViewModel @Inject constructor(
 
     private var front: SideAnalysis? = null
     private var back: SideAnalysis? = null
+    private val closeUpJobs = mutableListOf<Deferred<Unit?>>()
+    /** Flaws found in each close-up, by side and corner (shown in the report next). */
+    private val closeUpMaps = ConcurrentHashMap<Pair<CardSide, CardCorner>, FlawMap>()
 
     private val _detailed = MutableStateFlow(false)
     /** Detailed check: after each side's video, close-ups of its four quarters. */
@@ -125,11 +133,21 @@ class PreGradeFlowViewModel @Inject constructor(
             _state.value = PreGradeFlowState.CloseUpReady(recording.side, recording.quarter)
             return
         }
-        viewModelScope.launch {
-            closeUps.accept(recording.file)
-            val next = CardCorner.entries.getOrNull(recording.quarter.ordinal + 1)
-            if (next != null) _state.value = PreGradeFlowState.CloseUpReady(recording.side, next) else sideDone(recording.side)
+        // Analysis runs in the background while the next quarter is recorded; saving waits for it.
+        val centering = when (recording.side) {
+            CardSide.FRONT -> front?.centering
+            CardSide.BACK -> back?.centering
         }
+        if (centering == null) {
+            recording.file.delete()
+        } else {
+            closeUpJobs += viewModelScope.async {
+                val map = closeUps.analyze(recording.file, recording.quarter, centering)
+                map?.let { closeUpMaps[recording.side to recording.quarter] = it }
+            }
+        }
+        val next = CardCorner.entries.getOrNull(recording.quarter.ordinal + 1)
+        if (next != null) _state.value = PreGradeFlowState.CloseUpReady(recording.side, next) else sideDone(recording.side)
     }
 
     /** Skips the remaining close-ups of this side. */
@@ -160,6 +178,7 @@ class PreGradeFlowViewModel @Inject constructor(
         val f = front ?: return
         _state.value = PreGradeFlowState.Saving
         viewModelScope.launch {
+            closeUpJobs.awaitAll()
             val id = repository.save(
                 SideResult(f.centering, f.bestWarps.firstOrNull()),
                 back?.let { b -> SideResult(b.centering, b.bestWarps.firstOrNull()) },

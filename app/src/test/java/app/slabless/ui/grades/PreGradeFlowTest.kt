@@ -89,7 +89,14 @@ class PreGradeFlowViewModelTest {
     @After fun tearDown() = db.close()
 
     private val closeUps = mutableListOf<String>()
-    private val fakeCloseUps = CloseUpVideos { video -> closeUps += video.name; video.delete() }
+    private val quarters = mutableListOf<CardCorner>()
+    private val fakeCloseUps = CloseUpVideos { video, quarter, centering ->
+        check(centering.leftMm > 0)
+        closeUps += video.name
+        quarters += quarter
+        video.delete()
+        null
+    }
 
     private fun vm() = PreGradeFlowViewModel(fake, fakeCloseUps, repo, ApplicationProvider.getApplicationContext(), clock)
 
@@ -139,6 +146,7 @@ class PreGradeFlowViewModelTest {
         assertThat(closeUps).hasSize(4)
         assertThat(closeUps[0]).matches("scan_\\d+_front_q1\\.mp4")
         assertThat(closeUps[3]).matches("scan_\\d+_front_q4\\.mp4")
+        assertThat(quarters).containsExactlyElementsIn(CardCorner.entries).inOrder()
 
         vm.recordBack()
         vm.recordNow()

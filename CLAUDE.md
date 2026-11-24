@@ -188,8 +188,10 @@ today).
   time (`ReportCrops`, `CornersAndEdges.kt`); no scores yet. "Detailed check" switch (front
   Ready screen) adds 4 guided 5 s quarter close-ups after each side (`CloseUpReady/Recording`
   states, `QuarterGuide`, 2× zoom from the usual distance because phones can't focus closer
-  than ~10 cm, 4K without the live-check stream, files `scan_<time>_<side>_q<1-4>.mp4`); for now `CollectedCloseUps`
-  only keeps debug copies and deletes them (analysis comes next). Agreed 4b plan: optional guided
+  than ~10 cm, 4K without the live-check stream, files `scan_<time>_<side>_q<1-4>.mp4`); each is
+  analysed in the background by `CloseUpAnalyzer` (decoded at 4K, ≤16 frames, lined up with
+  `CloseUpRegistration` using the side's border widths, then `FlawMapper`; saving waits for these
+  jobs). Results are kept in the ViewModel and written to the debug note; not saved or shown yet. Agreed 4b plan: optional guided
   close-ups of the 4 quarters per side (live check, auto-stop), registered to the full card;
   grades on the 1–10 scale everywhere (owner's choice: the point is deciding whether a card
   is worth grading): each corner and edge gets a 1–10 sub-grade, then category sub-grades
