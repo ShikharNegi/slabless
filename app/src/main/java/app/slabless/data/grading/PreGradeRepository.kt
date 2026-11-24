@@ -5,9 +5,15 @@ import app.slabless.data.db.SlablessDatabase
 import app.slabless.data.db.dao.PreGradeWithCard
 import app.slabless.data.db.entity.PreGradeEntity
 import app.slabless.di.IoDispatcher
+import app.slabless.grading.CardCorner
+import app.slabless.grading.CardFace
 import app.slabless.grading.CardGeometry
 import app.slabless.grading.Centering
 import app.slabless.grading.EdgeLines
+import app.slabless.grading.FlawMap
+import app.slabless.grading.GradeEstimate
+import app.slabless.grading.GradeEstimator
+import app.slabless.grading.SideInput
 import app.slabless.grading.ResultImages
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -49,8 +55,16 @@ class PreGradeRepository internal constructor(
     fun observe(id: Long): Flow<PreGradeWithCard?> = dao.observe(id)
     fun observeLatestForCard(cardId: String): Flow<PreGradeWithCard?> = dao.observeLatestForCard(cardId)
 
-    /** Saves a finished pre-grade and its images (kept under 1 MB). Returns its id. */
-    suspend fun save(front: SideResult, back: SideResult?, cardId: String? = null): Long = withContext(io) {
+    /**
+     * Saves a finished pre-grade and its images (kept under 1 MB), with the close-up findings of a
+     * detailed check and the estimate worked out from everything. Returns its id.
+     */
+    suspend fun save(
+        front: SideResult,
+        back: SideResult?,
+        cardId: String? = null,
+        closeUps: Map<Pair<CardFace, CardCorner>, FlawMap> = emptyMap(),
+    ): Long = withContext(io) {
         val key = UUID.randomUUID().toString()
         val images = buildMap {
             front.image?.let { put(ResultImages.FRONT, it) }
@@ -71,9 +85,13 @@ class PreGradeRepository internal constructor(
                 backTop = back?.centering?.topMm?.hundredths(),
                 backBottom = back?.centering?.bottomMm?.hundredths(),
                 hasBack = back != null,
-            ),
+                closeUps = closeUps.takeIf { it.isNotEmpty() }?.let { StoredCloseUps.of(it).encode() },
+            ).withEstimate(),
         )
     }
+
+    /** The estimate for a saved pre-grade, worked out from its centering and close-up marks. */
+    fun estimate(row: PreGradeEntity): GradeEstimate? = estimateOf(row)
 
     suspend fun linkCard(id: Long, cardId: String?) {
         val row = dao.getById(id) ?: return
@@ -114,7 +132,7 @@ class PreGradeRepository internal constructor(
                 row.copy(backLeft = c.leftMm.hundredths(), backRight = c.rightMm.hundredths(), backTop = c.topMm.hundredths(), backBottom = c.bottomMm.hundredths())
             } else {
                 row.copy(frontLeft = c.leftMm.hundredths(), frontRight = c.rightMm.hundredths(), frontTop = c.topMm.hundredths(), frontBottom = c.bottomMm.hundredths())
-            },
+            }.withEstimate(), // centering changed, so may the grade
         )
     }
 
@@ -125,6 +143,24 @@ class PreGradeRepository internal constructor(
     companion object {
         const val DIR = "pregrades"
     }
+}
+
+/**
+ * Works out the estimate from the stored measurements: centering of each side and, after a
+ * detailed check, the close-up marks. Null when the front's centering wasn't measured.
+ */
+fun estimateOf(row: PreGradeEntity): GradeEstimate? {
+    val front = row.frontCentering() ?: return null
+    val maps = StoredCloseUps.decode(row.closeUps)?.toMaps().orEmpty()
+    fun quarters(face: CardFace) = maps.filterKeys { it.first == face }.mapKeys { it.key.second }
+    val back = row.backCentering()?.takeIf { row.hasBack }
+    return GradeEstimator.estimate(SideInput(front, quarters(CardFace.FRONT)), back?.let { SideInput(it, quarters(CardFace.BACK)) })
+}
+
+/** The row with its stored range brought up to date (lists and Home read these columns). */
+fun PreGradeEntity.withEstimate(): PreGradeEntity {
+    val e = estimateOf(this) ?: return copy(gradeLow = null, gradeHigh = null, gradeLikely = null)
+    return copy(gradeLow = e.low, gradeHigh = e.high, gradeLikely = e.likely)
 }
 
 /** mm from hundredths stored in the database. */

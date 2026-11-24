@@ -14,6 +14,7 @@ import app.slabless.data.db.entity.CollectionItemEntity
 import app.slabless.data.db.entity.PendingScanEntity
 import app.slabless.data.db.entity.PendingScanStatus
 import app.slabless.data.db.entity.PreGradeEntity
+import app.slabless.data.grading.withEstimate
 import app.slabless.data.db.entity.PriceHistoryEntity
 import app.slabless.data.db.entity.PriceSource
 import app.slabless.di.IoDispatcher
@@ -71,7 +72,7 @@ class BackupRepository @Inject constructor(
                         it.imageKey, it.createdAt, it.cardId,
                         listOf(it.frontLeft, it.frontRight, it.frontTop, it.frontBottom),
                         listOf(it.backLeft, it.backRight, it.backTop, it.backBottom),
-                        it.hasBack, it.gradeLow, it.gradeHigh,
+                        it.hasBack, it.gradeLow, it.gradeHigh, it.gradeLikely, it.closeUps,
                     )
                 },
             )
@@ -193,7 +194,8 @@ class BackupRepository @Inject constructor(
                         frontLeft = side(p.front, 0), frontRight = side(p.front, 1), frontTop = side(p.front, 2), frontBottom = side(p.front, 3),
                         backLeft = side(p.back, 0), backRight = side(p.back, 1), backTop = side(p.back, 2), backBottom = side(p.back, 3),
                         hasBack = p.hasBack, gradeLow = p.gradeLow, gradeHigh = p.gradeHigh,
-                    )
+                        gradeLikely = p.gradeLikely, closeUps = p.closeUps,
+                    ).withEstimate() // older backups have no stored range: work it out
                 },
             )
         }

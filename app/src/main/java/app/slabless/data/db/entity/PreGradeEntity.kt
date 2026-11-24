@@ -37,4 +37,12 @@ data class PreGradeEntity(
     /** Estimated range (filled in by scoring); whole numbers 1–10. */
     @ColumnInfo(name = "grade_low") val gradeLow: Int? = null,
     @ColumnInfo(name = "grade_high") val gradeHigh: Int? = null,
+    /** v7: the most likely whole grade within the range. */
+    @ColumnInfo(name = "grade_likely") val gradeLikely: Int? = null,
+    /**
+     * v7: what the detailed check's close-ups found, as JSON (`StoredCloseUps`): the raw marks,
+     * not grades, so the estimate is worked out again when shown (after "Adjust lines", or when
+     * the scoring rules change). Null for a quick check.
+     */
+    @ColumnInfo(name = "close_ups") val closeUps: String? = null,
 )

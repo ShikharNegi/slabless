@@ -40,6 +40,7 @@ class MigrationTest {
         helper.runMigrationsAndValidate(dbName, 4, true).close()
         helper.runMigrationsAndValidate(dbName, 5, true).close()
         helper.runMigrationsAndValidate(dbName, 6, true).close()
+        helper.runMigrationsAndValidate(dbName, 7, true).close()
 
         val db = Room.databaseBuilder(
             InstrumentationRegistry.getInstrumentation().targetContext, SlablessDatabase::class.java, dbName,
@@ -73,6 +74,7 @@ class MigrationTest {
         helper.runMigrationsAndValidate(dbName, 4, true).close()
         helper.runMigrationsAndValidate(dbName, 5, true).close()
         helper.runMigrationsAndValidate(dbName, 6, true).close()
+        helper.runMigrationsAndValidate(dbName, 7, true).close()
 
         val db = Room.databaseBuilder(
             InstrumentationRegistry.getInstrumentation().targetContext, SlablessDatabase::class.java, dbName,
@@ -82,6 +84,30 @@ class MigrationTest {
             dao.record("s-1", app.slabless.data.db.entity.PriceSource.CARDMARKET, 900, "EUR", 20000, variantId = "rev")
             val history = dao.getForCard("s-1")
             assertThat(history.map { it.variantId to it.priceCents }).containsExactly("" to 120L, "rev" to 900L)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `v6 to v7 keeps pre-grades and adds room for close-up marks`() = runTest {
+        helper.createDatabase(dbName, 6).apply {
+            execSQL(
+                "INSERT INTO pre_grades (image_key, created_at, card_id, front_left, front_right, front_top, front_bottom, " +
+                    "back_left, back_right, back_top, back_bottom, has_back, grade_low, grade_high) " +
+                    "VALUES ('k', 5, NULL, 240, 250, 300, 230, NULL, NULL, NULL, NULL, 0, NULL, NULL)",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 7, true).close()
+        val db = Room.databaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext, SlablessDatabase::class.java, dbName,
+        ).allowMainThreadQueries().build()
+        try {
+            val row = db.preGradeDao().all().single()
+            assertThat(row.frontTop).isEqualTo(300)
+            assertThat(row.closeUps).isNull()
+            assertThat(row.gradeLikely).isNull()
         } finally {
             db.close()
         }

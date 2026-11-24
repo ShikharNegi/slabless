@@ -31,9 +31,9 @@ import app.slabless.grading.UnitRect
 import app.slabless.theme.SlablessTheme
 import kotlin.math.roundToInt
 
-/** The four corners of a side, close up, like a grading report's corner section. */
+/** The four corners of a side, close up, like a grading report's corner section; with [grades] once scored. */
 @Composable
-fun CornerCrops(image: ImageBitmap, margin: Int, side: String, modifier: Modifier = Modifier) {
+fun CornerCrops(image: ImageBitmap, margin: Int, side: String, modifier: Modifier = Modifier, grades: Map<CardCorner, Int> = emptyMap()) {
     val colors = SlablessTheme.colors
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         CardCorner.entries.forEach { corner ->
@@ -43,6 +43,7 @@ fun CornerCrops(image: ImageBitmap, margin: Int, side: String, modifier: Modifie
                     Modifier.fillMaxWidth().semantics { contentDescription = "$side ${corner.label.lowercase()} corner" },
                 )
                 Text(corner.label, style = MaterialTheme.typography.labelSmall, color = colors.mutedText)
+                grades[corner]?.let { Text("$it", style = MaterialTheme.typography.titleSmall, color = colors.text) }
             }
         }
     }
@@ -53,7 +54,7 @@ fun CornerCrops(image: ImageBitmap, margin: Int, side: String, modifier: Modifie
  * same way: the card's edge along the top (the bottom edge along the bottom).
  */
 @Composable
-fun EdgeStrips(image: ImageBitmap, margin: Int, side: String, modifier: Modifier = Modifier) {
+fun EdgeStrips(image: ImageBitmap, margin: Int, side: String, modifier: Modifier = Modifier, grades: Map<CardEdge, Int> = emptyMap()) {
     val colors = SlablessTheme.colors
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         CardEdge.entries.forEach { edge ->
@@ -66,8 +67,35 @@ fun EdgeStrips(image: ImageBitmap, margin: Int, side: String, modifier: Modifier
                 image, ReportCrops.edge(edge, margin), margin, rotation,
                 Modifier.fillMaxWidth().semantics { contentDescription = "$side ${edge.label.lowercase()} edge" },
             )
-            Text(edge.label, style = MaterialTheme.typography.labelSmall, color = colors.mutedText)
+            Text(
+                grades[edge]?.let { "${edge.label} · $it" } ?: edge.label,
+                style = MaterialTheme.typography.labelSmall, color = colors.mutedText,
+            )
         }
+    }
+}
+
+/** A square crop of the saved picture around a finding, with the spot outlined. */
+@Composable
+fun FindingCrop(image: ImageBitmap, crop: UnitRect, spot: UnitRect, margin: Int, modifier: Modifier = Modifier) {
+    val ring = SlablessTheme.colors.warning
+    val scale = image.width / (CardGeometry.WIDTH_PX + 2.0 * margin)
+    val src = IntOffset((crop.x * scale).roundToInt().coerceIn(0, image.width - 1), (crop.y * scale).roundToInt().coerceIn(0, image.height - 1))
+    val srcSize = IntSize(
+        (crop.width * scale).roundToInt().coerceIn(1, image.width - src.x),
+        (crop.height * scale).roundToInt().coerceIn(1, image.height - src.y),
+    )
+    Canvas(modifier.aspectRatio(srcSize.width.toFloat() / srcSize.height).clip(RoundedCornerShape(6.dp))) {
+        draw(image, src, srcSize, IntSize(size.width.roundToInt(), size.height.roundToInt()))
+        val k = size.width / crop.width.toFloat()
+        val pad = 1.5f * CardGeometry.PX_PER_MM.toFloat() * k
+        drawRoundRect(
+            ring,
+            topLeft = Offset(((spot.x - crop.x).toFloat() * k) - pad, ((spot.y - crop.y).toFloat() * k) - pad),
+            size = androidx.compose.ui.geometry.Size(spot.width.toFloat() * k + 2 * pad, spot.height.toFloat() * k + 2 * pad),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(pad, pad),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()),
+        )
     }
 }
 

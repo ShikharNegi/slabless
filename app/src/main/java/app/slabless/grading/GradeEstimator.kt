@@ -15,10 +15,18 @@ data class SideInput(val centering: Centering, val closeUps: Map<CardCorner, Fla
 
 data class CornerGrade(val face: CardFace, val corner: CardCorner, val grade: Int, val worst: FlawMark?)
 
-data class EdgeGrade(val face: CardFace, val edge: CardEdge, val grade: Int, val worst: FlawMark?, val marks: Int)
+/** [seenIn]: the corner close-up the worst mark was found in (its coordinates are relative to that corner). */
+data class EdgeGrade(val face: CardFace, val edge: CardEdge, val grade: Int, val worst: FlawMark?, val marks: Int, val seenIn: CardCorner? = null)
 
-/** One line of "what's holding it back", worst first. */
-data class GradeReason(val category: GradeCategory, val grade: Int, val text: String)
+/** One line of "what's holding it back", worst first, with the spot it's about (if any). */
+data class GradeReason(
+    val category: GradeCategory,
+    val grade: Int,
+    val text: String,
+    val face: CardFace? = null,
+    val corner: CardCorner? = null,
+    val edge: CardEdge? = null,
+)
 
 data class GradeEstimate(
     /** Whole-number range, e.g. 7..8. */
@@ -59,7 +67,7 @@ object GradeEstimator {
         val centering = centeringGrades.minOf { it.second }
 
         val corners = ArrayList<CornerGrade>()
-        val edgeMarks = HashMap<Pair<CardFace, CardEdge>, MutableList<FlawMark>>()
+        val edgeMarks = HashMap<Pair<CardFace, CardEdge>, MutableList<Pair<FlawMark, CardCorner>>>()
         for ((face, side) in sides) for ((quarter, map) in side.closeUps) {
             val cornerMarks = ArrayList<FlawMark>()
             for (mark in map.marks) {
@@ -67,7 +75,7 @@ object GradeEstimator {
                     cornerMarks += mark
                 } else {
                     val edge = if (mark.xMm < mark.yMm) sideEdge(quarter) else topEdge(quarter)
-                    edgeMarks.getOrPut(face to edge) { ArrayList() } += mark
+                    edgeMarks.getOrPut(face to edge) { ArrayList() } += mark to quarter
                 }
             }
             val worst = cornerMarks.maxByOrNull(::weight)
@@ -78,10 +86,10 @@ object GradeEstimator {
         for ((face, side) in sides) for (edge in CardEdge.entries) {
             if (side.closeUps.keys.none { sideEdge(it) == edge || topEdge(it) == edge }) continue
             val marks = edgeMarks[face to edge].orEmpty()
-            val worst = marks.maxByOrNull(::weight)
-            var grade = edgeGrade(worst?.let(::weight) ?: 0.0)
+            val worst = marks.maxByOrNull { weight(it.first) }
+            var grade = edgeGrade(worst?.let { weight(it.first) } ?: 0.0)
             if (marks.size >= 3) grade -= 1
-            edges += EdgeGrade(face, edge, grade.coerceIn(1, 10), worst, marks.size)
+            edges += EdgeGrade(face, edge, grade.coerceIn(1, 10), worst?.first, marks.size, worst?.second)
         }
 
         val categories = linkedMapOf<GradeCategory, Int?>(
@@ -167,6 +175,26 @@ object GradeEstimator {
 
     private fun weight(m: FlawMark) = m.areaMm2 * if (m.kind == MarkKind.ANGLE) ANGLE_WEIGHT else 1.0
 
+    /**
+     * Where a close-up mark is on the saved side picture (picture units, [CardGeometry.PX_PER_MM]
+     * per mm, [margin] units of table around the card), padded to a square crop of at least
+     * [minMm] mm. Close-up marks are in mm from their corner, mirrored into the top-left view.
+     */
+    fun markInPicture(corner: CardCorner, mark: FlawMark, margin: Int, minMm: Double = 8.0): Pair<UnitRect, UnitRect> {
+        val u = CardGeometry.PX_PER_MM
+        val left = corner == CardCorner.TOP_LEFT || corner == CardCorner.BOTTOM_LEFT
+        val top = corner == CardCorner.TOP_LEFT || corner == CardCorner.TOP_RIGHT
+        val x = if (left) mark.xMm else CardGeometry.WIDTH_MM - mark.xMm - mark.widthMm
+        val y = if (top) mark.yMm else CardGeometry.HEIGHT_MM - mark.yMm - mark.heightMm
+        val spot = UnitRect(margin + x * u, margin + y * u, mark.widthMm * u, mark.heightMm * u)
+        val side = max(minMm * u, max(spot.width, spot.height) + 4 * u)
+        val maxX = CardGeometry.WIDTH_PX + 2.0 * margin - side
+        val maxY = CardGeometry.HEIGHT_PX + 2.0 * margin - side
+        val cx = (spot.x + spot.width / 2 - side / 2).coerceIn(0.0, max(0.0, maxX))
+        val cy = (spot.y + spot.height / 2 - side / 2).coerceIn(0.0, max(0.0, maxY))
+        return spot to UnitRect(cx, cy, side, side)
+    }
+
     /** The edge running down from a quarter's corner (left or right). */
     fun sideEdge(q: CardCorner) = if (q == CardCorner.TOP_LEFT || q == CardCorner.BOTTOM_LEFT) CardEdge.LEFT else CardEdge.RIGHT
 
@@ -187,6 +215,7 @@ object GradeEstimator {
             out += GradeReason(
                 GradeCategory.CENTERING, grade,
                 "${face.label} centering: left/right %s, top/bottom %s".format(ratio(c.leftRightPercent), ratio(c.topBottomPercent)),
+                face = face,
             )
         }
         for (c in corners) {
@@ -195,6 +224,7 @@ object GradeEstimator {
             out += GradeReason(
                 GradeCategory.CORNERS, c.grade,
                 "${c.face.label} ${c.corner.label.lowercase()} corner: %s (%.1f mm²)".format(describe(m), m.areaMm2),
+                face = c.face, corner = c.corner,
             )
         }
         for (e in edges) {
@@ -204,6 +234,7 @@ object GradeEstimator {
             out += GradeReason(
                 GradeCategory.EDGES, e.grade,
                 "${e.face.label} ${e.edge.label.lowercase()} edge: %s (%.1f mm²%s)".format(describe(m), m.areaMm2, more),
+                face = e.face, edge = e.edge,
             )
         }
         out.sortWith(compareBy<GradeReason> { it.grade }.thenBy { it.category.ordinal })

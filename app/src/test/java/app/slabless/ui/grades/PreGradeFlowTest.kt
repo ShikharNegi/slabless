@@ -334,6 +334,42 @@ class PreGradeScreensTest {
     }
 
     @Test
+    fun `result shows the estimated grade, sub-grades and findings of a detailed check`() {
+        val closeUps = app.slabless.data.grading.StoredCloseUps.of(
+            mapOf(
+                (app.slabless.grading.CardFace.BACK to app.slabless.grading.CardCorner.TOP_RIGHT) to
+                    app.slabless.grading.FlawMap(listOf(app.slabless.grading.FlawMark(app.slabless.grading.MarkKind.PERSISTENT, 0.3, 0.3, 1.5, 1.5, 1.7)), 0.0),
+            ) + app.slabless.grading.CardCorner.entries.filter { it != app.slabless.grading.CardCorner.TOP_RIGHT }
+                .associate { (app.slabless.grading.CardFace.BACK to it) to app.slabless.grading.FlawMap(emptyList(), 0.0) } +
+                app.slabless.grading.CardCorner.entries.associate { (app.slabless.grading.CardFace.FRONT to it) to app.slabless.grading.FlawMap(emptyList(), 0.0) },
+        ).encode()
+        val entity = PreGradeEntity(
+            id = 1, imageKey = "k", createdAt = 1_790_000_000_000, frontLeft = 250, frontRight = 250, frontTop = 300, frontBottom = 230,
+            backLeft = 310, backRight = 320, backTop = 350, backBottom = 370, hasBack = true, closeUps = closeUps,
+        )
+        val ui = PreGradeResultUi(
+            PreGradeWithCard(entity, card = null),
+            SideUi(null, Centering(2.5, 2.5, 3.0, 2.3, 1.0)),
+            SideUi(null, Centering(3.1, 3.2, 3.5, 3.7, 1.0)),
+            estimate = app.slabless.data.grading.estimateOf(entity),
+        )
+        compose.setContent {
+            SlablessTheme(catalog.default.light!!) {
+                Box(Modifier.background(SlablessTheme.colors.background)) { PreGradeResultContent(ui) }
+            }
+        }
+        compose.onNodeWithText("7–8").assertIsDisplayed()
+        compose.onNodeWithText("Most likely 7").assertIsDisplayed()
+        compose.onNodeWithText("What's holding it back").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Corners: 6").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Surface: not checked").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_estimate_light.png")
+        // tapping the reason jumps to its finding
+        compose.onNodeWithText("Back top right corner", substring = true).performClick()
+        compose.onNodeWithText("Back · top right corner").assertIsDisplayed()
+    }
+
+    @Test
     fun `adjust screen nudges the selected line and shows the new centering`() {
         val start = app.slabless.grading.EdgeLines.of(Centering(3.6, 2.4, 3.0, 3.0, 1.0), app.slabless.grading.CardGeometry.MARGIN_PX)
         var ui by androidx.compose.runtime.mutableStateOf(AdjustUi(null, start, start, app.slabless.grading.EdgeLine.INNER_LEFT))

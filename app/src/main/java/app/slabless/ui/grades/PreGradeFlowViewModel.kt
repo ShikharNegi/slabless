@@ -9,6 +9,7 @@ import app.slabless.data.grading.RecordingFiles
 import app.slabless.data.grading.SideResult
 import app.slabless.data.grading.SideVideoAnalyzer
 import app.slabless.grading.CardCorner
+import app.slabless.grading.CardFace
 import app.slabless.grading.FlawMap
 import app.slabless.grading.SideAnalysis
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -26,7 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-enum class CardSide(val label: String) { FRONT("front"), BACK("back") }
+enum class CardSide(val label: String, val face: CardFace) { FRONT("front", CardFace.FRONT), BACK("back", CardFace.BACK) }
 
 sealed interface PreGradeFlowState {
     data class Ready(val side: CardSide) : PreGradeFlowState
@@ -58,7 +59,7 @@ class PreGradeFlowViewModel @Inject constructor(
     private var front: SideAnalysis? = null
     private var back: SideAnalysis? = null
     private val closeUpJobs = mutableListOf<Deferred<Unit?>>()
-    /** Flaws found in each close-up, by side and corner (shown in the report next). */
+    /** Flaws found in each close-up, by side and corner (saved with the pre-grade). */
     private val closeUpMaps = ConcurrentHashMap<Pair<CardSide, CardCorner>, FlawMap>()
 
     private val _detailed = MutableStateFlow(false)
@@ -182,6 +183,7 @@ class PreGradeFlowViewModel @Inject constructor(
             val id = repository.save(
                 SideResult(f.centering, f.bestWarps.firstOrNull()),
                 back?.let { b -> SideResult(b.centering, b.bestWarps.firstOrNull()) },
+                closeUps = closeUpMaps.mapKeys { (key, _) -> key.first.face to key.second },
             )
             releaseAll()
             _state.value = PreGradeFlowState.Done(id)

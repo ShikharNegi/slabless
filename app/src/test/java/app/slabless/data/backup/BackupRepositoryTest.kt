@@ -102,7 +102,7 @@ class BackupRepositoryTest {
         val trade = binders.create("Trade", "teal")
         collection.addToCollection(card("b-1", name = "Binder card"), quantity = 2, binderId = trade)
         val backup = backups.build()
-        assertThat(backup.version).isEqualTo(3)
+        assertThat(backup.version).isEqualTo(BackupFile.CURRENT_VERSION)
         assertThat(backup.binders.single().name).isEqualTo("Trade")
 
         binders.delete(trade)

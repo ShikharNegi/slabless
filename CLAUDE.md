@@ -191,7 +191,8 @@ today).
   than ~10 cm, 4K without the live-check stream, files `scan_<time>_<side>_q<1-4>.mp4`); each is
   analysed in the background by `CloseUpAnalyzer` (decoded at 4K, ≤16 frames, lined up with
   `CloseUpRegistration` using the side's border widths, then `FlawMapper`; saving waits for these
-  jobs). Results are kept in the ViewModel and written to the debug note; not saved or shown yet. Agreed 4b plan: optional guided
+  jobs). Marks are saved with the pre-grade (`pre_grades.close_ups`, v7, JSON `StoredCloseUps`) and
+  written to the debug note. Agreed 4b plan: optional guided
   close-ups of the 4 quarters per side (live check, auto-stop), registered to the full card;
   grades on the 1–10 scale everywhere (owner's choice: the point is deciding whether a card
   is worth grading): each corner and edge gets a 1–10 sub-grade, then category sub-grades
@@ -226,7 +227,16 @@ today).
   by worst mark's area, ANGLE marks ×0.6, ≥3 marks on an edge −1), categories (worst spot;
   Surface null until a surface map exists), overall likely = weakest (+1 only when the mean of the
   others is ≥1.5 higher), range likely..likely+1 with close-ups, quick check (no close-ups) LOW
-  confidence, likely ≤9 and range likely−2..likely; reasons sorted worst first. Not wired in yet.
+  confidence, likely ≤9 and range likely−2..likely; reasons sorted worst first (with the spot they
+  are about). The estimate is recomputed from stored centering + marks whenever shown
+  (`estimateOf`), and `grade_low/high/likely` are refreshed on save, "Adjust lines" and restore
+  (`withEstimate`) for lists/Home. Backup format v4 carries the marks.
+  Result page (`PreGradeResultContent`, scrolling Column so anchors work): warning → name/date →
+  estimate card (range, most likely, confidence, tappable "what's holding it back") → 4 sub-grade
+  tiles (tap = jump) → Centering (per side, grade, Adjust lines) → Corners/Edges (crops with grades;
+  fold to one line when nothing flagged) → Surface ("not checked yet") → Findings (crop of the saved
+  picture around each flagged corner/edge mark, `GradeEstimator.markInPicture`). "Not a flaw" and
+  the linked-card row are still to do.
   Next: 4b glare-free composite, surface flaw map, corner/edge whitening; 4c scoring
   (whole-number range + sub-grades), detailed report with defect close-ups and "Not a
   flaw", card linking via OCR, Home "Last pre-grade" and card-page summary.
@@ -234,6 +244,9 @@ today).
   the Android AAR excluded from unit-test runtime classpaths. Load natives in tests with
   `OpenCvTestSupport.load()`. Release builds ship ARM ABIs only (x86 is emulator-only).
 - Home still shows no pre-grade card yet (4c).
+- Pre-grade share (agreed, not built): Android share sheet with a summary image (default) and a
+  3-page A4 PDF report (overview + centering; corners and edges; surface, findings, method,
+  disclaimer); "Estimate only" on every page; made on the phone, nothing uploaded.
 - Collection: grouped by card with one line per owned variant/condition; sort by recent,
   value, name or set (saved in DataStore). Tapping a card opens `CardPageScreen`.
 - Card page (`ui/cardpage`): one page per card (not per copy). Total value of all copies,

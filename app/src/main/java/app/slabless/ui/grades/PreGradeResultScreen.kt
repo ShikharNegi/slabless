@@ -4,16 +4,36 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.semantics.contentDescription
+import app.slabless.grading.CardCorner
+import app.slabless.grading.CardFace
+import app.slabless.grading.FlawMark
+import app.slabless.grading.GradeCategory
+import app.slabless.grading.GradeEstimate
+import app.slabless.grading.GradeEstimator
+import app.slabless.grading.GradeReason
+import app.slabless.grading.MarkKind
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
@@ -78,7 +98,13 @@ import kotlinx.coroutines.withContext
 /** Everything the result screen shows for one side. */
 data class SideUi(val image: SideImage?, val centering: Centering?, val bitmap: ImageBitmap? = null)
 
-data class PreGradeResultUi(val row: PreGradeWithCard, val front: SideUi, val back: SideUi?)
+data class PreGradeResultUi(
+    val row: PreGradeWithCard,
+    val front: SideUi,
+    val back: SideUi?,
+    /** Worked out from the stored measurements each time (see [estimateOf]); null without centering. */
+    val estimate: GradeEstimate? = null,
+)
 
 sealed interface PreGradeResultState {
     data object Loading : PreGradeResultState
@@ -107,6 +133,7 @@ class PreGradeResultViewModel @Inject constructor(
                     row = row,
                     front = repository.sideImage(p, back = false).let { SideUi(it, p.frontCentering(), bitmap(it)) },
                     back = if (p.hasBack) repository.sideImage(p, back = true).let { SideUi(it, p.backCentering(), bitmap(it)) } else null,
+                    estimate = repository.estimate(p),
                 ),
             )
         }
@@ -159,13 +186,62 @@ fun PreGradeResultScreen(onClose: () -> Unit, onAdjust: (back: Boolean) -> Unit,
     }
 }
 
+/** Section anchors the sub-grade tiles and "what's holding it back" lines jump to. */
+private object Anchor {
+    const val CENTERING = "centering"
+    const val CORNERS = "corners"
+    const val EDGES = "edges"
+    const val SURFACE = "surface"
+    const val FINDINGS = "findings"
+    fun of(category: GradeCategory) = when (category) {
+        GradeCategory.CENTERING -> CENTERING
+        GradeCategory.CORNERS -> CORNERS
+        GradeCategory.EDGES -> EDGES
+        GradeCategory.SURFACE -> SURFACE
+    }
+    fun finding(face: CardFace, spot: String) = "finding-${face.name}-$spot"
+}
+
+/** One flagged corner or edge, shown under Findings. */
+private data class Finding(val face: CardFace, val title: String, val anchor: String, val grade: Int, val category: GradeCategory, val mark: FlawMark, val corner: CardCorner)
+
+private fun findingsOf(e: GradeEstimate): List<Finding> {
+    val out = ArrayList<Finding>()
+    for (c in e.corners) {
+        val m = c.worst ?: continue
+        if (c.grade >= 10) continue
+        out += Finding(c.face, "${c.face.label} · ${c.corner.label.lowercase()} corner", Anchor.finding(c.face, c.corner.name), c.grade, GradeCategory.CORNERS, m, c.corner)
+    }
+    for (edge in e.edges) {
+        val m = edge.worst ?: continue
+        if (edge.grade >= 10) continue
+        val corner = edge.seenIn ?: continue
+        out += Finding(edge.face, "${edge.face.label} · ${edge.edge.label.lowercase()} edge", Anchor.finding(edge.face, edge.edge.name), edge.grade, GradeCategory.EDGES, m, corner)
+    }
+    return out.sortedBy { it.grade }
+}
+
 @Composable
 fun PreGradeResultContent(ui: PreGradeResultUi, modifier: Modifier = Modifier, onAdjust: (back: Boolean) -> Unit = {}) {
     val colors = SlablessTheme.colors
     val p = ui.row.preGrade
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { EstimateWarning() }
-        item {
+    val e = ui.estimate
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val anchors = remember { mutableStateMapOf<String, Int>() }
+    fun jump(key: String) {
+        anchors[key]?.let { y -> scope.launch { scroll.animateScrollTo(y) } }
+    }
+    fun Modifier.anchor(key: String) = onGloballyPositioned { anchors[key] = it.positionInParent().y.toInt() }
+    val findings = e?.let { findingsOf(it) }.orEmpty()
+    val sides = listOfNotNull(CardFace.FRONT to ui.front, ui.back?.let { CardFace.BACK to it })
+
+    Column(
+        modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        EstimateWarning()
+        Column {
             Text(
                 ui.row.card?.name ?: "Pre-grade",
                 style = MaterialTheme.typography.headlineSmall, color = colors.text, modifier = Modifier.semantics { heading() },
@@ -176,37 +252,189 @@ fun PreGradeResultContent(ui: PreGradeResultUi, modifier: Modifier = Modifier, o
                 style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
             )
         }
-        item { SideSection("Front", ui.front) { onAdjust(false) } }
-        ui.back?.let { item { SideSection("Back", it) { onAdjust(true) } } }
-        val withPictures = listOfNotNull("Front" to ui.front, ui.back?.let { "Back" to it }).filter { it.second.bitmap != null }
-        if (withPictures.isNotEmpty()) {
-            item {
-                Text("Corners", style = MaterialTheme.typography.titleMedium, color = colors.text, modifier = Modifier.semantics { heading() })
+        if (e == null) {
+            Text("No estimate: the front's centering couldn't be measured.", style = MaterialTheme.typography.bodyMedium, color = colors.mutedText)
+        } else {
+            EstimateCard(e) { reason ->
+                val spot = reason.corner?.name ?: reason.edge?.name
+                val key = if (reason.face != null && spot != null) Anchor.finding(reason.face, spot) else Anchor.of(reason.category)
+                jump(if (anchors.containsKey(key)) key else Anchor.of(reason.category))
+            }
+            SubGradeTiles(e) { jump(Anchor.of(it)) }
+        }
+
+        SectionTitle("Centering", e?.categories?.get(GradeCategory.CENTERING), Modifier.anchor(Anchor.CENTERING))
+        sides.forEach { (face, side) ->
+            SideSection(face.label, side, e?.let { GradeEstimator.centeringGrade(side.centering ?: return@let null, face) }) { onAdjust(face == CardFace.BACK) }
+        }
+
+        val withPictures = sides.filter { it.second.bitmap != null }
+        SectionTitle("Corners", e?.categories?.get(GradeCategory.CORNERS), Modifier.anchor(Anchor.CORNERS))
+        val cornerGrades = e?.corners.orEmpty()
+        FoldableSection(
+            summary = when {
+                cornerGrades.isEmpty() -> "Not checked up close (use the detailed check). Close-ups from the video:"
+                cornerGrades.all { it.grade >= 10 } -> "Nothing flagged on any corner."
+                else -> null
+            },
+            startOpen = cornerGrades.isEmpty() || cornerGrades.any { it.grade < 10 },
+            enabled = withPictures.isNotEmpty(),
+        ) {
+            withPictures.forEach { (face, side) ->
+                SlablessCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("${face.label} corners", style = MaterialTheme.typography.labelLarge, color = colors.mutedText)
+                        CornerCrops(side.bitmap!!, side.image!!.margin, face.label, grades = cornerGrades.filter { it.face == face }.associate { it.corner to it.grade })
+                    }
+                }
+            }
+        }
+
+        SectionTitle("Edges", e?.categories?.get(GradeCategory.EDGES), Modifier.anchor(Anchor.EDGES))
+        val edgeGrades = e?.edges.orEmpty()
+        FoldableSection(
+            summary = when {
+                edgeGrades.isEmpty() -> "Not checked up close (use the detailed check). Strips from the video:"
+                edgeGrades.all { it.grade >= 10 } -> "Nothing flagged on any edge."
+                else -> null
+            },
+            startOpen = edgeGrades.isEmpty() || edgeGrades.any { it.grade < 10 },
+            enabled = withPictures.isNotEmpty(),
+        ) {
+            withPictures.forEach { (face, side) ->
+                SlablessCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("${face.label} edges", style = MaterialTheme.typography.labelLarge, color = colors.mutedText)
+                        EdgeStrips(side.bitmap!!, side.image!!.margin, face.label, grades = edgeGrades.filter { it.face == face }.associate { it.edge to it.grade })
+                    }
+                }
+            }
+        }
+
+        SectionTitle("Surface", null, Modifier.anchor(Anchor.SURFACE))
+        Text(
+            "Not checked yet. Scratches, dents and creases on the card's face aren't measured yet, so they aren't part of this estimate.",
+            style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
+        )
+
+        SectionTitle("Findings", null, Modifier.anchor(Anchor.FINDINGS))
+        if (findings.isEmpty()) {
+            Text(
+                if (e?.corners.isNullOrEmpty()) "Findings come from the detailed check's close-ups." else "No flaws found in the close-ups.",
+                style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
+            )
+        }
+        findings.forEach { f ->
+            val side = if (f.face == CardFace.FRONT) ui.front else ui.back
+            FindingRow(f, side, Modifier.anchor(f.anchor))
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(title: String, grade: Int?, modifier: Modifier = Modifier) {
+    val colors = SlablessTheme.colors
+    Row(modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.titleLarge, color = colors.text, modifier = Modifier.weight(1f).semantics { heading() })
+        grade?.let { Text("$it", style = MaterialTheme.typography.titleLarge, color = colors.accentText) }
+    }
+}
+
+/** A section with nothing flagged folds to one line ([summary]) the user can open. */
+@Composable
+private fun FoldableSection(summary: String?, startOpen: Boolean, enabled: Boolean, content: @Composable () -> Unit) {
+    val colors = SlablessTheme.colors
+    var open by rememberSaveable { mutableStateOf(startOpen) }
+    summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.mutedText) }
+    if (!enabled) return
+    if (!startOpen) {
+        TextButton(onClick = { open = !open }, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(if (open) "Hide close-ups" else "Show close-ups", color = colors.accentText)
+        }
+    }
+    if (open) content()
+}
+
+@Composable
+private fun EstimateCard(e: GradeEstimate, onReason: (GradeReason) -> Unit) {
+    val colors = SlablessTheme.colors
+    val range = if (e.low == e.high) "${e.low}" else "${e.low}–${e.high}"
+    SlablessCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("ESTIMATED GRADE", style = MaterialTheme.typography.labelLarge, color = colors.mutedText)
+            Row(verticalAlignment = Alignment.Bottom) {
                 Text(
-                    "Close-ups from the video. A detailed check with close-ups of each quarter is coming next.",
+                    range, style = MaterialTheme.typography.displayMedium, color = colors.text,
+                    modifier = Modifier.semantics { contentDescription = "Estimated grade ${e.low} to ${e.high}" },
+                )
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.padding(bottom = 6.dp)) {
+                    Text("Most likely ${e.likely}", style = MaterialTheme.typography.titleMedium, color = colors.text)
+                    Text("On a 1–10 scale · confidence ${e.confidence.label.lowercase()}", style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
+                }
+            }
+            if (e.reasons.isNotEmpty()) {
+                Text("What's holding it back", style = MaterialTheme.typography.titleSmall, color = colors.text, modifier = Modifier.padding(top = 6.dp))
+                e.reasons.take(4).forEach { r ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Show") { onReason(r) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(r.text, style = MaterialTheme.typography.bodyMedium, color = colors.text, modifier = Modifier.weight(1f))
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.accentText)
+                    }
+                }
+            } else {
+                Text("Nothing flagged.", style = MaterialTheme.typography.bodyMedium, color = colors.mutedText)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubGradeTiles(e: GradeEstimate, onTile: (GradeCategory) -> Unit) {
+    val colors = SlablessTheme.colors
+    // equal heights, whether or not a tile has the extra "Not checked" line
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        GradeCategory.entries.forEach { c ->
+            val grade = e.categories[c]
+            Surface(
+                onClick = { onTile(c) },
+                shape = RoundedCornerShape(12.dp), color = colors.surface, border = BorderStroke(1.dp, colors.border),
+                modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 72.dp)
+                    .semantics { contentDescription = "${c.label}: ${grade?.toString() ?: "not checked"}" },
+            ) {
+                Column(Modifier.padding(10.dp)) {
+                    Text(c.label, style = MaterialTheme.typography.labelSmall, color = colors.mutedText, maxLines = 1)
+                    Text(grade?.toString() ?: "–", style = MaterialTheme.typography.headlineSmall, color = colors.text)
+                    if (grade == null) Text("Not checked", style = MaterialTheme.typography.labelSmall, color = colors.mutedText, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FindingRow(f: Finding, side: SideUi?, modifier: Modifier = Modifier) {
+    val colors = SlablessTheme.colors
+    SlablessCard(modifier.fillMaxWidth()) {
+        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            val bitmap = side?.bitmap
+            val image = side?.image
+            if (bitmap != null && image != null) {
+                val (spot, crop) = GradeEstimator.markInPicture(f.corner, f.mark, image.margin)
+                FindingCrop(bitmap, crop, spot, image.margin, Modifier.width(88.dp).semantics { contentDescription = "Close-up of ${f.title}" })
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(f.title, style = MaterialTheme.typography.titleSmall, color = colors.text)
+                Text(
+                    if (f.mark.kind == MarkKind.ANGLE) "Scratch-like, seen at some angles" else "Bright mark: whitening, a chip or a scratch",
+                    style = MaterialTheme.typography.bodySmall, color = colors.text,
+                )
+                Text(
+                    "%.1f × %.1f mm · %.1f mm² · %s %d".format(f.mark.widthMm, f.mark.heightMm, f.mark.areaMm2, f.category.label, f.grade),
                     style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
                 )
-            }
-            withPictures.forEach { (name, side) ->
-                item {
-                    SlablessCard(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("$name corners", style = MaterialTheme.typography.labelLarge, color = colors.mutedText)
-                            CornerCrops(side.bitmap!!, side.image!!.margin, name)
-                        }
-                    }
-                }
-            }
-            item { Text("Edges", style = MaterialTheme.typography.titleMedium, color = colors.text, modifier = Modifier.semantics { heading() }) }
-            withPictures.forEach { (name, side) ->
-                item {
-                    SlablessCard(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("$name edges", style = MaterialTheme.typography.labelLarge, color = colors.mutedText)
-                            EdgeStrips(side.bitmap!!, side.image!!.margin, name)
-                        }
-                    }
-                }
             }
         }
     }
@@ -232,11 +460,11 @@ fun EstimateWarning() {
 }
 
 @Composable
-private fun SideSection(title: String, side: SideUi, onAdjust: () -> Unit) {
+private fun SideSection(title: String, side: SideUi, grade: Int?, onAdjust: () -> Unit) {
     val colors = SlablessTheme.colors
     SlablessCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = colors.text, modifier = Modifier.semantics { heading() })
+            Text(grade?.let { "$title · $it" } ?: title, style = MaterialTheme.typography.titleMedium, color = colors.text, modifier = Modifier.semantics { heading() })
             CenteringView(side.image, side.centering, Modifier.fillMaxWidth(0.8f).align(Alignment.CenterHorizontally))
             val c = side.centering
             if (c == null) {

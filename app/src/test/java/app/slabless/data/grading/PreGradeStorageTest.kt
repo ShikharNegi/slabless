@@ -4,7 +4,12 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.slabless.data.backup.BackupRepository
 import app.slabless.data.collection.CollectionRepository
+import app.slabless.grading.CardCorner
+import app.slabless.grading.CardFace
 import app.slabless.grading.Centering
+import app.slabless.grading.FlawMap
+import app.slabless.grading.FlawMark
+import app.slabless.grading.MarkKind
 import app.slabless.grading.OpenCvTestSupport
 import app.slabless.grading.CardGeometry
 import app.slabless.grading.EdgeLine
@@ -179,5 +184,41 @@ class PreGradeStorageTest {
         val restored = repo.observeAll().first().single()
         assertThat(restored.card!!.id).isEqualTo("s1-7")
         assertThat(restored.preGrade.frontCentering()!!.leftMm).isWithin(0.001).of(3.6)
+    }
+
+    @Test
+    fun `close-up marks are saved with the estimate, and adjusting centering updates it`() = runTest {
+        val chip = FlawMap(listOf(FlawMark(MarkKind.PERSISTENT, 0.3, 0.3, 1.5, 1.5, 1.7)), 0.0)
+        val closeUps = CardCorner.entries.associate { (CardFace.FRONT to it) to (if (it == CardCorner.TOP_RIGHT) chip else FlawMap(emptyList(), 0.0)) }
+        val centred = Centering(2.5, 2.5, 2.5, 2.5, 1.0)
+        val id = repo.save(SideResult(centred, framed()), back = null, closeUps = closeUps)
+        val row = repo.observe(id).first()!!.preGrade
+        assertThat(StoredCloseUps.decode(row.closeUps)!!.toMaps()).isEqualTo(closeUps)
+        // corner 6, everything else 10 → one above the weakest: most likely 7, range 7–8
+        assertThat(Triple(row.gradeLow, row.gradeLikely, row.gradeHigh)).isEqualTo(Triple(7, 7, 8))
+        assertThat(repo.estimate(row)!!.corners.single { it.corner == CardCorner.TOP_RIGHT }.grade).isEqualTo(6)
+
+        // a quick check stores no marks; its range comes from centering alone
+        val quick = repo.observe(repo.save(SideResult(centred, null), back = null)).first()!!.preGrade
+        assertThat(quick.closeUps).isNull()
+        assertThat(Triple(quick.gradeLow, quick.gradeLikely, quick.gradeHigh)).isEqualTo(Triple(7, 9, 9))
+
+        // moving a border line far off centre (front ~71/29 left/right: centering 6) lowers the estimate
+        val lines = EdgeLines.of(row.frontCentering()!!, CardGeometry.MARGIN_PX).let { it.moved(EdgeLine.INNER_LEFT, it.innerLeft + 35) }
+        repo.adjust(id, back = false, lines)
+        val adjusted = repo.observe(id).first()!!.preGrade
+        assertThat(adjusted.gradeLikely).isLessThan(7)
+    }
+
+    @Test
+    fun `backups keep close-up marks`() = runTest {
+        val closeUps = mapOf((CardFace.BACK to CardCorner.BOTTOM_LEFT) to FlawMap(listOf(FlawMark(MarkKind.ANGLE, 10.0, 0.4, 4.0, 0.5, 1.2)), 0.1))
+        repo.save(SideResult(front, null), SideResult(front, null), closeUps = closeUps)
+        val backups = BackupRepository(ApplicationProvider.getApplicationContext(), db, clock, Dispatchers.Unconfined)
+        val file = backups.decode(backups.encode(backups.build()))
+        backups.restore(file)
+        val restored = repo.observeAll().first().single().preGrade
+        assertThat(StoredCloseUps.decode(restored.closeUps)!!.toMaps()).isEqualTo(closeUps)
+        assertThat(restored.gradeLikely).isNotNull()
     }
 }

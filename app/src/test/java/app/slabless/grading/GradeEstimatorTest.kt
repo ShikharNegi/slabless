@@ -93,4 +93,25 @@ class GradeEstimatorTest {
         assertThat(e.edges.single { it.edge == CardEdge.TOP }.grade).isEqualTo(8) // 1.2 mm² × 0.6 = 0.72
         assertThat(e.confidence).isEqualTo(Confidence.MEDIUM)
     }
+
+    @Test
+    fun `close-up marks land on the right spot of the saved picture`() {
+        val m = mark(0.5, 2.0, 1.0, w = 1.0, h = 1.0)
+        val (tl, _) = GradeEstimator.markInPicture(CardCorner.TOP_LEFT, m, margin = 80)
+        assertThat(tl).isEqualTo(UnitRect(85.0, 100.0, 10.0, 10.0))
+        val (br, crop) = GradeEstimator.markInPicture(CardCorner.BOTTOM_RIGHT, m, margin = 80)
+        // mirrored back: 0.5 mm in from the right edge, 2 mm up from the bottom
+        assertThat(br.x).isWithin(1e-9).of(80 + 630 - 5 - 10.0)
+        assertThat(br.y).isWithin(1e-9).of(80 + 880 - 20 - 10.0)
+        assertThat(crop.width).isEqualTo(80.0)
+        assertThat(crop.x + crop.width).isAtMost(630 + 160.0)
+    }
+
+    @Test
+    fun `reasons say which spot they are about`() {
+        val back = clean().toMutableMap()
+        back[CardCorner.TOP_RIGHT] = FlawMap(listOf(mark(0.3, 0.3, 1.7)), 0.0)
+        val r = GradeEstimator.estimate(SideInput(perfect, clean()), SideInput(perfect, back)).reasons.single()
+        assertThat(Triple(r.face, r.corner, r.edge)).isEqualTo(Triple(CardFace.BACK, CardCorner.TOP_RIGHT, null))
+    }
 }
