@@ -198,7 +198,12 @@ today).
   ("8–9") set mostly by the weakest category, wider when confidence is lower (quick check
   vs detailed), with "what's holding it back" and the estimate-only warning. The app never advises
   whether a card is worth grading (owner's decision): it shows the estimate and its
-  reasons, and the user decides.
+  reasons, and the user decides. Agreed result-page layout (mockup approved): warning →
+  card → estimated grade (range, most likely, 1–10 scale, confidence, "what's holding it
+  back") → Sub-grades (4 tiles) → Centering → Corners → Edges → Surface → Findings (each
+  with close-up and "Not a flaw") → linked card. Sub-grade tiles and "holding it back"
+  lines jump to their section/finding; sections with nothing flagged fold to one line;
+  Findings always shown.
   Close-up analysis prototype (offline, not in the app yet): corner found by table→card
   scans + robust line fit, scale from the measured border widths, frames flattened to
   30 px/mm and stacked; marks = bright in some frames (scratches) or all (chips/whitening)
