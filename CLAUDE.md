@@ -206,14 +206,19 @@ today).
   with close-up and "Not a flaw") → linked card. Sub-grade tiles and "holding it back"
   lines jump to their section/finding; sections with nothing flagged fold to one line;
   Findings always shown.
-  Close-up analysis: `CloseUpRegistration` (corner found by table→card scans + robust line fit,
-  scale from the border widths measured on the full-card video, frames flattened to 30 px/mm with
-  the corner at 2 mm; other corners mirrored into the same view; constants for 4K, scaled).
+  Close-up analysis: `CloseUpRegistration` (corner found by table→card scans + robust line fit;
+  frames whose edges aren't square (>3°) or whose corner/angle disagree with the close-up's median
+  are dropped; scale = border width in px (colour profile averaged along the edge, first strong
+  step, so holo sparkle averages out) ÷ the width measured on the full-card video, ONE scale per
+  close-up = median of all plausible readings (35–110 px/mm at 4K); frames flattened to 30 px/mm
+  with the corner at 2 mm, other corners mirrored into the same view). Two passes over the video
+  (measure, then flatten) so 4K frames are never all in memory.
   `FlawMapper` (in the app, JVM-tested) takes those flattened frames and finds marks in the border
   band: per-frame top-hat, per-frame glare masks (wide blur, so small white chips aren't glare),
   per-pixel stacks from glare-free frames only (median = PERSISTENT marks, robust high − median =
-  ANGLE marks), long runs along each edge removed, local normalisation, then rules: band-deep
-  marks beside glare are grain unless at the corner; ANGLE marks must be scratch-shaped. Areas
+  ANGLE marks), band ends 0.3 mm short of the measured border width, long runs along each edge
+  removed, local normalisation, then rules: band-deep marks beside glare, or band-deep and ≥3 mm
+  along the edge, are grain unless compact at the corner; ANGLE marks must be scratch-shaped. Areas
   glared in nearly every frame are reported as unchecked. On the damaged test card (back) it finds
   the chip, fold whitening, both corner scratches and right-edge marks, with no left-edge false marks.
   Next: 4b glare-free composite, surface flaw map, corner/edge whitening; 4c scoring

@@ -52,14 +52,20 @@ data class FlawMap(val marks: List<FlawMark>, val uncheckedFraction: Double)
  * - Bright runs along an edge longer than [ALONG_MM] (the card's cut edge, the border/art line)
  *   are removed by subtracting an opening with a long line along that edge.
  * - Each pixel is judged against its own neighbourhood, so leftover grain near glare isn't a mark.
- * - Marks that fill the border's whole depth beside glare are grain, not damage (whitening is
- *   shallow); anything starting at the corner itself is always kept. Angle-only marks must be
+ * - Marks that fill the border's whole depth beside glare, or that are as deep as the border and
+ *   at least [GRAIN_LENGTH_MM] long along it, are grain, not damage (whitening is shallow, a
+ *   scratch across the border narrow, a chip compact); compact marks starting at the corner
+ *   itself are always kept. Angle-only marks must be
  *   scratch-shaped (long and thin): short ones are the card stock's texture.
  */
 object FlawMapper {
-    /** The border band checked: from just inside the cut edge to about the border's inner end. */
+    /**
+     * The border band checked: from just inside the cut edge to just short of the border's inner
+     * end (the measured width less [BAND_INNER_GAP_MM], at most [BAND_TO_MM]).
+     */
     private const val BAND_FROM_MM = 0.25
     private const val BAND_TO_MM = 2.8
+    private const val BAND_INNER_GAP_MM = 0.3
     private const val ALONG_MM = 8.0
     private const val TOP_HAT_PX = 15.0
     private const val GLARE_SIGMA_MM = 1.5
@@ -71,20 +77,36 @@ object FlawMapper {
     private const val THRESHOLD_MADS = 8.0
     private const val MIN_AREA_MM2 = 0.25
     private const val CORNER_ZONE_MM = 1.5
+    private const val CORNER_MAX_MM = 8.0
+    private const val GRAIN_LENGTH_MM = 3.0
     private const val GLARE_GRAIN_SHARE = 0.2
-    private const val GRAIN_DEPTH_MM = 2.0
+    /** Share of the band's depth a mark must span to count as filling it. */
+    private const val GRAIN_DEPTH_SHARE = 0.8
     private const val LINE_MIN_MM = 3.0
     private const val LINE_ASPECT = 3.0
 
-    fun map(frames: List<Mat>, pxPerMm: Double = 30.0, cornerMm: Double = 2.0): FlawMap {
+    /**
+     * [borderAcrossMm]: width of the border beside the side (vertical) edge; [borderDownMm]: beside
+     * the top (horizontal) edge, as measured on the full-card video.
+     */
+    fun map(
+        frames: List<Mat>,
+        borderAcrossMm: Double = 3.0,
+        borderDownMm: Double = 3.0,
+        pxPerMm: Double = 30.0,
+        cornerMm: Double = 2.0,
+    ): FlawMap {
         require(frames.isNotEmpty())
         val w = frames[0].width()
         val h = frames[0].height()
         val n = frames.size
         val s = pxPerMm
         val edge = (cornerMm + BAND_FROM_MM) * s
-        val inner = (cornerMm + BAND_TO_MM) * s
-        fun inBand(x: Int, y: Int) = x >= edge && y >= edge && (x < inner || y < inner)
+        val depthX = min(BAND_TO_MM, borderAcrossMm - BAND_INNER_GAP_MM).coerceAtLeast(BAND_FROM_MM + 0.5)
+        val depthY = min(BAND_TO_MM, borderDownMm - BAND_INNER_GAP_MM).coerceAtLeast(BAND_FROM_MM + 0.5)
+        val innerX = (cornerMm + depthX) * s
+        val innerY = (cornerMm + depthY) * s
+        fun inBand(x: Int, y: Int) = x >= edge && y >= edge && (x < innerX || y < innerY)
 
         val tops = ArrayList<ByteArray>(n)
         val glare = ArrayList<BooleanArray>(n)
@@ -144,7 +166,7 @@ object FlawMapper {
 
         val marks = ArrayList<FlawMark>()
         for ((kind, raw) in listOf(MarkKind.PERSISTENT to persist, MarkKind.ANGLE to flash)) {
-            val data = normaliseLocally(withoutLongRuns(raw, w, h, inner, s), w, h, s)
+            val data = normaliseLocally(withoutLongRuns(raw, w, h, innerX, innerY, s), w, h, s)
             val sample = ArrayList<Int>()
             for (y in 0 until h step 2) for (x in 0 until w step 2) {
                 val i = y * w + x
@@ -174,9 +196,16 @@ object FlawMapper {
                 val bw = stats.get(c, Imgproc.CC_STAT_WIDTH)[0]
                 val bh = stats.get(c, Imgproc.CC_STAT_HEIGHT)[0]
                 val mark = FlawMark(kind, left / s - cornerMm, top / s - cornerMm, bw / s, bh / s, area)
-                val atCorner = mark.xMm < CORNER_ZONE_MM && mark.yMm < CORNER_ZONE_MM
-                val fillsDepth = (mark.xMm < 0.6 && mark.widthMm >= GRAIN_DEPTH_MM) ||
-                    (mark.yMm < 0.6 && mark.heightMm >= GRAIN_DEPTH_MM)
+                // a chip or fold at the corner is compact; a long patch starting there is grain
+                val atCorner = mark.xMm < CORNER_ZONE_MM && mark.yMm < CORNER_ZONE_MM && mark.lengthMm <= CORNER_MAX_MM
+                // depth across the border and length along it, for the side edge and the top edge
+                val sideDeep = mark.xMm < 0.6 && mark.widthMm >= GRAIN_DEPTH_SHARE * (depthX - BAND_FROM_MM)
+                val topDeep = mark.yMm < 0.6 && mark.heightMm >= GRAIN_DEPTH_SHARE * (depthY - BAND_FROM_MM)
+                val fillsDepth = sideDeep || topDeep
+                // Damage is shallow (edge whitening), narrow (a scratch across the border) or compact
+                // (a chip): a patch as deep as the border and long along it is the stock's grain.
+                val patch = (sideDeep && mark.heightMm >= GRAIN_LENGTH_MM) || (topDeep && mark.widthMm >= GRAIN_LENGTH_MM)
+                if (!atCorner && patch) continue
                 if (!atCorner && fillsDepth && glareNear(glare, left, top, bw, bh, w, h, s, ::inBand) >= GLARE_GRAIN_SHARE) continue
                 if (kind == MarkKind.ANGLE) {
                     val line = mark.lengthMm >= LINE_MIN_MM && mark.lengthMm >= LINE_ASPECT * min(mark.widthMm, mark.heightMm)
@@ -190,7 +219,7 @@ object FlawMapper {
     }
 
     /** Subtracts an opening with a long line along each edge's band: removes bright runs along the edges. */
-    private fun withoutLongRuns(src: ByteArray, w: Int, h: Int, inner: Double, s: Double): ByteArray {
+    private fun withoutLongRuns(src: ByteArray, w: Int, h: Int, innerX: Double, innerY: Double, s: Double): ByteArray {
         val m = Mat(h, w, CvType.CV_8UC1).apply { put(0, 0, src) }
         val len = (ALONG_MM * s).toInt() or 1
         val down = Mat()
@@ -204,8 +233,8 @@ object FlawMapper {
         for (y in 0 until h) for (x in 0 until w) {
             val i = y * w + x
             val base = when {
-                x < inner && y < inner -> 0 // the corner itself: both edges meet, keep everything
-                x < inner -> d[i].toInt() and 0xff
+                x < innerX && y < innerY -> 0 // the corner itself: both edges meet, keep everything
+                x < innerX -> d[i].toInt() and 0xff
                 else -> a[i].toInt() and 0xff
             }
             out[i] = ((src[i].toInt() and 0xff) - base).coerceIn(0, 255).toByte()

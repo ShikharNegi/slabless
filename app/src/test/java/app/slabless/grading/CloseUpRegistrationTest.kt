@@ -9,6 +9,7 @@ import org.junit.Test
 import org.opencv.core.Core
 import org.opencv.core.CvType
 import org.opencv.core.Mat
+import org.opencv.core.Point
 
 class CloseUpRegistrationTest {
     companion object {
@@ -83,7 +84,8 @@ class CloseUpRegistrationTest {
 
     @Test
     fun `a turned corner is flattened with the corner at the standard spot`() {
-        assertLinedUp(CloseUpRegistration.flatten(topLeftCloseUp(), CardCorner.TOP_LEFT, 3.0, 3.0))
+        val f = topLeftCloseUp()
+        assertLinedUp(CloseUpRegistration.lineUp(listOf(f, f), CardCorner.TOP_LEFT, 3.0, 3.0).firstOrNull())
     }
 
     @Test
@@ -92,13 +94,23 @@ class CloseUpRegistrationTest {
         for ((corner, flip) in listOf(CardCorner.TOP_RIGHT to 1, CardCorner.BOTTOM_LEFT to 0, CardCorner.BOTTOM_RIGHT to -1)) {
             val mirrored = Mat()
             Core.flip(src, mirrored, flip)
-            assertLinedUp(CloseUpRegistration.flatten(mirrored, corner, 3.0, 3.0))
+            assertLinedUp(CloseUpRegistration.lineUp(listOf(mirrored, mirrored), corner, 3.0, 3.0).firstOrNull())
         }
+    }
+
+    @Test
+    fun `one scale for the whole close-up, ignoring readings it can't be`() {
+        val loc = CloseUpRegistration.Located(Point(0.0, 0.0), Point(1.0, 0.0), Point(0.0, 1.0))
+        fun m(a: Double, d: Double) = CloseUpRegistration.Measured(loc, a, d)
+        // glare made one border look half as wide in some frames; holo print doubled another once
+        val readings = listOf(m(62.0, 60.0), m(29.0, 61.0), m(63.0, 60.0), m(158.0, 61.0), m(Double.NaN, 60.0))
+        assertThat(CloseUpRegistration.scale(readings)).isWithin(1.0).of(61.0)
+        assertThat(CloseUpRegistration.scale(listOf(m(Double.NaN, 20.0)))).isNull()
     }
 
     @Test
     fun `no card, no result`() {
         val table = Mat(1920, 1080, CvType.CV_8UC3, org.opencv.core.Scalar(70.0, 120.0, 160.0))
-        assertThat(CloseUpRegistration.flatten(table, CardCorner.TOP_LEFT, 3.0, 3.0)).isNull()
+        assertThat(CloseUpRegistration.lineUp(listOf(table, table), CardCorner.TOP_LEFT, 3.0, 3.0)).isEmpty()
     }
 }

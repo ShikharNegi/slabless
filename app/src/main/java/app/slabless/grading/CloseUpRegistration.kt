@@ -23,9 +23,11 @@ import org.opencv.imgproc.Imgproc
  *   the picture toward its corners; averaging across the scan direction ignores wood grain).
  * - A robust line is fitted to each edge's hits away from the rounded corner; the corner is
  *   where the two lines cross.
- * - Scale: the border's width in pixels along each edge, divided by its width in mm. Glare or
- *   print near a border makes it look too narrow, so an axis more than 30% below the other uses
- *   the other's (a phone held at a slight angle changes the two by far less than that).
+ * - Scale: the border's width in pixels, divided by its width in mm (measured on the full-card
+ *   video). The colour profile across the border is averaged along the edge, so holo sparkle
+ *   averages out. Single readings still go wrong (glare, print inside the border), but the phone
+ *   barely moves during a close-up, so one scale is used for all its frames: the median of every
+ *   plausible reading of both edges over all frames ([scale]).
  *
  * Pixel constants are for 4K frames (3840 px long side) and scale with the frame.
  */
@@ -39,34 +41,82 @@ object CloseUpRegistration {
     /** Where the card's corner is in a frame and which way its edges run into the card. */
     data class Located(val corner: Point, val alongTop: Point, val alongSide: Point)
 
+    /** A frame's corner and its border width readings, as px per mm at 4K (NaN when not found). */
+    data class Measured(val located: Located, val pxPerMmAcross: Double, val pxPerMmDown: Double, val frameLongSide: Double = 3840.0)
+
     /**
-     * [borderAcrossMm]: width of the border beside the vertical (left/right) edge;
-     * [borderDownMm]: beside the horizontal (top/bottom) edge. Returns null when the card's corner
-     * can't be found.
+     * Finds the corner and reads the scale from both borders. [borderAcrossMm]: width of the
+     * border beside the vertical (left/right) edge; [borderDownMm]: beside the horizontal
+     * (top/bottom) edge. Null when the corner can't be found.
      */
-    fun flatten(frame: Mat, corner: CardCorner, borderAcrossMm: Double, borderDownMm: Double): Mat? {
+    fun measure(frame: Mat, corner: CardCorner, borderAcrossMm: Double, borderDownMm: Double): Measured? {
         val loc = locate(frame, corner) ?: return null
+        // a card's corner is square; held near parallel, it still looks within a few degrees of it
+        if (abs(loc.alongTop.x * loc.alongSide.x + loc.alongTop.y * loc.alongSide.y) > MAX_SKEW) return null
         val k = frame.longSide() / 3840.0
         val lab = Mat()
         Imgproc.cvtColor(frame, lab, Imgproc.COLOR_BGR2Lab)
-        val pxX = borderPx(lab, loc.corner, loc.alongSide, loc.alongTop, k) / borderAcrossMm
-        val pxY = borderPx(lab, loc.corner, loc.alongTop, loc.alongSide, k) / borderDownMm
+        val across = borderPx(lab, loc.corner, loc.alongSide, loc.alongTop, k) / k / borderAcrossMm
+        val down = borderPx(lab, loc.corner, loc.alongTop, loc.alongSide, k) / k / borderDownMm
         lab.release()
-        if (pxX.isNaN() && pxY.isNaN()) return null
-        val best = max(if (pxX.isNaN()) 0.0 else pxX, if (pxY.isNaN()) 0.0 else pxY)
-        val sx = if (pxX.isNaN() || pxX < best * 0.7) best else pxX
-        val sy = if (pxY.isNaN() || pxY < best * 0.7) best else pxY
-        val u = loc.alongTop
-        val w = loc.alongSide
+        return Measured(loc, across, down, frame.longSide())
+    }
+
+    /**
+     * The phone barely moves during a close-up, so a frame whose corner or angle is far from the
+     * close-up's median was lined up wrongly (a scratch or crease mistaken for the edge): it
+     * becomes null.
+     */
+    fun agreeing(measured: List<Measured?>): List<Measured?> {
+        val found = measured.filterNotNull()
+        if (found.size < 3) return measured
+        fun median(v: List<Double>) = v.sorted()[v.size / 2]
+        val cx = median(found.map { it.located.corner.x / it.frameLongSide })
+        val cy = median(found.map { it.located.corner.y / it.frameLongSide })
+        val angle = median(found.map { angleOf(it.located.alongTop) })
+        return measured.map { m ->
+            if (m == null) return@map null
+            val dx = m.located.corner.x / m.frameLongSide - cx
+            val dy = m.located.corner.y / m.frameLongSide - cy
+            val turn = abs(angleOf(m.located.alongTop) - angle).let { if (it > 180) 360 - it else it }
+            if (sqrt(dx * dx + dy * dy) > MAX_DRIFT || turn > MAX_TURN_DEGREES) null else m
+        }
+    }
+
+    private fun angleOf(p: Point) = Math.toDegrees(kotlin.math.atan2(p.y, p.x))
+
+    /**
+     * One scale (px per mm at 4K) for a whole close-up: the median of all readings in the range
+     * 2× zoom from the usual distance can give. Null with too few readings.
+     */
+    fun scale(measured: List<Measured>): Double? {
+        val readings = measured.flatMap { listOf(it.pxPerMmAcross, it.pxPerMmDown) }
+            .filter { !it.isNaN() && it in MIN_SCALE..MAX_SCALE }
+            .sorted()
+        return if (readings.size < MIN_READINGS) null else readings[readings.size / 2]
+    }
+
+    /** Flattens [frame] to the standard view, given its corner and the close-up's [scale] (px per mm at 4K). */
+    fun flatten(frame: Mat, located: Located, scale: Double): Mat {
+        val px = scale * frame.longSide() / 3840.0
+        val u = located.alongTop
+        val w = located.alongSide
         val s = PX_PER_MM
-        val ox = loc.corner.x - (u.x * sx + w.x * sy) * CORNER_MM
-        val oy = loc.corner.y - (u.y * sx + w.y * sy) * CORNER_MM
+        val ox = located.corner.x - (u.x + w.x) * px * CORNER_MM
+        val oy = located.corner.y - (u.y + w.y) * px * CORNER_MM
         val m = Mat(2, 3, CvType.CV_64F)
-        m.put(0, 0, u.x * sx / s, w.x * sy / s, ox, u.y * sx / s, w.y * sy / s, oy)
+        m.put(0, 0, u.x * px / s, w.x * px / s, ox, u.y * px / s, w.y * px / s, oy)
         val out = Mat()
         Imgproc.warpAffine(frame, out, m, Size(VIEW_W_MM * s, VIEW_H_MM * s), Imgproc.INTER_LINEAR + Imgproc.WARP_INVERSE_MAP)
         m.release()
         return out
+    }
+
+    /** Both passes for frames already in memory (tests, small inputs). */
+    fun lineUp(frames: List<Mat>, corner: CardCorner, borderAcrossMm: Double, borderDownMm: Double): List<Mat> {
+        val measured = agreeing(frames.map { measure(it, corner, borderAcrossMm, borderDownMm) })
+        val scale = scale(measured.filterNotNull()) ?: return emptyList()
+        return frames.indices.mapNotNull { i -> measured[i]?.let { flatten(frames[i], it.located, scale) } }
     }
 
     private fun Mat.longSide() = max(width(), height()).toDouble()
@@ -176,47 +226,63 @@ object CloseUpRegistration {
         return line
     }
 
-    /** Border width in px: from the edge (at [c]) inward along [dir], sampled at points along [along]. */
+    /**
+     * Border width in px: from the edge (at [c]) inward along [dir]. The colour profile across the
+     * border is averaged over many lines along the edge ([along]), so holo sparkle and glare
+     * average out while the straight border/art boundary stays sharp; the border ends at the first
+     * strong step in that averaged profile.
+     */
     private fun borderPx(lab: Mat, c: Point, along: Point, dir: Point, k: Double): Double {
-        val widths = ArrayList<Double>()
-        val px = DoubleArray(3)
-        fun at(bx: Double, by: Double, d: Double): Boolean {
-            val x = (bx + dir.x * d).toInt()
-            val y = (by + dir.y * d).toInt()
-            if (x !in 0 until lab.width() || y !in 0 until lab.height()) return false
-            val v = lab.get(y, x)
-            for (j in 0..2) px[j] = v[j]
-            return true
-        }
-        for (i in 0 until 40) {
+        val maxD = (400 * k).toInt()
+        val sum = Array(maxD + 1) { DoubleArray(3) }
+        val count = IntArray(maxD + 1)
+        val px = ByteArray(3)
+        for (i in 0 until SAMPLES) {
             // 300..1300 px (at 4K) along the edge, away from the rounded corner
-            val s = (300.0 + i * 25) * k
+            val s = (300.0 + i * 1000.0 / SAMPLES) * k
             val bx = c.x + along.x * s
             val by = c.y + along.y * s
-            val ref = DoubleArray(3)
-            var n = 0
-            for (d in (15 * k).toInt()..(35 * k).toInt()) {
-                if (!at(bx, by, d.toDouble())) continue
-                for (j in 0..2) ref[j] += px[j]
-                n++
-            }
-            if (n == 0) continue
-            for (j in 0..2) ref[j] /= n
-            var run = 0
-            for (d in (40 * k).toInt()..(400 * k).toInt()) {
-                if (!at(bx, by, d.toDouble())) break
-                val dd = sqrt((px[0] - ref[0]) * (px[0] - ref[0]) + (px[1] - ref[1]) * (px[1] - ref[1]) + (px[2] - ref[2]) * (px[2] - ref[2]))
-                if (dd > 25) {
-                    run++
-                    if (run >= max(3, (6 * k).toInt())) {
-                        widths += d - run + 1.0
-                        break
-                    }
-                } else run = 0
+            for (d in 0..maxD) {
+                val x = (bx + dir.x * d).toInt()
+                val y = (by + dir.y * d).toInt()
+                if (x !in 0 until lab.width() || y !in 0 until lab.height()) break
+                lab.get(y, x, px)
+                for (j in 0..2) sum[d][j] += px[j].toInt() and 0xff
+                count[d]++
             }
         }
-        return if (widths.size < 5) Double.NaN else widths.sorted()[widths.size / 2]
+        val valid = (0..maxD).takeWhile { count[it] >= SAMPLES / 4 }.size
+        if (valid < (60 * k).toInt()) return Double.NaN
+        val profile = Array(valid) { d -> DoubleArray(3) { j -> sum[d][j] / count[d] } }
+        val w = max(3, (6 * k).toInt())
+        fun mean(from: Int, to: Int) = DoubleArray(3) { j -> (from until to).sumOf { profile[it][j] } / (to - from) }
+        val first = (40 * k).toInt()
+        val step = DoubleArray(valid)
+        for (d in first until valid - w) {
+            val a = mean(d - w, d)
+            val b = mean(d, d + w)
+            step[d] = sqrt((0..2).sumOf { (a[it] - b[it]) * (a[it] - b[it]) })
+        }
+        val strongest = step.maxOrNull() ?: return Double.NaN
+        if (strongest < MIN_STEP) return Double.NaN
+        for (d in first + 1 until valid - w - 1) {
+            if (step[d] >= strongest * 0.5 && step[d] >= MIN_STEP && step[d] >= step[d - 1] && step[d] >= step[d + 1]) return d.toDouble()
+        }
+        return Double.NaN
     }
+
+    private const val SAMPLES = 60
+    /** Plausible close-up scales at 4K: a quarter of the card fills between ~60 and ~20 mm of the frame's width. */
+    private const val MIN_SCALE = 35.0
+    private const val MAX_SCALE = 110.0
+    private const val MIN_READINGS = 4
+    /** |cos| of the angle between the two edges: 0.05 ≈ 3° from square. */
+    private const val MAX_SKEW = 0.05
+    /** How far a frame's corner may be from the close-up's median, as a share of the frame's long side. */
+    private const val MAX_DRIFT = 0.04
+    private const val MAX_TURN_DEGREES = 2.0
+    /** Smallest averaged colour step (Lab, 8-bit scale) that counts as the border's end. */
+    private const val MIN_STEP = 12.0
 
     private fun dist(buf: FloatArray, i: Int, c: FloatArray): Double {
         val a = buf[i] - c[0]

@@ -43,20 +43,36 @@ class CloseUpAnalyzer @Inject constructor(private val debugVideos: DebugVideos) 
             check(OpenCVLoader.initLocal()) { "Couldn't load OpenCV" }
             val across = if (quarter == CardCorner.TOP_LEFT || quarter == CardCorner.BOTTOM_LEFT) centering.leftMm else centering.rightMm
             val down = if (quarter == CardCorner.TOP_LEFT || quarter == CardCorner.TOP_RIGHT) centering.topMm else centering.bottomMm
-            var decoded = 0
-            VideoDecoder(video, fps = FPS, maxSide = 3840, maxFrames = MAX_FRAMES).forEach { frame ->
+            // Two passes over the video (decoding is fast, in hardware): first find the corner and
+            // read the scale in each frame, then flatten every frame with the close-up's one scale.
+            // Keeping all 4K frames in memory instead would take ~400 MB.
+            val read = ArrayList<CloseUpRegistration.Measured?>()
+            decoder(video).forEach { frame ->
                 try {
                     ensureActive()
-                    decoded++
-                    CloseUpRegistration.flatten(frame, quarter, across, down)?.let { flat += it }
+                    read += CloseUpRegistration.measure(frame, quarter, across, down)
                 } finally {
                     frame.release()
                 }
             }
+            val measured = CloseUpRegistration.agreeing(read)
+            val scale = CloseUpRegistration.scale(measured.filterNotNull())
+            if (scale != null) {
+                var index = 0
+                decoder(video).forEach { frame ->
+                    try {
+                        ensureActive()
+                        measured.getOrNull(index++)?.let { flat += CloseUpRegistration.flatten(frame, it.located, scale) }
+                    } finally {
+                        frame.release()
+                    }
+                }
+            }
+            val decoded = measured.size
             val lined = System.currentTimeMillis()
-            val map = if (flat.size >= MIN_FRAMES) FlawMapper.map(flat) else null
+            val map = if (flat.size >= MIN_FRAMES) FlawMapper.map(flat, across, down) else null
             note = "close-up ${quarter.label}: $decoded frames, lined up ${flat.size}\n" +
-                "borders used: across %.1f mm, down %.1f mm\n".format(across, down) +
+                "borders used: across %.1f mm, down %.1f mm; scale %s px/mm at 4K (corner found in %d)\n".format(across, down, scale?.let { "%.1f".format(it) } ?: "?", measured.count { it != null }) +
                 "time: line-up ${lined - started} ms, flaw map ${System.currentTimeMillis() - lined} ms\n" +
                 (map?.let { m ->
                     "unchecked (glare): %.0f%%\n".format(m.uncheckedFraction * 100) +
@@ -76,6 +92,8 @@ class CloseUpAnalyzer @Inject constructor(private val debugVideos: DebugVideos) 
             video.delete()
         }
     }
+
+    private fun decoder(video: File) = VideoDecoder(video, fps = FPS, maxSide = 3840, maxFrames = MAX_FRAMES)
 
     private companion object {
         /** ~16 frames over a 5 s close-up: enough to stack, little enough memory at 4K. */
