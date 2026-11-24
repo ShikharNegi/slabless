@@ -8,6 +8,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -367,6 +369,53 @@ class PreGradeScreensTest {
         // tapping the reason jumps to its finding
         compose.onNodeWithText("Back top right corner", substring = true).performClick()
         compose.onNodeWithText("Back · top right corner").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the result says what the estimate covers and offers adding and dismissing flaws`() {
+        val closeUps = app.slabless.data.grading.StoredCloseUps.of(
+            app.slabless.grading.CardCorner.entries.associate {
+                (app.slabless.grading.CardFace.FRONT to it) to app.slabless.grading.FlawMap(
+                    if (it == app.slabless.grading.CardCorner.TOP_LEFT) listOf(app.slabless.grading.FlawMark(app.slabless.grading.MarkKind.PERSISTENT, 0.3, 0.3, 1.5, 1.5, 2.4, 43.0)) else emptyList(), 0.0,
+                )
+            },
+        ).encode()
+        val entity = PreGradeEntity(id = 1, imageKey = "k", createdAt = 1_790_000_000_000, frontLeft = 250, frontRight = 250, frontTop = 250, frontBottom = 250, closeUps = closeUps)
+        val ui = PreGradeResultUi(
+            PreGradeWithCard(entity, card = null), SideUi(null, Centering(2.5, 2.5, 2.5, 2.5, 1.0)), null,
+            estimate = app.slabless.data.grading.estimateOf(entity),
+        )
+        val events = mutableListOf<String>()
+        compose.setContent {
+            SlablessTheme(catalog.default.light!!) {
+                Box(Modifier.background(SlablessTheme.colors.background)) {
+                    PreGradeResultContent(ui, actions = ResultActions(onAddFlaw = { events += "add" }, onNotAFlaw = { events += "dismiss ${it.corner}" }))
+                }
+            }
+        }
+        compose.onNodeWithText("Based on centering, corners and edges only", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Add a flaw").performScrollTo().performClick()
+        compose.onNodeWithText("Not a flaw").performScrollTo().performClick()
+        assertThat(events).containsExactly("add", "dismiss TOP_LEFT").inOrder()
+    }
+
+    @Test
+    fun `adding a flaw needs a spot and a kind`() {
+        var ui by androidx.compose.runtime.mutableStateOf(AddFlawUi())
+        compose.setContent {
+            SlablessTheme(catalog.default.light!!) {
+                Box(Modifier.background(SlablessTheme.colors.background)) {
+                    AddFlawContent(ui, onType = { ui = ui.copy(type = it) }, onSeverity = { ui = ui.copy(severity = it) })
+                }
+            }
+        }
+        compose.onNodeWithText("Add flaw").assertIsNotEnabled()
+        ui = ui.copy(spot = 30.0 to 40.0)
+        compose.onNodeWithText("Scratch").performClick()
+        compose.onNodeWithText("Clear").performClick()
+        compose.onNodeWithText("This holds it to 6.").assertIsDisplayed()
+        compose.onNodeWithText("Add flaw").assertIsEnabled()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_add_flaw_light.png")
     }
 
     @Test

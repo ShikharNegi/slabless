@@ -5,6 +5,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.slabless.data.backup.BackupRepository
 import app.slabless.data.collection.CollectionRepository
 import app.slabless.grading.CardCorner
+import app.slabless.grading.DismissedMark
+import app.slabless.grading.FlawSeverity
+import app.slabless.grading.FlawType
+import app.slabless.grading.GradeCategory
+import app.slabless.grading.UserFlaw
 import app.slabless.grading.CardFace
 import app.slabless.grading.Centering
 import app.slabless.grading.FlawMap
@@ -220,5 +225,35 @@ class PreGradeStorageTest {
         val restored = repo.observeAll().first().single().preGrade
         assertThat(StoredCloseUps.decode(restored.closeUps)!!.toMaps()).isEqualTo(closeUps)
         assertThat(restored.gradeLikely).isNotNull()
+    }
+
+    @Test
+    fun `hand edits are saved, change the estimate, and survive a backup`() = runTest {
+        val chip = FlawMark(MarkKind.PERSISTENT, 0.3, 0.3, 1.5, 1.5, 2.4, contrast = 43.0)
+        val closeUps = CardCorner.entries.associate { (CardFace.FRONT to it) to FlawMap(if (it == CardCorner.TOP_LEFT) listOf(chip) else emptyList(), 0.0) }
+        val centred = Centering(2.5, 2.5, 2.5, 2.5, 1.0)
+        val id = repo.save(SideResult(centred, null), back = null, closeUps = closeUps)
+        suspend fun row() = repo.observe(id).first()!!.preGrade
+        assertThat(row().gradeLikely).isEqualTo(7) // chip: corner 6, one above
+
+        val chipMark = DismissedMark.of(CardFace.FRONT, CardCorner.TOP_LEFT, chip)
+        repo.dismissMark(id, chipMark)
+        assertThat(row().gradeLikely).isEqualTo(10) // nothing left to hold it back
+        repo.restoreMark(id, chipMark)
+        assertThat(row().gradeLikely).isEqualTo(7)
+
+        val crease = UserFlaw(CardFace.FRONT, FlawType.CREASE, FlawSeverity.CLEAR, 30.0, 40.0)
+        repo.addFlaw(id, crease)
+        assertThat(repo.estimate(row())!!.categories[GradeCategory.SURFACE]).isEqualTo(4)
+        assertThat(row().gradeLikely).isEqualTo(5) // crease 4, the rest clearly better: one above
+
+        val backups = BackupRepository(ApplicationProvider.getApplicationContext(), db, clock, Dispatchers.Unconfined)
+        val file = backups.decode(backups.encode(backups.build()))
+        backups.restore(file)
+        val restored = repo.observeAll().first().single().preGrade
+        assertThat(StoredUserEdits.decode(restored.userEdits).flaws()).containsExactly(crease)
+
+        repo.removeFlaw(restored.id, crease)
+        assertThat(repo.observe(restored.id).first()!!.preGrade.gradeLikely).isEqualTo(7)
     }
 }

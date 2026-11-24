@@ -24,6 +24,8 @@ import kotlinx.serialization.Serializable
 
 /** Hand-correcting the centering lines of one side of a pre-grade. */
 @Serializable data class PreGradeAdjustRoute(val id: Long, val back: Boolean)
+
+@Serializable data class PreGradeAddFlawRoute(val id: Long)
 /** Create, rename, recolour, reorder and delete binders. */
 @Serializable data object ManageBindersRoute
 /** Find a card by name or number to add it manually. */

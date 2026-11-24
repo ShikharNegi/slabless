@@ -25,8 +25,8 @@ data class BackupFile(
 ) {
     companion object {
         const val FORMAT = "slabless-backup"
-        /** 2: binders. 3: pre-grades. 4: pre-grade close-up marks. Older versions still restore (missing fields default). */
-        const val CURRENT_VERSION = 4
+        /** 2: binders. 3: pre-grades. 4: pre-grade close-up marks. 5: hand edits. Older versions still restore (missing fields default). */
+        const val CURRENT_VERSION = 5
     }
 }
 
@@ -44,6 +44,8 @@ data class BackupPreGrade(
     /** Version 4: most likely grade and the detailed check's close-up marks (JSON, as stored). */
     val gradeLikely: Int? = null,
     val closeUps: String? = null,
+    /** Version 5: flaws added by hand and dismissed marks (JSON, as stored). */
+    val userEdits: String? = null,
 )
 
 @Serializable

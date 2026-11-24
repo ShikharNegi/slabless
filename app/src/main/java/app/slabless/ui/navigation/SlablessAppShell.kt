@@ -32,6 +32,7 @@ import app.slabless.theme.SlablessTheme
 import app.slabless.ui.collection.CollectionScreen
 import app.slabless.ui.grades.GradesScreen
 import app.slabless.ui.grades.PreGradeFlowScreen
+import app.slabless.ui.grades.AddFlawScreen
 import app.slabless.ui.grades.PreGradeAdjustScreen
 import app.slabless.ui.grades.PreGradeResultScreen
 import app.slabless.ui.home.HomeScreen
@@ -108,8 +109,10 @@ fun SlablessAppShell(
                 PreGradeResultScreen(
                     onClose = { navController.popBackStack() },
                     onAdjust = { back -> navController.navigate(PreGradeAdjustRoute(id, back)) },
+                    onAddFlaw = { navController.navigate(PreGradeAddFlawRoute(id)) },
                 )
             }
+            composable<PreGradeAddFlawRoute> { AddFlawScreen(onClose = { navController.popBackStack() }) }
             composable<PreGradeAdjustRoute> { PreGradeAdjustScreen(onClose = { navController.popBackStack() }) }
             composable<SettingsRoute> { SettingsScreen() }
             composable<ScanRoute> {

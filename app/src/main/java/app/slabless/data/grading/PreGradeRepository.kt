@@ -8,6 +8,8 @@ import app.slabless.di.IoDispatcher
 import app.slabless.grading.CardCorner
 import app.slabless.grading.CardFace
 import app.slabless.grading.CardGeometry
+import app.slabless.grading.DismissedMark
+import app.slabless.grading.UserFlaw
 import app.slabless.grading.Centering
 import app.slabless.grading.EdgeLines
 import app.slabless.grading.FlawMap
@@ -90,6 +92,21 @@ class PreGradeRepository internal constructor(
         )
     }
 
+    /** Adds a flaw the user marked by hand; the estimate is worked out again. */
+    suspend fun addFlaw(id: Long, flaw: UserFlaw) = editUser(id) { it.copy(added = it.added + StoredUserFlaw.of(flaw)) }
+
+    suspend fun removeFlaw(id: Long, flaw: UserFlaw) = editUser(id) { e -> e.copy(added = e.added.filterNot { it.toFlaw() == flaw }) }
+
+    /** The user says a detected mark isn't a flaw: it's left out of the estimate (undo with [restoreMark]). */
+    suspend fun dismissMark(id: Long, mark: DismissedMark) = editUser(id) { it.copy(dismissed = it.dismissed + StoredDismissed.of(mark)) }
+
+    suspend fun restoreMark(id: Long, mark: DismissedMark) = editUser(id) { e -> e.copy(dismissed = e.dismissed.filterNot { it.toMark() == mark }) }
+
+    private suspend fun editUser(id: Long, change: (StoredUserEdits) -> StoredUserEdits) = withContext(io) {
+        val row = dao.getById(id) ?: return@withContext
+        dao.update(row.copy(userEdits = change(StoredUserEdits.decode(row.userEdits)).encode()).withEstimate())
+    }
+
     /** The estimate for a saved pre-grade, worked out from its centering and close-up marks. */
     fun estimate(row: PreGradeEntity): GradeEstimate? = estimateOf(row)
 
@@ -154,7 +171,13 @@ fun estimateOf(row: PreGradeEntity): GradeEstimate? {
     val maps = StoredCloseUps.decode(row.closeUps)?.toMaps().orEmpty()
     fun quarters(face: CardFace) = maps.filterKeys { it.first == face }.mapKeys { it.key.second }
     val back = row.backCentering()?.takeIf { row.hasBack }
-    return GradeEstimator.estimate(SideInput(front, quarters(CardFace.FRONT)), back?.let { SideInput(it, quarters(CardFace.BACK)) })
+    val edits = StoredUserEdits.decode(row.userEdits)
+    return GradeEstimator.estimate(
+        SideInput(front, quarters(CardFace.FRONT)),
+        back?.let { SideInput(it, quarters(CardFace.BACK)) },
+        userFlaws = edits.flaws(),
+        dismissed = edits.dismissedMarks(),
+    )
 }
 
 /** The row with its stored range brought up to date (lists and Home read these columns). */

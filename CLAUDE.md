@@ -248,8 +248,19 @@ today).
   tiles (tap = jump) → Centering (per side, grade, Adjust lines) → Corners/Edges (crops with grades;
   fold to one line when nothing flagged) → Surface ("not checked yet") → Findings (crop of the saved
   picture around each flagged corner/edge mark, `GradeEstimator.markInPicture`). After a detailed
-  check, corners whose close-up couldn't be lined up show "–" with a note. "Not a flaw" and
-  the linked-card row are still to do.
+  check, corners whose close-up couldn't be lined up show "–" with a note. While Surface has no
+  grade the estimate card says it covers centering, corners and edges only.
+  Hand edits (`pre_grades.user_edits`, v8, JSON `StoredUserEdits`; backup v5): "Add a flaw"
+  (`AddFlawScreen`: tap the spot on the side picture, type scratch/dent/crease or bend/whitening or
+  chip, light/clear) → `UserFlaw` placed by `UserFlaws.place` (≤4 mm from two edges = corner, ≤3 mm
+  from one = edge, else surface), graded by `UserFlaws.grade` (crease 6/4, dent 7/5, scratch 8/6,
+  whitening 9/7), lower of that and what was measured; surface flaws give Surface its grade (≥3 −1);
+  "Not a flaw" on a finding stores a `DismissedMark` (face, close-up corner, mark position ±0.15 mm)
+  that `GradeEstimator.estimate(..., dismissed)` leaves out; both undoable on the result page.
+  Automatic surface detection (tried on close-ups, card-videos14): a light-catching scratch on a holo
+  front was found; scratches on the matte back look like printed lines at every tilt and aren't
+  separable from the design without a reference picture (not allowed), so Surface relies on hand
+  edits for now. The linked-card row is still to do.
   `EdgeRefiner` (after each warp in `SideAnalyzer.offer`): per side, colour profile across the edge
   averaged along its middle 60%, from 7.5 mm out to 4 mm in (table colour from 7.5–5.5 mm out, so
   a side 3–4 mm off — the border/art line taken for the edge — is still caught); the card starts at the outermost clear

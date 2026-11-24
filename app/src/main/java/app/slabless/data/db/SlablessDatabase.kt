@@ -34,6 +34,7 @@ import app.slabless.data.db.entity.SetEntity
  * makes Room rebuild `collection_items` during the auto-migration; data is copied over.
  * v6: `pre_grades` (centering per side, optional card link, estimated range).
  * v7: `pre_grades.grade_likely` and `pre_grades.close_ups` (close-up marks as JSON).
+ * v8: `pre_grades.user_edits` (flaws added by hand, marks dismissed; JSON).
  */
 @Database(
     entities = [
@@ -46,7 +47,7 @@ import app.slabless.data.db.entity.SetEntity
         BinderEntity::class,
         PreGradeEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -55,6 +56,7 @@ import app.slabless.data.db.entity.SetEntity
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7),
+        AutoMigration(from = 7, to = 8),
     ],
 )
 abstract class SlablessDatabase : RoomDatabase() {

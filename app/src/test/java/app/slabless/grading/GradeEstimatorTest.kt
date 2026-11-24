@@ -125,4 +125,52 @@ class GradeEstimatorTest {
         val r = GradeEstimator.estimate(SideInput(perfect, clean()), SideInput(perfect, back)).reasons.single()
         assertThat(Triple(r.face, r.corner, r.edge)).isEqualTo(Triple(CardFace.BACK, CardCorner.TOP_RIGHT, null))
     }
+
+    @Test
+    fun `flaws added by hand count where they are and give Surface a grade`() {
+        val scratch = UserFlaw(CardFace.BACK, FlawType.SCRATCH, FlawSeverity.CLEAR, 46.0, 34.0)
+        val e = GradeEstimator.estimate(SideInput(perfect, clean()), SideInput(perfect, clean()), userFlaws = listOf(scratch))
+        assertThat(e.categories[GradeCategory.SURFACE]).isEqualTo(6)
+        assertThat(e.likely).isEqualTo(7) // one above the weakest: everything else is 10
+        assertThat(e.reasons.single().text).isEqualTo("Back surface: clear scratch (added by you)")
+        assertThat(e.reasons.single().category).isEqualTo(GradeCategory.SURFACE)
+
+        // a crease at a corner holds that corner, not the surface
+        val crease = UserFlaw(CardFace.FRONT, FlawType.CREASE, FlawSeverity.LIGHT, 61.0, 2.0)
+        val c = GradeEstimator.estimate(SideInput(perfect, clean()), SideInput(perfect, clean()), userFlaws = listOf(crease))
+        assertThat(c.corners.single { it.face == CardFace.FRONT && it.corner == CardCorner.TOP_RIGHT }.grade).isEqualTo(6)
+        assertThat(c.categories[GradeCategory.SURFACE]).isNull()
+    }
+
+    @Test
+    fun `several surface flaws cost a point more than the worst alone`() {
+        val flaws = listOf(20.0 to 30.0, 30.0 to 39.0, 17.0 to 52.0).map { (x, y) -> UserFlaw(CardFace.BACK, FlawType.SCRATCH, FlawSeverity.LIGHT, x, y) }
+        val e = GradeEstimator.estimate(SideInput(perfect, clean()), SideInput(perfect, clean()), userFlaws = flaws)
+        assertThat(e.categories[GradeCategory.SURFACE]).isEqualTo(7)
+    }
+
+    @Test
+    fun `a mark marked as not a flaw is left out`() {
+        val chip = mark(0.3, 0.3, 2.4, contrast = 43.0)
+        val back = clean().toMutableMap().apply { put(CardCorner.TOP_RIGHT, FlawMap(listOf(chip), 0.0)) }
+        val with = GradeEstimator.estimate(SideInput(perfect, clean()), SideInput(perfect, back))
+        assertThat(with.categories[GradeCategory.CORNERS]).isEqualTo(6)
+        val without = GradeEstimator.estimate(
+            SideInput(perfect, clean()), SideInput(perfect, back),
+            dismissed = listOf(DismissedMark.of(CardFace.BACK, CardCorner.TOP_RIGHT, chip)),
+        )
+        assertThat(without.categories[GradeCategory.CORNERS]).isEqualTo(10)
+    }
+
+    @Test
+    fun `where a hand-added flaw counts`() {
+        fun at(x: Double, y: Double) = UserFlaws.place(UserFlaw(CardFace.FRONT, FlawType.DENT, FlawSeverity.LIGHT, x, y))
+        assertThat(at(2.0, 2.0)).isEqualTo(FlawPlace.Corner(CardCorner.TOP_LEFT))
+        assertThat(at(61.5, 86.0)).isEqualTo(FlawPlace.Corner(CardCorner.BOTTOM_RIGHT))
+        assertThat(at(1.0, 40.0)).isEqualTo(FlawPlace.Edge(CardEdge.LEFT))
+        assertThat(at(30.0, 87.0)).isEqualTo(FlawPlace.Edge(CardEdge.BOTTOM))
+        assertThat(at(30.0, 40.0)).isEqualTo(FlawPlace.Surface)
+        assertThat(UserFlawPicture.toCardMm(80.0 + 315.0, 80.0 + 440.0, 80)).isEqualTo(31.5 to 44.0)
+        assertThat(UserFlawPicture.toCardMm(10.0, 10.0, 80)).isNull()
+    }
 }

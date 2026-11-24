@@ -13,10 +13,11 @@ enum class Confidence(val label: String) { HIGH("High"), MEDIUM("Medium"), LOW("
 /** What was measured for one side: its centering and, after a detailed check, its corner close-ups. */
 data class SideInput(val centering: Centering, val closeUps: Map<CardCorner, FlawMap> = emptyMap())
 
-data class CornerGrade(val face: CardFace, val corner: CardCorner, val grade: Int, val worst: FlawMark?)
+/** [byUser]: a flaw added by hand that holds this corner lower than what was measured. */
+data class CornerGrade(val face: CardFace, val corner: CardCorner, val grade: Int, val worst: FlawMark?, val byUser: UserFlaw? = null)
 
 /** [seenIn]: the corner close-up the worst mark was found in (its coordinates are relative to that corner). */
-data class EdgeGrade(val face: CardFace, val edge: CardEdge, val grade: Int, val worst: FlawMark?, val marks: Int, val seenIn: CardCorner? = null)
+data class EdgeGrade(val face: CardFace, val edge: CardEdge, val grade: Int, val worst: FlawMark?, val marks: Int, val seenIn: CardCorner? = null, val byUser: UserFlaw? = null)
 
 /** One line of "what's holding it back", worst first, with the spot it's about (if any). */
 data class GradeReason(
@@ -64,7 +65,16 @@ object GradeEstimator {
     private const val CORNER_MM = 4.0
     private const val MAX_UNCHECKED = 0.3
 
-    fun estimate(front: SideInput, back: SideInput? = null): GradeEstimate {
+    /**
+     * [userFlaws]: flaws the user added by hand (they count like measured ones, and give Surface a
+     * grade); [dismissed]: detected marks the user said aren't flaws (left out).
+     */
+    fun estimate(
+        front: SideInput,
+        back: SideInput? = null,
+        userFlaws: List<UserFlaw> = emptyList(),
+        dismissed: List<DismissedMark> = emptyList(),
+    ): GradeEstimate {
         val sides = listOfNotNull(CardFace.FRONT to front, back?.let { CardFace.BACK to it })
 
         val centeringGrades = sides.map { (face, s) -> face to centeringGrade(s.centering, face) }
@@ -75,6 +85,7 @@ object GradeEstimator {
         for ((face, side) in sides) for ((quarter, map) in side.closeUps) {
             val cornerMarks = ArrayList<FlawMark>()
             for (mark in map.marks) {
+                if (dismissed.any { it.matches(face, quarter, mark) }) continue
                 if (mark.xMm < CORNER_MM && mark.yMm < CORNER_MM) {
                     cornerMarks += mark
                 } else {
@@ -96,11 +107,35 @@ object GradeEstimator {
             edges += EdgeGrade(face, edge, grade.coerceIn(1, 10), worst?.first, marks.size, worst?.second)
         }
 
+        // Hand-added flaws hold their spot to their grade (lower of that and what was measured).
+        var surface: Int? = null
+        var surfaceCount = 0
+        for (f in userFlaws) {
+            val g = UserFlaws.grade(f.type, f.severity)
+            when (val p = UserFlaws.place(f)) {
+                is FlawPlace.Corner -> {
+                    val i = corners.indexOfFirst { it.face == f.face && it.corner == p.corner }
+                    if (i < 0) corners += CornerGrade(f.face, p.corner, g, null, f)
+                    else if (g < corners[i].grade) corners[i] = corners[i].copy(grade = g, byUser = f)
+                }
+                is FlawPlace.Edge -> {
+                    val i = edges.indexOfFirst { it.face == f.face && it.edge == p.edge }
+                    if (i < 0) edges += EdgeGrade(f.face, p.edge, g, null, 0, byUser = f)
+                    else if (g < edges[i].grade) edges[i] = edges[i].copy(grade = g, byUser = f)
+                }
+                FlawPlace.Surface -> {
+                    surface = min(surface ?: 10, g)
+                    surfaceCount++
+                }
+            }
+        }
+        if (surface != null && surfaceCount >= 3) surface = max(1, surface - 1)
+
         val categories = linkedMapOf<GradeCategory, Int?>(
             GradeCategory.CENTERING to centering,
             GradeCategory.CORNERS to corners.minOfOrNull { it.grade },
             GradeCategory.EDGES to edges.minOfOrNull { it.grade },
-            GradeCategory.SURFACE to null,
+            GradeCategory.SURFACE to surface,
         )
         val known = categories.values.filterNotNull()
         val weakest = known.min()
@@ -131,7 +166,7 @@ object GradeEstimator {
                 high = if (likely == 10) 10 else likely + 1
             }
         }
-        val reasons = reasons(centeringGrades, sides, corners, edges, analysed == 0)
+        val reasons = reasons(centeringGrades, sides, corners, edges, analysed == 0, userFlaws)
         return GradeEstimate(low, high, likely, confidence, categories, corners, edges, reasons)
     }
 
@@ -224,6 +259,7 @@ object GradeEstimator {
         corners: List<CornerGrade>,
         edges: List<EdgeGrade>,
         quick: Boolean,
+        userFlaws: List<UserFlaw>,
     ): List<GradeReason> {
         val out = ArrayList<GradeReason>()
         for ((face, grade) in centering) {
@@ -235,7 +271,16 @@ object GradeEstimator {
                 face = face,
             )
         }
+        for (f in userFlaws) {
+            val g = UserFlaws.grade(f.type, f.severity)
+            out += when (val p = UserFlaws.place(f)) {
+                is FlawPlace.Corner -> GradeReason(GradeCategory.CORNERS, g, UserFlaws.describe(f), f.face, corner = p.corner)
+                is FlawPlace.Edge -> GradeReason(GradeCategory.EDGES, g, UserFlaws.describe(f), f.face, edge = p.edge)
+                FlawPlace.Surface -> GradeReason(GradeCategory.SURFACE, g, UserFlaws.describe(f), f.face)
+            }
+        }
         for (c in corners) {
+            if (c.byUser != null) continue // its reason is the hand-added flaw's
             val m = c.worst ?: continue
             if (c.grade >= 10) continue
             out += GradeReason(
@@ -245,6 +290,7 @@ object GradeEstimator {
             )
         }
         for (e in edges) {
+            if (e.byUser != null) continue
             val m = e.worst ?: continue
             if (e.grade >= 10) continue
             val more = if (e.marks > 1) ", ${e.marks} marks in all" else ""

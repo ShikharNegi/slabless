@@ -26,7 +26,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.contentDescription
+import app.slabless.data.grading.StoredUserEdits
 import app.slabless.grading.CardCorner
+import app.slabless.grading.DismissedMark
+import app.slabless.grading.FlawPlace
+import app.slabless.grading.UserFlaw
+import app.slabless.grading.UserFlaws
+import app.slabless.grading.UserFlawPicture
+import androidx.compose.material.icons.filled.Add
 import app.slabless.grading.CardFace
 import app.slabless.grading.FlawMark
 import app.slabless.grading.GradeCategory
@@ -104,6 +111,17 @@ data class PreGradeResultUi(
     val back: SideUi?,
     /** Worked out from the stored measurements each time (see [estimateOf]); null without centering. */
     val estimate: GradeEstimate? = null,
+    /** Flaws the user added by hand, and detected marks they said aren't flaws. */
+    val userFlaws: List<UserFlaw> = emptyList(),
+    val dismissed: List<DismissedMark> = emptyList(),
+)
+
+/** What the result page can ask for (kept apart so the page can be shown in tests without a ViewModel). */
+class ResultActions(
+    val onAddFlaw: () -> Unit = {},
+    val onNotAFlaw: (DismissedMark) -> Unit = {},
+    val onRestore: (DismissedMark) -> Unit = {},
+    val onRemoveFlaw: (UserFlaw) -> Unit = {},
 )
 
 sealed interface PreGradeResultState {
@@ -128,12 +146,15 @@ class PreGradeResultViewModel @Inject constructor(
             PreGradeResultState.Missing
         } else {
             val p = row.preGrade
+            val edits = StoredUserEdits.decode(p.userEdits)
             PreGradeResultState.Loaded(
                 PreGradeResultUi(
                     row = row,
                     front = repository.sideImage(p, back = false).let { SideUi(it, p.frontCentering(), bitmap(it)) },
                     back = if (p.hasBack) repository.sideImage(p, back = true).let { SideUi(it, p.backCentering(), bitmap(it)) } else null,
                     estimate = repository.estimate(p),
+                    userFlaws = edits.flaws(),
+                    dismissed = edits.dismissedMarks(),
                 ),
             )
         }
@@ -142,11 +163,22 @@ class PreGradeResultViewModel @Inject constructor(
     fun delete(onDone: () -> Unit) {
         viewModelScope.launch { repository.delete(id); onDone() }
     }
+
+    val actions = ResultActions(
+        onNotAFlaw = { m -> viewModelScope.launch { repository.dismissMark(id, m) } },
+        onRestore = { m -> viewModelScope.launch { repository.restoreMark(id, m) } },
+        onRemoveFlaw = { f -> viewModelScope.launch { repository.removeFlaw(id, f) } },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PreGradeResultScreen(onClose: () -> Unit, onAdjust: (back: Boolean) -> Unit, viewModel: PreGradeResultViewModel = hiltViewModel()) {
+fun PreGradeResultScreen(
+    onClose: () -> Unit,
+    onAdjust: (back: Boolean) -> Unit,
+    onAddFlaw: () -> Unit,
+    viewModel: PreGradeResultViewModel = hiltViewModel(),
+) {
     val colors = SlablessTheme.colors
     val state by viewModel.state.collectAsStateWithLifecycle()
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -171,7 +203,10 @@ fun PreGradeResultScreen(onClose: () -> Unit, onAdjust: (back: Boolean) -> Unit,
         when (val s = state) {
             PreGradeResultState.Loading -> Unit
             PreGradeResultState.Missing -> EmptyState(SlablessIcons.Grade, "Not found", "This pre-grade was deleted.", Modifier.padding(padding))
-            is PreGradeResultState.Loaded -> PreGradeResultContent(s.ui, Modifier.padding(padding), onAdjust)
+            is PreGradeResultState.Loaded -> PreGradeResultContent(
+                s.ui, Modifier.padding(padding), onAdjust,
+                ResultActions(onAddFlaw, viewModel.actions.onNotAFlaw, viewModel.actions.onRestore, viewModel.actions.onRemoveFlaw),
+            )
         }
     }
     if (confirmDelete) {
@@ -222,7 +257,12 @@ private fun findingsOf(e: GradeEstimate): List<Finding> {
 }
 
 @Composable
-fun PreGradeResultContent(ui: PreGradeResultUi, modifier: Modifier = Modifier, onAdjust: (back: Boolean) -> Unit = {}) {
+fun PreGradeResultContent(
+    ui: PreGradeResultUi,
+    modifier: Modifier = Modifier,
+    onAdjust: (back: Boolean) -> Unit = {},
+    actions: ResultActions = ResultActions(),
+) {
     val colors = SlablessTheme.colors
     val p = ui.row.preGrade
     val e = ui.estimate
@@ -322,22 +362,49 @@ fun PreGradeResultContent(ui: PreGradeResultUi, modifier: Modifier = Modifier, o
             }
         }
 
-        SectionTitle("Surface", null, Modifier.anchor(Anchor.SURFACE))
+        val surfaceGrade = e?.categories?.get(GradeCategory.SURFACE)
+        SectionTitle("Surface", surfaceGrade, Modifier.anchor(Anchor.SURFACE))
         Text(
-            "Not checked yet. Scratches, dents and creases on the card's face aren't measured yet, so they aren't part of this estimate.",
+            if (surfaceGrade == null) {
+                "Not checked automatically yet: scratches, dents and creases on the card's face aren't measured, so they aren't part " +
+                    "of this estimate. If you can see any, add them and the estimate will include them."
+            } else {
+                "From the flaws you added. The card's face isn't checked automatically yet."
+            },
             style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
         )
+        OutlinedButton(onClick = actions.onAddFlaw, modifier = Modifier.heightIn(min = 48.dp)) {
+            Icon(Icons.Filled.Add, contentDescription = null, tint = colors.accentText)
+            Spacer(Modifier.width(8.dp))
+            Text("Add a flaw", color = colors.accentText)
+        }
 
         SectionTitle("Findings", null, Modifier.anchor(Anchor.FINDINGS))
-        if (findings.isEmpty()) {
+        if (findings.isEmpty() && ui.userFlaws.isEmpty()) {
             Text(
-                if (e?.corners.isNullOrEmpty()) "Findings come from the detailed check's close-ups." else "No flaws found in the close-ups.",
+                if (e?.corners.isNullOrEmpty()) "Findings come from the detailed check's close-ups, and from flaws you add." else "No flaws found in the close-ups.",
                 style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
             )
         }
+        ui.userFlaws.forEach { f ->
+            val side = if (f.face == CardFace.FRONT) ui.front else ui.back
+            UserFlawRow(f, side) { actions.onRemoveFlaw(f) }
+        }
         findings.forEach { f ->
             val side = if (f.face == CardFace.FRONT) ui.front else ui.back
-            FindingRow(f, side, Modifier.anchor(f.anchor))
+            FindingRow(f, side, Modifier.anchor(f.anchor)) { actions.onNotAFlaw(DismissedMark.of(f.face, f.corner, f.mark)) }
+        }
+        if (ui.dismissed.isNotEmpty()) {
+            Text("Marked as not a flaw", style = MaterialTheme.typography.titleSmall, color = colors.text, modifier = Modifier.padding(top = 4.dp))
+            ui.dismissed.forEach { d ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "${d.face.label}, ${d.corner.label.lowercase()} close-up: mark %.1f mm across, %.1f mm down".format(d.xMm, d.yMm),
+                        style = MaterialTheme.typography.bodySmall, color = colors.mutedText, modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { actions.onRestore(d) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Restore", color = colors.accentText) }
+                }
+            }
         }
     }
 }
@@ -384,6 +451,13 @@ private fun EstimateCard(e: GradeEstimate, onReason: (GradeReason) -> Unit) {
                     Text("On a 1–10 scale · confidence ${e.confidence.label.lowercase()}", style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
                 }
             }
+            if (e.categories[GradeCategory.SURFACE] == null) {
+                Text(
+                    "Based on centering, corners and edges only. The card's face isn't checked automatically yet: " +
+                        "scratches, dents or creases there would lower this. You can add them under Surface.",
+                    style = MaterialTheme.typography.bodySmall, color = colors.text,
+                )
+            }
             if (e.reasons.isNotEmpty()) {
                 Text("What's holding it back", style = MaterialTheme.typography.titleSmall, color = colors.text, modifier = Modifier.padding(top = 6.dp))
                 e.reasons.take(4).forEach { r ->
@@ -426,7 +500,7 @@ private fun SubGradeTiles(e: GradeEstimate, onTile: (GradeCategory) -> Unit) {
 }
 
 @Composable
-private fun FindingRow(f: Finding, side: SideUi?, modifier: Modifier = Modifier) {
+private fun FindingRow(f: Finding, side: SideUi?, modifier: Modifier = Modifier, onNotAFlaw: () -> Unit) {
     val colors = SlablessTheme.colors
     SlablessCard(modifier.fillMaxWidth()) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -446,6 +520,34 @@ private fun FindingRow(f: Finding, side: SideUi?, modifier: Modifier = Modifier)
                     "%.1f × %.1f mm · %.1f mm² · %s %d".format(f.mark.widthMm, f.mark.heightMm, f.mark.areaMm2, f.category.label, f.grade),
                     style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
                 )
+                TextButton(onClick = onNotAFlaw, modifier = Modifier.heightIn(min = 48.dp)) { Text("Not a flaw", color = colors.accentText) }
+            }
+        }
+    }
+}
+
+/** A flaw the user added: where it is on the picture, what it is, and a way to take it back. */
+@Composable
+private fun UserFlawRow(f: UserFlaw, side: SideUi?, onRemove: () -> Unit) {
+    val colors = SlablessTheme.colors
+    SlablessCard(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            val bitmap = side?.bitmap
+            val image = side?.image
+            if (bitmap != null && image != null) {
+                val (spot, crop) = UserFlawPicture.around(f, image.margin)
+                FindingCrop(bitmap, crop, spot, image.margin, Modifier.width(88.dp).semantics { contentDescription = "Where you marked it" })
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val where = when (val p = UserFlaws.place(f)) {
+                    is FlawPlace.Corner -> "${p.corner.label.lowercase()} corner"
+                    is FlawPlace.Edge -> "${p.edge.label.lowercase()} edge"
+                    FlawPlace.Surface -> "surface"
+                }
+                Text("${f.face.label} · $where", style = MaterialTheme.typography.titleSmall, color = colors.text)
+                Text("${f.severity.label} ${f.type.label.lowercase()} · added by you", style = MaterialTheme.typography.bodySmall, color = colors.text)
+                Text("Holds it to ${UserFlaws.grade(f.type, f.severity)}", style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
+                TextButton(onClick = onRemove, modifier = Modifier.heightIn(min = 48.dp)) { Text("Remove", color = colors.accentText) }
             }
         }
     }

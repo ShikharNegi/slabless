@@ -72,7 +72,7 @@ class BackupRepository @Inject constructor(
                         it.imageKey, it.createdAt, it.cardId,
                         listOf(it.frontLeft, it.frontRight, it.frontTop, it.frontBottom),
                         listOf(it.backLeft, it.backRight, it.backTop, it.backBottom),
-                        it.hasBack, it.gradeLow, it.gradeHigh, it.gradeLikely, it.closeUps,
+                        it.hasBack, it.gradeLow, it.gradeHigh, it.gradeLikely, it.closeUps, it.userEdits,
                     )
                 },
             )
@@ -194,7 +194,7 @@ class BackupRepository @Inject constructor(
                         frontLeft = side(p.front, 0), frontRight = side(p.front, 1), frontTop = side(p.front, 2), frontBottom = side(p.front, 3),
                         backLeft = side(p.back, 0), backRight = side(p.back, 1), backTop = side(p.back, 2), backBottom = side(p.back, 3),
                         hasBack = p.hasBack, gradeLow = p.gradeLow, gradeHigh = p.gradeHigh,
-                        gradeLikely = p.gradeLikely, closeUps = p.closeUps,
+                        gradeLikely = p.gradeLikely, closeUps = p.closeUps, userEdits = p.userEdits,
                     ).withEstimate() // older backups have no stored range: work it out
                 },
             )

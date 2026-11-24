@@ -45,4 +45,6 @@ data class PreGradeEntity(
      * the scoring rules change). Null for a quick check.
      */
     @ColumnInfo(name = "close_ups") val closeUps: String? = null,
+    /** v8: flaws the user added and marks they dismissed, as JSON (`StoredUserEdits`). */
+    @ColumnInfo(name = "user_edits") val userEdits: String? = null,
 )

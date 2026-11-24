@@ -2,6 +2,10 @@ package app.slabless.data.grading
 
 import app.slabless.grading.CardCorner
 import app.slabless.grading.CardFace
+import app.slabless.grading.DismissedMark
+import app.slabless.grading.FlawSeverity
+import app.slabless.grading.FlawType
+import app.slabless.grading.UserFlaw
 import app.slabless.grading.FlawMap
 import app.slabless.grading.FlawMark
 import app.slabless.grading.MarkKind
@@ -64,3 +68,53 @@ data class StoredMark(
 }
 
 private inline fun <reified T : Enum<T>> enumValueOrNull(name: String): T? = enumValues<T>().firstOrNull { it.name == name }
+
+/**
+ * What the user changed by hand on a pre-grade, as stored in `pre_grades.user_edits` (JSON):
+ * flaws they added and detected marks they said aren't flaws. Positions in mm.
+ */
+@Serializable
+data class StoredUserEdits(
+    val version: Int = 1,
+    val added: List<StoredUserFlaw> = emptyList(),
+    val dismissed: List<StoredDismissed> = emptyList(),
+) {
+    fun flaws(): List<UserFlaw> = added.mapNotNull { it.toFlaw() }
+    fun dismissedMarks(): List<DismissedMark> = dismissed.mapNotNull { it.toMark() }
+
+    fun encode(): String = json.encodeToString(serializer(), this)
+
+    companion object {
+        private val json = Json { ignoreUnknownKeys = true }
+        val EMPTY = StoredUserEdits()
+
+        fun decode(text: String?): StoredUserEdits = text?.let { runCatching { json.decodeFromString(serializer(), it) }.getOrNull() } ?: EMPTY
+    }
+}
+
+@Serializable
+data class StoredUserFlaw(val face: String, val type: String, val severity: String, val x: Double, val y: Double) {
+    fun toFlaw(): UserFlaw? {
+        val f = enumValueOrNull<CardFace>(face) ?: return null
+        val t = enumValueOrNull<FlawType>(type) ?: return null
+        val s = enumValueOrNull<FlawSeverity>(severity) ?: return null
+        return UserFlaw(f, t, s, x, y)
+    }
+
+    companion object {
+        fun of(f: UserFlaw) = StoredUserFlaw(f.face.name, f.type.name, f.severity.name, f.xMm, f.yMm)
+    }
+}
+
+@Serializable
+data class StoredDismissed(val face: String, val corner: String, val x: Double, val y: Double) {
+    fun toMark(): DismissedMark? {
+        val f = enumValueOrNull<CardFace>(face) ?: return null
+        val c = enumValueOrNull<CardCorner>(corner) ?: return null
+        return DismissedMark(f, c, x, y)
+    }
+
+    companion object {
+        fun of(d: DismissedMark) = StoredDismissed(d.face.name, d.corner.name, d.xMm, d.yMm)
+    }
+}
