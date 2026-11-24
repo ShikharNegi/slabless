@@ -33,7 +33,7 @@ import kotlin.math.roundToInt
 
 /** The four corners of a side, close up, like a grading report's corner section; with [grades] once scored. */
 @Composable
-fun CornerCrops(image: ImageBitmap, margin: Int, side: String, modifier: Modifier = Modifier, grades: Map<CardCorner, Int> = emptyMap()) {
+fun CornerCrops(image: ImageBitmap, margin: Int, side: String, modifier: Modifier = Modifier, grades: Map<CardCorner, Int?> = emptyMap()) {
     val colors = SlablessTheme.colors
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         CardCorner.entries.forEach { corner ->
@@ -43,7 +43,15 @@ fun CornerCrops(image: ImageBitmap, margin: Int, side: String, modifier: Modifie
                     Modifier.fillMaxWidth().semantics { contentDescription = "$side ${corner.label.lowercase()} corner" },
                 )
                 Text(corner.label, style = MaterialTheme.typography.labelSmall, color = colors.mutedText)
-                grades[corner]?.let { Text("$it", style = MaterialTheme.typography.titleSmall, color = colors.text) }
+                // a key with no grade: that corner's close-up couldn't be lined up
+                if (grades.containsKey(corner)) {
+                    val g = grades[corner]
+                    Text(
+                        g?.toString() ?: "–", style = MaterialTheme.typography.titleSmall,
+                        color = if (g == null) colors.mutedText else colors.text,
+                        modifier = Modifier.semantics { contentDescription = g?.let { "Grade $it" } ?: "Not checked" },
+                    )
+                }
             }
         }
     }

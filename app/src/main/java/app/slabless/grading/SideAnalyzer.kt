@@ -15,6 +15,8 @@ class SideAnalysis(
     val centering: Centering?,
     val framesSeen: Int,
     val framesWithCard: Int,
+    /** The per-frame readings the centering is the median of (for the debug note). */
+    val centeringSamples: List<Centering> = emptyList(),
 ) {
     val cardFound: Boolean get() = bestWarps.isNotEmpty()
 
@@ -97,6 +99,6 @@ class SideAnalyzer(private val keep: Int = 12, private val centeringFrom: Int = 
         fun disagreement(m: Centering) =
             abs(m.leftMm - centering.leftMm) + abs(m.rightMm - centering.rightMm) + abs(m.topMm - centering.topMm) + abs(m.bottomMm - centering.bottomMm)
         val shown = (measured.firstOrNull { disagreement(it.second) <= 0.6 } ?: measured.minBy { disagreement(it.second) }).first
-        return SideAnalysis(listOf(shown) + warps.filter { it !== shown }, centering, seen, withCard)
+        return SideAnalysis(listOf(shown) + warps.filter { it !== shown }, centering, seen, withCard, c)
     }
 }

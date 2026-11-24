@@ -23,7 +23,7 @@ class CloseUpRegistrationTest {
      * A 1080 × 1920 close-up of a card's top-left corner (half of 4K): [pxPerMm] px per mm,
      * corner at (260, 330), turned by [degrees], 3 mm border, grainy table with streaks.
      */
-    private fun topLeftCloseUp(pxPerMm: Double = 24.0, degrees: Double = 2.0): Mat {
+    private fun topLeftCloseUp(pxPerMm: Double = 24.0, degrees: Double = 2.0, streaks: Int = 0): Mat {
         val w = 1080
         val h = 1920
         val a = Math.toRadians(degrees)
@@ -43,7 +43,9 @@ class CloseUpRegistrationTest {
                 u < 3.0 || v < 3.0 -> BORDER
                 else -> ART
             }
-            val grain = rng.nextInt(13) - 6 + if (!inCard && (y / 7) % 5 == 0) 10 else 0
+            // wood grain: thin streaks, plus optional strong dark bands running across the table
+            val band = if (!inCard && streaks > 0 && (y + x / 40) % 37 < 6) -streaks else 0
+            val grain = rng.nextInt(13) - 6 + (if (!inCard && (y / 7) % 5 == 0) 10 else 0) + band
             val i = (y * w + x) * 3
             for (c in 0..2) data[i + c] = (base[c] + grain).coerceIn(0, 255).toByte()
         }
@@ -96,6 +98,15 @@ class CloseUpRegistrationTest {
             Core.flip(src, mirrored, flip)
             assertLinedUp(CloseUpRegistration.lineUp(listOf(mirrored, mirrored), corner, 3.0, 3.0).firstOrNull())
         }
+    }
+
+    @Test
+    fun `strong wood grain along the top edge doesn't tilt the edge it finds`() {
+        val f = topLeftCloseUp(streaks = 45)
+        val loc = CloseUpRegistration.locate(f, CardCorner.TOP_LEFT)!!
+        // the card is turned by 2°: the top edge runs at 2°, not along the grain
+        assertThat(Math.toDegrees(kotlin.math.atan2(loc.alongTop.y, loc.alongTop.x))).isWithin(0.7).of(2.0)
+        assertLinedUp(CloseUpRegistration.lineUp(listOf(f, f), CardCorner.TOP_LEFT, 3.0, 3.0).firstOrNull())
     }
 
     @Test

@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.opencv.android.OpenCVLoader
 import org.opencv.core.Mat
+import org.opencv.imgcodecs.Imgcodecs
 
 /** Analyses one side's tilt video. An interface so ViewModels can be tested without OpenCV. */
 fun interface SideVideoAnalyzer {
@@ -34,6 +35,7 @@ class PreGradeAnalyzer @Inject constructor(private val debugVideos: DebugVideos)
     override suspend fun analyze(video: File, onProgress: (Float) -> Unit): SideAnalysis = withContext(Dispatchers.Default) {
         val started = System.currentTimeMillis()
         var note = ""
+        var pictures: List<Pair<String, (File) -> Unit>> = emptyList()
         try {
             check(OpenCVLoader.initLocal()) { "Couldn't load OpenCV" }
             val analyzer = SideAnalyzer()
@@ -80,13 +82,17 @@ class PreGradeAnalyzer @Inject constructor(private val debugVideos: DebugVideos)
             val result = analyzer.finish()
             note = "decoder: $decoder\nframes: ${result.framesSeen}, with card: ${result.framesWithCard}\n" +
                 "total: ${System.currentTimeMillis() - started} ms on $WORKERS threads\n" +
-                "centering: ${result.centering}\n"
+                "centering: ${result.centering}\n" +
+                "per frame (L R T B mm):\n" +
+                result.centeringSamples.joinToString("") { "  %.1f %.1f %.1f %.1f (%.2f)\n".format(it.leftMm, it.rightMm, it.topMm, it.bottomMm, it.confidence) }
+            // debug builds only (DebugVideos does nothing in release): the views centering was read from
+            pictures = result.bestWarps.take(3).mapIndexed { i, w -> "w$i.jpg" to { f: File -> Imgcodecs.imwrite(f.absolutePath, w); Unit } }
             result
         } catch (e: Throwable) {
             note = "failed after ${System.currentTimeMillis() - started} ms: $e\n"
             throw e
         } finally {
-            debugVideos.keep(video, note)
+            debugVideos.keep(video, note, pictures)
             video.delete()
         }
     }

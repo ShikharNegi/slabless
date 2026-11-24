@@ -51,6 +51,8 @@ data class FlawMap(val marks: List<FlawMark>, val uncheckedFraction: Double)
  *   median (marks seen only at some angles).
  * - Bright runs along an edge longer than [ALONG_MM] (the card's cut edge, the border/art line)
  *   are removed by subtracting an opening with a long line along that edge.
+ * - Printing in the border (a copyright line) looks the same in every frame; marks seen in
+ *   every frame that run along the edge without touching it are taken as print.
  * - Each pixel is judged against its own neighbourhood, so leftover grain near glare isn't a mark.
  * - Marks that fill the border's whole depth beside glare, or that are as deep as the border and
  *   at least [GRAIN_LENGTH_MM] long along it, are grain, not damage (whitening is shallow, a
@@ -78,6 +80,9 @@ object FlawMapper {
     private const val MIN_AREA_MM2 = 0.25
     private const val CORNER_ZONE_MM = 1.5
     private const val CORNER_MAX_MM = 8.0
+    /** A mark starting closer than this to the cut edge touches it (whitening, chips). */
+    private const val EDGE_TOUCH_MM = 0.6
+    private const val PRINT_MIN_MM = 2.5
     private const val GRAIN_LENGTH_MM = 3.0
     private const val GLARE_GRAIN_SHARE = 0.2
     /** Share of the band's depth a mark must span to count as filling it. */
@@ -207,6 +212,12 @@ object FlawMapper {
                 val patch = (sideDeep && mark.heightMm >= GRAIN_LENGTH_MM) || (topDeep && mark.widthMm >= GRAIN_LENGTH_MM)
                 if (!atCorner && patch) continue
                 if (!atCorner && fillsDepth && glareNear(glare, left, top, bw, bh, w, h, s, ::inBand) >= GLARE_GRAIN_SHARE) continue
+                // Printing (the copyright line, frame lines) looks the same at every tilt; a scratch
+                // catches the light only at some. A mark seen in every frame, away from the cut edge
+                // and running along it like a line of text, is print.
+                val printAlongSide = mark.xMm >= EDGE_TOUCH_MM && mark.heightMm >= PRINT_MIN_MM && mark.heightMm >= LINE_ASPECT * mark.widthMm
+                val printAlongTop = mark.yMm >= EDGE_TOUCH_MM && mark.widthMm >= PRINT_MIN_MM && mark.widthMm >= LINE_ASPECT * mark.heightMm
+                if (kind == MarkKind.PERSISTENT && !atCorner && (printAlongSide || printAlongTop)) continue
                 if (kind == MarkKind.ANGLE) {
                     val line = mark.lengthMm >= LINE_MIN_MM && mark.lengthMm >= LINE_ASPECT * min(mark.widthMm, mark.heightMm)
                     if (!line) continue

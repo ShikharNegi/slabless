@@ -24,15 +24,17 @@ class DebugVideos internal constructor(private val dir: () -> File?, private val
 
     /**
      * Copies [video] (its name says when and which side) if enabled, plus [note] (e.g. how long
-     * analysis took) as a .txt file next to it; never throws.
+     * analysis took) as a .txt file next to it and any [pictures] (file suffix → writer); never throws.
      */
-    fun keep(video: File, note: String = "") {
+    fun keep(video: File, note: String = "", pictures: List<Pair<String, (File) -> Unit>> = emptyList()) {
         if (!enabled || !video.exists()) return
         try {
             val target = dir() ?: return
             target.mkdirs()
             video.copyTo(File(target, video.name), overwrite = true)
             if (note.isNotEmpty()) File(target, video.nameWithoutExtension + ".txt").writeText(note)
+            // e.g. the flattened views centering was measured on: "<video name>_w0.jpg"
+            pictures.forEach { (suffix, write) -> write(File(target, "${video.nameWithoutExtension}_$suffix")) }
             prune(target)
         } catch (e: Exception) {
             // Debug aid only: a full disk must never break pre-grading.
@@ -44,7 +46,11 @@ class DebugVideos internal constructor(private val dir: () -> File?, private val
         target.listFiles { f -> f.isFile && f.name.endsWith(".mp4") }
             ?.sortedByDescending { it.lastModified() }
             ?.drop(keep)
-            ?.forEach { File(target, it.nameWithoutExtension + ".txt").delete(); it.delete() }
+            ?.forEach { old ->
+                target.listFiles { f -> f.name.startsWith(old.nameWithoutExtension + "_w") }?.forEach { it.delete() }
+                File(target, old.nameWithoutExtension + ".txt").delete()
+                old.delete()
+            }
     }
 
     companion object {

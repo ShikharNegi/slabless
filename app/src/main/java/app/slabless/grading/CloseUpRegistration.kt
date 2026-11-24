@@ -193,8 +193,8 @@ object CloseUpRegistration {
         for (y in 0 until h step 6) scan(rows, true, y)?.let { sidePts += Point(it.toDouble(), y.toDouble()) }
         for (x in 0 until w step 6) scan(cols, false, x)?.let { topPts += Point(x.toDouble(), it.toDouble()) }
         // only the half of each edge away from the corner: the rounded corner bends the hits
-        val side = robustFit(sidePts.filter { if (top) it.y > h * 0.35 else it.y < h * 0.65 }) ?: return null
-        val across = robustFit(topPts.filter { if (left) it.x > w * 0.35 else it.x < w * 0.65 }) ?: return null
+        val side = dominantLine(sidePts.filter { if (top) it.y > h * 0.35 else it.y < h * 0.65 }, vertical = true) ?: return null
+        val across = dominantLine(topPts.filter { if (left) it.x > w * 0.35 else it.x < w * 0.65 }, vertical = false) ?: return null
         val det = side[0] * across[1] - side[1] * across[0]
         if (abs(det) < 0.5) return null // not two crossing edges
         val t = ((across[2] - side[2]) * across[1] - (across[3] - side[3]) * across[0]) / det
@@ -204,6 +204,45 @@ object CloseUpRegistration {
         var v = Point(side[0], side[1])
         if ((v.y > 0) != top) v = Point(-v.x, -v.y)
         return Located(Point(c.x / factor, c.y / factor), u, v)
+    }
+
+    /**
+     * The straight line most hits agree on, then refined on those hits. Wood grain running along
+     * an edge trips some scans early, but those hits are scattered; the card's edge lines up.
+     * Tries angles within [MAX_LINE_TILT] degrees of upright ([vertical]) or level, counting hits
+     * within [LINE_BAND] px of each candidate. Returns (vx, vy, x0, y0), or null without a clear line.
+     */
+    private fun dominantLine(pts: List<Point>, vertical: Boolean): DoubleArray? {
+        if (pts.size < 10) return null
+        var bestCount = 0
+        var bestAngle = 0.0
+        var bestOffset = 0.0
+        var a = -MAX_LINE_TILT
+        while (a <= MAX_LINE_TILT) {
+            val t = Math.toRadians(a)
+            // normal of the candidate line: for an upright line, mostly x
+            val nx = if (vertical) kotlin.math.cos(t) else -kotlin.math.sin(t)
+            val ny = if (vertical) kotlin.math.sin(t) else kotlin.math.cos(t)
+            val bins = HashMap<Int, Int>()
+            for (p in pts) {
+                val b = Math.floorDiv((p.x * nx + p.y * ny).toInt(), LINE_BAND)
+                bins[b] = (bins[b] ?: 0) + 1
+            }
+            for ((b, c) in bins) {
+                val count = c + (bins[b - 1] ?: 0) / 2 + (bins[b + 1] ?: 0) / 2
+                if (count > bestCount) {
+                    bestCount = count
+                    bestAngle = t
+                    bestOffset = (b + 0.5) * LINE_BAND
+                }
+            }
+            a += 0.5
+        }
+        if (bestCount < max(10, pts.size / 5)) return null
+        val nx = if (vertical) kotlin.math.cos(bestAngle) else -kotlin.math.sin(bestAngle)
+        val ny = if (vertical) kotlin.math.sin(bestAngle) else kotlin.math.cos(bestAngle)
+        val inliers = pts.filter { abs(it.x * nx + it.y * ny - bestOffset) <= 2.0 * LINE_BAND }
+        return robustFit(inliers)
     }
 
     /** Line through the most common edge position: fit, drop far points, refit. Returns (vx, vy, x0, y0). */
@@ -278,6 +317,9 @@ object CloseUpRegistration {
     private const val MIN_READINGS = 4
     /** |cos| of the angle between the two edges: 0.05 ≈ 3° from square. */
     private const val MAX_SKEW = 0.05
+    private const val MAX_LINE_TILT = 25.0
+    /** Width of the position bins (px at half 4K) when looking for the line most hits agree on. */
+    private const val LINE_BAND = 4
     /** How far a frame's corner may be from the close-up's median, as a share of the frame's long side. */
     private const val MAX_DRIFT = 0.04
     private const val MAX_TURN_DEGREES = 2.0

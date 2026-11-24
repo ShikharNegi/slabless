@@ -98,4 +98,16 @@ class FlawMapperTest {
         })
         assertThat(map.marks.map { it.xMm < 1.0 && it.yMm < 1.0 }).contains(true)
     }
+
+    @Test
+    fun `a printed line in the border is not damage, a scratch along it that catches the light is`() {
+        val print = FlawMapper.map(frames { m, _ ->
+            Imgproc.line(m, Point(mm(1.4), mm(8.0)), Point(mm(1.4), mm(14.0)), Scalar(200.0, 200.0, 200.0), 2)
+        })
+        assertThat(print.marks).isEmpty()
+        val scratch = FlawMapper.map(frames { m, i ->
+            if (i % 3 == 0) Imgproc.line(m, Point(mm(1.4), mm(8.0)), Point(mm(1.4), mm(14.0)), Scalar(200.0, 200.0, 200.0), 2)
+        })
+        assertThat(scratch.marks.single().kind).isEqualTo(MarkKind.ANGLE)
+    }
 }

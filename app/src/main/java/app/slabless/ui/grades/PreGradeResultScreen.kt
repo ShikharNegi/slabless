@@ -284,7 +284,18 @@ fun PreGradeResultContent(ui: PreGradeResultUi, modifier: Modifier = Modifier, o
                 SlablessCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("${face.label} corners", style = MaterialTheme.typography.labelLarge, color = colors.mutedText)
-                        CornerCrops(side.bitmap!!, side.image!!.margin, face.label, grades = cornerGrades.filter { it.face == face }.associate { it.corner to it.grade })
+                        val graded = cornerGrades.filter { it.face == face }.associate { it.corner to it.grade }
+                        // after a detailed check, corners whose close-up couldn't be lined up show "–"
+                        val grades: Map<CardCorner, Int?> = if (graded.isEmpty()) emptyMap() else CardCorner.entries.associateWith { graded[it] }
+                        CornerCrops(side.bitmap!!, side.image!!.margin, face.label, grades = grades)
+                        val missing = CardCorner.entries.filter { graded.isNotEmpty() && it !in graded }
+                        if (missing.isNotEmpty()) {
+                            Text(
+                                "Not checked up close: ${missing.joinToString { it.label.lowercase() }}. The close-up couldn't be lined up " +
+                                    "(the card's edge wasn't clear against the table), so it isn't part of the estimate.",
+                                style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
+                            )
+                        }
                     }
                 }
             }
