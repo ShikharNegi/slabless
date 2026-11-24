@@ -286,9 +286,14 @@ today).
   the Android AAR excluded from unit-test runtime classpaths. Load natives in tests with
   `OpenCvTestSupport.load()`. Release builds ship ARM ABIs only (x86 is emulator-only).
 - Home still shows no pre-grade card yet (4c).
-- Pre-grade share (agreed, not built): Android share sheet with a summary image (default) and a
-  3-page A4 PDF report (overview + centering; corners and edges; surface, findings, method,
-  disclaimer); "Estimate only" on every page; made on the phone, nothing uploaded.
+- Pre-grade share (`ui/grades/share`): Share in the result top bar → "Summary image" (1080 px wide JPEG:
+  card with centering lines, estimate, sub-grades, top 3 reasons) or "Full report (PDF)" (`ReportPages`,
+  3 A4 pages drawn with `PdfDocument`: overview + centering; corners and edges; surface, findings, method,
+  disclaimer); "Estimate only" on every page. Fixed light colours (text ≥ 4.5:1). Wording shared with the
+  result page via `grading/ReportContent`. Files go to `cache/share/` (older than a day removed) and out
+  through a `FileProvider` (`res/xml/share_paths.xml`) + ACTION_SEND chooser; nothing uploaded. Pages are
+  tested by drawing them to bitmaps (`PreGradeReportTest`, PNGs in `build/outputs/roborazzi/share_*`);
+  Robolectric has no PdfDocument.
 - Collection: grouped by card with one line per owned variant/condition; sort by recent,
   value, name or set (saved in DataStore). Tapping a card opens `CardPageScreen`.
 - Card page (`ui/cardpage`): one page per card (not per copy). Total value of all copies,

@@ -1,0 +1,44 @@
+package app.slabless.grading
+
+import com.google.common.truth.Truth.assertThat
+import org.junit.Test
+
+class ReportContentTest {
+    private val front = SideInput(Centering(3.0, 3.0, 3.0, 3.0, 1.0), CardCorner.entries.associateWith { corner ->
+        FlawMap(
+            when (corner) {
+                CardCorner.TOP_LEFT -> listOf(FlawMark(MarkKind.PERSISTENT, 0.3, 0.3, 1.5, 1.5, 2.4, 43.0))
+                CardCorner.BOTTOM_RIGHT -> listOf(FlawMark(MarkKind.ANGLE, 1.0, 20.0, 0.3, 4.0, 1.5, 30.0))
+                else -> emptyList()
+            },
+            0.0,
+        )
+    })
+
+    @Test
+    fun `findings are the flagged corners and edges, worst first`() {
+        val e = GradeEstimator.estimate(front)
+        val f = ReportContent.findings(e)
+        assertThat(f).isNotEmpty()
+        assertThat(f.map { it.grade }).isInOrder()
+        val corner = f.first { it.edge == null }
+        assertThat(corner.title).isEqualTo("Front · top left corner")
+        assertThat(corner.description).startsWith("Bright mark")
+        assertThat(f.filter { it.edge != null }.all { it.description.startsWith("Scratch-like") }).isTrue()
+    }
+
+    @Test
+    fun `range and scope note`() {
+        val e = GradeEstimator.estimate(front)
+        assertThat(ReportContent.range(e)).isEqualTo(if (e.low == e.high) "${e.low}" else "${e.low}–${e.high}")
+        assertThat(ReportContent.scopeNote(e)).contains("centering, corners and edges only")
+        val withSurface = GradeEstimator.estimate(front, userFlaws = listOf(UserFlaw(CardFace.FRONT, FlawType.DENT, FlawSeverity.LIGHT, 30.0, 40.0)))
+        assertThat(ReportContent.scopeNote(withSurface)).isNull()
+    }
+
+    @Test
+    fun `method says whether close-ups were used`() {
+        assertThat(ReportContent.method(detailed = false).joinToString()).contains("quick check")
+        assertThat(ReportContent.method(detailed = true).joinToString()).contains("close-up videos")
+    }
+}

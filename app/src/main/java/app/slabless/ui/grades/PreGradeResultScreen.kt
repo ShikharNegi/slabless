@@ -35,15 +35,23 @@ import app.slabless.grading.UserFlaws
 import app.slabless.grading.UserFlawPicture
 import androidx.compose.material.icons.filled.Add
 import app.slabless.grading.CardFace
-import app.slabless.grading.FlawMark
 import app.slabless.grading.GradeCategory
 import app.slabless.grading.GradeEstimate
 import app.slabless.grading.GradeEstimator
 import app.slabless.grading.GradeReason
-import app.slabless.grading.MarkKind
+import app.slabless.grading.ReportContent
+import app.slabless.grading.ReportFinding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
+import android.widget.Toast
+import app.slabless.ui.grades.share.PreGradeReport
+import app.slabless.ui.grades.share.PreGradeSharer
+import app.slabless.ui.grades.share.ShareFormat
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -134,6 +142,7 @@ sealed interface PreGradeResultState {
 class PreGradeResultViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: PreGradeRepository,
+    private val sharer: PreGradeSharer,
 ) : ViewModel() {
     private val id = savedStateHandle.toRoute<PreGradeResultRoute>().id
 
@@ -160,6 +169,23 @@ class PreGradeResultViewModel @Inject constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PreGradeResultState.Loading)
 
+    private val _sharing = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val sharing: StateFlow<Boolean> = _sharing
+
+    /** Makes the image or PDF on the phone, then hands the share sheet's intent to [onReady]. */
+    fun share(format: ShareFormat, onReady: (Intent) -> Unit, onError: () -> Unit) {
+        val ui = (state.value as? PreGradeResultState.Loaded)?.ui ?: return
+        if (_sharing.value) return
+        _sharing.value = true
+        viewModelScope.launch {
+            val report = PreGradeReport.of(ui)
+            runCatching { sharer.write(report, format) }
+                .onSuccess { onReady(sharer.chooser(it, format, report.title)) }
+                .onFailure { onError() }
+            _sharing.value = false
+        }
+    }
+
     fun delete(onDone: () -> Unit) {
         viewModelScope.launch { repository.delete(id); onDone() }
     }
@@ -182,6 +208,9 @@ fun PreGradeResultScreen(
     val colors = SlablessTheme.colors
     val state by viewModel.state.collectAsStateWithLifecycle()
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var chooseShare by rememberSaveable { mutableStateOf(false) }
+    val sharing by viewModel.sharing.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     Scaffold(
         containerColor = colors.background,
         contentWindowInsets = WindowInsets(0),
@@ -191,6 +220,9 @@ fun PreGradeResultScreen(
                 title = { Text("Pre-grade") },
                 navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
                 actions = {
+                    if (state is PreGradeResultState.Loaded) {
+                        IconButton(onClick = { chooseShare = true }, enabled = !sharing) { Icon(Icons.Filled.Share, contentDescription = "Share pre-grade") }
+                    }
                     IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, contentDescription = "Delete pre-grade") }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -209,6 +241,19 @@ fun PreGradeResultScreen(
             )
         }
     }
+    if (chooseShare) {
+        ShareDialog(
+            onDismiss = { chooseShare = false },
+            onPick = { format ->
+                chooseShare = false
+                viewModel.share(
+                    format,
+                    onReady = { context.startActivity(it) },
+                    onError = { Toast.makeText(context, "Couldn't make the file to share", Toast.LENGTH_SHORT).show() },
+                )
+            },
+        )
+    }
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
@@ -218,6 +263,40 @@ fun PreGradeResultScreen(
             confirmButton = { TextButton(onClick = { confirmDelete = false; viewModel.delete(onClose) }) { Text("Delete", color = colors.warningText) } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel", color = colors.accentText) } },
         )
+    }
+}
+
+/** Asks what to share; both are made on the phone. */
+@Composable
+fun ShareDialog(onDismiss: () -> Unit, onPick: (ShareFormat) -> Unit) {
+    val colors = SlablessTheme.colors
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surface,
+        title = { Text("Share pre-grade", color = colors.text) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                ShareOption("Summary image", "One picture: card, estimate, sub-grades and main reasons.") { onPick(ShareFormat.IMAGE) }
+                ShareOption("Full report (PDF)", "3 A4 pages: centering, corners, edges, findings and how it was estimated.") { onPick(ShareFormat.PDF) }
+                Text(
+                    "Made on your phone. Both say it's an estimate, not an official grade.",
+                    style = MaterialTheme.typography.bodySmall, color = colors.mutedText, modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = colors.accentText) } },
+    )
+}
+
+@Composable
+private fun ShareOption(title: String, detail: String, onClick: () -> Unit) {
+    val colors = SlablessTheme.colors
+    Column(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = 8.dp, horizontal = 4.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium, color = colors.accentText)
+        Text(detail, style = MaterialTheme.typography.bodySmall, color = colors.text)
     }
 }
 
@@ -237,24 +316,11 @@ private object Anchor {
     fun finding(face: CardFace, spot: String) = "finding-${face.name}-$spot"
 }
 
-/** One flagged corner or edge, shown under Findings. */
-private data class Finding(val face: CardFace, val title: String, val anchor: String, val grade: Int, val category: GradeCategory, val mark: FlawMark, val corner: CardCorner)
+/** One flagged corner or edge under Findings, with the anchor "what's holding it back" jumps to. */
+private data class Finding(val r: ReportFinding, val anchor: String)
 
-private fun findingsOf(e: GradeEstimate): List<Finding> {
-    val out = ArrayList<Finding>()
-    for (c in e.corners) {
-        val m = c.worst ?: continue
-        if (c.grade >= 10) continue
-        out += Finding(c.face, "${c.face.label} · ${c.corner.label.lowercase()} corner", Anchor.finding(c.face, c.corner.name), c.grade, GradeCategory.CORNERS, m, c.corner)
-    }
-    for (edge in e.edges) {
-        val m = edge.worst ?: continue
-        if (edge.grade >= 10) continue
-        val corner = edge.seenIn ?: continue
-        out += Finding(edge.face, "${edge.face.label} · ${edge.edge.label.lowercase()} edge", Anchor.finding(edge.face, edge.edge.name), edge.grade, GradeCategory.EDGES, m, corner)
-    }
-    return out.sortedBy { it.grade }
-}
+private fun findingsOf(e: GradeEstimate): List<Finding> =
+    ReportContent.findings(e).map { Finding(it, Anchor.finding(it.face, (it.edge?.name ?: it.corner.name))) }
 
 @Composable
 fun PreGradeResultContent(
@@ -391,8 +457,8 @@ fun PreGradeResultContent(
             UserFlawRow(f, side) { actions.onRemoveFlaw(f) }
         }
         findings.forEach { f ->
-            val side = if (f.face == CardFace.FRONT) ui.front else ui.back
-            FindingRow(f, side, Modifier.anchor(f.anchor)) { actions.onNotAFlaw(DismissedMark.of(f.face, f.corner, f.mark)) }
+            val side = if (f.r.face == CardFace.FRONT) ui.front else ui.back
+            FindingRow(f.r, side, Modifier.anchor(f.anchor)) { actions.onNotAFlaw(DismissedMark.of(f.r.face, f.r.corner, f.r.mark)) }
         }
         if (ui.dismissed.isNotEmpty()) {
             Text("Marked as not a flaw", style = MaterialTheme.typography.titleSmall, color = colors.text, modifier = Modifier.padding(top = 4.dp))
@@ -436,7 +502,7 @@ private fun FoldableSection(summary: String?, startOpen: Boolean, enabled: Boole
 @Composable
 private fun EstimateCard(e: GradeEstimate, onReason: (GradeReason) -> Unit) {
     val colors = SlablessTheme.colors
-    val range = if (e.low == e.high) "${e.low}" else "${e.low}–${e.high}"
+    val range = ReportContent.range(e)
     SlablessCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("ESTIMATED GRADE", style = MaterialTheme.typography.labelLarge, color = colors.mutedText)
@@ -451,10 +517,9 @@ private fun EstimateCard(e: GradeEstimate, onReason: (GradeReason) -> Unit) {
                     Text("On a 1–10 scale · confidence ${e.confidence.label.lowercase()}", style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
                 }
             }
-            if (e.categories[GradeCategory.SURFACE] == null) {
+            ReportContent.scopeNote(e)?.let { note ->
                 Text(
-                    "Based on centering, corners and edges only. The card's face isn't checked automatically yet: " +
-                        "scratches, dents or creases there would lower this. You can add them under Surface.",
+                    "$note You can add them under Surface.",
                     style = MaterialTheme.typography.bodySmall, color = colors.text,
                 )
             }
@@ -500,7 +565,7 @@ private fun SubGradeTiles(e: GradeEstimate, onTile: (GradeCategory) -> Unit) {
 }
 
 @Composable
-private fun FindingRow(f: Finding, side: SideUi?, modifier: Modifier = Modifier, onNotAFlaw: () -> Unit) {
+private fun FindingRow(f: ReportFinding, side: SideUi?, modifier: Modifier = Modifier, onNotAFlaw: () -> Unit) {
     val colors = SlablessTheme.colors
     SlablessCard(modifier.fillMaxWidth()) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -512,12 +577,9 @@ private fun FindingRow(f: Finding, side: SideUi?, modifier: Modifier = Modifier,
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(f.title, style = MaterialTheme.typography.titleSmall, color = colors.text)
+                Text(f.description, style = MaterialTheme.typography.bodySmall, color = colors.text)
                 Text(
-                    if (f.mark.kind == MarkKind.ANGLE) "Scratch-like, seen at some angles" else "Bright mark: whitening, a chip or a scratch",
-                    style = MaterialTheme.typography.bodySmall, color = colors.text,
-                )
-                Text(
-                    "%.1f × %.1f mm · %.1f mm² · %s %d".format(f.mark.widthMm, f.mark.heightMm, f.mark.areaMm2, f.category.label, f.grade),
+                    f.measurements,
                     style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
                 )
                 TextButton(onClick = onNotAFlaw, modifier = Modifier.heightIn(min = 48.dp)) { Text("Not a flaw", color = colors.accentText) }
@@ -562,11 +624,8 @@ fun EstimateWarning() {
             Icon(Icons.Filled.Warning, contentDescription = null, tint = colors.warning)
             Spacer(Modifier.width(10.dp))
             Column {
-                Text("Estimate only, not an official grade", style = MaterialTheme.typography.titleSmall, color = colors.warningText)
-                Text(
-                    "Measured from a phone video, so lighting and camera quality affect it. Professional grading can differ.",
-                    style = MaterialTheme.typography.bodySmall, color = colors.text,
-                )
+                Text(ReportContent.WARNING_TITLE, style = MaterialTheme.typography.titleSmall, color = colors.warningText)
+                Text(ReportContent.WARNING_TEXT, style = MaterialTheme.typography.bodySmall, color = colors.text)
             }
         }
     }
