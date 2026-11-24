@@ -196,8 +196,9 @@ today).
   Centering / Corners / Edges / Surface (worst spot dominates; centering from the usual
   front ~55/45 → 10, ~60/40 → 9 rules, back looser), then an overall whole-number range
   ("8–9") set mostly by the weakest category, wider when confidence is lower (quick check
-  vs detailed), with "what's holding it back" and the estimate-only warning. Graded vs raw
-  prices aren't available from TCGdex, so no "worth grading" verdict yet.
+  vs detailed), with "what's holding it back" and the estimate-only warning. The app never advises
+  whether a card is worth grading (owner's decision): it shows the estimate and its
+  reasons, and the user decides.
   Close-up analysis prototype (offline, not in the app yet): corner found by table→card
   scans + robust line fit, scale from the measured border widths, frames flattened to
   30 px/mm and stacked; marks = bright in some frames (scratches) or all (chips/whitening)
