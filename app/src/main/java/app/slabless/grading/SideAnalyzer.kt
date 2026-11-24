@@ -42,6 +42,9 @@ class SideAnalyzer(
     private val best = mutableListOf<Scored>()
     private var seen = 0
     private var withCard = 0
+    /** Views whose outline was corrected by [EdgeRefiner] (for the debug note). */
+    var refined = 0
+        private set
     /** Every [stride]-th flattened view, in arrival order; thinned out as it fills up. */
     private val spread = mutableListOf<Mat>()
     private var stride = 1
@@ -69,7 +72,16 @@ class SideAnalyzer(
             CardDetector.detectScored(frameBgr)
         } ?: return
         synchronized(this) { withCard++ }
-        val warp = CardWarper.warp(frameBgr, detection.quad, CardGeometry.MARGIN_PX)
+        var warp = CardWarper.warp(frameBgr, detection.quad, CardGeometry.MARGIN_PX)
+        // A grain line or seam in the table alongside the card can be taken for its edge:
+        // check each side and flatten again from the corrected outline if one is off.
+        val shifts = EdgeRefiner.shifts(warp, CardGeometry.MARGIN_PX)
+        if (shifts.significant) {
+            val quad = EdgeRefiner.adjust(detection.quad, EdgeRefiner.clamp(shifts), CardGeometry.MARGIN_PX)
+            warp.release()
+            warp = CardWarper.warp(frameBgr, quad, CardGeometry.MARGIN_PX)
+            synchronized(this) { refined++ }
+        }
         val card = CardWarper.cardArea(warp)
         val gray = Mat()
         val score = try {

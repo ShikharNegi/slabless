@@ -243,6 +243,11 @@ today).
   picture around each flagged corner/edge mark, `GradeEstimator.markInPicture`). After a detailed
   check, corners whose close-up couldn't be lined up show "–" with a note. "Not a flaw" and
   the linked-card row are still to do.
+  `EdgeRefiner` (after each warp in `SideAnalyzer.offer`): per side, colour profile across the edge
+  averaged along its middle 60%, from 6 mm out to 4 mm in; the card starts at the outermost clear
+  change (≥35% of the strongest) after which the colour stays away from the table's (a grain line
+  comes back; inner border→art changes can be stronger). Sides ≥1 mm off are moved and the frame
+  re-warped. Fixes table grain parallel to an edge taken for it (border read as 1.5 mm).
   Glare-free picture: `GlareRemover` keeps the chosen (sharpest agreeing) frame and replaces only
   its glare spots (brighter than the spot's 25th-percentile brightness ×1.25 + 15) with the median
   of up to 24 views spread over the recording (`SideAnalyzer.spread`, thinned by halving), lined

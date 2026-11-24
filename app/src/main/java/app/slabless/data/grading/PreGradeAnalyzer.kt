@@ -85,6 +85,7 @@ class PreGradeAnalyzer @Inject constructor(private val debugVideos: DebugVideos)
                 "total: ${System.currentTimeMillis() - started} ms on $WORKERS threads\n" +
                 "centering: ${result.centering}\n" +
                 "glare removed: ${GlareRemover.lastReplaced} px from ${GlareRemover.lastFrames} frames\n" +
+                "outline corrected (edge ≥1 mm off) in ${analyzer.refined} frames\n" +
                 "per frame (L R T B mm):\n" +
                 result.centeringSamples.joinToString("") { "  %.1f %.1f %.1f %.1f (%.2f)\n".format(it.leftMm, it.rightMm, it.topMm, it.bottomMm, it.confidence) }
             // debug builds only (DebugVideos does nothing in release): the views centering was read from
