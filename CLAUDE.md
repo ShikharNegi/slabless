@@ -204,10 +204,15 @@ today).
   with close-up and "Not a flaw") → linked card. Sub-grade tiles and "holding it back"
   lines jump to their section/finding; sections with nothing flagged fold to one line;
   Findings always shown.
-  Close-up analysis prototype (offline, not in the app yet): corner found by table→card
-  scans + robust line fit, scale from the measured border widths, frames flattened to
-  30 px/mm and stacked; marks = bright in some frames (scratches) or all (chips/whitening)
-  in the border band. Open issue: edge sheen (torch on the cut edge) gives false marks.
+  Close-up analysis: registration is still an offline prototype (corner found by table→card scans
+  + robust line fit, scale from the measured border widths, frames flattened to 30 px/mm).
+  `FlawMapper` (in the app, JVM-tested) takes those flattened frames and finds marks in the border
+  band: per-frame top-hat, per-frame glare masks (wide blur, so small white chips aren't glare),
+  per-pixel stacks from glare-free frames only (median = PERSISTENT marks, robust high − median =
+  ANGLE marks), long runs along each edge removed, local normalisation, then rules: band-deep
+  marks beside glare are grain unless at the corner; ANGLE marks must be scratch-shaped. Areas
+  glared in nearly every frame are reported as unchecked. On the damaged test card (back) it finds
+  the chip, fold whitening, both corner scratches and right-edge marks, with no left-edge false marks.
   Next: 4b glare-free composite, surface flaw map, corner/edge whitening; 4c scoring
   (whole-number range + sub-grades), detailed report with defect close-ups and "Not a
   flaw", card linking via OCR, Home "Last pre-grade" and card-page summary.
