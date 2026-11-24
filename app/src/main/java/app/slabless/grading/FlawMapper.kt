@@ -93,6 +93,8 @@ object FlawMapper {
     private const val RIM_MAX_AREA_MM2 = 0.8
     private const val RIM_SHARE = 0.6
     private const val GLARE_MIN_AREA_MM2 = 1.0
+    private const val STRIP_MIN_MM = 5.0
+    private const val STRIP_MAX_CONTRAST = 18.0
     /** A mark starting closer than this to the cut edge touches it (whitening, chips). */
     private const val EDGE_TOUCH_MM = 0.6
     private const val PRINT_MIN_MM = 2.5
@@ -259,6 +261,10 @@ object FlawMapper {
                 val printAlongSide = mark.xMm >= EDGE_TOUCH_MM && mark.heightMm >= PRINT_MIN_MM && mark.heightMm >= LINE_ASPECT * mark.widthMm
                 val printAlongTop = mark.yMm >= EDGE_TOUCH_MM && mark.widthMm >= PRINT_MIN_MM && mark.widthMm >= LINE_ASPECT * mark.heightMm
                 if (kind == MarkKind.PERSISTENT && !atCorner && (printAlongSide || printAlongTop)) continue
+                // A long, faint strip along an edge is the cut edge or grain along that side (seen on
+                // several clean cards); real edge damage that long stands out more.
+                val alongEdge = (mark.xMm < EDGE_TOUCH_MM && mark.heightMm >= STRIP_MIN_MM) || (mark.yMm < EDGE_TOUCH_MM && mark.widthMm >= STRIP_MIN_MM)
+                if (!atCorner && alongEdge && mark.contrast < STRIP_MAX_CONTRAST) continue
                 if (kind == MarkKind.ANGLE) {
                     val line = mark.lengthMm >= LINE_MIN_MM && mark.lengthMm >= LINE_ASPECT * min(mark.widthMm, mark.heightMm)
                     if (!line) continue

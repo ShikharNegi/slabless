@@ -43,11 +43,20 @@ data class StoredCloseUps(val version: Int = 1, val quarters: List<StoredQuarter
 data class StoredQuarter(val face: String, val corner: String, val unchecked: Double, val marks: List<StoredMark>)
 
 @Serializable
-data class StoredMark(val kind: String, val x: Double, val y: Double, val w: Double, val h: Double, val area: Double) {
-    fun toMark(): FlawMark? = enumValueOrNull<MarkKind>(kind)?.let { FlawMark(it, x, y, w, h, area) }
+data class StoredMark(
+    val kind: String,
+    val x: Double,
+    val y: Double,
+    val w: Double,
+    val h: Double,
+    val area: Double,
+    /** How strongly it stands out (missing in marks saved before it was measured). */
+    val contrast: Double = 0.0,
+) {
+    fun toMark(): FlawMark? = enumValueOrNull<MarkKind>(kind)?.let { FlawMark(it, x, y, w, h, area, contrast) }
 
     companion object {
-        fun of(m: FlawMark) = StoredMark(m.kind.name, m.xMm.r(), m.yMm.r(), m.widthMm.r(), m.heightMm.r(), m.areaMm2.r())
+        fun of(m: FlawMark) = StoredMark(m.kind.name, m.xMm.r(), m.yMm.r(), m.widthMm.r(), m.heightMm.r(), m.areaMm2.r(), m.contrast.r())
 
         /** Hundredths of a mm are plenty and keep the JSON short. */
         private fun Double.r() = Math.round(this * 100) / 100.0

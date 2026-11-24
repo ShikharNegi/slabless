@@ -188,15 +188,15 @@ class PreGradeStorageTest {
 
     @Test
     fun `close-up marks are saved with the estimate, and adjusting centering updates it`() = runTest {
-        val chip = FlawMap(listOf(FlawMark(MarkKind.PERSISTENT, 0.3, 0.3, 1.5, 1.5, 1.7)), 0.0)
+        val chip = FlawMap(listOf(FlawMark(MarkKind.PERSISTENT, 0.3, 0.3, 1.5, 1.5, 1.7, contrast = 43.0)), 0.0)
         val closeUps = CardCorner.entries.associate { (CardFace.FRONT to it) to (if (it == CardCorner.TOP_RIGHT) chip else FlawMap(emptyList(), 0.0)) }
         val centred = Centering(2.5, 2.5, 2.5, 2.5, 1.0)
         val id = repo.save(SideResult(centred, framed()), back = null, closeUps = closeUps)
         val row = repo.observe(id).first()!!.preGrade
         assertThat(StoredCloseUps.decode(row.closeUps)!!.toMaps()).isEqualTo(closeUps)
-        // corner 6, everything else 10 → one above the weakest: most likely 7, range 7–8
-        assertThat(Triple(row.gradeLow, row.gradeLikely, row.gradeHigh)).isEqualTo(Triple(7, 7, 8))
-        assertThat(repo.estimate(row)!!.corners.single { it.corner == CardCorner.TOP_RIGHT }.grade).isEqualTo(6)
+        // a stark chip (severity 1.7 × 2 = 3.4): corner 7, everything else 10 → most likely 8, range 8–9
+        assertThat(Triple(row.gradeLow, row.gradeLikely, row.gradeHigh)).isEqualTo(Triple(8, 8, 9))
+        assertThat(repo.estimate(row)!!.corners.single { it.corner == CardCorner.TOP_RIGHT }.grade).isEqualTo(7)
 
         // a quick check stores no marks; its range comes from centering alone
         val quick = repo.observe(repo.save(SideResult(centred, null), back = null)).first()!!.preGrade
@@ -207,7 +207,7 @@ class PreGradeStorageTest {
         val lines = EdgeLines.of(row.frontCentering()!!, CardGeometry.MARGIN_PX).let { it.moved(EdgeLine.INNER_LEFT, it.innerLeft + 35) }
         repo.adjust(id, back = false, lines)
         val adjusted = repo.observe(id).first()!!.preGrade
-        assertThat(adjusted.gradeLikely).isLessThan(7)
+        assertThat(adjusted.gradeLikely).isLessThan(8)
     }
 
     @Test

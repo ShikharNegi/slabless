@@ -6,8 +6,8 @@ import org.junit.Test
 class GradeEstimatorTest {
     private fun centering(l: Double, r: Double, t: Double, b: Double) = Centering(l, r, t, b, 1.0)
     private val perfect = centering(2.5, 2.5, 2.5, 2.5)
-    private fun mark(x: Double, y: Double, area: Double, kind: MarkKind = MarkKind.PERSISTENT, w: Double = 1.0, h: Double = 1.0) =
-        FlawMark(kind, x, y, w, h, area)
+    private fun mark(x: Double, y: Double, area: Double, kind: MarkKind = MarkKind.PERSISTENT, w: Double = 1.0, h: Double = 1.0, contrast: Double = 20.0) =
+        FlawMark(kind, x, y, w, h, area, contrast)
     private fun clean(unchecked: Double = 0.0) = CardCorner.entries.associateWith { FlawMap(emptyList(), unchecked) }
 
     @Test
@@ -43,34 +43,45 @@ class GradeEstimatorTest {
     }
 
     @Test
-    fun `the damaged test card - the chip sets the grade and leads the reasons`() {
-        // what the close-ups of the deliberately damaged card found (back), front clean
+    fun `the damaged test card - the worst corner sets the grade and leads the reasons`() {
+        // what the close-ups of the deliberately damaged card found on its back (card-videos8), front clean
         val back = mapOf(
-            CardCorner.TOP_LEFT to FlawMap(listOf(mark(0.3, 0.3, 1.26)), 0.22),
-            CardCorner.TOP_RIGHT to FlawMap(listOf(mark(0.3, 0.3, 1.74), mark(1.6, 16.1, 2.59, w = 1.2, h = 6.1)), 0.0),
-            CardCorner.BOTTOM_LEFT to FlawMap(emptyList(), 0.19),
-            CardCorner.BOTTOM_RIGHT to FlawMap(listOf(mark(0.3, 0.3, 1.17), mark(2.0, 1.3, 1.01), mark(16.3, 0.3, 0.55)), 0.0),
+            CardCorner.TOP_LEFT to FlawMap(listOf(mark(0.3, 0.3, 1.22, contrast = 17.0)), 0.10), // fold whitening
+            CardCorner.TOP_RIGHT to FlawMap(listOf(mark(0.3, 0.3, 2.37, contrast = 43.0)), 0.12), // chip
+            CardCorner.BOTTOM_LEFT to FlawMap(listOf(mark(0.8, 0.3, 7.0, w = 2.4, h = 5.9, contrast = 19.0), mark(4.1, 1.4, 0.66, contrast = 15.0)), 0.14), // scratch
+            CardCorner.BOTTOM_RIGHT to FlawMap(listOf(mark(0.3, 0.3, 1.01, contrast = 28.0), mark(20.4, 0.7, 2.01, w = 2.5, h = 2.1, contrast = 18.0)), 0.11),
         )
-        val e = GradeEstimator.estimate(SideInput(centering(2.4, 2.5, 3.0, 2.3), clean()), SideInput(centering(3.1, 3.2, 3.5, 3.7), back))
-        assertThat(e.categories[GradeCategory.CENTERING]).isEqualTo(9)
-        assertThat(e.categories[GradeCategory.CORNERS]).isEqualTo(6)
-        assertThat(e.categories[GradeCategory.EDGES]).isEqualTo(6) // the right-edge mark
+        val e = GradeEstimator.estimate(SideInput(centering(2.4, 2.4, 2.7, 2.4), clean()), SideInput(centering(3.2, 3.2, 3.5, 3.8), back))
+        assertThat(e.categories[GradeCategory.CENTERING]).isEqualTo(10)
+        assertThat(e.categories[GradeCategory.CORNERS]).isEqualTo(5) // the scratch at the bottom left
+        assertThat(e.categories[GradeCategory.EDGES]).isEqualTo(8)
         assertThat(e.likely).isEqualTo(6)
         assertThat(e.low to e.high).isEqualTo(6 to 7)
         assertThat(e.confidence).isEqualTo(Confidence.HIGH)
-        val corner = e.corners.single { it.face == CardFace.BACK && it.corner == CardCorner.TOP_RIGHT }
-        assertThat(corner.grade).isEqualTo(6)
-        val right = e.edges.single { it.face == CardFace.BACK && it.edge == CardEdge.RIGHT }
-        assertThat(right.worst!!.areaMm2).isEqualTo(2.59)
-        assertThat(e.edges.single { it.face == CardFace.BACK && it.edge == CardEdge.BOTTOM }.grade).isEqualTo(8)
+        fun corner(c: CardCorner) = e.corners.single { it.face == CardFace.BACK && it.corner == c }.grade
+        assertThat(corner(CardCorner.TOP_RIGHT)).isEqualTo(6) // the stark chip counts double
+        assertThat(corner(CardCorner.TOP_LEFT)).isEqualTo(9)
+        // the faint 0.66 mm² mark beside the scratch costs nothing
+        assertThat(e.edges.single { it.face == CardFace.BACK && it.edge == CardEdge.BOTTOM }.worst!!.areaMm2).isEqualTo(2.01)
         assertThat(e.reasons.map { it.grade }).isInOrder()
-        assertThat(e.reasons.first().text).startsWith("Back top right corner")
+        assertThat(e.reasons.first().text).startsWith("Back bottom left corner")
+    }
+
+    @Test
+    fun `faint specks like those on clean cards cost nothing`() {
+        // what clean cards showed: small marks barely standing out
+        val back = clean().toMutableMap()
+        back[CardCorner.TOP_LEFT] = FlawMap(listOf(mark(0.3, 12.3, 0.28, contrast = 8.0), mark(0.3, 35.1, 0.40, contrast = 8.0)), 0.16)
+        back[CardCorner.BOTTOM_LEFT] = FlawMap(listOf(mark(0.3, 0.3, 0.85, contrast = 18.0)), 0.0)
+        val e = GradeEstimator.estimate(SideInput(perfect, clean()), SideInput(perfect, back))
+        assertThat(e.likely).isEqualTo(10)
+        assertThat(e.reasons).isEmpty()
     }
 
     @Test
     fun `one weak spot on an otherwise clean card sets the most likely grade`() {
         val front = clean().toMutableMap()
-        front[CardCorner.BOTTOM_LEFT] = FlawMap(listOf(mark(0.3, 0.3, 0.5)), 0.0) // corner 8
+        front[CardCorner.BOTTOM_LEFT] = FlawMap(listOf(mark(0.3, 0.3, 2.0)), 0.0) // corner 8
         val e = GradeEstimator.estimate(SideInput(perfect, front), SideInput(perfect, clean()))
         assertThat(e.likely).isEqualTo(8)
         assertThat(e.low to e.high).isEqualTo(8 to 9)
@@ -79,7 +90,7 @@ class GradeEstimatorTest {
     @Test
     fun `the overall grade is one above the weakest only when everything else is clearly better`() {
         val front = clean().toMutableMap()
-        front[CardCorner.BOTTOM_LEFT] = FlawMap(listOf(mark(0.3, 0.3, 4.0)), 0.0) // corner 5
+        front[CardCorner.BOTTOM_LEFT] = FlawMap(listOf(mark(0.3, 0.3, 6.5)), 0.0) // corner 5
         val e = GradeEstimator.estimate(SideInput(perfect, front), SideInput(perfect, clean()))
         assertThat(e.categories.values.filterNotNull()).containsExactly(10, 5, 10)
         assertThat(e.likely).isEqualTo(6)
@@ -88,9 +99,9 @@ class GradeEstimatorTest {
     @Test
     fun `scratch-like marks seen only at some angles count for less, and no back means medium confidence`() {
         val front = clean().toMutableMap()
-        front[CardCorner.TOP_LEFT] = FlawMap(listOf(mark(10.0, 0.5, 1.2, MarkKind.ANGLE, w = 4.0, h = 0.5)), 0.0)
+        front[CardCorner.TOP_LEFT] = FlawMap(listOf(mark(10.0, 0.5, 2.0, MarkKind.ANGLE, w = 4.0, h = 0.5)), 0.0)
         val e = GradeEstimator.estimate(SideInput(perfect, front))
-        assertThat(e.edges.single { it.edge == CardEdge.TOP }.grade).isEqualTo(8) // 1.2 mm² × 0.6 = 0.72
+        assertThat(e.edges.single { it.edge == CardEdge.TOP }.grade).isEqualTo(9) // 2.0 mm² × 0.6 = 1.2
         assertThat(e.confidence).isEqualTo(Confidence.MEDIUM)
     }
 

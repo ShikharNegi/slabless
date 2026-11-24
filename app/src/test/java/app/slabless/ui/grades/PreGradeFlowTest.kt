@@ -358,10 +358,10 @@ class PreGradeScreensTest {
                 Box(Modifier.background(SlablessTheme.colors.background)) { PreGradeResultContent(ui) }
             }
         }
-        compose.onNodeWithText("7–8").assertIsDisplayed()
-        compose.onNodeWithText("Most likely 7").assertIsDisplayed()
+        compose.onNodeWithText("8–9").assertIsDisplayed()
+        compose.onNodeWithText("Most likely 8").assertIsDisplayed()
         compose.onNodeWithText("What's holding it back").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Corners: 6").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Corners: 8").assertIsDisplayed()
         compose.onNodeWithContentDescription("Surface: not checked").assertIsDisplayed()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_estimate_light.png")
         // tapping the reason jumps to its finding

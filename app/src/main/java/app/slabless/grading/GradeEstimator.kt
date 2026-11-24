@@ -46,9 +46,10 @@ data class GradeEstimate(
  * public grading conventions, kept deliberately simple and conservative:
  * - Centering: front ≤55/45 → 10, ≤60/40 → 9, ≤65/35 → 8, ≤70/30 → 7, then a point per 5;
  *   the back is allowed more (≤75/25 → 10, ≤90/10 → 9). The category is the worse side.
- * - Each corner and edge: by its worst mark's area (marks seen only at some angles count at
- *   [ANGLE_WEIGHT] of their area: a light scratch is less than whitening), an edge with several
- *   marks loses a point. Corners and Edges are each their worst spot.
+ * - Each corner and edge: by its worst mark's severity (area × how strongly it stands out;
+ *   marks seen only at some angles count at [ANGLE_WEIGHT]: a light scratch is less than
+ *   whitening); specks below [MIN_SEVERITY] cost nothing; an edge with several real marks loses
+ *   a point. Thresholds checked on four clean cards and one deliberately damaged card. Corners and Edges are each their worst spot.
  * - Surface: not measured yet (only the border band is), so it's left out rather than guessed.
  * - Overall: set by the weakest category; one point higher only when the others are clearly
  *   better. The range is that and one above with close-ups of everything, wider without.
@@ -56,6 +57,9 @@ data class GradeEstimate(
  */
 object GradeEstimator {
     private const val ANGLE_WEIGHT = 0.6
+    private const val MIN_SEVERITY = 0.8
+    private const val REFERENCE_CONTRAST = 20.0
+    private const val MAX_CONTRAST = 40.0
     /** Marks starting within this distance of both edges belong to the corner. */
     private const val CORNER_MM = 4.0
     private const val MAX_UNCHECKED = 0.3
@@ -88,7 +92,7 @@ object GradeEstimator {
             val marks = edgeMarks[face to edge].orEmpty()
             val worst = marks.maxByOrNull { weight(it.first) }
             var grade = edgeGrade(worst?.let { weight(it.first) } ?: 0.0)
-            if (marks.size >= 3) grade -= 1
+            if (marks.count { severity(it.first) >= MIN_SEVERITY } >= 3) grade -= 1
             edges += EdgeGrade(face, edge, grade.coerceIn(1, 10), worst?.first, marks.size, worst?.second)
         }
 
@@ -153,27 +157,40 @@ object GradeEstimator {
         }
     }
 
-    /** By the worst mark's weighted area in mm². */
-    fun cornerGrade(area: Double) = when {
-        area <= 0.0 -> 10
-        area < 0.3 -> 9
-        area < 0.8 -> 8
-        area < 1.5 -> 7
-        area < 3.0 -> 6
-        area < 6.0 -> 5
+    /**
+     * By the worst mark's severity ([severity]). Below [MIN_SEVERITY] a mark costs nothing: on
+     * clean cards the stock's grain and the cut edge's sheen leave specks up to about that.
+     */
+    fun cornerGrade(severity: Double) = when {
+        severity < MIN_SEVERITY -> 10
+        severity < 1.5 -> 9
+        severity < 2.5 -> 8
+        severity < 4.0 -> 7
+        severity < 6.0 -> 6
+        severity < 9.0 -> 5
         else -> 4
     }
 
-    fun edgeGrade(area: Double) = when {
-        area <= 0.0 -> 10
-        area < 0.4 -> 9
-        area < 1.0 -> 8
-        area < 2.5 -> 7
-        area < 5.0 -> 6
+    fun edgeGrade(severity: Double) = when {
+        severity < MIN_SEVERITY -> 10
+        severity < 1.5 -> 9
+        severity < 2.5 -> 8
+        severity < 4.0 -> 7
+        severity < 6.0 -> 6
         else -> 5
     }
 
-    private fun weight(m: FlawMark) = m.areaMm2 * if (m.kind == MarkKind.ANGLE) ANGLE_WEIGHT else 1.0
+    /**
+     * A mark's area in mm², scaled by how strongly it stands out (contrast 20 = as is, up to 2×
+     * for stark marks, less for faint ones; marks saved before contrast was measured count as is),
+     * and less for marks seen only at some angles.
+     */
+    fun severity(m: FlawMark): Double {
+        val stands = if (m.contrast <= 0.0) 1.0 else min(m.contrast, MAX_CONTRAST) / REFERENCE_CONTRAST
+        return m.areaMm2 * stands * if (m.kind == MarkKind.ANGLE) ANGLE_WEIGHT else 1.0
+    }
+
+    private fun weight(m: FlawMark) = severity(m)
 
     /**
      * Where a close-up mark is on the saved side picture (picture units, [CardGeometry.PX_PER_MM]
