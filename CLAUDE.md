@@ -168,7 +168,8 @@ today).
   per side the consensus of all 12 kept frames (`CenteringMeasurer.consensus`: largest group of
   readings within ±0.2 mm, its mean; a faint border/art boundary missed in half the frames — silver
   holo border next to a light name bar — no longer drags it off as a median did) (border end = first colour change above a threshold set by
-  how calm the border is: 12–22 ΔE); the picture is the sharpest frame that agrees. Video is 4K
+  how calm the border is: 12–22 ΔE, found on profiles averaged over 3 mm pieces of each side, so
+  ~1 mm holo sparkle specks don't end the border early: card-videos15 60/40 front read as 50/50); the picture is the sharpest frame that agrees. Video is 4K
   where available, frames ≤1920 px (card found on a ≤1280 px copy, warped from full size).
   Recording stops by itself when enough is captured: `LiveCoverageAnalyzer` (CameraX
   ImageAnalysis, ~1280×720 RGBA, latest frame only) runs the detector at ≤960 px and feeds

@@ -27,10 +27,10 @@ data class Centering(
 /**
  * Measures how wide the border is on each side of a flattened card.
  *
- * For many scan lines across the middle 70% of each side, it samples the border colour just
- * inside the card edge, then walks inwards until the colour clearly changes (the start of the
- * inner frame/artwork). The median over all scan lines is robust to text, holo sparkle and
- * small detection errors. Colours are compared in CIE Lab, where distance ≈ visible difference.
+ * Along the middle 70% of each side, 3 mm pieces of the border are averaged into one colour
+ * profile each; it samples the border colour just inside the card edge, then walks inwards until
+ * the colour clearly changes (the start of the inner frame/artwork). The median over all pieces
+ * is robust to text, holo sparkle and small detection errors. Colours are compared in CIE Lab, where distance ≈ visible difference.
  */
 object CenteringMeasurer {
 
@@ -43,6 +43,7 @@ object CenteringMeasurer {
     private const val SAMPLE_FROM_PX = 6        // border colour sampled 0.6–1.4 mm in
     private const val SAMPLE_TO_PX = 14
     private const val MAX_DEPTH_PX = 140        // borders wider than 14 mm aren't borders
+    private const val SEGMENT_PX = 30           // 3 mm along the side
 
     fun measure(warpedBgr: Mat): Centering {
         val lab = Mat()
@@ -77,12 +78,29 @@ object CenteringMeasurer {
         }
     }
 
-    /** Returns (median border width px, share of lines where it was found) for one side. */
+    /**
+     * Returns (median border width px, share of segments where it was found) for one side. The
+     * side is cut into [SEGMENT_PX]-long pieces (half overlapping) and each piece's colour profile
+     * across the border is averaged first: holo/sparkle borders have specks up to ~1 mm across
+     * that a single scan line takes for the border's end (a 60/40 card read as 50/50), while the
+     * real border→face step is the same all along the piece.
+     */
     private fun side(length: Int, sample: (line: Int, depth: Int) -> FloatArray): Pair<Double, Double> {
-        val lines = (length * 15 / 100 until length * 85 / 100 step 3).toList()
-        val widths = lines.mapNotNull { line -> borderWidth { depth -> sample(line, depth) } }
+        val seg = SEGMENT_PX
+        val starts = (length * 15 / 100 until length * 85 / 100 - seg step seg / 2).toList()
+        val widths = starts.mapNotNull { start ->
+            val profile = Array(MAX_DEPTH_PX + 1) { depth ->
+                val sum = FloatArray(3)
+                for (line in start until start + seg) {
+                    val c = sample(line, depth)
+                    for (i in 0..2) sum[i] += c[i]
+                }
+                FloatArray(3) { sum[it] / seg }
+            }
+            borderWidth { depth -> profile[depth] }
+        }
         if (widths.isEmpty()) return 0.0 to 0.0
-        return median(widths.map { it.toDouble() }) to widths.size.toDouble() / lines.size
+        return median(widths.map { it.toDouble() }) to widths.size.toDouble() / starts.size
     }
 
     private fun borderWidth(at: (depth: Int) -> FloatArray): Int? {
