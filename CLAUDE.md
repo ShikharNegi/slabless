@@ -243,7 +243,17 @@ today).
   picture around each flagged corner/edge mark, `GradeEstimator.markInPicture`). After a detailed
   check, corners whose close-up couldn't be lined up show "–" with a note. "Not a flaw" and
   the linked-card row are still to do.
-  Next: 4b glare-free composite, surface flaw map, corner/edge whitening; 4c scoring
+  Glare-free picture: `GlareRemover` keeps the chosen (sharpest agreeing) frame and replaces only
+  its glare spots (brighter than the spot's 25th-percentile brightness ×1.25 + 15) with the median
+  of up to 24 views spread over the recording (`SideAnalyzer.spread`, thinned by halving), lined
+  up by ECC homography on half-size copies (frames whose corners would move > 2 mm are dropped),
+  blended with a feathered mask. Print stays sharp (a full median softens it).
+  Surface check (tried, not shipped): on the full-card video (~10 px/mm) scratches/creases can't be
+  told from print and holo sparkle, even with per-pixel optical-flow alignment and print masking;
+  parallax/flow bend detection is noise on plain/holo areas. Plan: surface check from the close-ups
+  (30 px/mm, crease was the strongest feature there) once detailed checks of clean cards exist to
+  measure false alarms. Prototype: scratchpad only.
+  Next: surface flaw map from close-ups; 4c scoring
   (whole-number range + sub-grades), detailed report with defect close-ups and "Not a
   flaw", card linking via OCR, Home "Last pre-grade" and card-page summary.
 - OpenCV: Android 4.x AAR in the app; `org.openpnp:opencv` (desktop) in unit tests, with

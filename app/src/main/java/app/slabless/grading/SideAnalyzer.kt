@@ -27,15 +27,25 @@ class SideAnalysis(
  * Consumes video frames one at a time (so only a few full frames are ever in memory), keeps
  * the [keep] best flattened card views (sharp and with a clearly found outline), and
  * measures centering on the best few. The first view returned is the sharpest one that
- * agrees with the measured result.
+ * agrees with the measured result, with its glare removed ([GlareRemover]).
  */
-class SideAnalyzer(private val keep: Int = 12, private val centeringFrom: Int = 7, private val detectMaxSide: Int = 1280) {
+class SideAnalyzer(
+    private val keep: Int = 12,
+    private val centeringFrom: Int = 7,
+    private val detectMaxSide: Int = 1280,
+    /** Frames kept, spread over the whole recording, to fill in the picture's glare. */
+    private val spreadKeep: Int = 24,
+) {
 
     private data class Scored(val warp: Mat, val sharpness: Double)
 
     private val best = mutableListOf<Scored>()
     private var seen = 0
     private var withCard = 0
+    /** Every [stride]-th flattened view, in arrival order; thinned out as it fills up. */
+    private val spread = mutableListOf<Mat>()
+    private var stride = 1
+    private var sinceKept = 0
 
     /**
      * Offers one frame (BGR). The frame itself is not kept; the caller may release it.
@@ -70,6 +80,18 @@ class SideAnalyzer(private val keep: Int = 12, private val centeringFrom: Int = 
         }
         // Prefer frames where the outline was found most clearly, not just the sharpest.
         synchronized(this) {
+            // Spread-out views for glare removal: the glare moves as the phone tilts, so views
+            // from across the recording show what's under it. Halve the set when it's full.
+            if (++sinceKept >= stride) {
+                sinceKept = 0
+                spread += warp.clone()
+                if (spread.size >= spreadKeep) {
+                    val dropped = spread.filterIndexed { i, _ -> i % 2 == 1 }
+                    dropped.forEach { it.release() }
+                    spread.removeAll(dropped)
+                    stride *= 2
+                }
+            }
             best += Scored(warp, score * detection.support * detection.support)
             best.sortByDescending { it.sharpness }
             while (best.size > keep) best.removeAt(best.lastIndex).warp.release()
@@ -83,7 +105,11 @@ class SideAnalyzer(private val keep: Int = 12, private val centeringFrom: Int = 
             val card = CardWarper.cardArea(w)
             try { w to CenteringMeasurer.measure(card) } finally { card.release() }
         }.filter { it.second.confidence >= 0.3 }
-        if (measured.isEmpty()) return SideAnalysis(warps, null, seen, withCard)
+        if (measured.isEmpty()) {
+            spread.forEach { it.release() }
+            spread.clear()
+            return SideAnalysis(warps, null, seen, withCard)
+        }
         // Each border is the median over several frames, so a frame where glare hid an edge
         // (and the printed frame was taken for it) is outvoted.
         val c = measured.map { it.second }
@@ -99,6 +125,12 @@ class SideAnalyzer(private val keep: Int = 12, private val centeringFrom: Int = 
         fun disagreement(m: Centering) =
             abs(m.leftMm - centering.leftMm) + abs(m.rightMm - centering.rightMm) + abs(m.topMm - centering.topMm) + abs(m.bottomMm - centering.bottomMm)
         val shown = (measured.firstOrNull { disagreement(it.second) <= 0.6 } ?: measured.minBy { disagreement(it.second) }).first
-        return SideAnalysis(listOf(shown) + warps.filter { it !== shown }, centering, seen, withCard, c)
+        // The saved picture: the chosen frame with its glare filled in from the other frames.
+        val others = warps.filter { it !== shown }
+        val picture = GlareRemover.remove(shown, spread.ifEmpty { others })
+        spread.forEach { it.release() }
+        spread.clear()
+        shown.release()
+        return SideAnalysis(listOf(picture) + others, centering, seen, withCard, c)
     }
 }

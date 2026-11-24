@@ -1,5 +1,6 @@
 package app.slabless.data.grading
 
+import app.slabless.grading.GlareRemover
 import app.slabless.grading.SideAnalysis
 import app.slabless.grading.SideAnalyzer
 import java.io.File
@@ -83,6 +84,7 @@ class PreGradeAnalyzer @Inject constructor(private val debugVideos: DebugVideos)
             note = "decoder: $decoder\nframes: ${result.framesSeen}, with card: ${result.framesWithCard}\n" +
                 "total: ${System.currentTimeMillis() - started} ms on $WORKERS threads\n" +
                 "centering: ${result.centering}\n" +
+                "glare removed: ${GlareRemover.lastReplaced} px from ${GlareRemover.lastFrames} frames\n" +
                 "per frame (L R T B mm):\n" +
                 result.centeringSamples.joinToString("") { "  %.1f %.1f %.1f %.1f (%.2f)\n".format(it.leftMm, it.rightMm, it.topMm, it.bottomMm, it.confidence) }
             // debug builds only (DebugVideos does nothing in release): the views centering was read from
