@@ -191,7 +191,17 @@ today).
   than ~10 cm, 4K without the live-check stream, files `scan_<time>_<side>_q<1-4>.mp4`); for now `CollectedCloseUps`
   only keeps debug copies and deletes them (analysis comes next). Agreed 4b plan: optional guided
   close-ups of the 4 quarters per side (live check, auto-stop), registered to the full card;
-  per corner/edge levels (Clean / Minor / Visible) rather than lab-style 0–1000 scores.
+  grades on the 1–10 scale everywhere (owner's choice: the point is deciding whether a card
+  is worth grading): each corner and edge gets a 1–10 sub-grade, then category sub-grades
+  Centering / Corners / Edges / Surface (worst spot dominates; centering from the usual
+  front ~55/45 → 10, ~60/40 → 9 rules, back looser), then an overall whole-number range
+  ("8–9") set mostly by the weakest category, wider when confidence is lower (quick check
+  vs detailed), with "what's holding it back" and the estimate-only warning. Graded vs raw
+  prices aren't available from TCGdex, so no "worth grading" verdict yet.
+  Close-up analysis prototype (offline, not in the app yet): corner found by table→card
+  scans + robust line fit, scale from the measured border widths, frames flattened to
+  30 px/mm and stacked; marks = bright in some frames (scratches) or all (chips/whitening)
+  in the border band. Open issue: edge sheen (torch on the cut edge) gives false marks.
   Next: 4b glare-free composite, surface flaw map, corner/edge whitening; 4c scoring
   (whole-number range + sub-grades), detailed report with defect close-ups and "Not a
   flaw", card linking via OCR, Home "Last pre-grade" and card-page summary.
