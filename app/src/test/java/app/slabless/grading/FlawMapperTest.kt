@@ -57,7 +57,7 @@ class FlawMapperTest {
     @Test
     fun `a chip at the corner shows in every frame`() {
         val map = FlawMapper.map(frames { m, _ ->
-            Imgproc.rectangle(m, Point(mm(0.0), mm(0.0)), Point(mm(1.2), mm(0.9)), Scalar(235.0, 235.0, 235.0), -1)
+            Imgproc.rectangle(m, Point(mm(0.0), mm(0.0)), Point(mm(1.6), mm(1.4)), Scalar(235.0, 235.0, 235.0), -1)
         })
         val chip = map.marks.single()
         assertThat(chip.kind).isEqualTo(MarkKind.PERSISTENT)
@@ -94,7 +94,7 @@ class FlawMapperTest {
     @Test
     fun `a chip is still found next to glare`() {
         val map = FlawMapper.map(frames(glare = true) { m, _ ->
-            Imgproc.rectangle(m, Point(mm(0.0), mm(0.0)), Point(mm(1.2), mm(0.9)), Scalar(235.0, 235.0, 235.0), -1)
+            Imgproc.rectangle(m, Point(mm(0.0), mm(0.0)), Point(mm(1.6), mm(1.4)), Scalar(235.0, 235.0, 235.0), -1)
         })
         assertThat(map.marks.map { it.xMm < 1.0 && it.yMm < 1.0 }).contains(true)
     }
@@ -109,5 +109,16 @@ class FlawMapperTest {
             if (i % 3 == 0) Imgproc.line(m, Point(mm(1.4), mm(8.0)), Point(mm(1.4), mm(14.0)), Scalar(200.0, 200.0, 200.0), 2)
         })
         assertThat(scratch.marks.single().kind).isEqualTo(MarkKind.ANGLE)
+    }
+
+    @Test
+    fun `the rim of a clean rounded corner catching the light is not damage`() {
+        val map = FlawMapper.map(frames { m, _ ->
+            // rounded corner (3 mm): table outside the curve, a thin bright rim just inside it
+            Imgproc.rectangle(m, Point(mm(0.0), mm(0.0)), Point(mm(3.0), mm(3.0)), Scalar(70.0, 120.0, 160.0), -1)
+            Imgproc.circle(m, Point(mm(3.0), mm(3.0)), (3 * S).toInt(), Scalar(120.0, 40.0, 25.0), -1)
+            Imgproc.ellipse(m, Point(mm(3.0), mm(3.0)), org.opencv.core.Size(2.8 * S, 2.8 * S), 0.0, 180.0, 270.0, Scalar(210.0, 210.0, 210.0), 3)
+        })
+        assertThat(map.marks).isEmpty()
     }
 }

@@ -224,7 +224,10 @@ today).
   removed, local normalisation, then rules: band-deep marks beside glare, or band-deep and ≥3 mm
   along the edge, are grain unless compact at the corner; ANGLE marks must be scratch-shaped;
   PERSISTENT marks running along the edge (≥2.5 mm, ≥3× longer than deep) without touching it are
-  print (copyright line), since print doesn't change with tilt. Areas
+  print (copyright line), since print doesn't change with tilt; small corner marks (<0.8 mm²)
+  lying ≥60% on the rounded corner's rim (outer 0.8 mm of a 3 mm radius) are the cut edge's sheen;
+  band-deep means ≥70% of the band; beside glare a mark needs ≥1 mm². Checked against a clean
+  card (card-video9: back 7 false marks → 4 tiny ones). Areas
   glared in nearly every frame are reported as unchecked. On the damaged test card (back) it finds
   the chip, fold whitening, both corner scratches and right-edge marks, with no left-edge false marks.
   Scoring: `GradeEstimator` (pure Kotlin, tested) turns centering + close-up marks into 1–10

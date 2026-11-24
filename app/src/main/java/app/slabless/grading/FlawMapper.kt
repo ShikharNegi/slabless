@@ -80,13 +80,20 @@ object FlawMapper {
     private const val MIN_AREA_MM2 = 0.25
     private const val CORNER_ZONE_MM = 1.5
     private const val CORNER_MAX_MM = 8.0
+    /** Trading cards' corners are rounded with about this radius. */
+    private const val CORNER_RADIUS_MM = 3.0
+    /** The rim: the outer part of the rounded corner, this deep. */
+    private const val RIM_MM = 0.8
+    private const val RIM_MAX_AREA_MM2 = 0.8
+    private const val RIM_SHARE = 0.6
+    private const val GLARE_MIN_AREA_MM2 = 1.0
     /** A mark starting closer than this to the cut edge touches it (whitening, chips). */
     private const val EDGE_TOUCH_MM = 0.6
     private const val PRINT_MIN_MM = 2.5
     private const val GRAIN_LENGTH_MM = 3.0
     private const val GLARE_GRAIN_SHARE = 0.2
     /** Share of the band's depth a mark must span to count as filling it. */
-    private const val GRAIN_DEPTH_SHARE = 0.8
+    private const val GRAIN_DEPTH_SHARE = 0.7
     private const val LINE_MIN_MM = 3.0
     private const val LINE_ASPECT = 3.0
 
@@ -112,6 +119,12 @@ object FlawMapper {
         val innerX = (cornerMm + depthX) * s
         val innerY = (cornerMm + depthY) * s
         fun inBand(x: Int, y: Int) = x >= edge && y >= edge && (x < innerX || y < innerY)
+        // The card's corner is rounded: the rim along the curve catches the torch like the straight
+        // cut edges do. Small marks lying mostly on it are that sheen, not damage.
+        val r = CORNER_RADIUS_MM * s
+        val c0 = cornerMm * s + r
+        val rimIn = (r - RIM_MM * s) * (r - RIM_MM * s)
+        fun onRim(x: Int, y: Int) = x < c0 && y < c0 && (c0 - x) * (c0 - x) + (c0 - y) * (c0 - y) > rimIn
 
         val tops = ArrayList<ByteArray>(n)
         val glare = ArrayList<BooleanArray>(n)
@@ -211,7 +224,20 @@ object FlawMapper {
                 // (a chip): a patch as deep as the border and long along it is the stock's grain.
                 val patch = (sideDeep && mark.heightMm >= GRAIN_LENGTH_MM) || (topDeep && mark.widthMm >= GRAIN_LENGTH_MM)
                 if (!atCorner && patch) continue
-                if (!atCorner && fillsDepth && glareNear(glare, left, top, bw, bh, w, h, s, ::inBand) >= GLARE_GRAIN_SHARE) continue
+                if (atCorner && area < RIM_MAX_AREA_MM2) {
+                    var on = 0
+                    var all = 0
+                    for (yy in top.toInt() until (top + bh).toInt()) for (xx in left.toInt() until (left + bw).toInt()) {
+                        if (labels.get(yy, xx)[0].toInt() != c) continue
+                        all++
+                        if (onRim(xx, yy)) on++
+                    }
+                    if (all > 0 && on >= RIM_SHARE * all) continue
+                }
+                val nearGlare = glareNear(glare, left, top, bw, bh, w, h, s, ::inBand) >= GLARE_GRAIN_SHARE
+                if (!atCorner && fillsDepth && nearGlare) continue
+                // beside glare the stock's grain lights up in small specks: only clear marks count there
+                if (!atCorner && nearGlare && area < GLARE_MIN_AREA_MM2) continue
                 // Printing (the copyright line, frame lines) looks the same at every tilt; a scratch
                 // catches the light only at some. A mark seen in every frame, away from the cut edge
                 // and running along it like a line of text, is print.
