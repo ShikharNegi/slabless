@@ -230,9 +230,13 @@ today).
   card (card-video9: back 7 false marks → 4 tiny ones). Areas
   glared in nearly every frame are reported as unchecked. On the damaged test card (back) it finds
   the chip, fold whitening, both corner scratches and right-edge marks, with no left-edge false marks.
+  `FlawMark.contrast` = mean of the mark above the band's median in MADs (threshold 8); long (≥5 mm)
+  faint (<18) strips along an edge are dropped as grain.
   Scoring: `GradeEstimator` (pure Kotlin, tested) turns centering + close-up marks into 1–10
   corner/edge grades (marks starting within 4 mm of both edges = corner, else the nearer edge;
-  by worst mark's area, ANGLE marks ×0.6, ≥3 marks on an edge −1), categories (worst spot;
+  by worst mark's severity = area × min(contrast, 40)/20 (stored marks without contrast count as
+  area), ANGLE ×0.6; severity < 0.8 costs nothing; ≥3 marks of severity ≥0.8 on an edge −1).
+  Validated on 5 cards (card-videos8 damaged → 6–7; clean card-video9/10/12/13 → 8–10), categories (worst spot;
   Surface null until a surface map exists), overall likely = weakest (+1 only when the mean of the
   others is ≥1.5 higher), range likely..likely+1 with close-ups, quick check (no close-ups) LOW
   confidence, likely ≤9 and range likely−2..likely; reasons sorted worst first (with the spot they
@@ -247,7 +251,8 @@ today).
   check, corners whose close-up couldn't be lined up show "–" with a note. "Not a flaw" and
   the linked-card row are still to do.
   `EdgeRefiner` (after each warp in `SideAnalyzer.offer`): per side, colour profile across the edge
-  averaged along its middle 60%, from 6 mm out to 4 mm in; the card starts at the outermost clear
+  averaged along its middle 60%, from 7.5 mm out to 4 mm in (table colour from 7.5–5.5 mm out, so
+  a side 3–4 mm off — the border/art line taken for the edge — is still caught); the card starts at the outermost clear
   change (≥35% of the strongest) after which the colour stays away from the table's (a grain line
   comes back; inner border→art changes can be stronger). Sides ≥1 mm off are moved and the frame
   re-warped. Fixes table grain parallel to an edge taken for it (border read as 1.5 mm).

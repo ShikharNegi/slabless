@@ -15,7 +15,7 @@ import org.opencv.imgproc.Imgproc
  * from inside the table and that border comes out far too narrow.
  *
  * For each side, the colour across the edge is averaged along most of the side's length (so
- * grain and sparkle wash out), from 6 mm outside to 4 mm inside the expected edge. The table's
+ * grain and sparkle wash out), from 7.5 mm outside to 4 mm inside the expected edge. The table's
  * colour is taken from the outer end; the card begins at the outermost clear colour change
  * (at least [STEP_SHARE] of the strongest) after which the colour stays away from the table's.
  */
@@ -25,9 +25,10 @@ object EdgeRefiner {
         val significant get() = listOf(left, top, right, bottom).any { abs(it) >= MIN_SHIFT_PX }
     }
 
-    private const val OUT_PX = 60 // 6 mm of table
+    /** 7.5 mm of table (the view has 8): a side can be 3-4 mm off, and the table colour is read beyond that. */
+    private const val OUT_PX = 75
     private const val IN_PX = 40 // 4 mm of card
-    private const val REF_PX = 25
+    private const val REF_PX = 20
     private const val STAY_AFTER_PX = 15
     private const val STEP_SHARE = 0.35
     private const val MIN_CONTRAST = 20.0
