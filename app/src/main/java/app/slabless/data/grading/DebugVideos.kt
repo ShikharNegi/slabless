@@ -1,6 +1,8 @@
 package app.slabless.data.grading
 
 import android.content.Context
+import android.media.MediaMetadataRetriever
+import android.os.Build
 import android.util.Log
 import app.slabless.BuildConfig
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -17,10 +19,16 @@ import javax.inject.Singleton
  * Release builds keep nothing: the video is deleted as soon as analysis ends.
  */
 @Singleton
-class DebugVideos internal constructor(private val dir: () -> File?, private val enabled: Boolean, private val keep: Int = 12) {
+class DebugVideos internal constructor(
+    private val dir: () -> File?,
+    private val enabled: Boolean,
+    private val keep: Int = 12,
+    /** Lines put at the top of every note (which phone, what was recorded). */
+    private val header: (File) -> String = { "" },
+) {
 
     @Inject constructor(@ApplicationContext context: Context) :
-        this({ context.getExternalFilesDir(DIR) }, BuildConfig.DEBUG)
+        this({ context.getExternalFilesDir(DIR) }, BuildConfig.DEBUG, header = ::recordingHeader)
 
     /**
      * Copies [video] (its name says when and which side) if enabled, plus [note] (e.g. how long
@@ -32,7 +40,8 @@ class DebugVideos internal constructor(private val dir: () -> File?, private val
             val target = dir() ?: return
             target.mkdirs()
             video.copyTo(File(target, video.name), overwrite = true)
-            if (note.isNotEmpty()) File(target, video.nameWithoutExtension + ".txt").writeText(note)
+            val text = header(video) + note
+            if (text.isNotEmpty()) File(target, video.nameWithoutExtension + ".txt").writeText(text)
             // e.g. the flattened views centering was measured on: "<video name>_w0.jpg"
             pictures.forEach { (suffix, write) -> write(File(target, "${video.nameWithoutExtension}_$suffix")) }
             prune(target)
@@ -55,5 +64,31 @@ class DebugVideos internal constructor(private val dir: () -> File?, private val
 
     companion object {
         const val DIR = "debug-videos"
+
+        /**
+         * How the camera was set up for the latest recording (set by the camera screen): whether
+         * the live check ran and what resolutions CameraX picked. Debug notes only.
+         */
+        @Volatile var cameraSetup: String = ""
+
+        /** Which phone made [video], and its real size and frame rate as stored in the file. */
+        fun recordingHeader(video: File): String = buildString {
+            append("phone: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})\n")
+            runCatching {
+                val r = MediaMetadataRetriever()
+                try {
+                    r.setDataSource(video.absolutePath)
+                    val w = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+                    val h = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+                    val ms = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                    val frames = if (Build.VERSION.SDK_INT >= 28) r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toLongOrNull() else null
+                    val fps = if (frames != null && ms != null && ms > 0) " at %.0f fps".format(frames * 1000.0 / ms) else ""
+                    if (w != null && h != null) append("video: ${w}x$h$fps, ${(ms ?: 0) / 100 / 10.0} s\n")
+                } finally {
+                    r.release()
+                }
+            }
+            if (cameraSetup.isNotEmpty()) append("camera: $cameraSetup\n")
+        }
     }
 }

@@ -5,6 +5,7 @@ import android.util.Size
 import androidx.camera.compose.CameraXViewfinder
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.DynamicRange
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.core.SurfaceRequest
@@ -28,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.slabless.data.grading.DebugVideos
 import java.io.File
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
@@ -102,8 +104,9 @@ class TiltRecorder {
 
 /**
  * Camera preview + video recording, plus the live-check stream when [liveCheck] is on. Close-ups
- * don't use the live check; without that third stream most phones can record in 4K again
- * (with it, many fall back to 1080p). Changing [liveCheck] re-binds the camera (a short blink).
+ * don't use the live check. With it, a phone may only manage the video at a lower resolution: if
+ * that is below 1080p on a phone that can record 1080p or 4K, the live check is dropped and the
+ * recording runs for a fixed time instead. Changing [liveCheck] re-binds the camera (a short blink).
  */
 /** Zoom for quarter close-ups. */
 const val CLOSEUP_ZOOM = 2f
@@ -129,12 +132,13 @@ fun TiltCameraPreview(recorder: TiltRecorder, torchOn: Boolean, modifier: Modifi
             )
             .build()
         val capture = VideoCapture.withOutput(videoRecorder)
-        // A small extra stream for the live check (most phones handle three streams; CameraX
-        // shares streams where needed). If binding with it fails, record without it.
+        // A small extra stream for the live check. Android cameras run only certain combinations
+        // of streams at once: with a 1280x720 analysis stream, CameraX quietly lowered the video
+        // to 720p even on high-end phones. 640x480 is plenty for finding the card's outline.
         val analysis = ImageAnalysis.Builder()
             .setResolutionSelector(
                 ResolutionSelector.Builder()
-                    .setResolutionStrategy(ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER))
+                    .setResolutionStrategy(ResolutionStrategy(Size(640, 480), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER))
                     .build(),
             )
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
@@ -144,17 +148,45 @@ fun TiltCameraPreview(recorder: TiltRecorder, torchOn: Boolean, modifier: Modifi
         analysis.setAnalyzer(executor, recorder.analyzer)
         try {
             provider.unbindAll()
+            fun withoutLiveCheck(): Camera {
+                provider.unbindAll()
+                recorder.liveCoverage = false
+                return provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture)
+            }
+            var setup: String
             recorder.camera = try {
                 if (liveCheck) {
-                    provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture, analysis).also { recorder.liveCoverage = true }
+                    val camera = provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture, analysis)
+                    recorder.liveCoverage = true
+                    val video = capture.resolutionInfo?.resolution
+                    val canRecord = Recorder.getVideoCapabilities(camera.cameraInfo).getSupportedQualities(DynamicRange.SDR)
+                    val best = when {
+                        Quality.UHD in canRecord -> 2160
+                        Quality.FHD in canRecord -> 1080
+                        else -> 0
+                    }
+                    setup = "live check on, video ${video?.let { "${it.width}x${it.height}" } ?: "?"}, analysis ${analysis.resolutionInfo?.resolution ?: "?"}, phone records up to ${best}p"
+                    // Sharpness matters more than the automatic stop: if the phone could record
+                    // 1080p or better but the live check pushes the video below that, drop it
+                    // (recordings then run for a fixed time, with Stop).
+                    if (video != null && minOf(video.width, video.height) < 1080 && best >= 1080) {
+                        setup += "; below 1080p, so live check turned off"
+                        withoutLiveCheck()
+                    } else {
+                        camera
+                    }
                 } else {
+                    setup = "close-up (no live check)"
                     provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture)
                 }
             } catch (e: IllegalArgumentException) {
-                provider.unbindAll()
-                recorder.liveCoverage = false
-                provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture)
+                setup = "live check not supported on this phone"
+                withoutLiveCheck()
             }
+            if (!recorder.liveCoverage || !liveCheck) {
+                capture.resolutionInfo?.resolution?.let { setup += ", video ${it.width}x${it.height}" }
+            }
+            DebugVideos.cameraSetup = setup
             recorder.videoCapture = capture
             recorder.setTorch(torchOn)
             awaitCancellation()

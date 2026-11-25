@@ -172,7 +172,10 @@ today).
   ~1 mm holo sparkle specks don't end the border early: card-videos15 60/40 front read as 50/50); the picture is the sharpest frame that agrees. Video is 4K
   where available, frames ≤1920 px (card found on a ≤1280 px copy, warped from full size).
   Recording stops by itself when enough is captured: `LiveCoverageAnalyzer` (CameraX
-  ImageAnalysis, ~1280×720 RGBA, latest frame only) runs the detector at ≤960 px and feeds
+  ImageAnalysis, ~640×480 RGBA, latest frame only; at 1280×720 CameraX lowered the video to 720p on
+  the owner's S24/S26 Ultra. After binding, `TiltCameraPreview` checks the video resolution CameraX
+  picked; below 1080p on a phone that can record 1080p/4K it re-binds without the live check →
+  fixed-length recording) runs the detector at ≤960 px and feeds
   `CoverageTracker` (card in 15 frames, each edge clearly seen 4×, tilted toward each side 2×;
   tilt = relative length difference of opposite sides, ≥ 0.06 away from the median of the
   recording so far, because phones are rarely held exactly parallel). Max 30 s, "Stop" ends early;
@@ -182,7 +185,8 @@ today).
   `VideoFrames` (MediaMetadataRetriever, one seek per frame, slow) is the fallback.
   Debug builds keep copies of the last 12 tilt videos (`DebugVideos`) in
   `Android/data/app.slabless/files/debug-videos/` (`scan_<time>_<side>.mp4`, plus a `.txt` note
-  with decoder, frame counts, timing, centering and its per-frame readings, plus `_w0-2.jpg`, the
+  starting with the phone model, the video's real size/fps/length and the camera set-up
+  (`DebugVideos.recordingHeader`, `cameraSetup`), then decoder, frame counts, timing, centering and its per-frame readings, plus `_w0-2.jpg`, the
   flattened views centering was read from) for tuning on real footage; release builds keep none. Saved pictures are framed: card + 8 mm margin in `front-m80.jpg` (margin in the name; older
   `front-framed.jpg` = 4 mm, `front.jpg` = none), up to 1100 px.
   "Adjust lines" (`PreGradeAdjustScreen`, `EdgeLines`) lets the user drag/nudge the 4 edge and
@@ -302,9 +306,9 @@ today).
   The damaged card-videos14 back's scratches show as lines the ordinary picture hides (the 20 mm one
   clearly above anything on clean backs), but fainter ones are as strong as false lines on clean
   backs (alignment residue at print edges, border edge, speckle); holo fronts lined up poorly (30/83).
-  Found: full-card recordings are 720p on the owner's phone (Preview + 4K VideoCapture + the
-  live-check ImageAnalysis can't run together, CameraX lowers the video); close-ups (no live check)
-  are 4K. Next: record full-card video at 4K, log motion-sensor tilt, re-record known damage + clean.
+  Found: full-card recordings up to card-videos15 were 720p (live-check stream at 1280×720 made
+  CameraX lower the video; fixed, see the live check above); close-ups were 4K. Next: check new
+  recordings are 4K, log motion-sensor tilt, re-record known damage + clean.
   Surface check (tried, not shipped): on the full-card video (~10 px/mm) scratches/creases can't be
   told from print and holo sparkle, even with per-pixel optical-flow alignment and print masking;
   parallax/flow bend detection is noise on plain/holo areas. Plan: surface check from the close-ups
