@@ -25,6 +25,8 @@ data class AppSettings(
     val vibration: Boolean = true,
     /** "How to scan" opens by itself on the first pre-grade only. */
     val preGradeTutorialSeen: Boolean = false,
+    /** Asked once (the first detailed check) whether to notify when a background analysis finishes. */
+    val notificationsAsked: Boolean = false,
 )
 
 @Singleton
@@ -45,6 +47,7 @@ class SettingsRepository @Inject constructor(
                     ?: CollectionSort.RECENT,
                 vibration = prefs[VIBRATION] ?: true,
                 preGradeTutorialSeen = prefs[PREGRADE_TUTORIAL_SEEN] ?: false,
+                notificationsAsked = prefs[NOTIFICATIONS_ASKED] ?: false,
             )
         }
         .distinctUntilChanged()
@@ -69,11 +72,16 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[PREGRADE_TUTORIAL_SEEN] = true }
     }
 
+    suspend fun setNotificationsAsked() {
+        dataStore.edit { it[NOTIFICATIONS_ASKED] = true }
+    }
+
     private companion object {
         val THEME_ID = stringPreferencesKey("theme_id")
         val APPEARANCE = stringPreferencesKey("appearance")
         val COLLECTION_SORT = stringPreferencesKey("collection_sort")
         val VIBRATION = booleanPreferencesKey("vibration")
         val PREGRADE_TUTORIAL_SEEN = booleanPreferencesKey("pregrade_tutorial_seen")
+        val NOTIFICATIONS_ASKED = booleanPreferencesKey("notifications_asked")
     }
 }

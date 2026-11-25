@@ -14,6 +14,7 @@ import app.slabless.data.db.entity.CollectionItemEntity
 import app.slabless.data.db.entity.PendingScanEntity
 import app.slabless.data.db.entity.PendingScanStatus
 import app.slabless.data.db.entity.PreGradeEntity
+import app.slabless.data.db.entity.PreGradeStatus
 import app.slabless.data.grading.withEstimate
 import app.slabless.data.db.entity.PriceHistoryEntity
 import app.slabless.data.db.entity.PriceSource
@@ -56,7 +57,8 @@ class BackupRepository @Inject constructor(
         db.withTransaction {
             val copies = dao.allCopies()
             val pending = dao.allPending()
-            val preGrades = db.preGradeDao().all()
+            // only finished pre-grades: one still analysing (or failed) depends on videos on this phone
+            val preGrades = db.preGradeDao().all().filter { it.status == PreGradeStatus.READY }
             val cardIds = (copies.map { it.cardId } + pending.flatMap { it.candidates } + preGrades.mapNotNull { it.cardId }).distinct()
             BackupFile(
                 exportedAt = clock.millis(),
@@ -186,7 +188,8 @@ class BackupRepository @Inject constructor(
             dao.insertPending(backup.pending.map { it.toEntity() })
             // Images stay on the phone (keyed by imageKey): a restore on the same phone shows
             // them again; on another phone the results appear without pictures.
-            db.preGradeDao().deleteAll()
+            // (pre-grades still analysing stay: they aren't in backups, and their videos are still here)
+            db.preGradeDao().deleteFinished()
             val knownCards = backup.cards.map { it.id }.toSet()
             db.preGradeDao().insertAll(
                 backup.preGrades.map { p ->

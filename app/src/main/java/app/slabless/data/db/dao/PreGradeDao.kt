@@ -46,8 +46,20 @@ interface PreGradeDao {
     @Query("SELECT * FROM pre_grades ORDER BY id")
     suspend fun all(): List<PreGradeEntity>
 
+    @Query("SELECT * FROM pre_grades WHERE status = :status ORDER BY id")
+    suspend fun withStatus(status: app.slabless.data.db.entity.PreGradeStatus): List<PreGradeEntity>
+
+    @Query("UPDATE pre_grades SET analysis_done = :done WHERE id = :id")
+    suspend fun setAnalysisDone(id: Long, done: Int)
+
+    @Query("UPDATE pre_grades SET seen = 1 WHERE id = :id")
+    suspend fun markSeen(id: Long)
+
     @Query("DELETE FROM pre_grades")
     suspend fun deleteAll()
+
+    @Query("DELETE FROM pre_grades WHERE status = 'READY'")
+    suspend fun deleteFinished()
 
     @Insert
     suspend fun insertAll(preGrades: List<PreGradeEntity>)

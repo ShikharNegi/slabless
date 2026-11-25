@@ -3,6 +3,8 @@ package app.slabless
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import app.slabless.data.grading.PreGradeAnalysisQueue
+import app.slabless.data.grading.PreGradeRepository
 import app.slabless.data.grading.RecordingFiles
 import app.slabless.data.pending.PendingScanRepository
 import app.slabless.data.prices.PriceRefreshScheduler
@@ -26,6 +28,8 @@ class SlablessApp : Application(), Configuration.Provider {
     @Inject lateinit var workerFactory: HiltWorkerFactory
     @Inject lateinit var pendingScans: PendingScanRepository
     @Inject lateinit var priceRefresh: PriceRefreshScheduler
+    @Inject lateinit var preGrades: PreGradeRepository
+    @Inject lateinit var analysisQueue: PreGradeAnalysisQueue
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
 
     override val workManagerConfiguration: Configuration
@@ -39,5 +43,11 @@ class SlablessApp : Application(), Configuration.Provider {
         priceRefresh.scheduleDaily()
         // Remove tilt videos left behind if the app was killed mid-analysis.
         appScope.launch(Dispatchers.IO) { RecordingFiles.deleteStale(cacheDir) }
+        appScope.launch {
+            // Detailed checks still analysing stay queued (a no-op when their job is already there),
+            // and the videos of analyses that failed more than 2 days ago are deleted.
+            preGrades.analysing().forEach { analysisQueue.enqueue(it.id) }
+            preGrades.expireFailed()
+        }
     }
 }

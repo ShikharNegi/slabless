@@ -7,6 +7,14 @@
     <!-- Scanning. Not "required": manual entry still works on devices without a camera. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <!-- "Pre-grade ready" (Android 13+ asks the user; the app explains why first, once). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- A detailed check's close-ups are analysed after the user leaves the app: Android only keeps
+         such work running as a foreground service with an ongoing notification. Android 15 has a type
+         for processing media; before it, data sync is the closest. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
 
     <application
         android:name=".SlablessApp"
@@ -19,6 +27,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -36,6 +45,12 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/share_paths" />
         </provider>
+
+        <!-- WorkManager's own foreground service, told which kinds of work it does (Android 14+ requires it). -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync|mediaProcessing"
+            tools:node="merge" />
 
         <!-- WorkManager is initialised by SlablessApp (so workers get Hilt injection),
              so its automatic initializer is removed here. -->

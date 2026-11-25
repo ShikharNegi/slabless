@@ -97,7 +97,8 @@ app/src/main/java/app/slabless/
   data/batch/           ScanBatchRepository: the scan tray (scan → tray → review → add all)
   scan/                 pure-Kotlin OCR parsing (collector number, name), CameraX/ML Kit analyzer
   grading/              pre-grade image pipeline on OpenCV's Java API only (no Android), JVM-testable
-  data/grading/         pre-grade storage, video frame extraction, analyzer (deletes video in finally)
+  data/grading/         pre-grade storage, video frame extraction, analyzer (deletes video in finally),
+                        background close-up analysis (PreGradeAnalysisWorker) + notifications
   theme/                theme JSON model, loader, contrast math, M3 mapping, SlablessTheme
   ui/navigation/        NavHost + bottom bar (Home, Collection, Grades, Settings)
   ui/home|collection|cardpage|search|grades|settings|scan|pending/   screens + ViewModels
@@ -140,6 +141,9 @@ Data model (Room, schema JSON exported to `app/schemas/`):
 - `sets` (v2): TCGdex set list + lazily fetched code/series/release date.
 - `pending_scans` (v2): scans waiting for network or for the user's pick.
 - `pre_grades` outline check (v10): views compared / agreeing per side, see the outline check under Status.
+- `pre_grades` background analysis (v11): `status` READY/ANALYSING/FAILED (enum as text, default READY),
+  `seen` (NEW badge), `analysis_done/total`, `analysis_started_at`. Only READY rows go into backups;
+  restore replaces READY rows only (`deleteFinished`).
 - `scan_batch` (v9): the scan tray, not in backups. Reading (number/total/name), `candidate_ids`
   (null = not looked up), `card_id` (null = version not picked), variant/quantity/condition/price
   paid/binder (FK SET NULL).
@@ -204,6 +208,28 @@ today).
   `VideoDecoder` (MediaCodec, decodes the video once in order; only kept frames are converted)
   feeds 3 analysis threads (`SideAnalyzer.offer` is thread-safe); at most 60 frames per video.
   `VideoFrames` (MediaMetadataRetriever, one seek per frame, slow) is the fallback.
+  Background analysis (mockups approved): the full-card videos are still analysed in the flow (card
+  found, centering, picture: needed to guide the close-ups); a detailed check's close-ups are no longer
+  analysed in the ViewModel. At the end the flow calls `saveForAnalysis` (row ANALYSING, no estimate, close-up
+  videos moved from cacheDir to `filesDir/pregrade-videos/<imageKey>/`, keeping their `scan_<time>_<side>_q<n>.mp4`
+  names (debug copies are named after them; the start-up clean-up only looks in cacheDir)) and `PreGradeAnalysisQueue.enqueue` → `PreGradeAnalysisWorker`
+  (WorkManager, unique per id, KEEP): foreground service with an ongoing notification (type
+  mediaProcessing on Android 15+, dataSync before; may be refused when started from the background, then
+  it runs as plain work), close-ups one at a time (4K frames) via `CloseUpAnalyzer.analyze(video, quarter,
+  centering, picture file)` (the side's saved m80 picture for print matching; the analyzer no longer
+  deletes the video), progress written to the row, then `finishAnalysis` (findings, estimate, seen=false,
+  videos deleted) and a "ready" notification (estimate + top reason; not while `PreGradeNotifications.watching`
+  has the id, i.e. its progress screen is open). Failures: retried (30 s backoff) up to 3 attempts, then
+  FAILED + "couldn't finish" notification, videos kept; Try again = `startAnalysis` + enqueue; after 2 days
+  `expireFailed` (app start) deletes the videos and keeps the row as detailed-with-no-close-ups. App start
+  also re-queues ANALYSING rows. Screens: `PreGradeAnalysingScreen` (route `PreGradeAnalysingRoute`; Done →
+  Grades, Stay and watch, opens the result itself when READY, Try again/Delete when FAILED), Grades rows
+  "Analysing…" (progress, minutes left from time per close-up so far) / NEW badge / "Couldn't finish"
+  (Try again, Delete). Opening a result marks it seen and clears its notification. Notification taps open
+  `MainActivity` (singleTop, extra `PRE_GRADE_ID`) → shell → analysing route (→ result if done).
+  Notification permission (Android 13+): asked once with `NotificationAskSheet` when Detailed check is first
+  switched on (DataStore `notifications_asked`), then Android's prompt; "Not now" → results under Grades.
+  Play Console will need the foreground-service type declarations (dataSync, mediaProcessing).
   Debug builds keep copies of the last 12 tilt videos (`DebugVideos`) in
   `Android/data/app.slabless/files/debug-videos/` (`scan_<time>_<side>.mp4`, plus a `.txt` note
   starting with the phone model, the video's real size/fps/length and the camera set-up

@@ -20,7 +20,8 @@ price lookups works offline.
   at most once a day per card, with a 30/90-day price chart.
 - **Pre-grade (estimate).** Record a short tilt video of each side; the app finds the card, measures
   centering, builds a glare-free picture and checks corners and edges. An optional detailed check
-  adds close-ups of each corner. The result is an estimated range on the 1–10 scale ("8–9") with
+  adds close-ups of each corner, analysed in the background (with a notification when it's ready, if
+  you allow it), so you don't have to wait on the screen. The result is an estimated range on the 1–10 scale ("8–9") with
   the reasons behind it; you can add or dismiss flaws by hand and share a summary image or a PDF
   report. It is an estimate only, never an official grade.
 - **Themes** (light and dark, plus fun themes), **backup and restore** (JSON), CSV export for
@@ -29,7 +30,8 @@ price lookups works offline.
 ## Privacy
 
 - No account and no analytics. Camera frames and tilt videos are processed on the phone; videos are
-  deleted after analysis.
+  deleted after analysis (if a background analysis fails, its videos are kept on the phone for 2 days so
+  it can be tried again). Notifications are local: only about your own pre-grades.
 - The only server the app talks to is [TCGdex](https://tcgdex.dev), for card details, prices and
   pictures.
 

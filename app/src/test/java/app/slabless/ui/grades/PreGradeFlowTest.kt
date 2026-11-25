@@ -20,12 +20,14 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.slabless.data.db.dao.PreGradeWithCard
 import app.slabless.data.db.entity.PreGradeEntity
-import app.slabless.data.grading.CloseUpVideos
+import app.slabless.data.grading.PreGradeAnalysisQueue
+import app.slabless.data.db.entity.PreGradeStatus
 import app.slabless.data.grading.DebugVideos
 import app.slabless.data.grading.PreGradeAnalyzer
 import app.slabless.data.grading.PreGradeRepository
 import app.slabless.data.grading.SideVideoAnalyzer
 import app.slabless.grading.CardCorner
+import app.slabless.grading.CardFace
 import app.slabless.grading.Centering
 import app.slabless.grading.Coverage
 import app.slabless.grading.OpenCvTestSupport
@@ -90,20 +92,11 @@ class PreGradeFlowViewModelTest {
 
     @After fun tearDown() = db.close()
 
-    private val closeUps = mutableListOf<String>()
-    private val quarters = mutableListOf<CardCorner>()
-    private val pictures = mutableListOf<Boolean>()
-    private val fakeCloseUps = CloseUpVideos { video, quarter, centering, picture ->
-        check(centering.leftMm > 0)
-        closeUps += video.name
-        quarters += quarter
-        pictures += picture != null
-        picture?.release() // the analyzer owns its copy
-        video.delete()
-        null
-    }
+    /** Pre-grades handed to the background analysis. */
+    private val queued = mutableListOf<Long>()
+    private val queue = PreGradeAnalysisQueue { queued += it }
 
-    private fun vm() = PreGradeFlowViewModel(fake, fakeCloseUps, repo, ApplicationProvider.getApplicationContext(), clock)
+    private fun vm() = PreGradeFlowViewModel(fake, queue, repo, ApplicationProvider.getApplicationContext(), clock)
 
     private fun PreGradeFlowViewModel.recordCloseUp() {
         startCloseUp()
@@ -148,11 +141,7 @@ class PreGradeFlowViewModelTest {
             vm.recordCloseUp()
         }
         vm.state.first { it == PreGradeFlowState.AskBack }
-        assertThat(closeUps).hasSize(4)
-        assertThat(closeUps[0]).matches("scan_\\d+_front_q1\\.mp4")
-        assertThat(closeUps[3]).matches("scan_\\d+_front_q4\\.mp4")
-        assertThat(quarters).containsExactlyElementsIn(CardCorner.entries).inOrder()
-        assertThat(pictures).containsExactly(true, true, true, true) // each gets the side's picture to match the print against
+        assertThat(queued).isEmpty() // nothing analysed yet: it all goes to the background at the end
 
         vm.recordBack()
         vm.recordNow()
@@ -161,8 +150,39 @@ class PreGradeFlowViewModelTest {
         assertThat(vm.state.first { it is PreGradeFlowState.CloseUpReady }).isEqualTo(PreGradeFlowState.CloseUpReady(CardSide.BACK, CardCorner.TOP_RIGHT))
         vm.skipCloseUps()
         val done = vm.state.first { it is PreGradeFlowState.Done } as PreGradeFlowState.Done
-        assertThat(repo.observe(done.id).first()!!.preGrade.hasBack).isTrue()
-        assertThat(closeUps).hasSize(5)
+        assertThat(done.analysing).isTrue()
+        assertThat(queued).containsExactly(done.id)
+        val row = repo.observe(done.id).first()!!.preGrade
+        assertThat(row.hasBack).isTrue()
+        assertThat(row.status).isEqualTo(PreGradeStatus.ANALYSING)
+        assertThat(row.analysisTotal).isEqualTo(5)
+        assertThat(row.gradeLow).isNull() // no estimate until the close-ups are analysed
+        // the close-ups moved out of the cache (start-up clean-up deletes scan_*.mp4 there)
+        val pending = repo.pendingCloseUps(row)
+        assertThat(pending.map { it.face to it.quarter }).containsExactly(
+            CardFace.FRONT to CardCorner.TOP_LEFT, CardFace.FRONT to CardCorner.TOP_RIGHT,
+            CardFace.FRONT to CardCorner.BOTTOM_LEFT, CardFace.FRONT to CardCorner.BOTTOM_RIGHT, CardFace.BACK to CardCorner.TOP_LEFT,
+        ).inOrder()
+        assertThat(pending.all { it.video.exists() }).isTrue()
+        val cache = ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir
+        assertThat(cache.listFiles()!!.none { it.name.matches(Regex("scan_\\d+_(front|back)_q\\d\\.mp4")) }).isTrue()
+    }
+
+    @Test
+    fun `a detailed check with every close-up skipped is saved at once, as detailed`() = runTest {
+        val vm = vm()
+        vm.setDetailed(true)
+        vm.recordNow()
+        vm.state.first { it is PreGradeFlowState.CloseUpReady }
+        vm.skipCloseUps()
+        vm.state.first { it == PreGradeFlowState.AskBack }
+        vm.skipBack()
+        val done = vm.state.first { it is PreGradeFlowState.Done } as PreGradeFlowState.Done
+        assertThat(done.analysing).isFalse()
+        assertThat(queued).isEmpty()
+        val row = repo.observe(done.id).first()!!.preGrade
+        assertThat(row.status).isEqualTo(PreGradeStatus.READY)
+        assertThat(row.closeUps).isNotNull()
     }
 
     @Test
@@ -495,5 +515,80 @@ class PreGradeScreensTest {
         compose.onNodeWithText("Leafling").performClick()
         assertThat(opened).containsExactly(7L)
         assertThat(ratioText(41.6)).isEqualTo("58/42")
+    }
+
+    @Test
+    fun `grades list shows analysing, new and failed pre-grades`() {
+        val opened = mutableListOf<String>()
+        compose.setContent {
+            SlablessTheme(catalog.default.dark!!) {
+                Box(Modifier.background(SlablessTheme.colors.background)) {
+                    GradesContent(
+                        listOf(
+                            PreGradeListItem(9, "Pre-grade", 1_790_000_000_000, null, "", null, status = PreGradeStatus.ANALYSING, progress = "Close-ups 5 of 8 · about 1 min left"),
+                            PreGradeListItem(8, "Leafling", 1_789_990_000_000, null, "Front 52/48 · 50/50", "8–9", isNew = true),
+                            PreGradeListItem(7, "Pre-grade", 1_789_900_000_000, null, "", null, status = PreGradeStatus.FAILED),
+                        ),
+                        onNew = {}, onOpen = { opened += "result $it" }, onOpenAnalysis = { opened += "analysis $it" },
+                        onRetry = { opened += "retry $it" }, onDelete = { opened += "delete $it" },
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Analysing…").assertIsDisplayed()
+        compose.onNodeWithText("Close-ups 5 of 8 · about 1 min left").assertIsDisplayed()
+        compose.onNodeWithContentDescription("New result").assertIsDisplayed()
+        compose.onNodeWithText("Couldn't finish").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_grades_background_dark.png")
+        compose.onNodeWithText("Analysing…").performClick()
+        compose.onNodeWithText("Leafling").performClick()
+        compose.onNodeWithText("Try again").performClick()
+        assertThat(opened).containsExactly("analysis 9", "result 8", "retry 7").inOrder()
+    }
+
+    @Test
+    fun `analysing in the background shows its steps, and a failed one offers try again`() {
+        var ui by androidx.compose.runtime.mutableStateOf(
+            AnalysingUi(PreGradeStatus.ANALYSING, done = 5, total = 8, closeUpsPerSide = listOf(app.slabless.grading.CardFace.FRONT to 4, app.slabless.grading.CardFace.BACK to 4), hasBack = true, minutesLeft = 1),
+        )
+        val events = mutableListOf<String>()
+        compose.setContent {
+            SlablessTheme(catalog.default.dark!!) {
+                Box(Modifier.background(SlablessTheme.colors.background)) {
+                    PreGradeAnalysingContent(ui, onDone = { events += "done" }, onRetry = { events += "retry" }, onDelete = { events += "delete" })
+                }
+            }
+        }
+        compose.onNodeWithText("Analysing in the background").assertIsDisplayed()
+        compose.onNodeWithText("Front · 4 close-ups").assertIsDisplayed()
+        compose.onNodeWithText("Close-ups lined up: 5 of 8").assertIsDisplayed()
+        compose.onNodeWithText("about 1 min left").assertIsDisplayed()
+        compose.onNodeWithText("Card found, centering measured (both sides)").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_analysing_dark.png")
+        compose.onNodeWithText("Stay and watch").performClick()
+        compose.onNodeWithText("The result opens here as soon as it's ready.").assertIsDisplayed()
+
+        ui = ui.copy(status = PreGradeStatus.FAILED)
+        compose.onNodeWithText("Couldn't finish").assertIsDisplayed()
+        compose.onNodeWithText("Try again").performScrollTo().performClick()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_analysis_failed_dark.png")
+        assertThat(events).containsExactly("retry")
+    }
+
+    @Test
+    fun `the notification question explains before Android asks`() {
+        val events = mutableListOf<String>()
+        compose.setContent {
+            SlablessTheme(catalog.default.light!!) {
+                Box(Modifier.background(SlablessTheme.colors.surface)) {
+                    NotificationAskContent(onAllow = { events += "allow" }, onNotNow = { events += "not now" })
+                }
+            }
+        }
+        compose.onNodeWithText("Get a notification when it's ready?").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_notification_ask_light.png")
+        compose.onNodeWithText("Allow notifications").performClick()
+        compose.onNodeWithText("Not now").performClick()
+        assertThat(events).containsExactly("allow", "not now").inOrder()
     }
 }

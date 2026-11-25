@@ -86,6 +86,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import app.slabless.data.db.dao.PreGradeWithCard
+import app.slabless.data.grading.PreGradeNotifications
 import app.slabless.data.grading.PreGradeRepository
 import app.slabless.data.grading.SideImage
 import app.slabless.data.grading.closeUpCorners
@@ -147,8 +148,15 @@ class PreGradeResultViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: PreGradeRepository,
     private val sharer: PreGradeSharer,
+    notifications: PreGradeNotifications,
 ) : ViewModel() {
     private val id = savedStateHandle.toRoute<PreGradeResultRoute>().id
+
+    init {
+        // opened: no longer "NEW", and its "ready" notification has done its job
+        viewModelScope.launch { repository.markSeen(id) }
+        notifications.dismiss(id)
+    }
 
     val state: StateFlow<PreGradeResultState> = repository.observe(id).map { row ->
         // Decoded once per change, off the main thread, for the corner and edge close-ups.

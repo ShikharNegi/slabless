@@ -161,4 +161,28 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun `v10 to v11 keeps pre-grades as finished and seen`() = runTest {
+        helper.createDatabase(dbName, 10).apply {
+            execSQL(
+                "INSERT INTO pre_grades (image_key, created_at, card_id, front_left, front_right, front_top, front_bottom, " +
+                    "back_left, back_right, back_top, back_bottom, has_back, grade_low, grade_high, grade_likely, close_ups, user_edits) " +
+                    "VALUES ('k', 5, NULL, 240, 250, 300, 230, NULL, NULL, NULL, NULL, 0, 7, 9, 9, NULL, NULL)",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 11, true).close()
+        val db = Room.databaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext, SlablessDatabase::class.java, dbName,
+        ).allowMainThreadQueries().build()
+        try {
+            val row = db.preGradeDao().all().single()
+            assertThat(row.status).isEqualTo(app.slabless.data.db.entity.PreGradeStatus.READY)
+            assertThat(row.seen).isTrue()
+            assertThat(row.gradeLikely).isEqualTo(9)
+        } finally {
+            db.close()
+        }
+    }
 }

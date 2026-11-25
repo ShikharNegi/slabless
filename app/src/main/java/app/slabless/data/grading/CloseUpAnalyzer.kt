@@ -15,6 +15,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.opencv.android.OpenCVLoader
 import org.opencv.core.Mat
+import org.opencv.imgcodecs.Imgcodecs
 
 /**
  * Analyses the close-up video of one quarter of a side (detailed check). An interface so the
@@ -23,11 +24,12 @@ import org.opencv.core.Mat
 fun interface CloseUpVideos {
     /**
      * Finds flaws around [quarter]'s corner, using the border widths measured on the side's
-     * full-card video for scale and its saved [picture] (a framed warp; this call owns it and
-     * releases it) to place each frame by the card's print. The video is always deleted afterwards.
-     * Null when the corner couldn't be lined up in enough frames.
+     * full-card video for scale and its saved [picture] (a framed JPEG with [CardGeometry.MARGIN_PX]
+     * of table) to place each frame by the card's print. The video is left in place: the caller
+     * deletes it once the whole pre-grade is analysed (a failed attempt is tried again). Null when the
+     * corner couldn't be lined up in enough frames.
      */
-    suspend fun analyze(video: File, quarter: CardCorner, centering: Centering, picture: Mat?): FlawMap?
+    suspend fun analyze(video: File, quarter: CardCorner, centering: Centering, picture: File?): FlawMap?
 }
 
 /**
@@ -38,15 +40,16 @@ fun interface CloseUpVideos {
  */
 @Singleton
 class CloseUpAnalyzer @Inject constructor(private val debugVideos: DebugVideos) : CloseUpVideos {
-    override suspend fun analyze(video: File, quarter: CardCorner, centering: Centering, picture: Mat?): FlawMap? = withContext(Dispatchers.Default) {
+    override suspend fun analyze(video: File, quarter: CardCorner, centering: Centering, picture: File?): FlawMap? = withContext(Dispatchers.Default) {
         val started = System.currentTimeMillis()
         var note = ""
         val flat = ArrayList<Mat>()
         var reference: CloseUpMatcher.Reference? = null
         try {
             check(OpenCVLoader.initLocal()) { "Couldn't load OpenCV" }
-            reference = picture?.let { CloseUpMatcher.Reference(it) }
-            picture?.release()
+            reference = picture?.let { Imgcodecs.imread(it.absolutePath) }?.let { m ->
+                try { if (m.empty()) null else CloseUpMatcher.Reference(m) } finally { m.release() }
+            }
             val across = if (quarter == CardCorner.TOP_LEFT || quarter == CardCorner.BOTTOM_LEFT) centering.leftMm else centering.rightMm
             val down = if (quarter == CardCorner.TOP_LEFT || quarter == CardCorner.TOP_RIGHT) centering.topMm else centering.bottomMm
             // Two passes over the video (decoding is fast, in hardware): first find the corner and
@@ -108,7 +111,6 @@ class CloseUpAnalyzer @Inject constructor(private val debugVideos: DebugVideos) 
             flat.forEach { it.release() }
             reference?.release()
             debugVideos.keep(video, note)
-            video.delete()
         }
     }
 

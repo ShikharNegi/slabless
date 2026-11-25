@@ -4,6 +4,7 @@ import android.content.Context
 import app.slabless.data.db.SlablessDatabase
 import app.slabless.data.db.dao.PreGradeWithCard
 import app.slabless.data.db.entity.PreGradeEntity
+import app.slabless.data.db.entity.PreGradeStatus
 import app.slabless.di.IoDispatcher
 import app.slabless.grading.CardCorner
 import app.slabless.grading.CardFace
@@ -40,6 +41,9 @@ class SideResult(val centering: Centering?, val image: Mat?, val outline: Outlin
 /** A saved side picture and how many [EdgeLines] units of surroundings it has around the card. */
 data class SideImage(val file: File, val margin: Int)
 
+/** A recorded close-up of one quarter, waiting to be analysed in the background. */
+data class PendingCloseUp(val face: CardFace, val quarter: CardCorner, val video: File)
+
 @Singleton
 class PreGradeRepository internal constructor(
     private val db: SlablessDatabase,
@@ -72,34 +76,123 @@ class PreGradeRepository internal constructor(
         /** Null for a quick check; after a detailed check, the close-ups that could be lined up (maybe none). */
         closeUps: Map<Pair<CardFace, CardCorner>, FlawMap>? = null,
     ): Long = withContext(io) {
+        dao.insert(newRow(front, back, cardId).copy(closeUps = closeUps?.let { StoredCloseUps.of(it).encode() }).withEstimate())
+    }
+
+    /**
+     * Saves a detailed check whose close-ups are still to be analysed (in the background, by
+     * [PreGradeAnalysisWorker]): the sides' centering and pictures now, the close-up videos moved out
+     * of the cache (the app's start-up clean-up would delete them there) into [videoDir]. No estimate
+     * until the analysis finishes. Returns its id.
+     */
+    suspend fun saveForAnalysis(front: SideResult, back: SideResult?, closeUps: List<PendingCloseUp>, cardId: String? = null): Long =
+        withContext(io) {
+            val row = newRow(front, back, cardId)
+            val dir = videoDir(row.imageKey).apply { mkdirs() }
+            for (c in closeUps) {
+                // the recording's own name (scan_<time>_<side>_q<n>.mp4) is kept: debug copies are named after it
+                val name = c.video.name.takeIf { CLOSE_UP_NAME.matches(it) } ?: "scan_${clock.millis()}_${videoSuffix(c.face, c.quarter)}"
+                val target = File(dir, name)
+                if (!c.video.renameTo(target)) {
+                    c.video.copyTo(target, overwrite = true)
+                    c.video.delete()
+                }
+            }
+            dao.insert(
+                row.copy(
+                    status = PreGradeStatus.ANALYSING, seen = false,
+                    analysisTotal = closeUps.size, analysisStartedAt = clock.millis(),
+                ).withEstimate(),
+            )
+        }
+
+    private fun newRow(front: SideResult, back: SideResult?, cardId: String?): PreGradeEntity {
         val key = UUID.randomUUID().toString()
         val images = buildMap {
             front.image?.let { put(ResultImages.FRONT, it) }
             back?.image?.let { put(ResultImages.BACK, it) }
         }
         if (images.isNotEmpty()) ResultImages().write(File(baseDir, key), images)
-        dao.insert(
-            PreGradeEntity(
-                imageKey = key,
-                createdAt = clock.millis(),
-                cardId = cardId,
-                frontLeft = front.centering?.leftMm?.hundredths(),
-                frontRight = front.centering?.rightMm?.hundredths(),
-                frontTop = front.centering?.topMm?.hundredths(),
-                frontBottom = front.centering?.bottomMm?.hundredths(),
-                backLeft = back?.centering?.leftMm?.hundredths(),
-                backRight = back?.centering?.rightMm?.hundredths(),
-                backTop = back?.centering?.topMm?.hundredths(),
-                backBottom = back?.centering?.bottomMm?.hundredths(),
-                hasBack = back != null,
-                closeUps = closeUps?.let { StoredCloseUps.of(it).encode() },
-                frontOutlineViews = front.outline?.compared,
-                frontOutlineAgree = front.outline?.agreeing,
-                backOutlineViews = back?.outline?.compared,
-                backOutlineAgree = back?.outline?.agreeing,
-            ).withEstimate(),
+        return PreGradeEntity(
+            imageKey = key,
+            createdAt = clock.millis(),
+            cardId = cardId,
+            frontLeft = front.centering?.leftMm?.hundredths(),
+            frontRight = front.centering?.rightMm?.hundredths(),
+            frontTop = front.centering?.topMm?.hundredths(),
+            frontBottom = front.centering?.bottomMm?.hundredths(),
+            backLeft = back?.centering?.leftMm?.hundredths(),
+            backRight = back?.centering?.rightMm?.hundredths(),
+            backTop = back?.centering?.topMm?.hundredths(),
+            backBottom = back?.centering?.bottomMm?.hundredths(),
+            hasBack = back != null,
+            frontOutlineViews = front.outline?.compared,
+            frontOutlineAgree = front.outline?.agreeing,
+            backOutlineViews = back?.outline?.compared,
+            backOutlineAgree = back?.outline?.agreeing,
         )
     }
+
+    suspend fun get(id: Long): PreGradeEntity? = withContext(io) { dao.getById(id) }
+
+    /** Where a pre-grade's close-up videos wait while it's analysed (and for 2 days after it fails). */
+    fun videoDir(key: String) = File(baseDir.parentFile, VIDEO_DIR + File.separator + key)
+
+    /** The close-ups still to analyse, front first, quarters in order. */
+    fun pendingCloseUps(row: PreGradeEntity): List<PendingCloseUp> =
+        videoDir(row.imageKey).listFiles().orEmpty().mapNotNull { f ->
+            val m = CLOSE_UP_NAME.matchEntire(f.name) ?: return@mapNotNull null
+            PendingCloseUp(CardFace.valueOf(m.groupValues[1].uppercase()), CardCorner.entries[m.groupValues[2].toInt() - 1], f)
+        }.sortedWith(compareBy({ it.face.ordinal }, { it.quarter.ordinal }))
+
+    /** A new attempt at the background analysis starts. */
+    suspend fun startAnalysis(id: Long) = withContext(io) {
+        val row = dao.getById(id) ?: return@withContext
+        dao.update(row.copy(status = PreGradeStatus.ANALYSING, analysisDone = 0, analysisStartedAt = clock.millis()))
+    }
+
+    suspend fun setAnalysisProgress(id: Long, done: Int) = withContext(io) { dao.setAnalysisDone(id, done) }
+
+    /**
+     * The background analysis finished: its close-up findings are saved, the estimate worked out, the
+     * result marked new, and the videos deleted.
+     */
+    suspend fun finishAnalysis(id: Long, closeUps: Map<Pair<CardFace, CardCorner>, FlawMap>) = withContext(io) {
+        val row = dao.getById(id) ?: return@withContext
+        dao.update(
+            row.copy(
+                closeUps = StoredCloseUps.of(closeUps).encode(), status = PreGradeStatus.READY, seen = false,
+                analysisDone = row.analysisTotal,
+            ).withEstimate(),
+        )
+        videoDir(row.imageKey).deleteRecursively()
+    }
+
+    /** The analysis failed for good: the row says so, and its videos are kept for a retry ([STALE_FAILED_MILLIS]). */
+    suspend fun markFailed(id: Long) = withContext(io) {
+        val row = dao.getById(id) ?: return@withContext
+        dao.update(row.copy(status = PreGradeStatus.FAILED))
+    }
+
+    suspend fun markSeen(id: Long) = withContext(io) { dao.markSeen(id) }
+
+    /** Pre-grades still waiting for their analysis (to make sure their work is queued after a restart). */
+    suspend fun analysing(): List<PreGradeEntity> = withContext(io) { dao.withStatus(PreGradeStatus.ANALYSING) }
+
+    /**
+     * Failed analyses older than 2 days: their videos are deleted and what was measured is kept as a
+     * detailed check whose close-ups couldn't be analysed (centering, corners "–").
+     */
+    suspend fun expireFailed() = withContext(io) {
+        val now = clock.millis()
+        for (row in dao.withStatus(PreGradeStatus.FAILED)) {
+            if (now - (row.analysisStartedAt ?: row.createdAt) < STALE_FAILED_MILLIS) continue
+            videoDir(row.imageKey).deleteRecursively()
+            dao.update(row.copy(status = PreGradeStatus.READY, closeUps = StoredCloseUps.of(emptyMap()).encode()).withEstimate())
+        }
+    }
+
+    private fun videoSuffix(face: CardFace, quarter: CardCorner) = "${face.name.lowercase()}_q${quarter.ordinal + 1}.mp4"
 
     /** Adds a flaw the user marked by hand; the estimate is worked out again. */
     suspend fun addFlaw(id: Long, flaw: UserFlaw) = editUser(id) { it.copy(added = it.added + StoredUserFlaw.of(flaw)) }
@@ -124,11 +217,12 @@ class PreGradeRepository internal constructor(
         dao.update(row.copy(cardId = cardId))
     }
 
-    /** Deletes the pre-grade and its images. */
+    /** Deletes the pre-grade, its images and any close-up videos still waiting. */
     suspend fun delete(id: Long) = withContext(io) {
         val row = dao.getById(id) ?: return@withContext
         dao.deleteById(id)
         imageDir(row.imageKey).deleteRecursively()
+        videoDir(row.imageKey).deleteRecursively()
     }
 
     fun imageFile(row: PreGradeEntity, name: String): File? = File(imageDir(row.imageKey), name).takeIf { it.exists() }
@@ -175,6 +269,10 @@ class PreGradeRepository internal constructor(
 
     companion object {
         const val DIR = "pregrades"
+        const val VIDEO_DIR = "pregrade-videos"
+        const val STALE_FAILED_MILLIS = 2L * 24 * 60 * 60 * 1000
+        /** A close-up recording's name: scan_<time>_<front|back>_q<1-4>.mp4. */
+        private val CLOSE_UP_NAME = Regex("scan_\\d+_(front|back)_q([1-4])\\.mp4")
     }
 }
 
@@ -208,9 +306,9 @@ fun PreGradeEntity.edgesUnclear(face: CardFace): OutlineCheck? {
     return OutlineCheck(views, agree).takeIf { it.unreliable }
 }
 
-/** The row with its stored range brought up to date (lists and Home read these columns). */
+/** The row with its stored range brought up to date (lists and Home read these columns); none while analysing. */
 fun PreGradeEntity.withEstimate(): PreGradeEntity {
-    val e = estimateOf(this) ?: return copy(gradeLow = null, gradeHigh = null, gradeLikely = null)
+    val e = estimateOf(this)?.takeIf { status == PreGradeStatus.READY } ?: return copy(gradeLow = null, gradeHigh = null, gradeLikely = null)
     return copy(gradeLow = e.low, gradeHigh = e.high, gradeLikely = e.likely)
 }
 

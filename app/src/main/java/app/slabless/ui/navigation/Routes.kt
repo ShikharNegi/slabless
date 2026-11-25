@@ -21,6 +21,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object PreGradeFlowRoute
 /** One pre-grade's results. */
 @Serializable data class PreGradeResultRoute(val id: Long)
+/** A detailed check being analysed in the background: its progress (opens the result when done). */
+@Serializable data class PreGradeAnalysingRoute(val id: Long)
 
 /** Hand-correcting the centering lines of one side of a pre-grade. */
 @Serializable data class PreGradeAdjustRoute(val id: Long, val back: Boolean)

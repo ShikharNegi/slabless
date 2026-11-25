@@ -6,6 +6,16 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
+/** Where a pre-grade's analysis is (v11). Older rows are all [READY]. */
+enum class PreGradeStatus {
+    /** Measured and estimated. */
+    READY,
+    /** The detailed check's close-ups are being analysed in the background. */
+    ANALYSING,
+    /** The background analysis failed 3 times; its videos are kept for 2 days so it can be tried again. */
+    FAILED,
+}
+
 /**
  * One pre-grade (an estimate, never an official grade). Border widths are whole hundredths
  * of a millimetre (like money in cents: exact, no floating point in the database). The back
@@ -57,4 +67,13 @@ data class PreGradeEntity(
     @ColumnInfo(name = "front_outline_agree") val frontOutlineAgree: Int? = null,
     @ColumnInfo(name = "back_outline_views") val backOutlineViews: Int? = null,
     @ColumnInfo(name = "back_outline_agree") val backOutlineAgree: Int? = null,
+    /** v11: background analysis of a detailed check's close-ups. */
+    @ColumnInfo(name = "status", defaultValue = "READY") val status: PreGradeStatus = PreGradeStatus.READY,
+    /** v11: false until the user has opened a result that finished in the background ("NEW" badge). */
+    @ColumnInfo(name = "seen", defaultValue = "1") val seen: Boolean = true,
+    /** v11: close-ups analysed so far, of [analysisTotal], while [status] is ANALYSING. */
+    @ColumnInfo(name = "analysis_done", defaultValue = "0") val analysisDone: Int = 0,
+    @ColumnInfo(name = "analysis_total", defaultValue = "0") val analysisTotal: Int = 0,
+    /** v11: when the current analysis attempt started (for "about N min left"). */
+    @ColumnInfo(name = "analysis_started_at") val analysisStartedAt: Long? = null,
 )

@@ -2,7 +2,9 @@ package app.slabless.di
 
 import app.slabless.data.grading.CloseUpVideos
 import app.slabless.data.grading.CloseUpAnalyzer
+import app.slabless.data.grading.PreGradeAnalysisQueue
 import app.slabless.data.grading.PreGradeAnalyzer
+import app.slabless.data.grading.WorkManagerPreGradeAnalysisQueue
 import app.slabless.data.grading.SideVideoAnalyzer
 import dagger.Binds
 import dagger.Module
@@ -17,4 +19,7 @@ abstract class GradingModule {
 
     @Binds
     abstract fun bindCloseUps(impl: CloseUpAnalyzer): CloseUpVideos
+
+    @Binds
+    abstract fun bindAnalysisQueue(impl: WorkManagerPreGradeAnalysisQueue): PreGradeAnalysisQueue
 }

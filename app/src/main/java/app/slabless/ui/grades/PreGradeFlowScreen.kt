@@ -3,6 +3,7 @@ package app.slabless.ui.grades
 import app.slabless.ui.components.LocalHaptics
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -98,9 +99,11 @@ data class RecordingProgress(val live: Boolean, val coverage: Coverage, val msLe
 @Composable
 fun PreGradeFlowScreen(
     onClose: () -> Unit,
-    onDone: (Long) -> Unit,
+    /** Saved; `analysing`: a detailed check now analysed in the background. */
+    onDone: (id: Long, analysing: Boolean) -> Unit,
     viewModel: PreGradeFlowViewModel = hiltViewModel(),
     tutorial: ScanTutorialViewModel = hiltViewModel(),
+    notificationAsk: NotificationAskViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // "How to scan": opens by itself the first time, and from the Ready screen's link any time.
@@ -159,7 +162,30 @@ fun PreGradeFlowScreen(
             val ok = recorder.record(context, current.file, durationMs = CLOSEUP_MS, shouldStop = { stopRequested }) { msLeft = it }
             viewModel.onCloseUpRecorded(ok)
         }
-        if (current is PreGradeFlowState.Done) onDone(current.id)
+        if (current is PreGradeFlowState.Done) onDone(current.id, current.analysing)
+    }
+
+    // Detailed checks finish in the background: the first time one is chosen, ask whether to notify
+    // (Android 13+ needs the user's permission; the sheet says why before Android's own prompt).
+    val asked by notificationAsk.asked.collectAsStateWithLifecycle()
+    var askNotifications by rememberSaveable { mutableStateOf(false) }
+    val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(detailed, asked) {
+        if (detailed && asked == false && Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            askNotifications = true
+        }
+    }
+    if (askNotifications) {
+        NotificationAskSheet(
+            onAllow = {
+                askNotifications = false
+                notificationAsk.markAsked()
+                if (Build.VERSION.SDK_INT >= 33) notify.launch(Manifest.permission.POST_NOTIFICATIONS)
+            },
+            onNotNow = { askNotifications = false; notificationAsk.markAsked() },
+        )
     }
 
     if (showTutorial) {

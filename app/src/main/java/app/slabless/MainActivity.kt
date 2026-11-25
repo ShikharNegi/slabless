@@ -1,5 +1,6 @@
 package app.slabless
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -11,7 +12,9 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.slabless.data.grading.PreGradeNotifications
 import app.slabless.theme.SlablessTheme
+import kotlinx.coroutines.flow.MutableStateFlow
 import app.slabless.ui.navigation.SlablessAppShell
 import dagger.hilt.android.AndroidEntryPoint
 import androidx.compose.runtime.getValue
@@ -25,9 +28,13 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
 
+    /** A pre-grade to open, from a tapped notification (handled once by the app shell). */
+    private val openPreGrade = MutableStateFlow<Long?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) readOpenRequest(intent)
         // Keep the system splash up until the saved theme is known, so the first frame
         // is already in the right colours (no flash of the default theme).
         splash.setKeepOnScreenCondition { viewModel.themeSelection.value == null }
@@ -48,7 +55,19 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
 
-            SlablessTheme(palette) { SlablessAppShell() }
+            val open by openPreGrade.collectAsStateWithLifecycle()
+            SlablessTheme(palette) { SlablessAppShell(openPreGrade = open, onOpenedPreGrade = { openPreGrade.value = null }) }
         }
+    }
+
+    /** A notification tapped while the app is open ("singleTop": this activity, not a second one). */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        readOpenRequest(intent)
+    }
+
+    private fun readOpenRequest(intent: Intent?) {
+        val id = intent?.getLongExtra(PreGradeNotifications.EXTRA_PRE_GRADE_ID, -1L) ?: -1L
+        if (id > 0) openPreGrade.value = id
     }
 }

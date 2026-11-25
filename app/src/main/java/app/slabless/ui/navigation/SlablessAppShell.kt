@@ -31,6 +31,7 @@ import androidx.navigation.toRoute
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.collection.CollectionScreen
 import app.slabless.ui.grades.GradesScreen
+import app.slabless.ui.grades.PreGradeAnalysingScreen
 import app.slabless.ui.grades.PreGradeFlowScreen
 import app.slabless.ui.grades.AddFlawScreen
 import app.slabless.ui.grades.PreGradeAdjustScreen
@@ -51,7 +52,15 @@ import androidx.compose.runtime.getValue
 fun SlablessAppShell(
     navController: NavHostController = rememberNavController(),
     shellViewModel: ShellViewModel = hiltViewModel(),
+    /** A pre-grade to open (from a tapped notification); [onOpenedPreGrade] once navigated. */
+    openPreGrade: Long? = null,
+    onOpenedPreGrade: () -> Unit = {},
 ) {
+    LaunchedEffect(openPreGrade) {
+        val id = openPreGrade ?: return@LaunchedEffect
+        navController.navigate(PreGradeAnalysingRoute(id)) { launchSingleTop = true }
+        onOpenedPreGrade()
+    }
     val snackbar = remember { SnackbarHostState() }
     val removed by shellViewModel.removed.collectAsStateWithLifecycle()
     // A copy removed on the detail screen: offer Undo wherever the user lands.
@@ -106,15 +115,30 @@ fun SlablessAppShell(
                 GradesScreen(
                     onNew = { navController.navigate(PreGradeFlowRoute) },
                     onOpen = { id -> navController.navigate(PreGradeResultRoute(id)) },
+                    onOpenAnalysis = { id -> navController.navigate(PreGradeAnalysingRoute(id)) },
                 )
             }
             composable<PreGradeFlowRoute> {
                 PreGradeFlowScreen(
                     onClose = { navController.popBackStack() },
-                    // Replace the recording flow with its result, so Back doesn't return to the camera.
-                    onDone = { id ->
-                        navController.navigate(PreGradeResultRoute(id)) { popUpTo<PreGradeFlowRoute> { inclusive = true } }
+                    // Replace the recording flow with its result (or its background analysis), so Back
+                    // doesn't return to the camera.
+                    onDone = { id, analysing ->
+                        if (analysing) {
+                            navController.navigate(PreGradeAnalysingRoute(id)) { popUpTo<PreGradeFlowRoute> { inclusive = true } }
+                        } else {
+                            navController.navigate(PreGradeResultRoute(id)) { popUpTo<PreGradeFlowRoute> { inclusive = true } }
+                        }
                     },
+                )
+            }
+            composable<PreGradeAnalysingRoute> {
+                PreGradeAnalysingScreen(
+                    onDone = { navController.navigateTopLevel(TopLevelDestination.GRADES) },
+                    onResult = { id ->
+                        navController.navigate(PreGradeResultRoute(id)) { popUpTo<PreGradeAnalysingRoute> { inclusive = true } }
+                    },
+                    onDeleted = { navController.popBackStack() },
                 )
             }
             composable<PreGradeResultRoute> { entry ->
