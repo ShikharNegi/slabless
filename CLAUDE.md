@@ -270,11 +270,15 @@ today).
   change (≥35% of the strongest) after which the colour stays away from the table's (a grain line
   comes back; inner border→art changes can be stronger). Sides ≥1 mm off are moved and the frame
   re-warped. Fixes table grain parallel to an edge taken for it (border read as 1.5 mm).
-  Glare-free picture: `GlareRemover` keeps the chosen (sharpest agreeing) frame and replaces only
-  its glare spots (brighter than the spot's 25th-percentile brightness ×1.25 + 15) with the median
-  of up to 24 views spread over the recording (`SideAnalyzer.spread`, thinned by halving), lined
-  up by ECC homography on half-size copies (frames whose corners would move > 2 mm are dropped),
-  blended with a feathered mask. Print stays sharp (a full median softens it).
+  Glare-free picture: `GlareRemover` keeps the chosen (sharpest agreeing) frame and blends a fill
+  into its glare: weight ramps smoothly from 0 at the spot's usual (25th-percentile) brightness
+  ×1.05 + 4 to 1 at ×1.25 + 15 (a hard cut-off left sharp-edged dark patches and white blobs when the
+  torch glare sat in the same place in most frames, card-videos15 back). Fill = the other frames
+  weighted by exp(−(brightness − darkest)/max(4, 0.06·usual)), each gain-matched to the reference
+  (one exposure gain per frame from glare-free spots), so the least glared frames win and the fill
+  has no seams. Frames: up to 24 views spread over the recording (`SideAnalyzer.spread`, thinned by
+  halving), lined up by ECC homography on half-size copies (frames whose corners would move > 2 mm
+  are dropped). Print stays sharp away from glare (a full median softens it).
   Surface check (tried, not shipped): on the full-card video (~10 px/mm) scratches/creases can't be
   told from print and holo sparkle, even with per-pixel optical-flow alignment and print masking;
   parallax/flow bend detection is noise on plain/holo areas. Plan: surface check from the close-ups

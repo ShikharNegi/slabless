@@ -37,10 +37,10 @@ class GlareRemoverTest {
         return m
     }
 
-    private fun withGlare(m: Mat, cx: Int, cy: Int): Mat {
+    private fun withGlare(m: Mat, cx: Int, cy: Int, strength: Double = 200.0): Mat {
         val g = m.clone()
         val spot = Mat(H, W, CvType.CV_8UC3, Scalar(0.0, 0.0, 0.0))
-        Imgproc.circle(spot, Point(cx.toDouble(), cy.toDouble()), 45, Scalar(200.0, 200.0, 200.0), -1)
+        Imgproc.circle(spot, Point(cx.toDouble(), cy.toDouble()), 45, Scalar(strength, strength, strength), -1)
         Imgproc.GaussianBlur(spot, spot, org.opencv.core.Size(0.0, 0.0), 12.0)
         Core.add(g, spot, g)
         spot.release()
@@ -77,5 +77,35 @@ class GlareRemoverTest {
         val ref = withGlare(card(0.0, 0.0), 200, 330)
         val out = GlareRemover.remove(ref, listOf(card(1.0, 0.0)))
         assertThat(meanDiff(out, ref, Rect(0, 0, W, H))).isLessThan(0.01)
+    }
+
+    /** Largest jump in brightness between neighbouring pixels inside [r] (a seam shows up as one). */
+    private fun maxStep(m: Mat, r: Rect): Double {
+        val g = Mat()
+        Imgproc.cvtColor(Mat(m, r), g, Imgproc.COLOR_BGR2GRAY)
+        val px = ByteArray(r.width * r.height).also { g.get(0, 0, it) }
+        g.release()
+        var worst = 0
+        for (y in 0 until r.height) for (x in 0 until r.width) {
+            val v = px[y * r.width + x].toInt() and 0xff
+            if (x + 1 < r.width) worst = maxOf(worst, kotlin.math.abs(v - (px[y * r.width + x + 1].toInt() and 0xff)))
+            if (y + 1 < r.height) worst = maxOf(worst, kotlin.math.abs(v - (px[(y + 1) * r.width + x].toInt() and 0xff)))
+        }
+        return worst.toDouble()
+    }
+
+    @Test
+    fun `glare in the same place in every frame fades out without a sharp-edged patch`() {
+        // the torch's reflection stays put while tilting: every frame has it, the sharpest the most
+        val clean = card(0.0, 0.0)
+        val plain = Rect(34, 44, 92, 212) // a plain panel, so any step there is a seam
+        val reference = withGlare(clean, 80, 150, strength = 220.0)
+        val shifts = listOf(1.0 to -1.0, -1.5 to 0.5, 0.5 to 1.5, -1.0 to -1.0, 1.5 to 0.5, -0.5 to -1.5, 0.0 to 1.0, 1.0 to 1.0)
+        val others = shifts.mapIndexed { i, (dx, dy) -> withGlare(card(dx, dy), 80 + (i % 3 - 1) * 6, 150, strength = 50.0 + i * 15) }
+
+        val out = GlareRemover.remove(reference, others)
+        assertThat(meanDiff(out, clean, plain)).isLessThan(meanDiff(reference, clean, plain) / 2) // much less glare
+        assertThat(maxStep(out, plain)).isAtMost(6.0) // and no edge where the fill starts (the glare itself has steps of 8)
+        assertThat(meanDiff(out, reference, Rect(20, 300, 360, 220))).isLessThan(0.01) // print far away untouched
     }
 }

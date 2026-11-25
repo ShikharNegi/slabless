@@ -14,11 +14,14 @@ import org.opencv.video.Video
  * ([reference]) has glare, the other frames, lined up with it, show what's underneath.
  *
  * The reference is kept as it is everywhere else (a median of many frames softens fine print,
- * since frames line up only to about a pixel). Its glare spots, found by comparing each spot's
- * brightness with how bright that spot usually is across the frames, are replaced by the median
- * of the frames without glare there, blended in softly. "Usual" is the brightness only a quarter
- * of the frames go below: the sharpest frames are often taken at similar tilts, so glare can sit
- * in the same place in most of them.
+ * since frames line up only to about a pixel). How much of each spot is replaced grows smoothly
+ * with how much brighter it is than usual ("usual" = the brightness only a quarter of the frames
+ * go below), from nothing at [SOFT_RATIO] to all of it at [GLARE_RATIO]: glare is a smooth glow,
+ * and a hard cut-off left a sharp-edged patch around its core. The fill is the other frames
+ * weighted by how little glare each has there (so where the glare sat in the same place in every
+ * frame, the least glared ones still win, and the fill has no seams where the best frame changes);
+ * each frame's exposure is matched to the reference first, since the camera darkens the whole
+ * picture when the glare is strong.
  */
 object GlareRemover {
     /** For the debug note: pixels replaced and frames used by the last call. */
@@ -27,15 +30,22 @@ object GlareRemover {
 
     /** Lining-up and glare checks run on a copy this many times smaller. */
     private const val SMALL = 2.0
-    /** A spot counts as glare when it's this much brighter than it usually is. */
+    /** A spot this much brighter than it usually is is fully replaced. */
     private const val GLARE_RATIO = 1.25
     private const val GLARE_ADD = 15.0
     private const val BLUR_PX = 15.0
-    private const val FEATHER_PX = 9.0
     private const val MIN_FRAMES = 4
     private const val USUAL_SHARE = 0.25
     /** Largest move of a picture corner (px; 10 px = 1 mm) accepted when lining up a frame. */
     private const val MAX_SHIFT_PX = 20.0
+
+    /** Below this much brighter than usual a spot is left alone; the blend then ramps up to [GLARE_RATIO]/[GLARE_ADD]. */
+    private const val SOFT_RATIO = 1.05
+    private const val SOFT_ADD = 4.0
+    private const val ALPHA_BLUR_PX = 3.0
+    /** How quickly a frame's say in the fill drops as it gets brighter than the darkest one there. */
+    private const val FILL_SOFTNESS = 0.06
+    private const val FILL_SOFTNESS_MIN = 4.0
 
     /** Returns a new picture (caller releases it); [reference] and [others] are not changed. */
     fun remove(reference: Mat, others: List<Mat>): Mat {
@@ -60,46 +70,72 @@ object GlareRemover {
                 ByteArray(w * h).also { g.get(0, 0, it); g.release() }
             }
             val colours = frames.map { f -> ByteArray(w * h * 3).also { f.get(0, 0, it) } }
-            val result = colours[0].copyOf()
-            val weight = FloatArray(w * h)
-            val b = IntArray(n)
+            fun covered(f: Int, i: Int) = colours[f][i * 3].toInt() != 0 || colours[f][i * 3 + 1].toInt() != 0 || colours[f][i * 3 + 2].toInt() != 0
+            fun b(f: Int, i: Int) = bright[f][i].toInt() and 0xff
+
+            // Exposure follows the glare, so frames differ in brightness: match each to the reference
+            // (one gain per frame, from spots neither has glare on) before borrowing its colours.
+            val usualOf = IntArray(w * h)
             val sorted = IntArray(n)
-            val keep = IntArray(n)
-            val vals = IntArray(n)
+            for (i in 0 until w * h) {
+                for (f in 0 until n) sorted[f] = b(f, i)
+                sorted.sort()
+                usualOf[i] = sorted[(n * USUAL_SHARE).toInt()]
+            }
+            val gain = DoubleArray(n) { 1.0 }
+            for (f in 1 until n) {
+                val ratios = ArrayList<Double>()
+                var i = 0
+                while (i < w * h) {
+                    val u = usualOf[i]
+                    if (u > 20 && covered(f, i) && b(0, i) <= u * SOFT_RATIO + SOFT_ADD && b(f, i) <= u * SOFT_RATIO + SOFT_ADD && b(f, i) > 20) {
+                        ratios += b(0, i).toDouble() / b(f, i)
+                    }
+                    i += 7
+                }
+                if (ratios.size > 200) gain[f] = ratios.sorted()[ratios.size / 2].coerceIn(0.7, 1.4)
+            }
+
+            val alpha = FloatArray(w * h)
             val replacement = ByteArray(w * h * 3)
             for (i in 0 until w * h) {
-                for (f in 0 until n) b[f] = bright[f][i].toInt() and 0xff
-                b.copyInto(sorted)
-                sorted.sort()
-                // what this spot looks like without glare: glare may sit in the same place in most
-                // of the sharpest frames (taken at similar tilts), so not the middle value
-                val usual = sorted[(n * USUAL_SHARE).toInt()]
-                val limit = usual * GLARE_RATIO + GLARE_ADD
-                if (b[0] <= limit) continue
-                var k = 0
-                // frames lined up by warping have black corners where they had no picture
-                fun covered(f: Int) = colours[f][i * 3].toInt() != 0 || colours[f][i * 3 + 1].toInt() != 0 || colours[f][i * 3 + 2].toInt() != 0
-                for (f in 1 until n) if (b[f] <= limit && covered(f)) keep[k++] = f
-                if (k < 2) continue // glare in nearly every frame here: nothing better to show
-                for (c in 0..2) {
-                    for (j in 0 until k) vals[j] = colours[keep[j]][i * 3 + c].toInt() and 0xff
-                    java.util.Arrays.sort(vals, 0, k)
-                    replacement[i * 3 + c] = vals[k / 2].toByte()
+                val u = usualOf[i]
+                val lo = u * SOFT_RATIO + SOFT_ADD
+                val hi = u * GLARE_RATIO + GLARE_ADD
+                val a = ((b(0, i) - lo) / (hi - lo)).coerceIn(0.0, 1.0)
+                if (a <= 0.0) continue
+                // Fill: the other frames weighted by how little glare they have here (each counts
+                // less the brighter it is than the darkest one). Weights change smoothly from pixel to
+                // pixel, so the fill has no seams where the best frame changes; where the glare sat in
+                // the same place in every frame, the least glared ones still win.
+                var darkestB = Int.MAX_VALUE
+                for (f in 1 until n) if (covered(f, i)) darkestB = minOf(darkestB, b(f, i))
+                if (darkestB == Int.MAX_VALUE || darkestB >= b(0, i)) continue
+                val t = maxOf(FILL_SOFTNESS_MIN, u * FILL_SOFTNESS)
+                var wSum = 0.0
+                val acc = DoubleArray(3)
+                for (f in 1 until n) {
+                    if (!covered(f, i)) continue
+                    val wt = Math.exp(-(b(f, i) - darkestB) / t)
+                    if (wt < 0.01) continue
+                    wSum += wt
+                    for (c in 0..2) acc[c] += wt * (colours[f][i * 3 + c].toInt() and 0xff) * gain[f]
                 }
-                weight[i] = 1f
+                for (c in 0..2) replacement[i * 3 + c] = (acc[c] / wSum).toInt().coerceIn(1, 255).toByte()
+                alpha[i] = a.toFloat()
             }
-            // soften the mask's edge so no seam shows
-            val wm = Mat(h, w, CvType.CV_32F).apply { put(0, 0, weight) }
-            Imgproc.dilate(wm, wm, Imgproc.getStructuringElement(Imgproc.MORPH_ELLIPSE, Size(FEATHER_PX, FEATHER_PX)))
-            Imgproc.GaussianBlur(wm, wm, Size(0.0, 0.0), FEATHER_PX / 2)
-            wm.get(0, 0, weight)
-            wm.release()
+            // a light blur so the blend has no pixel-level speckle (weight only where a fill exists)
+            val am = Mat(h, w, CvType.CV_32F).apply { put(0, 0, alpha) }
+            Imgproc.GaussianBlur(am, am, Size(0.0, 0.0), ALPHA_BLUR_PX)
+            am.get(0, 0, alpha)
+            am.release()
+            val result = colours[0].copyOf()
+            var replaced = 0
             for (i in 0 until w * h) {
-                val a = weight[i]
+                val a = alpha[i]
                 if (a <= 0.01f) continue
-                // where the mask was grown past the glare, fall back to the reference's own colour
-                val has = replacement[i * 3].toInt() != 0 || replacement[i * 3 + 1].toInt() != 0 || replacement[i * 3 + 2].toInt() != 0
-                if (!has) continue
+                if (replacement[i * 3].toInt() == 0 && replacement[i * 3 + 1].toInt() == 0 && replacement[i * 3 + 2].toInt() == 0) continue
+                if (a > 0.5f) replaced++
                 for (c in 0..2) {
                     val r = colours[0][i * 3 + c].toInt() and 0xff
                     val g = replacement[i * 3 + c].toInt() and 0xff
@@ -107,7 +143,7 @@ object GlareRemover {
                 }
             }
             out.put(0, 0, result)
-            lastReplaced = weight.count { it > 0.5f }
+            lastReplaced = replaced
             lastFrames = n
             return out
         } finally {
