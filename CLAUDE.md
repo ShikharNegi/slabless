@@ -296,6 +296,15 @@ today).
   has no seams. Frames: up to 24 views spread over the recording (`SideAnalyzer.spread`, thinned by
   halving), lined up by ECC homography on half-size copies (frames whose corners would move > 2 mm
   are dropped). Print stays sharp away from glare (a full median softens it).
+  Reflection-map prototype (scratchpad only, `rti_analyze.py`): every full-card frame flattened, lined
+  up by ECC, per pixel the tilt at which it catches the torch (weighted by brightness above its median,
+  tilt from the outline's side-length ratios) minus its smooth surroundings, printed edges masked.
+  The damaged card-videos14 back's scratches show as lines the ordinary picture hides (the 20 mm one
+  clearly above anything on clean backs), but fainter ones are as strong as false lines on clean
+  backs (alignment residue at print edges, border edge, speckle); holo fronts lined up poorly (30/83).
+  Found: full-card recordings are 720p on the owner's phone (Preview + 4K VideoCapture + the
+  live-check ImageAnalysis can't run together, CameraX lowers the video); close-ups (no live check)
+  are 4K. Next: record full-card video at 4K, log motion-sensor tilt, re-record known damage + clean.
   Surface check (tried, not shipped): on the full-card video (~10 px/mm) scratches/creases can't be
   told from print and holo sparkle, even with per-pixel optical-flow alignment and print masking;
   parallax/flow bend detection is noise on plain/holo areas. Plan: surface check from the close-ups
