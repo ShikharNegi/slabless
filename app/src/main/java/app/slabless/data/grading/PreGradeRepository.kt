@@ -15,6 +15,7 @@ import app.slabless.grading.EdgeLines
 import app.slabless.grading.FlawMap
 import app.slabless.grading.GradeEstimate
 import app.slabless.grading.GradeEstimator
+import app.slabless.grading.OutlineCheck
 import app.slabless.grading.SideInput
 import app.slabless.grading.ResultImages
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -30,8 +31,11 @@ import kotlinx.coroutines.withContext
 import org.opencv.android.OpenCVLoader
 import org.opencv.core.Mat
 
-/** What one side contributes to a saved pre-grade. [image] is a framed warp (card + margin). */
-class SideResult(val centering: Centering?, val image: Mat?)
+/**
+ * What one side contributes to a saved pre-grade. [image] is a framed warp (card + margin);
+ * [outline]: whether the views centering was read from agreed on the card's edges.
+ */
+class SideResult(val centering: Centering?, val image: Mat?, val outline: OutlineCheck? = null)
 
 /** A saved side picture and how many [EdgeLines] units of surroundings it has around the card. */
 data class SideImage(val file: File, val margin: Int)
@@ -89,6 +93,10 @@ class PreGradeRepository internal constructor(
                 backBottom = back?.centering?.bottomMm?.hundredths(),
                 hasBack = back != null,
                 closeUps = closeUps?.let { StoredCloseUps.of(it).encode() },
+                frontOutlineViews = front.outline?.compared,
+                frontOutlineAgree = front.outline?.agreeing,
+                backOutlineViews = back?.outline?.compared,
+                backOutlineAgree = back?.outline?.agreeing,
             ).withEstimate(),
         )
     }
@@ -147,9 +155,16 @@ class PreGradeRepository internal constructor(
         val c = lines.centering()
         dao.update(
             if (back) {
-                row.copy(backLeft = c.leftMm.hundredths(), backRight = c.rightMm.hundredths(), backTop = c.topMm.hundredths(), backBottom = c.bottomMm.hundredths())
+                // the user has now checked this side's lines: the outline check's doubt no longer applies
+                row.copy(
+                    backLeft = c.leftMm.hundredths(), backRight = c.rightMm.hundredths(), backTop = c.topMm.hundredths(), backBottom = c.bottomMm.hundredths(),
+                    backOutlineViews = null, backOutlineAgree = null,
+                )
             } else {
-                row.copy(frontLeft = c.leftMm.hundredths(), frontRight = c.rightMm.hundredths(), frontTop = c.topMm.hundredths(), frontBottom = c.bottomMm.hundredths())
+                row.copy(
+                    frontLeft = c.leftMm.hundredths(), frontRight = c.rightMm.hundredths(), frontTop = c.topMm.hundredths(), frontBottom = c.bottomMm.hundredths(),
+                    frontOutlineViews = null, frontOutlineAgree = null,
+                )
             }.withEstimate(), // centering changed, so may the grade
         )
     }
@@ -165,7 +180,8 @@ class PreGradeRepository internal constructor(
 
 /**
  * Works out the estimate from the stored measurements: centering of each side and, after a
- * detailed check, the close-up marks. Null when the front's centering wasn't measured.
+ * detailed check, the close-up marks. Null when the front's centering wasn't measured, or when
+ * nothing else is left once centering the outline check doubts is left out.
  */
 fun estimateOf(row: PreGradeEntity): GradeEstimate? {
     val front = row.frontCentering() ?: return null
@@ -173,12 +189,23 @@ fun estimateOf(row: PreGradeEntity): GradeEstimate? {
     fun quarters(face: CardFace) = maps.filterKeys { it.first == face }.mapKeys { it.key.second }
     val back = row.backCentering()?.takeIf { row.hasBack }
     val edits = StoredUserEdits.decode(row.userEdits)
-    return GradeEstimator.estimate(
-        SideInput(front, quarters(CardFace.FRONT)),
-        back?.let { SideInput(it, quarters(CardFace.BACK)) },
+    return GradeEstimator.estimateOrNull(
+        SideInput(front, quarters(CardFace.FRONT), centeringDoubtful = row.edgesUnclear(CardFace.FRONT) != null),
+        back?.let { SideInput(it, quarters(CardFace.BACK), centeringDoubtful = row.edgesUnclear(CardFace.BACK) != null) },
         userFlaws = edits.flaws(),
         dismissed = edits.dismissedMarks(),
     )
+}
+
+/**
+ * The outline check of one side when it found the card's edges unclear (so its centering isn't
+ * trusted), else null: also null for older rows and once the user adjusted that side's lines.
+ */
+fun PreGradeEntity.edgesUnclear(face: CardFace): OutlineCheck? {
+    val views = if (face == CardFace.FRONT) frontOutlineViews else backOutlineViews
+    val agree = if (face == CardFace.FRONT) frontOutlineAgree else backOutlineAgree
+    if (views == null || agree == null) return null
+    return OutlineCheck(views, agree).takeIf { it.unreliable }
 }
 
 /** The row with its stored range brought up to date (lists and Home read these columns). */

@@ -34,11 +34,40 @@ object ReportContent {
     /** Said whenever the card's face wasn't graded (Surface has no grade). */
     fun scopeNote(e: GradeEstimate): String? =
         if (e.categories[GradeCategory.SURFACE] == null) {
-            "Based on centering, corners and edges only. The card's face isn't checked automatically yet: " +
+            val basis = if (e.categories[GradeCategory.CENTERING] == null) "corners and edges" else "centering, corners and edges"
+            "Based on $basis only. The card's face isn't checked automatically yet: " +
                 "scratches, dents or creases there would lower this."
         } else {
             null
         }
+
+    /**
+     * Said in the estimate when a side's centering was left out because its edges were unclear
+     * against the surface ([doubtful]: those sides); null when nothing was left out.
+     */
+    fun centeringLeftOut(doubtful: List<CardFace>, e: GradeEstimate): String? = when {
+        doubtful.isEmpty() -> null
+        e.categories[GradeCategory.CENTERING] == null ->
+            "Centering isn't included: the card's edges were hard to find against the surface (see Centering)."
+        else ->
+            "${doubtful.joinToString(" and ") { it.label }} centering isn't included: the card's edges were hard to find " +
+                "against the surface there (see Centering)."
+    }
+
+    /** Said instead of an estimate when doubtful centering was all there was to go on. */
+    const val NO_ESTIMATE_EDGES_UNCLEAR =
+        "No estimate yet: the card's edges were hard to find against the surface, so its centering can't be trusted. " +
+            "Check the lines under Centering (Adjust lines), or record again on a plain, single-colour surface."
+
+    /** The same, in shared reports (read by others, so no instructions). */
+    fun edgesUnclearShort(check: OutlineCheck): String =
+        "Not counted: only ${check.agreeing} of ${check.compared} views agreed on where the card's edges are (busy surface)."
+
+    /** Said under a side's centering when the outline check doubted it ([OutlineCheck.unreliable]). */
+    fun edgesUnclear(check: OutlineCheck): String =
+        "Edges hard to find on this surface: only ${check.agreeing} of ${check.compared} views agreed on where the card's edges are " +
+            "(wood grain, stripes or a table edge can look like one), so this centering isn't part of the estimate. " +
+            "Check the lines with Adjust lines (that counts as confirming them), or record again on a plain, single-colour surface."
 
     /**
      * What to print under each corner picture of [face]. [measured]: corners checked up close (null
@@ -73,7 +102,8 @@ object ReportContent {
     fun method(detailed: Boolean): List<String> = listOfNotNull(
         "Each side was filmed for a few seconds while being tilted. The card was found and flattened in the sharpest frames.",
         "Centering: the border widths were measured in 12 frames and the readings that agree were averaged. " +
-            "Front ~55/45 or better counts as 10, ~60/40 as 9; the back is allowed more.",
+            "Frames whose outline disagreed with the others (lined up by the card's print) were left out; when most disagreed, " +
+            "that side's centering isn't counted. Front ~55/45 or better counts as 10, ~60/40 as 9; the back is allowed more.",
         if (detailed) {
             "Corners and edges: close-up videos of each quarter were lined up with the card. Marks that stand out in the border " +
                 "(whitening, chips, scratches) were measured across frames; marks seen only at some angles count less."

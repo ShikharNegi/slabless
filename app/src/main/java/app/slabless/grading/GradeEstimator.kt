@@ -10,8 +10,12 @@ enum class GradeCategory(val label: String) { CENTERING("Centering"), CORNERS("C
 
 enum class Confidence(val label: String) { HIGH("High"), MEDIUM("Medium"), LOW("Low") }
 
-/** What was measured for one side: its centering and, after a detailed check, its corner close-ups. */
-data class SideInput(val centering: Centering, val closeUps: Map<CardCorner, FlawMap> = emptyMap())
+/**
+ * What was measured for one side: its centering and, after a detailed check, its corner close-ups.
+ * [centeringDoubtful]: the card's edges were unclear against the surface ([OutlineCheck.unreliable]),
+ * so this side's centering is left out until the user checks the lines.
+ */
+data class SideInput(val centering: Centering, val closeUps: Map<CardCorner, FlawMap> = emptyMap(), val centeringDoubtful: Boolean = false)
 
 /** [byUser]: a flaw added by hand that holds this corner lower than what was measured. */
 data class CornerGrade(val face: CardFace, val corner: CardCorner, val grade: Int, val worst: FlawMark?, val byUser: UserFlaw? = null)
@@ -74,11 +78,24 @@ object GradeEstimator {
         back: SideInput? = null,
         userFlaws: List<UserFlaw> = emptyList(),
         dismissed: List<DismissedMark> = emptyList(),
-    ): GradeEstimate {
+    ): GradeEstimate = requireNotNull(estimateOrNull(front, back, userFlaws, dismissed)) { "Nothing measured to estimate from" }
+
+    /**
+     * As [estimate], but null when nothing is left to estimate from: a quick check whose only
+     * measurement, centering, is doubtful.
+     */
+    fun estimateOrNull(
+        front: SideInput,
+        back: SideInput? = null,
+        userFlaws: List<UserFlaw> = emptyList(),
+        dismissed: List<DismissedMark> = emptyList(),
+    ): GradeEstimate? {
         val sides = listOfNotNull(CardFace.FRONT to front, back?.let { CardFace.BACK to it })
 
-        val centeringGrades = sides.map { (face, s) -> face to centeringGrade(s.centering, face) }
-        val centering = centeringGrades.minOf { it.second }
+        // A side whose edges were unclear against the surface may have its borders read from the wrong
+        // line, so its centering doesn't count (the result page says why and how to fix it).
+        val centeringGrades = sides.filterNot { it.second.centeringDoubtful }.map { (face, s) -> face to centeringGrade(s.centering, face) }
+        val centering = centeringGrades.minOfOrNull { it.second }
 
         val corners = ArrayList<CornerGrade>()
         val edgeMarks = HashMap<Pair<CardFace, CardEdge>, MutableList<Pair<FlawMark, CardCorner>>>()
@@ -138,6 +155,7 @@ object GradeEstimator {
             GradeCategory.SURFACE to surface,
         )
         val known = categories.values.filterNotNull()
+        if (known.isEmpty()) return null
         val weakest = known.min()
         val others = known.average()
 
@@ -146,7 +164,7 @@ object GradeEstimator {
         val wellSeen = sides.sumOf { (_, s) -> s.closeUps.values.count { it.uncheckedFraction <= MAX_UNCHECKED } }
         val confidence = when {
             analysed == 0 -> Confidence.LOW
-            back != null && wellSeen == expected -> Confidence.HIGH
+            back != null && wellSeen == expected && sides.none { it.second.centeringDoubtful } -> Confidence.HIGH
             else -> Confidence.MEDIUM
         }
 

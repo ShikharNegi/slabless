@@ -137,4 +137,28 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun `v9 to v10 keeps pre-grades and leaves their centering undoubted`() = runTest {
+        helper.createDatabase(dbName, 9).apply {
+            execSQL(
+                "INSERT INTO pre_grades (image_key, created_at, card_id, front_left, front_right, front_top, front_bottom, " +
+                    "back_left, back_right, back_top, back_bottom, has_back, grade_low, grade_high, grade_likely, close_ups, user_edits) " +
+                    "VALUES ('k', 5, NULL, 240, 250, 300, 230, NULL, NULL, NULL, NULL, 0, 7, 9, 9, NULL, NULL)",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 10, true).close()
+        val db = Room.databaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext, SlablessDatabase::class.java, dbName,
+        ).allowMainThreadQueries().build()
+        try {
+            val row = db.preGradeDao().all().single()
+            assertThat(row.frontTop).isEqualTo(300)
+            assertThat(row.frontOutlineViews).isNull()
+            assertThat(row.backOutlineAgree).isNull()
+        } finally {
+            db.close()
+        }
+    }
 }

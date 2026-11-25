@@ -16,6 +16,7 @@ import app.slabless.grading.FlawMap
 import app.slabless.grading.FlawMark
 import app.slabless.grading.MarkKind
 import app.slabless.grading.OpenCvTestSupport
+import app.slabless.grading.OutlineCheck
 import app.slabless.grading.CardGeometry
 import app.slabless.grading.EdgeLine
 import app.slabless.grading.EdgeLines
@@ -213,6 +214,36 @@ class PreGradeStorageTest {
         repo.adjust(id, back = false, lines)
         val adjusted = repo.observe(id).first()!!.preGrade
         assertThat(adjusted.gradeLikely).isLessThan(8)
+    }
+
+    @Test
+    fun `a side whose edges were unclear isn't graded until its lines are checked, and backups keep that`() = runTest {
+        val centred = Centering(2.5, 2.5, 2.5, 2.5, 1.0)
+        // quick check on a wooden table: only 4 of 12 views agreed on the card's edges
+        val id = repo.save(SideResult(centred, framed(), OutlineCheck(compared = 12, agreeing = 4)), back = null)
+        val row = repo.observe(id).first()!!.preGrade
+        assertThat(row.frontOutlineViews to row.frontOutlineAgree).isEqualTo(12 to 4)
+        assertThat(row.edgesUnclear(CardFace.FRONT)).isNotNull()
+        assertThat(repo.estimate(row)).isNull() // centering was all there was
+        assertThat(row.gradeLow).isNull()
+
+        val backups = BackupRepository(ApplicationProvider.getApplicationContext(), db, clock, Dispatchers.Unconfined)
+        val file = backups.decode(backups.encode(backups.build()))
+        assertThat(file.preGrades.single().frontOutline).containsExactly(12, 4).inOrder()
+        backups.restore(file)
+        val restoredId = repo.observeAll().first().single().preGrade.id
+        assertThat(repo.observe(restoredId).first()!!.preGrade.edgesUnclear(CardFace.FRONT)).isNotNull()
+
+        // checking the lines by hand counts as confirming them
+        repo.adjust(restoredId, back = false, EdgeLines.of(centred, CardGeometry.MARGIN_PX))
+        val checked = repo.observe(restoredId).first()!!.preGrade
+        assertThat(checked.edgesUnclear(CardFace.FRONT)).isNull()
+        assertThat(checked.gradeLikely).isEqualTo(9)
+
+        // a clear majority agreeing is trusted
+        val fine = repo.observe(repo.save(SideResult(centred, null, OutlineCheck(12, 11)), back = null)).first()!!.preGrade
+        assertThat(fine.edgesUnclear(CardFace.FRONT)).isNull()
+        assertThat(fine.gradeLikely).isEqualTo(9)
     }
 
     @Test

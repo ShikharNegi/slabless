@@ -47,4 +47,14 @@ data class PreGradeEntity(
     @ColumnInfo(name = "close_ups") val closeUps: String? = null,
     /** v8: flaws the user added and marks they dismissed, as JSON (`StoredUserEdits`). */
     @ColumnInfo(name = "user_edits") val userEdits: String? = null,
+    /**
+     * v10: the outline check of each side ([app.slabless.grading.OutlineCheck]): views whose print
+     * lined up, and how many of those agree on where the card's edges are. Few agreeing = the
+     * surface has lines that look like a card edge, so that side's centering isn't trusted.
+     * Null for older rows, and once the user has checked the lines by hand ("Adjust lines").
+     */
+    @ColumnInfo(name = "front_outline_views") val frontOutlineViews: Int? = null,
+    @ColumnInfo(name = "front_outline_agree") val frontOutlineAgree: Int? = null,
+    @ColumnInfo(name = "back_outline_views") val backOutlineViews: Int? = null,
+    @ColumnInfo(name = "back_outline_agree") val backOutlineAgree: Int? = null,
 )

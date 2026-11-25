@@ -336,6 +336,36 @@ class PreGradeScreensTest {
     }
 
     @Test
+    fun `a side whose edges were unclear says so and isn't graded`() {
+        val clean = app.slabless.data.grading.StoredCloseUps.of(
+            app.slabless.grading.CardFace.entries.flatMap { f -> app.slabless.grading.CardCorner.entries.map { f to it } }
+                .associateWith { app.slabless.grading.FlawMap(emptyList(), 0.0) },
+        ).encode()
+        val entity = PreGradeEntity(
+            id = 1, imageKey = "k", createdAt = 1_790_000_000_000, frontLeft = 330, frontRight = 170, frontTop = 300, frontBottom = 230,
+            backLeft = 310, backRight = 320, backTop = 350, backBottom = 370, hasBack = true, closeUps = clean,
+            frontOutlineViews = 12, frontOutlineAgree = 4,
+        )
+        val ui = PreGradeResultUi(
+            PreGradeWithCard(entity, card = null),
+            SideUi(null, Centering(3.3, 1.7, 3.0, 2.3, 1.0), edgesUnclear = app.slabless.grading.OutlineCheck(12, 4)),
+            SideUi(null, Centering(3.1, 3.2, 3.5, 3.7, 1.0)),
+            estimate = app.slabless.data.grading.estimateOf(entity),
+        )
+        compose.setContent {
+            SlablessTheme(catalog.default.dark!!) {
+                Box(Modifier.background(SlablessTheme.colors.background)) { PreGradeResultContent(ui) }
+            }
+        }
+        // the front's 66/34 isn't held against the card: centering comes from the back alone
+        compose.onNodeWithText("Front centering isn't included", substring = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Centering: 10").assertIsDisplayed()
+        compose.onNodeWithText("only 4 of 12 views agreed", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Front").assertIsDisplayed() // no grade next to the front's title
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_edges_unclear_dark.png")
+    }
+
+    @Test
     fun `result shows the estimated grade, sub-grades and findings of a detailed check`() {
         val closeUps = app.slabless.data.grading.StoredCloseUps.of(
             mapOf(

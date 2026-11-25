@@ -39,6 +39,8 @@ import androidx.lifecycle.viewModelScope
 import app.slabless.data.grading.PreGradeRepository
 import app.slabless.data.grading.backCentering
 import app.slabless.data.grading.frontCentering
+import app.slabless.grading.CardFace
+import app.slabless.data.grading.edgesUnclear
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.components.EmptyState
 import app.slabless.ui.components.SlablessCard
@@ -77,8 +79,8 @@ class GradesViewModel @Inject constructor(repository: PreGradeRepository) : View
                 createdAt = p.createdAt,
                 thumbnail = repository.sideImage(p, back = false)?.file,
                 summary = listOfNotNull(
-                    front?.let { "Front ${ratioText(it.leftRightPercent)} · ${ratioText(it.topBottomPercent)}" },
-                    back?.let { "Back ${ratioText(it.leftRightPercent)} · ${ratioText(it.topBottomPercent)}" },
+                    front?.let { "Front ${ratioText(it.leftRightPercent)} · ${ratioText(it.topBottomPercent)}" + unclear(p, CardFace.FRONT) },
+                    back?.let { "Back ${ratioText(it.leftRightPercent)} · ${ratioText(it.topBottomPercent)}" + unclear(p, CardFace.BACK) },
                 ).joinToString("\n").ifBlank { "Centering not measured" },
                 gradeRange = if (p.gradeLow != null && p.gradeHigh != null) {
                     if (p.gradeLow == p.gradeHigh) "${p.gradeLow}" else "${p.gradeLow}–${p.gradeHigh}"
@@ -149,3 +151,7 @@ private fun GradeRow(item: PreGradeListItem, onClick: () -> Unit) {
         }
     }
 }
+
+/** Marks a side whose centering isn't counted because its edges were unclear against the surface. */
+private fun unclear(p: app.slabless.data.db.entity.PreGradeEntity, face: CardFace) =
+    if (p.edgesUnclear(face) != null) " (edges unclear)" else ""

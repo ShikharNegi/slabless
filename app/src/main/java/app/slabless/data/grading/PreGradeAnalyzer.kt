@@ -86,7 +86,11 @@ class PreGradeAnalyzer @Inject constructor(private val debugVideos: DebugVideos)
                 "centering: ${result.centering}\n" +
                 "glare removed: ${GlareRemover.lastReplaced} px from ${GlareRemover.lastFrames} frames\n" +
                 "outline corrected (edge ≥1 mm off) in ${analyzer.refined} frames\n" +
-                "per frame (L R T B mm):\n" +
+                "outline check: ${result.outline?.let { o ->
+                    "${o.agreeing} of ${o.compared} views agree${if (o.unreliable) " (UNRELIABLE: centering not counted)" else ""}, " +
+                        "offsets mm: " + o.offsetsMm.joinToString(" ") { d -> d?.let { "%.1f".format(it) } ?: "-" }
+                } ?: "not run"}\n" +
+                "per frame (L R T B mm, views left out by the outline check not listed):\n" +
                 result.centeringSamples.joinToString("") { "  %.1f %.1f %.1f %.1f (%.2f)\n".format(it.leftMm, it.rightMm, it.topMm, it.bottomMm, it.confidence) }
             // debug builds only (DebugVideos does nothing in release): the views centering was read from
             pictures = result.bestWarps.take(3).mapIndexed { i, w -> "w$i.jpg" to { f: File -> Imgcodecs.imwrite(f.absolutePath, w); Unit } }

@@ -39,6 +39,7 @@ import app.slabless.grading.GradeCategory
 import app.slabless.grading.GradeEstimate
 import app.slabless.grading.GradeEstimator
 import app.slabless.grading.GradeReason
+import app.slabless.grading.OutlineCheck
 import app.slabless.grading.ReportContent
 import app.slabless.grading.ReportFinding
 import androidx.compose.material.icons.Icons
@@ -89,6 +90,7 @@ import app.slabless.data.grading.PreGradeRepository
 import app.slabless.data.grading.SideImage
 import app.slabless.data.grading.closeUpCorners
 import app.slabless.data.grading.backCentering
+import app.slabless.data.grading.edgesUnclear
 import app.slabless.data.grading.frontCentering
 import app.slabless.grading.Centering
 import app.slabless.theme.SlablessTheme
@@ -112,7 +114,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Everything the result screen shows for one side. */
-data class SideUi(val image: SideImage?, val centering: Centering?, val bitmap: ImageBitmap? = null)
+/** [edgesUnclear]: set when the outline check doubted this side's centering (it isn't in the estimate). */
+data class SideUi(val image: SideImage?, val centering: Centering?, val bitmap: ImageBitmap? = null, val edgesUnclear: OutlineCheck? = null)
 
 data class PreGradeResultUi(
     val row: PreGradeWithCard,
@@ -160,8 +163,8 @@ class PreGradeResultViewModel @Inject constructor(
             PreGradeResultState.Loaded(
                 PreGradeResultUi(
                     row = row,
-                    front = repository.sideImage(p, back = false).let { SideUi(it, p.frontCentering(), bitmap(it)) },
-                    back = if (p.hasBack) repository.sideImage(p, back = true).let { SideUi(it, p.backCentering(), bitmap(it)) } else null,
+                    front = repository.sideImage(p, back = false).let { SideUi(it, p.frontCentering(), bitmap(it), p.edgesUnclear(CardFace.FRONT)) },
+                    back = if (p.hasBack) repository.sideImage(p, back = true).let { SideUi(it, p.backCentering(), bitmap(it), p.edgesUnclear(CardFace.BACK)) } else null,
                     estimate = repository.estimate(p),
                     userFlaws = edits.flaws(),
                     dismissed = edits.dismissedMarks(),
@@ -361,9 +364,13 @@ fun PreGradeResultContent(
             )
         }
         if (e == null) {
-            Text("No estimate: the front's centering couldn't be measured.", style = MaterialTheme.typography.bodyMedium, color = colors.mutedText)
+            Text(
+                if (ui.front.centering != null && ui.front.edgesUnclear != null) ReportContent.NO_ESTIMATE_EDGES_UNCLEAR
+                else "No estimate: the front's centering couldn't be measured.",
+                style = MaterialTheme.typography.bodyMedium, color = colors.text,
+            )
         } else {
-            EstimateCard(e) { reason ->
+            EstimateCard(e, sides.filter { it.second.edgesUnclear != null }.map { it.first }) { reason ->
                 val spot = reason.corner?.name ?: reason.edge?.name
                 val key = if (reason.face != null && spot != null) Anchor.finding(reason.face, spot) else Anchor.of(reason.category)
                 jump(if (anchors.containsKey(key)) key else Anchor.of(reason.category))
@@ -373,7 +380,8 @@ fun PreGradeResultContent(
 
         SectionTitle("Centering", e?.categories?.get(GradeCategory.CENTERING), Modifier.anchor(Anchor.CENTERING))
         sides.forEach { (face, side) ->
-            SideSection(face.label, side, e?.let { GradeEstimator.centeringGrade(side.centering ?: return@let null, face) }) { onAdjust(face == CardFace.BACK) }
+            val grade = e?.takeIf { side.edgesUnclear == null }?.let { GradeEstimator.centeringGrade(side.centering ?: return@let null, face) }
+            SideSection(face.label, side, grade) { onAdjust(face == CardFace.BACK) }
         }
 
         val withPictures = sides.filter { it.second.bitmap != null }
@@ -501,7 +509,7 @@ private fun FoldableSection(summary: String?, startOpen: Boolean, enabled: Boole
 }
 
 @Composable
-private fun EstimateCard(e: GradeEstimate, onReason: (GradeReason) -> Unit) {
+private fun EstimateCard(e: GradeEstimate, doubtful: List<CardFace>, onReason: (GradeReason) -> Unit) {
     val colors = SlablessTheme.colors
     val range = ReportContent.range(e)
     SlablessCard(Modifier.fillMaxWidth()) {
@@ -518,6 +526,7 @@ private fun EstimateCard(e: GradeEstimate, onReason: (GradeReason) -> Unit) {
                     Text("On a 1–10 scale · confidence ${e.confidence.label.lowercase()}", style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
                 }
             }
+            ReportContent.centeringLeftOut(doubtful, e)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.text) }
             ReportContent.scopeNote(e)?.let { note ->
                 Text(
                     "$note You can add them under Surface.",
@@ -638,6 +647,15 @@ private fun SideSection(title: String, side: SideUi, grade: Int?, onAdjust: () -
     SlablessCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(grade?.let { "$title · $it" } ?: title, style = MaterialTheme.typography.titleMedium, color = colors.text, modifier = Modifier.semantics { heading() })
+            side.edgesUnclear?.takeIf { side.centering != null }?.let { check ->
+                Surface(shape = CardShape, color = colors.surface, border = BorderStroke(1.dp, colors.warning)) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
+                        Icon(Icons.Filled.Warning, contentDescription = null, tint = colors.warning)
+                        Spacer(Modifier.width(10.dp))
+                        Text(ReportContent.edgesUnclear(check), style = MaterialTheme.typography.bodySmall, color = colors.text)
+                    }
+                }
+            }
             CenteringView(side.image, side.centering, Modifier.fillMaxWidth(0.8f).align(Alignment.CenterHorizontally))
             val c = side.centering
             if (c == null) {

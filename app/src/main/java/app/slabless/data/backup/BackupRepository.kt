@@ -73,6 +73,8 @@ class BackupRepository @Inject constructor(
                         listOf(it.frontLeft, it.frontRight, it.frontTop, it.frontBottom),
                         listOf(it.backLeft, it.backRight, it.backTop, it.backBottom),
                         it.hasBack, it.gradeLow, it.gradeHigh, it.gradeLikely, it.closeUps, it.userEdits,
+                        frontOutline = outline(it.frontOutlineViews, it.frontOutlineAgree),
+                        backOutline = outline(it.backOutlineViews, it.backOutlineAgree),
                     )
                 },
             )
@@ -195,6 +197,8 @@ class BackupRepository @Inject constructor(
                         backLeft = side(p.back, 0), backRight = side(p.back, 1), backTop = side(p.back, 2), backBottom = side(p.back, 3),
                         hasBack = p.hasBack, gradeLow = p.gradeLow, gradeHigh = p.gradeHigh,
                         gradeLikely = p.gradeLikely, closeUps = p.closeUps, userEdits = p.userEdits,
+                        frontOutlineViews = p.frontOutline?.getOrNull(0), frontOutlineAgree = p.frontOutline?.getOrNull(1),
+                        backOutlineViews = p.backOutline?.getOrNull(0), backOutlineAgree = p.backOutline?.getOrNull(1),
                     ).withEstimate() // older backups have no stored range: work it out
                 },
             )
@@ -303,3 +307,6 @@ private fun BackupPending.toEntity() = PendingScanEntity(
     status = PendingScanStatus.entries.firstOrNull { it.name == status } ?: PendingScanStatus.PENDING,
     candidateIds = candidateIds,
 )
+
+/** An outline check as [views, agreeing], or null when not stored. */
+private fun outline(views: Int?, agree: Int?): List<Int>? = if (views != null && agree != null) listOf(views, agree) else null

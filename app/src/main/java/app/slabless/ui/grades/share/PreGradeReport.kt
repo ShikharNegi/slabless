@@ -17,6 +17,7 @@ import app.slabless.grading.CardEdge
 import app.slabless.grading.CardFace
 import app.slabless.grading.CardGeometry
 import app.slabless.grading.Centering
+import app.slabless.grading.OutlineCheck
 import app.slabless.grading.EdgeLine
 import app.slabless.grading.EdgeLines
 import app.slabless.grading.GradeCategory
@@ -37,8 +38,11 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.math.roundToInt
 
-/** One side as it goes into a shared report: its saved picture (with [margin] units of table) and centering. */
-class ReportSide(val face: CardFace, val picture: Bitmap?, val margin: Int, val centering: Centering?)
+/**
+ * One side as it goes into a shared report: its saved picture (with [margin] units of table) and
+ * centering; [edgesUnclear] when that centering isn't counted (the card's edges were unclear).
+ */
+class ReportSide(val face: CardFace, val picture: Bitmap?, val margin: Int, val centering: Centering?, val edgesUnclear: OutlineCheck? = null)
 
 /**
  * What the share image and PDF are made from: a snapshot of the result page. Shared files are
@@ -59,11 +63,14 @@ class PreGradeReport(
 
     fun side(face: CardFace) = sides.firstOrNull { it.face == face }
 
+    /** Sides whose centering isn't counted (their edges were unclear against the surface). */
+    val doubtful: List<CardFace> get() = sides.filter { it.edgesUnclear != null }.map { it.face }
+
     companion object {
         fun of(ui: PreGradeResultUi): PreGradeReport {
             val p = ui.row.preGrade
             fun side(face: CardFace, s: app.slabless.ui.grades.SideUi?) =
-                s?.let { ReportSide(face, it.bitmap?.asAndroidBitmap(), it.image?.margin ?: 0, it.centering) }
+                s?.let { ReportSide(face, it.bitmap?.asAndroidBitmap(), it.image?.margin ?: 0, it.centering, it.edgesUnclear) }
             return PreGradeReport(
                 title = ui.row.card?.name ?: "Pre-grade",
                 date = Instant.ofEpochMilli(p.createdAt).atZone(ZoneId.systemDefault()).toLocalDate()
@@ -295,7 +302,7 @@ object SummaryImage {
         var cy = y
         cy += p.text("ESTIMATED GRADE", colX, cy, colW, 28f, Ink.MUTED, bold = true)
         if (e == null) {
-            p.text("No estimate: the front's centering couldn't be measured.", colX, cy + 12f, colW, 34f)
+            p.text(noEstimate(front), colX, cy + 12f, colW, 34f)
         } else {
             cy += p.text(ReportContent.range(e), colX, cy, colW, 170f, bold = true, maxLines = 1)
             cy += p.text("Most likely ${e.likely}", colX, cy, colW, 44f, bold = true) + 8f
@@ -304,6 +311,7 @@ object SummaryImage {
             front?.centering?.let { c ->
                 cy += p.text("Front centering", colX, cy, colW, 28f, Ink.MUTED)
                 cy += p.text("${ratioText(c.leftRightPercent)} · ${ratioText(c.topBottomPercent)}", colX, cy, colW, 36f, bold = true)
+                front.edgesUnclear?.let { cy += p.text(ReportContent.edgesUnclearShort(it), colX, cy, colW, 26f, Ink.MUTED) }
             }
         }
         y = maxOf(y + picH, cy) + 40f
@@ -321,6 +329,7 @@ object SummaryImage {
             } else {
                 y += p.text("Nothing flagged.", pad, y, w, 32f, Ink.MUTED) + 20f
             }
+            ReportContent.centeringLeftOut(r.doubtful, e)?.let { y += p.text(it, pad, y, w, 28f, Ink.MUTED) + 12f }
             ReportContent.scopeNote(e)?.let { y += p.text(it, pad, y, w, 28f, Ink.MUTED) + 20f }
             if (r.userFlaws.isNotEmpty()) {
                 y += p.text("Includes ${r.userFlaws.size} flaw${if (r.userFlaws.size == 1) "" else "s"} added by hand.", pad, y, w, 28f, Ink.MUTED) + 20f
@@ -380,7 +389,7 @@ object ReportPages {
         y += p.warning(M, y, CW, 10.5f, 9f, 10f) + 14f
         val e = r.estimate
         if (e == null) {
-            y += p.text("No estimate: the front's centering couldn't be measured.", M, y, CW, 11f) + 14f
+            y += p.text(noEstimate(r.side(CardFace.FRONT)), M, y, CW, 11f) + 14f
         } else {
             p.text("ESTIMATED GRADE", M, y, CW, 8f, Ink.MUTED, bold = true)
             y += 12f
@@ -389,6 +398,7 @@ object ReportPages {
             ry += p.text("Most likely ${e.likely}", M + 150f, ry, CW - 150f, 15f, bold = true) + 2f
             ry += p.text("On a 1–10 scale · confidence ${e.confidence.label.lowercase()}", M + 150f, ry, CW - 150f, 9.5f, Ink.MUTED)
             y += maxOf(rangeH, ry - y) + 6f
+            ReportContent.centeringLeftOut(r.doubtful, e)?.let { y += p.text(it, M, y, CW, 9f, Ink.MUTED) + 4f }
             ReportContent.scopeNote(e)?.let { y += p.text("$it Flaws marked by hand are included.", M, y, CW, 9f, Ink.MUTED) + 10f }
             p.subGrades(e, M, y, CW, 54f, 8f, 8.5f, 20f)
             y += 54f + 16f
@@ -414,7 +424,7 @@ object ReportPages {
             val tw = colW - picW - 10f
             var ty = y
             val c = side.centering
-            val grade = c?.let { GradeEstimator.centeringGrade(it, side.face) }
+            val grade = c?.takeIf { side.edgesUnclear == null }?.let { GradeEstimator.centeringGrade(it, side.face) }
             ty += p.text(grade?.let { "${side.face.label} · $it" } ?: side.face.label, tx, ty, tw, 11.5f, bold = true) + 4f
             if (c == null) {
                 ty += p.text("Centering couldn't be measured.", tx, ty, tw, 9f, Ink.MUTED)
@@ -427,6 +437,7 @@ object ReportPages {
                     "Borders (mm)\nleft %.1f · right %.1f\ntop %.1f · bottom %.1f".format(c.leftMm, c.rightMm, c.topMm, c.bottomMm),
                     tx, ty, tw, 8.5f, Ink.MUTED,
                 )
+                side.edgesUnclear?.let { ty += 4f + p.text(ReportContent.edgesUnclearShort(it), tx, ty + 4f, tw, 8.5f, Ink.MUTED) }
             }
             bottom = maxOf(bottom, y + picH, ty)
         }
@@ -575,3 +586,11 @@ object ReportPages {
         class Found(val finding: app.slabless.grading.ReportFinding) : Row { override val face get() = finding.face }
     }
 }
+
+/** What a report says instead of an estimate. */
+private fun noEstimate(front: ReportSide?): String =
+    if (front?.centering != null && front.edgesUnclear != null) {
+        "No estimate: the card's edges were hard to find against the surface, so its centering can't be trusted."
+    } else {
+        "No estimate: the front's centering couldn't be measured."
+    }

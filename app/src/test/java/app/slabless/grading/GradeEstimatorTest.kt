@@ -35,6 +35,28 @@ class GradeEstimatorTest {
     }
 
     @Test
+    fun `a side whose edges were unclear doesn't count towards centering`() {
+        // front 65/35 read on a wooden table (outline check doubted it), back fine
+        val e = GradeEstimator.estimate(
+            SideInput(centering(3.25, 1.75, 2.5, 2.5), clean(), centeringDoubtful = true),
+            SideInput(perfect, clean()),
+        )
+        assertThat(e.categories[GradeCategory.CENTERING]).isEqualTo(10) // the back alone
+        assertThat(e.reasons.none { it.category == GradeCategory.CENTERING }).isTrue()
+        assertThat(e.confidence).isEqualTo(Confidence.MEDIUM) // everything seen, but centering in doubt
+    }
+
+    @Test
+    fun `with only doubtful centering there's no centering grade, and a quick check has no estimate`() {
+        val doubtful = SideInput(perfect, clean(), centeringDoubtful = true)
+        val detailed = GradeEstimator.estimate(doubtful)
+        assertThat(detailed.categories[GradeCategory.CENTERING]).isNull()
+        assertThat(detailed.categories[GradeCategory.CORNERS]).isEqualTo(10)
+        assertThat(ReportContent.scopeNote(detailed)).startsWith("Based on corners and edges only.")
+        assertThat(GradeEstimator.estimateOrNull(SideInput(perfect, centeringDoubtful = true))).isNull()
+    }
+
+    @Test
     fun `the back is allowed more off-centre than the front`() {
         assertThat(GradeEstimator.centeringGrade(centering(2.0, 3.0, 2.5, 2.5), CardFace.FRONT)).isEqualTo(9) // 60/40
         assertThat(GradeEstimator.centeringGrade(centering(1.5, 3.5, 2.5, 2.5), CardFace.FRONT)).isEqualTo(7) // 70/30

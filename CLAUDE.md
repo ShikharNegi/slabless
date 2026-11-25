@@ -139,6 +139,7 @@ Data model (Room, schema JSON exported to `app/schemas/`):
   ships 3.18.
 - `sets` (v2): TCGdex set list + lazily fetched code/series/release date.
 - `pending_scans` (v2): scans waiting for network or for the user's pick.
+- `pre_grades` outline check (v10): views compared / agreeing per side, see the outline check under Status.
 - `scan_batch` (v9): the scan tray, not in backups. Reading (number/total/name), `candidate_ids`
   (null = not looked up), `card_id` (null = version not picked), variant/quantity/condition/price
   paid/binder (FK SET NULL).
@@ -313,6 +314,19 @@ today).
   change (≥35% of the strongest) after which the colour stays away from the table's (a grain line
   comes back; inner border→art changes can be stronger). Sides ≥1 mm off are moved and the frame
   re-warped. Fixes table grain parallel to an edge taken for it (border read as 1.5 mm).
+  Outline check (`OutlineAgreement`, in `SideAnalyzer.finish`): the views centering is read from are
+  lined up with the best one by their print (SIFT inside the card, 1 mm in from the edge, half size,
+  RANSAC homography); where each view's card corners land = how far its outline is from the others'.
+  Largest group within 1 mm (ties → better-ranked views) is kept; views outside it are left out of
+  centering. Fewer than 60% agreeing (≥6 lined up) = `OutlineCheck.unreliable`: stored per side
+  (`pre_grades.front/back_outline_views/agree`, v10; backup v6), that side's centering is left out of the
+  estimate (`SideInput.centeringDoubtful`; quick check with nothing else → no estimate) and the result
+  page, list and share files say the edges were unclear; "Adjust lines" clears it (user confirmed).
+  On the recordings: plain surfaces 92–100% agree, centering unchanged (≤0.02 mm); every recording up to
+  card-videos14 was on a wooden table, where outlines sat on grain lines 3–9 mm out in many frames:
+  c12 back 67% (cleaned), c8/c9/c12/c14 fronts 25–50% (flagged). Print matching lines up holo fronts
+  (12/12) where ECC lost half. Synthetic tests need text-like print (`SyntheticCard.foil`): blurred
+  noise gives SIFT nothing stable.
   Glare-free picture: `GlareRemover` keeps the chosen (sharpest agreeing) frame and blends a fill
   into its glare: weight ramps smoothly from 0 at the spot's usual (25th-percentile) brightness
   ×1.05 + 4 to 1 at ×1.25 + 15 (a hard cut-off left sharp-edged dark patches and white blobs when the

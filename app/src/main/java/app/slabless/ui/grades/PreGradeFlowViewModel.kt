@@ -182,8 +182,8 @@ class PreGradeFlowViewModel @Inject constructor(
         viewModelScope.launch {
             closeUpJobs.awaitAll()
             val id = repository.save(
-                SideResult(f.centering, f.bestWarps.firstOrNull()),
-                back?.let { b -> SideResult(b.centering, b.bestWarps.firstOrNull()) },
+                SideResult(f.centering, f.bestWarps.firstOrNull(), f.outline),
+                back?.let { b -> SideResult(b.centering, b.bestWarps.firstOrNull(), b.outline) },
                 // kept (even when none could be lined up) so the result knows a detailed check was done
                 closeUps = if (_detailed.value) closeUpMaps.mapKeys { (key, _) -> key.first.face to key.second } else null,
             )

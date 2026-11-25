@@ -17,6 +17,8 @@ class SideAnalysis(
     val framesWithCard: Int,
     /** The per-frame readings the centering is the median of (for the debug note). */
     val centeringSamples: List<Centering> = emptyList(),
+    /** Whether the outlines of the views centering was read from agree ([OutlineAgreement]). */
+    val outline: OutlineCheck? = null,
 ) {
     val cardFound: Boolean get() = bestWarps.isNotEmpty()
 
@@ -113,14 +115,19 @@ class SideAnalyzer(
     @Synchronized
     fun finish(): SideAnalysis {
         val warps = best.map { it.warp }
-        val measured = warps.take(centeringFrom).map { w ->
+        val candidates = warps.take(centeringFrom).map { w ->
             val card = CardWarper.cardArea(w)
             try { w to CenteringMeasurer.measure(card) } finally { card.release() }
         }.filter { it.second.confidence >= 0.3 }
+        // Views whose outline landed on something else (a grain line in a wooden table) read the
+        // borders from the wrong edge: leave out those that disagree with the group of views whose
+        // outlines agree (lined up by their print, see OutlineAgreement).
+        val outline = if (candidates.size >= 2) OutlineAgreement.check(candidates.map { it.first }) else null
+        val measured = candidates.filterIndexed { i, _ -> outline?.isOutlier(i) != true }
         if (measured.isEmpty()) {
             spread.forEach { it.release() }
             spread.clear()
-            return SideAnalysis(warps, null, seen, withCard)
+            return SideAnalysis(warps, null, seen, withCard, outline = outline)
         }
         // Each border is what most frames agree on (see CenteringMeasurer.consensus): a frame where
         // glare hid an edge, or a faint border/art boundary was missed, is outvoted.
@@ -143,6 +150,6 @@ class SideAnalyzer(
         spread.forEach { it.release() }
         spread.clear()
         shown.release()
-        return SideAnalysis(listOf(picture) + others, centering, seen, withCard, c)
+        return SideAnalysis(listOf(picture) + others, centering, seen, withCard, c, outline)
     }
 }
