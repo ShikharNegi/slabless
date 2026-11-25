@@ -96,8 +96,17 @@ data class RecordingProgress(val live: Boolean, val coverage: Coverage, val msLe
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PreGradeFlowScreen(onClose: () -> Unit, onDone: (Long) -> Unit, viewModel: PreGradeFlowViewModel = hiltViewModel()) {
+fun PreGradeFlowScreen(
+    onClose: () -> Unit,
+    onDone: (Long) -> Unit,
+    viewModel: PreGradeFlowViewModel = hiltViewModel(),
+    tutorial: ScanTutorialViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // "How to scan": opens by itself the first time, and from the Ready screen's link any time.
+    val tutorialSeen by tutorial.seen.collectAsStateWithLifecycle()
+    var showTutorial by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(tutorialSeen) { if (tutorialSeen == false) showTutorial = true }
     val context = LocalContext.current
     val colors = SlablessTheme.colors
     val recorder = remember { TiltRecorder() }
@@ -153,6 +162,11 @@ fun PreGradeFlowScreen(onClose: () -> Unit, onDone: (Long) -> Unit, viewModel: P
         if (current is PreGradeFlowState.Done) onDone(current.id)
     }
 
+    if (showTutorial) {
+        ScanTutorial(includeCloseUps = detailed, onDone = { showTutorial = false; tutorial.markSeen() })
+        return
+    }
+
     Scaffold(
         containerColor = colors.background,
         contentWindowInsets = WindowInsets(0),
@@ -186,6 +200,7 @@ fun PreGradeFlowScreen(onClose: () -> Unit, onDone: (Long) -> Unit, viewModel: P
                 onDetailed = viewModel::setDetailed,
                 onStartCloseUp = { msLeft = CLOSEUP_MS; viewModel.startCloseUp() },
                 onSkipCloseUps = viewModel::skipCloseUps,
+                onHowTo = { showTutorial = true },
                 camera = {
                     val closeUp = state is PreGradeFlowState.CloseUpReady || state is PreGradeFlowState.CloseUpRecording
                     TiltCameraPreview(recorder, torch, Modifier.fillMaxSize(), liveCheck = !closeUp)
@@ -213,6 +228,7 @@ fun PreGradeFlowContent(
     onDetailed: (Boolean) -> Unit = {},
     onStartCloseUp: () -> Unit = {},
     onSkipCloseUps: () -> Unit = {},
+    onHowTo: () -> Unit = {},
     camera: @Composable () -> Unit,
 ) {
     val colors = SlablessTheme.colors
@@ -320,6 +336,9 @@ fun PreGradeFlowContent(
                                 modifier = Modifier.heightIn(min = 56.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
                             ) { Text("Record ${side.label}") }
+                            TextButton(onClick = onHowTo, modifier = Modifier.heightIn(min = 48.dp).background(scrim, RoundedCornerShape(50))) {
+                                Text("How to scan", color = Color.White)
+                            }
                         }
                     }
                 }

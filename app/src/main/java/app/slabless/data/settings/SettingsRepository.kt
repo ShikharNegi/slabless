@@ -23,6 +23,8 @@ data class AppSettings(
     val collectionSort: CollectionSort = CollectionSort.RECENT,
     /** Short vibrations when a card is recognised and while recording a pre-grade. */
     val vibration: Boolean = true,
+    /** "How to scan" opens by itself on the first pre-grade only. */
+    val preGradeTutorialSeen: Boolean = false,
 )
 
 @Singleton
@@ -42,6 +44,7 @@ class SettingsRepository @Inject constructor(
                     ?.let { stored -> CollectionSort.entries.firstOrNull { it.name == stored } }
                     ?: CollectionSort.RECENT,
                 vibration = prefs[VIBRATION] ?: true,
+                preGradeTutorialSeen = prefs[PREGRADE_TUTORIAL_SEEN] ?: false,
             )
         }
         .distinctUntilChanged()
@@ -62,10 +65,15 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[VIBRATION] = on }
     }
 
+    suspend fun setPreGradeTutorialSeen() {
+        dataStore.edit { it[PREGRADE_TUTORIAL_SEEN] = true }
+    }
+
     private companion object {
         val THEME_ID = stringPreferencesKey("theme_id")
         val APPEARANCE = stringPreferencesKey("appearance")
         val COLLECTION_SORT = stringPreferencesKey("collection_sort")
         val VIBRATION = booleanPreferencesKey("vibration")
+        val PREGRADE_TUTORIAL_SEEN = booleanPreferencesKey("pregrade_tutorial_seen")
     }
 }

@@ -41,4 +41,14 @@ class SettingsRepositoryTest {
             assertThat(awaitItem().vibration).isFalse()
         }
     }
+
+    @Test
+    fun `the scan tutorial is remembered once seen`() = runTest {
+        val repo = SettingsRepository(testPreferencesDataStore(tmp.root, backgroundScope))
+        repo.settings.test {
+            assertThat(awaitItem().preGradeTutorialSeen).isFalse()
+            repo.setPreGradeTutorialSeen()
+            assertThat(awaitItem().preGradeTutorialSeen).isTrue()
+        }
+    }
 }

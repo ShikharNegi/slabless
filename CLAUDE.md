@@ -365,6 +365,12 @@ today).
   recognised = confirm, saved for later = double, not found/error = reject), `preGradeBuzz` (recording
   or close-up ended = confirm, card not found/failed = reject), `tiltBuzz` (tick per side tilted toward,
   not the last). Can only be felt on a real phone.
+- Scan tutorial (`ui/grades/ScanTutorial.kt`, mockup approved): 4 steps (plain surface, torch does
+  the lighting, fill the outline at 20–25 cm, tilt slowly toward each side) + a 5th when Detailed check
+  is on (close-ups: rock gently, NOT hold still: light catching a scratch is what they look for).
+  Shown automatically the first time a pre-grade starts (DataStore `pregrade_tutorial_seen`), skippable,
+  reopened from "How to scan" under Record on the Ready screen. Pictures are drawn with Canvas (no
+  artwork). Screenshots: `ScanTutorialTest` with `-Pscreenshots`.
 - Camera/OCR can only be verified on a real device (no emulator in CI/cloud sessions).
 
 ## Commands
