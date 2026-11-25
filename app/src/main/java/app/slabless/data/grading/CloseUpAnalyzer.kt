@@ -2,6 +2,7 @@ package app.slabless.data.grading
 
 import app.slabless.grading.CardCorner
 import app.slabless.grading.Centering
+import app.slabless.grading.CloseUpMatcher
 import app.slabless.grading.CloseUpRegistration
 import app.slabless.grading.FlawMap
 import app.slabless.grading.FlawMapper
@@ -22,35 +23,47 @@ import org.opencv.core.Mat
 fun interface CloseUpVideos {
     /**
      * Finds flaws around [quarter]'s corner, using the border widths measured on the side's
-     * full-card video for scale. The video is always deleted afterwards. Null when the corner
-     * couldn't be lined up in enough frames.
+     * full-card video for scale and its saved [picture] (a framed warp; this call owns it and
+     * releases it) to place each frame by the card's print. The video is always deleted afterwards.
+     * Null when the corner couldn't be lined up in enough frames.
      */
-    suspend fun analyze(video: File, quarter: CardCorner, centering: Centering): FlawMap?
+    suspend fun analyze(video: File, quarter: CardCorner, centering: Centering, picture: Mat?): FlawMap?
 }
 
 /**
- * Decodes the close-up at full resolution (4K: the point of a close-up is detail), lines up each
- * frame with the card ([CloseUpRegistration]) and maps flaws over all lined-up frames
+ * Decodes the close-up at full resolution (4K: the point of a close-up is detail), places each frame
+ * on the card by its print ([CloseUpMatcher], against the side's saved picture), lines it up with the
+ * card's edges near that place ([CloseUpRegistration]) and maps flaws over all lined-up frames
  * ([FlawMapper]). Debug builds keep the video and a note of what was found ([DebugVideos]).
  */
 @Singleton
 class CloseUpAnalyzer @Inject constructor(private val debugVideos: DebugVideos) : CloseUpVideos {
-    override suspend fun analyze(video: File, quarter: CardCorner, centering: Centering): FlawMap? = withContext(Dispatchers.Default) {
+    override suspend fun analyze(video: File, quarter: CardCorner, centering: Centering, picture: Mat?): FlawMap? = withContext(Dispatchers.Default) {
         val started = System.currentTimeMillis()
         var note = ""
         val flat = ArrayList<Mat>()
+        var reference: CloseUpMatcher.Reference? = null
         try {
             check(OpenCVLoader.initLocal()) { "Couldn't load OpenCV" }
+            reference = picture?.let { CloseUpMatcher.Reference(it) }
+            picture?.release()
             val across = if (quarter == CardCorner.TOP_LEFT || quarter == CardCorner.BOTTOM_LEFT) centering.leftMm else centering.rightMm
             val down = if (quarter == CardCorner.TOP_LEFT || quarter == CardCorner.TOP_RIGHT) centering.topMm else centering.bottomMm
             // Two passes over the video (decoding is fast, in hardware): first find the corner and
             // read the scale in each frame, then flatten every frame with the close-up's one scale.
             // Keeping all 4K frames in memory instead would take ~400 MB.
             val read = ArrayList<CloseUpRegistration.Measured?>()
+            val scores = ArrayList<Double>()
+            val gaps = ArrayList<Double>()
             decoder(video).forEach { frame ->
                 try {
                     ensureActive()
-                    read += CloseUpRegistration.measure(frame, quarter, across, down)
+                    // where the print puts this frame on the card guides which edges are the card's
+                    val placed = reference?.let { CloseUpMatcher.match(it, frame, quarter) }
+                    placed?.let { scores += it.score }
+                    val m = CloseUpRegistration.measure(frame, quarter, across, down, placed?.located(quarter))
+                    m?.located?.hintGapMm?.takeIf { !it.isNaN() }?.let { gaps += it }
+                    read += m
                 } finally {
                     frame.release()
                 }
@@ -72,6 +85,11 @@ class CloseUpAnalyzer @Inject constructor(private val debugVideos: DebugVideos) 
             val lined = System.currentTimeMillis()
             val map = if (flat.size >= MIN_FRAMES) FlawMapper.map(flat, across, down) else null
             note = "close-up ${quarter.label}: $decoded frames, lined up ${flat.size}\n" +
+                "print match: ${scores.size} frames placed (score median %s), edges found near it in %d, print alone in %d (gap median %s mm)\n".format(
+                    scores.sorted().let { if (it.isEmpty()) "-" else "%.2f".format(it[it.size / 2]) },
+                    gaps.size, measured.count { it?.located?.fromPrint == true },
+                    gaps.sorted().let { if (it.isEmpty()) "-" else "%.2f".format(it[it.size / 2]) },
+                ) +
                 "borders used: across %.1f mm, down %.1f mm; scale %s px/mm at 4K (corner found in %d)\n".format(across, down, scale?.let { "%.1f".format(it) } ?: "?", measured.count { it != null }) +
                 "time: line-up ${lined - started} ms, flaw map ${System.currentTimeMillis() - lined} ms\n" +
                 (map?.let { m ->
@@ -88,6 +106,7 @@ class CloseUpAnalyzer @Inject constructor(private val debugVideos: DebugVideos) 
             null
         } finally {
             flat.forEach { it.release() }
+            reference?.release()
             debugVideos.keep(video, note)
             video.delete()
         }

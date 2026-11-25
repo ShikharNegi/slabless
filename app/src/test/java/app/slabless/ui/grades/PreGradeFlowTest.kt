@@ -92,10 +92,13 @@ class PreGradeFlowViewModelTest {
 
     private val closeUps = mutableListOf<String>()
     private val quarters = mutableListOf<CardCorner>()
-    private val fakeCloseUps = CloseUpVideos { video, quarter, centering ->
+    private val pictures = mutableListOf<Boolean>()
+    private val fakeCloseUps = CloseUpVideos { video, quarter, centering, picture ->
         check(centering.leftMm > 0)
         closeUps += video.name
         quarters += quarter
+        pictures += picture != null
+        picture?.release() // the analyzer owns its copy
         video.delete()
         null
     }
@@ -149,6 +152,7 @@ class PreGradeFlowViewModelTest {
         assertThat(closeUps[0]).matches("scan_\\d+_front_q1\\.mp4")
         assertThat(closeUps[3]).matches("scan_\\d+_front_q4\\.mp4")
         assertThat(quarters).containsExactlyElementsIn(CardCorner.entries).inOrder()
+        assertThat(pictures).containsExactly(true, true, true, true) // each gets the side's picture to match the print against
 
         vm.recordBack()
         vm.recordNow()

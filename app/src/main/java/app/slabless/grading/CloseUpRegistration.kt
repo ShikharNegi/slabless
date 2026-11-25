@@ -16,8 +16,12 @@ import org.opencv.imgproc.Imgproc
  * a standard view for [FlawMapper]: [PX_PER_MM] px per mm, the corner at ([CORNER_MM], [CORNER_MM]),
  * the card to the right and below (corners on other sides come out mirrored into this view).
  *
- * Why not feature matching against the full card: tried, unreliable (the close-up and the full
- * view look too different under the torch). The card's outline against the table is dependable:
+ * Feature matching alone (ORB against the full card) was tried first and was unreliable; SIFT
+ * against the saved full-card picture, scored by how well the whole close-up then matches
+ * ([CloseUpMatcher]), says where the card is (~0.1–0.2 mm) and is used as a hint: of the edge pairs
+ * below, the one nearest the print's corner is the card's (a blanket stripe or table edge outside
+ * the card passed every other test), and with none near it the print's placement is used. Without
+ * a hint (no picture, or the print didn't match), the card's outline against the table decides:
  * - From the table side, scan lines walk toward the card and note each place the colour changes
  *   for good (each line takes its own reference: lens shading darkens the picture toward its
  *   corners; averaging across the scan direction ignores wood grain): the table's own edge when
@@ -44,8 +48,18 @@ object CloseUpRegistration {
     private const val VIEW_W_MM = 42.0
     private const val VIEW_H_MM = 52.0
 
-    /** Where the card's corner is in a frame and which way its edges run into the card. */
-    data class Located(val corner: Point, val alongTop: Point, val alongSide: Point)
+    /**
+     * Where the card's corner is in a frame and which way its edges run into the card. [fromPrint]:
+     * placed by the print match alone ([CloseUpMatcher]), no edge found near it.
+     */
+    data class Located(
+        val corner: Point,
+        val alongTop: Point,
+        val alongSide: Point,
+        val fromPrint: Boolean = false,
+        /** With a print hint: how far the edge-found corner was from the print's (mm); NaN otherwise. */
+        val hintGapMm: Double = Double.NaN,
+    )
 
     /** A frame's corner and its border width readings, as px per mm at 4K (NaN when not found). */
     data class Measured(val located: Located, val pxPerMmAcross: Double, val pxPerMmDown: Double, val frameLongSide: Double = 3840.0)
@@ -55,8 +69,12 @@ object CloseUpRegistration {
      * border beside the vertical (left/right) edge; [borderDownMm]: beside the horizontal
      * (top/bottom) edge. Null when the corner can't be found.
      */
-    fun measure(frame: Mat, corner: CardCorner, borderAcrossMm: Double, borderDownMm: Double): Measured? {
-        val loc = locate(frame, corner) ?: return null
+    fun measure(
+        frame: Mat, corner: CardCorner, borderAcrossMm: Double, borderDownMm: Double,
+        /** Where the print match puts the corner, and its scale (frame px per mm); see [locate]. */
+        hint: Pair<Located, Double>? = null,
+    ): Measured? {
+        val loc = locate(frame, corner, hint) ?: return null
         // a card's corner is square; held near parallel, it still looks within a few degrees of it
         if (abs(loc.alongTop.x * loc.alongSide.x + loc.alongTop.y * loc.alongSide.y) > MAX_SKEW) return null
         val k = frame.longSide() / 3840.0
@@ -126,7 +144,14 @@ object CloseUpRegistration {
 
     private fun Mat.longSide() = max(width(), height()).toDouble()
 
-    fun locate(frame: Mat, corner: CardCorner): Located? {
+    /**
+     * Finds the card's corner from its edges. With a [hint] from the print match (where the corner
+     * is, frame px per mm), the edge pair nearest it is taken instead of the outermost one (a stripe
+     * in a blanket or a table edge outside the card can pass every other test), and when no edge pair
+     * lies near it, the hint itself is used: the print says where the card is, the edges say it more
+     * precisely.
+     */
+    fun locate(frame: Mat, corner: CardCorner, hint: Pair<Located, Double>? = null): Located? {
         // work at half of 4K whatever the input, so the constants below hold
         val factor = 1920.0 / frame.longSide()
         val small = Mat()
@@ -222,7 +247,7 @@ object CloseUpRegistration {
         val topFar = topPts.filter { if (left) it.x > w * 0.35 else it.x < w * 0.65 }
         val sideLines = candidateLines(sideFar, vertical = true, w, h)
         val topLines = candidateLines(topFar, vertical = false, w, h)
-        if (sideLines.isEmpty() || topLines.isEmpty()) return null
+        if (sideLines.isEmpty() || topLines.isEmpty()) return hint?.first
 
         // Mean colour in a strip just inside (toward the card) or just outside a line, along the
         // part of it away from the corner.
@@ -267,23 +292,40 @@ object CloseUpRegistration {
         var best: Pair<DoubleArray, DoubleArray>? = null
         var bestCorner: Point? = null
         var bestDist = Double.MAX_VALUE
+        val hintCorner = hint?.let { Point(it.first.corner.x * factor, it.first.corner.y * factor) }
+        val hintPxPerMm = hint?.let { it.second * factor } ?: 1.0
         for (sd in sideLines) for (ac in topLines) {
             if (pairProblem(sd, ac, w, h, left, top, ::strip) != null) continue
             val c = crossing(sd, ac) ?: continue
-            val d = abs(c.x - outerX) + abs(c.y - outerY)
+            val d = if (hint != null && hintCorner != null) {
+                // nearest the print's corner, running the same way as the print's edges
+                val gap = kotlin.math.hypot(c.x - hintCorner.x, c.y - hintCorner.y) / hintPxPerMm
+                val turn = max(turnDegrees(sd, hint.first.alongSide), turnDegrees(ac, hint.first.alongTop))
+                if (gap > HINT_MM || turn > HINT_DEGREES) continue
+                gap
+            } else {
+                abs(c.x - outerX) + abs(c.y - outerY)
+            }
             if (d < bestDist) {
                 bestDist = d
                 best = sd to ac
                 bestCorner = c
             }
         }
-        val (side, across) = best ?: return null
+        val (side, across) = best ?: return hint?.first
         val c = bestCorner!!
         var u = Point(across[0], across[1])
         if ((u.x > 0) != left) u = Point(-u.x, -u.y)
         var v = Point(side[0], side[1])
         if ((v.y > 0) != top) v = Point(-v.x, -v.y)
-        return Located(Point(c.x / factor, c.y / factor), u, v)
+        return Located(Point(c.x / factor, c.y / factor), u, v, hintGapMm = if (hint != null) bestDist else Double.NaN)
+    }
+
+    /** Angle (degrees, 0–90) between a line (vx, vy, …) and a direction, ignoring which way either points. */
+    private fun turnDegrees(line: DoubleArray, dir: Point): Double {
+        val n = kotlin.math.hypot(line[0], line[1]) * kotlin.math.hypot(dir.x, dir.y)
+        if (n < 1e-9) return 90.0
+        return Math.toDegrees(kotlin.math.acos((abs(line[0] * dir.x + line[1] * dir.y) / n).coerceAtMost(1.0)))
     }
 
     private fun crossing(sd: DoubleArray, ac: DoubleArray): Point? {
@@ -470,6 +512,9 @@ object CloseUpRegistration {
     /** Width of the position bins (px at half 4K) when looking for the line most hits agree on. */
     private const val LINE_BAND = 4
     /** How far a frame's corner may be from the close-up's median, as a share of the frame's long side. */
+    /** An edge-found corner this close to the print's (and its edges within [HINT_DEGREES]) is the card's. */
+    private const val HINT_MM = 1.5
+    private const val HINT_DEGREES = 4.0
     private const val MAX_DRIFT = 0.04
     private const val MAX_TURN_DEGREES = 2.0
     /** Smallest averaged colour step (Lab, 8-bit scale) that counts as the border's end. */

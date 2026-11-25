@@ -236,6 +236,20 @@ today).
   with close-up and "Not a flaw") → linked card. Sub-grade tiles and "holding it back"
   lines jump to their section/finding; sections with nothing flagged fold to one line;
   Findings always shown.
+  Print matching (`CloseUpMatcher`): each close-up frame is placed on the card by its print — SIFT at
+  960 px long side (480 if that fails) against the side's saved glare-free picture (10 px/mm; the flow
+  passes each close-up job its own clone, the analyzer releases it), features only from the part of the
+  card the quarter can show, RANSAC homography, scored by correlation over the covered card (≥0.45, else
+  no placement). No ECC refine: it cost ~2 s/frame and the edges give the precision. The placement is a
+  hint to `CloseUpRegistration.locate`: of the edge pairs that pass its tests, the one nearest the print's
+  corner (≤1.5 mm, ≤4°) wins instead of the outermost; none near it → the print's own placement
+  (`Located.fromPrint`). No picture or no match → edges alone, as before. On all 72 recorded close-ups:
+  923 → 1047 frames lined up, failed close-ups 1 → 0 (card-videos17 back bottom-right now analysed; it
+  finds the white spot there), edge-found corners sit 0.1–0.5 mm (median) from the print's. The old rule
+  had taken a wood grain line ~7 mm above the card for card-videos12's top edge (top close-ups mostly
+  read wood, so "clean 9–10" was partly wood). The print's placement is relative to the saved picture's
+  outline, so where that outline is off (wooden-table fronts) print-only frames inherit it. ~130 ms per
+  frame on a PC.
   Close-up analysis: `CloseUpRegistration` (scans walk in from the frame's outer sides and record up to
   3 lasting colour changes each (table's own edge, card edge, border end); table variation = median of
   12 small patches along the outer sides; up to 5 candidate lines per edge (angle sweep ±25°, 4 px
@@ -272,7 +286,13 @@ today).
   corners); worn/bent tips past the curve are white, not table-coloured, so they stay (c8/c14 corner
   whitening still found). Per frame, pixels within the top-hat's reach of the frame's uncovered
   (black) part don't count. Checked on card-videos8–15: clean c12/c13 8–9 → 9–10, c15 7–8 → 8–9,
-  damaged c8 6–7 and c14 unchanged. Known: a sparkly holo border lit by the torch's hotspot in every
+  damaged c8 6–7 and c14 unchanged. Holo foil: an ANGLE mark whose light stays coloured when lit
+  (chroma ≥25 in its brightest glare-free frame and ≥ its usual chroma −5) is foil or ink catching the
+  light, not a scratch (a scratch reflects the torch white): removed card-videos12's 11 mm² "mark" on its
+  holo confetti border and card-videos13's sheen. With print matching + this rule: c8 7–8, c10/c13/c16/c17
+  9–10, c14/c15 8–9 (unchanged); c12 9–10 → 8–9 (small persistent marks on the confetti border), c9 8–9 →
+  7–8 (speckle marks on its glary back, now that more frames line up). Persistent holo/speckle marks are
+  still task #29 (a colour rule there risks whitening on blue backs). Known: a sparkly holo border lit by the torch's hotspot in every
   frame can still read as a persistent mark (c15 front, 2.6 mm²). Checked against a clean
   card (card-video9: back 7 false marks → 4 tiny ones). Areas
   glared in nearly every frame are reported as unchecked. On the damaged test card (back) it finds

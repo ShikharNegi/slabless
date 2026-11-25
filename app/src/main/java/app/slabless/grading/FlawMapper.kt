@@ -112,6 +112,12 @@ object FlawMapper {
     private const val GRAIN_DEPTH_SHARE = 0.7
     private const val LINE_MIN_MM = 3.0
     private const val LINE_ASPECT = 3.0
+    /**
+     * A light-catching mark at least this colourful when lit, and no more than [HOLO_FADE] less than
+     * usual, is foil or ink catching the light: a scratch reflects the torch white, washing the colour out.
+     */
+    private const val HOLO_MIN_CHROMA = 25.0
+    private const val HOLO_FADE = 5.0
 
     /**
      * [borderAcrossMm]: width of the border beside the side (vertical) edge; [borderDownMm]: beside
@@ -298,12 +304,62 @@ object FlawMapper {
                 if (kind == MarkKind.ANGLE) {
                     val line = mark.lengthMm >= LINE_MIN_MM && mark.lengthMm >= LINE_ASPECT * min(mark.widthMm, mark.heightMm)
                     if (!line) continue
+                    // Holo foil splits the torch's light into colour as it turns toward it; a scratch
+                    // catches it white. A mark whose light stays colourful is the foil's pattern (a holo
+                    // confetti border, card-videos12), not damage.
+                    if (holoFlash(frames, labelData, c, left.toInt(), top.toInt(), bw.toInt(), bh.toInt(), w, valid, glare)) continue
                 }
                 marks += mark
             }
             listOf(mask, labels, stats, centroids).forEach { it.release() }
         }
         return FlawMap(marks, if (bandPx == 0) 1.0 else uncheckedPx.toDouble() / bandPx)
+    }
+
+    /**
+     * Whether the light component [c] of [labels] catches is coloured: per pixel, its chroma in the
+     * frame where it's brightest (of the frames without glare) against its usual (median) chroma,
+     * averaged over the mark. Lab chroma as OpenCV's 8-bit Lab gives it (a and b around 128).
+     */
+    private fun holoFlash(
+        frames: List<Mat>, labels: IntArray, c: Int, left: Int, top: Int, bw: Int, bh: Int, w: Int,
+        valid: List<BooleanArray>, glare: List<BooleanArray>,
+    ): Boolean {
+        val n = frames.size
+        val labs = frames.map { f ->
+            val roi = f.submat(top, top + bh, left, left + bw)
+            val lab = Mat()
+            Imgproc.cvtColor(roi, lab, Imgproc.COLOR_BGR2Lab)
+            roi.release()
+            ByteArray(bw * bh * 3).also { lab.get(0, 0, it); lab.release() }
+        }
+        val chroma = DoubleArray(n)
+        var litSum = 0.0
+        var usualSum = 0.0
+        var count = 0
+        for (yy in 0 until bh) for (xx in 0 until bw) {
+            val i = (top + yy) * w + left + xx
+            if (labels[i] != c) continue
+            var k = 0
+            var brightest = -1
+            var litChroma = 0.0
+            for (f in 0 until n) {
+                if (!valid[f][i] || glare[f][i]) continue
+                val j = (yy * bw + xx) * 3
+                val l = labs[f][j].toInt() and 0xff
+                val ch = kotlin.math.hypot((labs[f][j + 1].toInt() and 0xff) - 128.0, (labs[f][j + 2].toInt() and 0xff) - 128.0)
+                chroma[k++] = ch
+                if (l > brightest) { brightest = l; litChroma = ch }
+            }
+            if (k < 3) continue
+            chroma.sort(0, k)
+            litSum += litChroma
+            usualSum += chroma[k / 2]
+            count++
+        }
+        if (count == 0) return false
+        val lit = litSum / count
+        return lit >= HOLO_MIN_CHROMA && lit >= usualSum / count - HOLO_FADE
     }
 
     @Volatile var lastTableInfo = ""

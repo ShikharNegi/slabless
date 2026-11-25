@@ -136,15 +136,19 @@ class PreGradeFlowViewModel @Inject constructor(
             return
         }
         // Analysis runs in the background while the next quarter is recorded; saving waits for it.
-        val centering = when (recording.side) {
-            CardSide.FRONT -> front?.centering
-            CardSide.BACK -> back?.centering
+        val side = when (recording.side) {
+            CardSide.FRONT -> front
+            CardSide.BACK -> back
         }
+        val centering = side?.centering
         if (centering == null) {
             recording.file.delete()
         } else {
+            // its own copy of the side's picture: the side can be recorded again (freeing its
+            // pictures) while this runs in the background
+            val picture = side.bestWarps.firstOrNull()?.clone()
             closeUpJobs += viewModelScope.async {
-                val map = closeUps.analyze(recording.file, recording.quarter, centering)
+                val map = closeUps.analyze(recording.file, recording.quarter, centering, picture)
                 map?.let { closeUpMaps[recording.side to recording.quarter] = it }
             }
         }

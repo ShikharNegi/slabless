@@ -19,13 +19,18 @@ class CloseUpRegistrationTest {
         private val ART = intArrayOf(215, 170, 130)
         /** Beyond the table's own edge: a grey floor. */
         private val FLOOR = intArrayOf(125, 128, 130)
+        private val STRIPE = intArrayOf(40, 35, 60)
     }
 
     /**
      * A 1080 × 1920 close-up of a card's top-left corner (half of 4K): [pxPerMm] px per mm,
      * corner at (260, 330), turned by [degrees], 3 mm border, grainy table with streaks.
      */
-    private fun topLeftCloseUp(pxPerMm: Double = 24.0, degrees: Double = 2.0, streaks: Int = 0, floorAbove: ((Int) -> Double)? = null): Mat {
+    private fun topLeftCloseUp(
+        pxPerMm: Double = 24.0, degrees: Double = 2.0, streaks: Int = 0, floorAbove: ((Int) -> Double)? = null,
+        /** A dark stripe in the table (a blanket's), this many mm above the card's top edge, 2 mm wide. */
+        stripeAboveMm: Double? = null,
+    ): Mat {
         val w = 1080
         val h = 1920
         val a = Math.toRadians(degrees)
@@ -42,6 +47,7 @@ class CloseUpRegistrationTest {
                 !(u < r && v < r && (r - u) * (r - u) + (r - v) * (r - v) > r * r)
             val base = when {
                 !inCard && floorAbove != null && y < floorAbove(x) -> FLOOR
+                !inCard && stripeAboveMm != null && v in -(stripeAboveMm + 2)..-stripeAboveMm -> STRIPE
                 !inCard -> TABLE
                 u < 3.0 || v < 3.0 -> BORDER
                 else -> ART
@@ -133,5 +139,32 @@ class CloseUpRegistrationTest {
         // the card lies near the table's edge: beyond it, the darker floor, at an angle to the card
         val f = topLeftCloseUp(floorAbove = { x -> 120 + x * 0.14 })
         assertLinedUp(CloseUpRegistration.lineUp(listOf(f, f), CardCorner.TOP_LEFT, 3.0, 3.0).firstOrNull())
+    }
+
+    /** Where the print match would put this generator's corner (turned by [degrees], 24 px per mm). */
+    private fun printHint(degrees: Double = 2.0, offsetMm: Double = 0.0): Pair<CloseUpRegistration.Located, Double> {
+        val a = Math.toRadians(degrees)
+        val along = org.opencv.core.Point(cos(a), sin(a))
+        val down = org.opencv.core.Point(-sin(a), cos(a))
+        val c = org.opencv.core.Point(260.0 + offsetMm * 24 * along.x, 330.0 + offsetMm * 24 * along.y)
+        return CloseUpRegistration.Located(c, along, down, fromPrint = true) to 24.0
+    }
+
+    @Test
+    fun `a stripe in the table that looks like an edge is passed over when the print says where the card is`() {
+        val f = topLeftCloseUp(stripeAboveMm = 3.0)
+        val found = checkNotNull(CloseUpRegistration.locate(f, CardCorner.TOP_LEFT, printHint()))
+        assertThat(found.fromPrint).isFalse() // the card's own edges, found near the print's corner
+        assertThat(kotlin.math.hypot(found.corner.x - 260, found.corner.y - 330)).isLessThan(0.3 * 24)
+        val m = checkNotNull(CloseUpRegistration.measure(f, CardCorner.TOP_LEFT, 3.0, 3.0, printHint()))
+        assertLinedUp(CloseUpRegistration.flatten(f, m.located, 24.0 * 2))
+    }
+
+    @Test
+    fun `with no edge near the print's corner the print's placement is used`() {
+        // the print says the corner is 5 mm along from where the edges cross: no edge pair fits
+        val found = checkNotNull(CloseUpRegistration.locate(topLeftCloseUp(), CardCorner.TOP_LEFT, printHint(offsetMm = 5.0)))
+        assertThat(found.fromPrint).isTrue()
+        assertThat(found.corner.x).isWithin(1.0).of(260.0 + 5 * 24 * cos(Math.toRadians(2.0)))
     }
 }

@@ -77,6 +77,15 @@ class FlawMapperTest {
     }
 
     @Test
+    fun `holo foil flashing colour as it turns is not a scratch`() {
+        // the same light-catching streak, but lit up green like a holo pattern (card-videos12's border)
+        val map = FlawMapper.map(frames { m, i ->
+            if (i % 3 == 0) Imgproc.line(m, Point(mm(0.4), mm(10.0)), Point(mm(1.4), mm(14.5)), Scalar(60.0, 230.0, 90.0), 2)
+        })
+        assertThat(map.marks).isEmpty()
+    }
+
+    @Test
     fun `a bright line along the cut edge is not damage`() {
         val map = FlawMapper.map(frames { m, _ ->
             Imgproc.line(m, Point(mm(0.4), mm(5.0)), Point(mm(0.4), mm(20.0)), Scalar(190.0, 190.0, 190.0), 3)
