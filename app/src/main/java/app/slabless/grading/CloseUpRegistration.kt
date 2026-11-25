@@ -18,11 +18,17 @@ import org.opencv.imgproc.Imgproc
  *
  * Why not feature matching against the full card: tried, unreliable (the close-up and the full
  * view look too different under the torch). The card's outline against the table is dependable:
- * - From the table side, scan lines walk toward the card until the colour stays different from
- *   that line's own start for a while (each line takes its own reference: lens shading darkens
- *   the picture toward its corners; averaging across the scan direction ignores wood grain).
- * - A robust line is fitted to each edge's hits away from the rounded corner; the corner is
- *   where the two lines cross.
+ * - From the table side, scan lines walk toward the card and note each place the colour changes
+ *   for good (each line takes its own reference: lens shading darkens the picture toward its
+ *   corners; averaging across the scan direction ignores wood grain): the table's own edge when
+ *   the card lies near it, the card's edge, the border's inner end.
+ * - The lines most of those hits agree on are candidates for each edge; the corner is where the
+ *   outermost pair that fits a card crosses: square (within 5°), where the guide puts it, a clear
+ *   change across each edge, and the same table outside both (beyond the table's own edge is the
+ *   floor, which ruled out the table's edge being taken for the card's). Known gap: a table edge
+ *   running parallel to the card with a floor beyond it close to the table's colour can still be
+ *   taken for the card's edge (checking for card just inside the corner failed on yellow cards on
+ *   wood and on silver foil, which reflects the table).
  * - Scale: the border's width in pixels, divided by its width in mm (measured on the full-card
  *   video). The colour profile across the border is averaged along the edge, so holo sparkle
  *   averages out. Single readings still go wrong (glare, print inside the border), but the phone
@@ -63,24 +69,23 @@ object CloseUpRegistration {
     }
 
     /**
-     * The phone barely moves during a close-up, so a frame whose corner or angle is far from the
-     * close-up's median was lined up wrongly (a scratch or crease mistaken for the edge): it
-     * becomes null.
+     * The phone barely moves during a close-up, so frames whose corner and angle agree are the ones
+     * lined up right: the largest group within [MAX_DRIFT] and [MAX_TURN_DEGREES] of one frame is
+     * kept, the rest become null (a scratch or crease taken for the edge, or the phone still moving
+     * at the start or end). A group, not the distance from the median: extra frames from those
+     * moments pulled the median off and good frames were dropped.
      */
     fun agreeing(measured: List<Measured?>): List<Measured?> {
         val found = measured.filterNotNull()
         if (found.size < 3) return measured
-        fun median(v: List<Double>) = v.sorted()[v.size / 2]
-        val cx = median(found.map { it.located.corner.x / it.frameLongSide })
-        val cy = median(found.map { it.located.corner.y / it.frameLongSide })
-        val angle = median(found.map { angleOf(it.located.alongTop) })
-        return measured.map { m ->
-            if (m == null) return@map null
-            val dx = m.located.corner.x / m.frameLongSide - cx
-            val dy = m.located.corner.y / m.frameLongSide - cy
-            val turn = abs(angleOf(m.located.alongTop) - angle).let { if (it > 180) 360 - it else it }
-            if (sqrt(dx * dx + dy * dy) > MAX_DRIFT || turn > MAX_TURN_DEGREES) null else m
+        fun close(a: Measured, b: Measured): Boolean {
+            val dx = a.located.corner.x / a.frameLongSide - b.located.corner.x / b.frameLongSide
+            val dy = a.located.corner.y / a.frameLongSide - b.located.corner.y / b.frameLongSide
+            val turn = abs(angleOf(a.located.alongTop) - angleOf(b.located.alongTop)).let { if (it > 180) 360 - it else it }
+            return sqrt(dx * dx + dy * dy) <= MAX_DRIFT && turn <= MAX_TURN_DEGREES
         }
+        val centre = found.maxBy { f -> found.count { close(f, it) } }
+        return measured.map { m -> m?.takeIf { close(centre, it) } }
     }
 
     private fun angleOf(p: Point) = Math.toDegrees(kotlin.math.atan2(p.y, p.x))
@@ -138,16 +143,24 @@ object CloseUpRegistration {
         val top = corner == CardCorner.TOP_LEFT || corner == CardCorner.TOP_RIGHT
         val left = corner == CardCorner.TOP_LEFT || corner == CardCorner.BOTTOM_LEFT
 
-        // the table's colour variation, from the frame's outer corner (always table)
-        val patch = 120
-        val x0 = if (left) 0 else w - patch
-        val y0 = if (top) 0 else h - patch
-        val tc = FloatArray(3)
-        for (y in y0 until y0 + patch) for (x in x0 until x0 + patch) for (c in 0..2) tc[c] += buf[(y * w + x) * 3 + c]
-        for (c in 0..2) tc[c] /= patch * patch
-        var spread = 0.0
-        for (y in y0 until y0 + patch) for (x in x0 until x0 + patch) spread += dist(buf, (y * w + x) * 3, tc)
-        spread /= patch * patch
+        // The table's colour variation: the median over small patches along the frame's two outer
+        // sides (always table, or what lies beyond it). One patch in the corner was thrown off when
+        // the table's own edge ran through it, and then nothing counted as a change.
+        val patch = 60
+        fun patchSpread(px: Int, py: Int): Double {
+            val mean = FloatArray(3)
+            for (y in py until py + patch) for (x in px until px + patch) for (c in 0..2) mean[c] += buf[(y * w + x) * 3 + c]
+            for (c in 0..2) mean[c] /= patch * patch
+            var sum = 0.0
+            for (y in py until py + patch) for (x in px until px + patch) sum += dist(buf, (y * w + x) * 3, mean)
+            return sum / (patch * patch)
+        }
+        val spreads = ArrayList<Double>()
+        for (k in 0..5) {
+            spreads += patchSpread(if (left) 0 else w - patch, (h - patch) * k / 5)
+            spreads += patchSpread((w - patch) * k / 5, if (top) 0 else h - patch)
+        }
+        val spread = spreads.sorted()[spreads.size / 2]
         val threshold = max(20.0, spread * 3.5)
 
         fun average(x: Int, y: Int, rowScan: Boolean, into: FloatArray) {
@@ -165,40 +178,107 @@ object CloseUpRegistration {
             for (j in 0..2) into[j] /= n
         }
 
+        // Each scan line walks in from the frame's outer side and records up to [MAX_CHANGES]
+        // places where the colour changes for good: the table's own edge (when the card lies near
+        // it), the card's edge, the border's inner end. Which of these is the card's edge is decided
+        // below, from both edges together.
         val ref = FloatArray(3)
         val cur = FloatArray(3)
-        fun scan(positions: List<Int>, rowScan: Boolean, fixed: Int): Int? {
-            ref.fill(0f)
-            for (k in 0 until 15) {
-                val p = positions[k]
-                if (rowScan) average(p, fixed, true, cur) else average(fixed, p, false, cur)
-                for (j in 0..2) ref[j] += cur[j] / 15
+        fun scan(positions: List<Int>, rowScan: Boolean, fixed: Int): List<Int> {
+            val hits = ArrayList<Int>(MAX_CHANGES)
+            var k = 0
+            while (hits.size < MAX_CHANGES && k + 15 < positions.size) {
+                ref.fill(0f)
+                for (r in k until k + 15) {
+                    val p = positions[r]
+                    if (rowScan) average(p, fixed, true, cur) else average(fixed, p, false, cur)
+                    for (j in 0..2) ref[j] += cur[j] / 15
+                }
+                var run = 0
+                var found = -1
+                for (r in k + 15 until positions.size) {
+                    val p = positions[r]
+                    if (rowScan) average(p, fixed, true, cur) else average(fixed, p, false, cur)
+                    if (dist(cur, ref) > threshold) {
+                        run++
+                        if (run >= 30) { found = r - 29; break }
+                    } else run = 0
+                }
+                if (found < 0) break
+                hits += positions[found]
+                k = found + 6 // past the blurred step: the next reference is the new region's colour
             }
-            var run = 0
-            for (k in 15 until positions.size) {
-                val p = positions[k]
-                if (rowScan) average(p, fixed, true, cur) else average(fixed, p, false, cur)
-                if (dist(cur, ref) > threshold) {
-                    run++
-                    if (run >= 30) return positions[k - 29]
-                } else run = 0
-            }
-            return null
+            return hits
         }
 
         val rows = if (left) (0 until w).toList() else (w - 1 downTo 0).toList()
         val cols = if (top) (0 until h).toList() else (h - 1 downTo 0).toList()
         val sidePts = ArrayList<Point>()
         val topPts = ArrayList<Point>()
-        for (y in 0 until h step 6) scan(rows, true, y)?.let { sidePts += Point(it.toDouble(), y.toDouble()) }
-        for (x in 0 until w step 6) scan(cols, false, x)?.let { topPts += Point(x.toDouble(), it.toDouble()) }
+        for (y in 0 until h step 6) scan(rows, true, y).forEach { sidePts += Point(it.toDouble(), y.toDouble()) }
+        for (x in 0 until w step 6) scan(cols, false, x).forEach { topPts += Point(x.toDouble(), it.toDouble()) }
         // only the half of each edge away from the corner: the rounded corner bends the hits
-        val side = dominantLine(sidePts.filter { if (top) it.y > h * 0.35 else it.y < h * 0.65 }, vertical = true) ?: return null
-        val across = dominantLine(topPts.filter { if (left) it.x > w * 0.35 else it.x < w * 0.65 }, vertical = false) ?: return null
-        val det = side[0] * across[1] - side[1] * across[0]
-        if (abs(det) < 0.5) return null // not two crossing edges
-        val t = ((across[2] - side[2]) * across[1] - (across[3] - side[3]) * across[0]) / det
-        val c = Point(side[2] + t * side[0], side[3] + t * side[1])
+        val sideFar = sidePts.filter { if (top) it.y > h * 0.35 else it.y < h * 0.65 }
+        val topFar = topPts.filter { if (left) it.x > w * 0.35 else it.x < w * 0.65 }
+        val sideLines = candidateLines(sideFar, vertical = true, w, h)
+        val topLines = candidateLines(topFar, vertical = false, w, h)
+        if (sideLines.isEmpty() || topLines.isEmpty()) return null
+
+        // Mean colour in a strip just inside (toward the card) or just outside a line, along the
+        // part of it away from the corner.
+        val inX = if (left) 1 else -1
+        val inY = if (top) 1 else -1
+        fun strip(line: DoubleArray, vertical: Boolean, inside: Boolean): FloatArray? {
+            val sum = FloatArray(3)
+            var n = 0
+            val sign = if (inside) 1 else -1
+            if (vertical) {
+                if (abs(line[1]) < 1e-6) return null
+                val ys = if (top) (h * 0.4).toInt() until h - 10 else 10 until (h * 0.6).toInt()
+                for (y in ys step 4) {
+                    val xl = line[2] + (y - line[3]) * line[0] / line[1]
+                    for (o in STRIP_FROM..STRIP_TO step 3) {
+                        val x = (xl + sign * inX * o).toInt()
+                        if (x in 0 until w) { val i = (y * w + x) * 3; for (j in 0..2) sum[j] += buf[i + j]; n++ }
+                    }
+                }
+            } else {
+                if (abs(line[0]) < 1e-6) return null
+                val xs = if (left) (w * 0.4).toInt() until w - 10 else 10 until (w * 0.6).toInt()
+                for (x in xs step 4) {
+                    val yl = line[3] + (x - line[2]) * line[1] / line[0]
+                    for (o in STRIP_FROM..STRIP_TO step 3) {
+                        val y = (yl + sign * inY * o).toInt()
+                        if (y in 0 until h) { val i = (y * w + x) * 3; for (j in 0..2) sum[j] += buf[i + j]; n++ }
+                    }
+                }
+            }
+            if (n < 20) return null
+            for (j in 0..2) sum[j] /= n
+            return sum
+        }
+
+        // The card's corner: two edges that cross square, with the same colour just inside both (the
+        // border runs all around the card) and a clear change across each. The table's own edge
+        // fails this (table inside it, card border inside the other edge). Of the pairs that pass,
+        // the outermost: further in, the border's inner end can pass too.
+        val outerX = if (left) 0.0 else w.toDouble()
+        val outerY = if (top) 0.0 else h.toDouble()
+        var best: Pair<DoubleArray, DoubleArray>? = null
+        var bestCorner: Point? = null
+        var bestDist = Double.MAX_VALUE
+        for (sd in sideLines) for (ac in topLines) {
+            if (pairProblem(sd, ac, w, h, left, top, ::strip) != null) continue
+            val c = crossing(sd, ac) ?: continue
+            val d = abs(c.x - outerX) + abs(c.y - outerY)
+            if (d < bestDist) {
+                bestDist = d
+                best = sd to ac
+                bestCorner = c
+            }
+        }
+        val (side, across) = best ?: return null
+        val c = bestCorner!!
         var u = Point(across[0], across[1])
         if ((u.x > 0) != left) u = Point(-u.x, -u.y)
         var v = Point(side[0], side[1])
@@ -206,21 +286,59 @@ object CloseUpRegistration {
         return Located(Point(c.x / factor, c.y / factor), u, v)
     }
 
+    private fun crossing(sd: DoubleArray, ac: DoubleArray): Point? {
+        val det = sd[0] * ac[1] - sd[1] * ac[0]
+        if (abs(det) < 0.5) return null
+        val tt = ((ac[2] - sd[2]) * ac[1] - (ac[3] - sd[3]) * ac[0]) / det
+        return Point(sd[2] + tt * sd[0], sd[3] + tt * sd[1])
+    }
+
     /**
-     * The straight line most hits agree on, then refined on those hits. Wood grain running along
-     * an edge trips some scans early, but those hits are scattered; the card's edge lines up.
-     * Tries angles within [MAX_LINE_TILT] degrees of upright ([vertical]) or level, counting hits
-     * within [LINE_BAND] px of each candidate. Returns (vx, vy, x0, y0), or null without a clear line.
+     * Why a side line and a top/bottom line can't be the card's two edges at its corner, or null if
+     * they can. [strip] gives the mean colour just inside or outside a line.
      */
-    private fun dominantLine(pts: List<Point>, vertical: Boolean): DoubleArray? {
-        if (pts.size < 10) return null
-        var bestCount = 0
-        var bestAngle = 0.0
-        var bestOffset = 0.0
+    private fun pairProblem(
+        sd: DoubleArray, ac: DoubleArray, w: Int, h: Int, left: Boolean, top: Boolean,
+        strip: (DoubleArray, Boolean, Boolean) -> FloatArray?,
+    ): String? {
+        val skew = abs(sd[0] * ac[0] + sd[1] * ac[1])
+        if (skew > MAX_SKEW) return "skew %.3f".format(skew)
+        val c = crossing(sd, ac) ?: return "parallel"
+        // The guide puts the corner about 15–30% in from the frame's side and 20–30% in from its top
+        // or bottom: not in the other half, and not hugging the frame's edge (a line in the table near
+        // the table's own edge).
+        val fx = if (left) c.x / w else 1 - c.x / w
+        val fy = if (top) c.y / h else 1 - c.y / h
+        if (fx !in CORNER_MIN_IN..CORNER_MAX_IN || fy !in CORNER_MIN_IN..CORNER_MAX_IN) return "corner at %.2f,%.2f".format(fx, fy)
+        val inSide = strip(sd, true, true) ?: return "no strip"
+        val outSide = strip(sd, true, false) ?: return "no strip"
+        val inTop = strip(ac, false, true) ?: return "no strip"
+        val outTop = strip(ac, false, false) ?: return "no strip"
+        // (The border just inside the two edges is often not one colour: glare across one edge, holo
+        // foil, full-art borders. It isn't compared.)
+        // the table lies around the card on both sides (beyond the table's own edge is the floor)
+        val outSame = dist(outSide, outTop)
+        if (outSame > SAME_OUTSIDE) return "outside differs %.0f".format(outSame)
+        val cs = dist(inSide, outSide)
+        val ct = dist(inTop, outTop)
+        if (cs < CLEAR_CHANGE || ct < CLEAR_CHANGE) return "weak change %.0f/%.0f".format(cs, ct)
+        return null
+    }
+
+    /**
+     * The straight lines most hits agree on, best first (at most [MAX_CANDIDATES]), each refined
+     * on its own hits. Wood grain running along an edge trips some scans, but those hits are
+     * scattered; the card's edge, the table's edge and the border's inner end line up. Tries angles
+     * within [MAX_LINE_TILT] degrees of upright ([vertical]) or level, counting hits within
+     * [LINE_BAND] px of each candidate. Each line is (vx, vy, x0, y0).
+     */
+    private fun candidateLines(pts: List<Point>, vertical: Boolean, w: Int, h: Int): List<DoubleArray> {
+        if (pts.size < 10) return emptyList()
+        data class Cand(val count: Int, val angle: Double, val offset: Double)
+        val all = ArrayList<Cand>()
         var a = -MAX_LINE_TILT
         while (a <= MAX_LINE_TILT) {
             val t = Math.toRadians(a)
-            // normal of the candidate line: for an upright line, mostly x
             val nx = if (vertical) kotlin.math.cos(t) else -kotlin.math.sin(t)
             val ny = if (vertical) kotlin.math.sin(t) else kotlin.math.cos(t)
             val bins = HashMap<Int, Int>()
@@ -230,19 +348,32 @@ object CloseUpRegistration {
             }
             for ((b, c) in bins) {
                 val count = c + (bins[b - 1] ?: 0) / 2 + (bins[b + 1] ?: 0) / 2
-                if (count > bestCount) {
-                    bestCount = count
-                    bestAngle = t
-                    bestOffset = (b + 0.5) * LINE_BAND
-                }
+                if (count >= 10) all += Cand(count, t, (b + 0.5) * LINE_BAND)
             }
             a += 0.5
         }
-        if (bestCount < max(10, pts.size / 5)) return null
-        val nx = if (vertical) kotlin.math.cos(bestAngle) else -kotlin.math.sin(bestAngle)
-        val ny = if (vertical) kotlin.math.sin(bestAngle) else kotlin.math.cos(bestAngle)
-        val inliers = pts.filter { abs(it.x * nx + it.y * ny - bestOffset) <= 2.0 * LINE_BAND }
-        return robustFit(inliers)
+        all.sortByDescending { it.count }
+        val top = all.firstOrNull()?.count ?: return emptyList()
+        // where a line crosses the middle of the frame, and its direction: two candidates that agree
+        // on both are the same line found at neighbouring angles
+        fun mid(l: DoubleArray) = if (vertical) l[2] + (h / 2.0 - l[3]) * l[0] / l[1] else l[3] + (w / 2.0 - l[2]) * l[1] / l[0]
+        fun tilt(l: DoubleArray) = if (vertical) kotlin.math.atan2(l[0], l[1]) else kotlin.math.atan2(l[1], l[0])
+        val picked = ArrayList<DoubleArray>()
+        for (c in all) {
+            if (c.count < max(10, top / 4)) break
+            val nx = if (vertical) kotlin.math.cos(c.angle) else -kotlin.math.sin(c.angle)
+            val ny = if (vertical) kotlin.math.sin(c.angle) else kotlin.math.cos(c.angle)
+            val line = robustFit(pts.filter { abs(it.x * nx + it.y * ny - c.offset) <= 2.0 * LINE_BAND }) ?: continue
+            if ((vertical && abs(line[1]) < 1e-6) || (!vertical && abs(line[0]) < 1e-6)) continue
+            val dup = picked.any { p ->
+                val dt = abs(tilt(p) - tilt(line)).let { minOf(it, Math.PI - it) }
+                abs(mid(p) - mid(line)) < SAME_LINE_PX && dt < Math.toRadians(3.0)
+            }
+            if (dup) continue
+            picked += line
+            if (picked.size == MAX_CANDIDATES) break
+        }
+        return picked
     }
 
     /** Line through the most common edge position: fit, drop far points, refit. Returns (vx, vy, x0, y0). */
@@ -315,9 +446,27 @@ object CloseUpRegistration {
     private const val MIN_SCALE = 35.0
     private const val MAX_SCALE = 110.0
     private const val MIN_READINGS = 4
-    /** |cos| of the angle between the two edges: 0.05 ≈ 3° from square. */
-    private const val MAX_SKEW = 0.05
+    /**
+     * |cos| of the angle between the two edges: 0.09 ≈ 5° from square. A tilted phone at 2× zoom
+     * shows a square corner up to ~4° off; frames that disagree with the rest are dropped later.
+     */
+    private const val MAX_SKEW = 0.09
     private const val MAX_LINE_TILT = 25.0
+    /** Colour changes recorded per scan line, and candidate lines kept per edge. */
+    private const val MAX_CHANGES = 3
+    private const val MAX_CANDIDATES = 5
+    /** Where the corner may be: this share of the frame in from its sides (the guide aims for ~0.15–0.3). */
+    private const val CORNER_MIN_IN = 0.05
+    private const val CORNER_MAX_IN = 0.45
+    /** Candidate lines closer than this (px at half 4K) across the middle of the frame are the same line. */
+    private const val SAME_LINE_PX = 8.0
+    /** Strips beside a line (px at half 4K) whose colours are compared. */
+    private const val STRIP_FROM = 6
+    private const val STRIP_TO = 15
+    /** Lab (8-bit) distance: the card just inside each edge differs clearly from what is outside it... */
+    private const val CLEAR_CHANGE = 15.0
+    /** ...which is the same table on both sides (wood under the torch varies up to ~55; table edge to floor 68–154). */
+    private const val SAME_OUTSIDE = 65.0
     /** Width of the position bins (px at half 4K) when looking for the line most hits agree on. */
     private const val LINE_BAND = 4
     /** How far a frame's corner may be from the close-up's median, as a share of the frame's long side. */

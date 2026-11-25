@@ -211,11 +211,20 @@ today).
   with close-up and "Not a flaw") → linked card. Sub-grade tiles and "holding it back"
   lines jump to their section/finding; sections with nothing flagged fold to one line;
   Findings always shown.
-  Close-up analysis: `CloseUpRegistration` (corner found by table→card scans; each edge = the line
-  most hits agree on (angle sweep ±25°, 4 px bins; wood grain along an edge trips scans but its hits
-  scatter), then a robust fit on those hits;
-  frames whose edges aren't square (>3°) or whose corner/angle disagree with the close-up's median
-  are dropped; scale = border width in px (colour profile averaged along the edge, first strong
+  Close-up analysis: `CloseUpRegistration` (scans walk in from the frame's outer sides and record up to
+  3 lasting colour changes each (table's own edge, card edge, border end); table variation = median of
+  12 small patches along the outer sides; up to 5 candidate lines per edge (angle sweep ±25°, 4 px
+  bins, deduped by position mid-frame), then the outermost pair that fits a card: square within 5°
+  (tilted phone at 2× zoom shows ~4°), corner 5–45% in from the frame's sides (guide aims ~15–30%),
+  a clear change across each edge (≥15 Lab), and the same table outside both (≤65: table edge →
+  floor read 68–154). Fixed card-videos14's bottom-left close-ups (0 → 14 frames: the table's edge
+  was taken for the card's) and card-videos12 back q4 (locked onto the table). Comparing colours
+  just inside both edges, border widths behind them, or card just inside the corner all broke real
+  close-ups (glare/holo/full-art borders, silver foil reflects the table, yellow cards on wood).
+  Known gap: a table edge parallel to the card with a floor close to the table's colour. Frames kept
+  = the largest group within 4% of the frame and 2° of one frame (not distance from the median:
+  frames from the start/end, phone still moving, pulled it off). On card-videos8–15: 0 of 56
+  close-ups fail (was 2), 740 frames lined up (was 709), estimates within ±1 (damaged c8 6–7 → 7–8); scale = border width in px (colour profile averaged along the edge, first strong
   step, so holo sparkle averages out) ÷ the width measured on the full-card video, ONE scale per
   close-up = median of all plausible readings (35–110 px/mm at 4K); frames flattened to 30 px/mm
   with the corner at 2 mm, other corners mirrored into the same view). Two passes over the video

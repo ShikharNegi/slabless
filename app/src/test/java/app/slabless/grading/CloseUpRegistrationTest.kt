@@ -17,13 +17,15 @@ class CloseUpRegistrationTest {
         private val TABLE = intArrayOf(70, 120, 160) // BGR, light wood
         private val BORDER = intArrayOf(120, 40, 25) // dark blue
         private val ART = intArrayOf(215, 170, 130)
+        /** Beyond the table's own edge: a grey floor. */
+        private val FLOOR = intArrayOf(125, 128, 130)
     }
 
     /**
      * A 1080 × 1920 close-up of a card's top-left corner (half of 4K): [pxPerMm] px per mm,
      * corner at (260, 330), turned by [degrees], 3 mm border, grainy table with streaks.
      */
-    private fun topLeftCloseUp(pxPerMm: Double = 24.0, degrees: Double = 2.0, streaks: Int = 0): Mat {
+    private fun topLeftCloseUp(pxPerMm: Double = 24.0, degrees: Double = 2.0, streaks: Int = 0, floorAbove: ((Int) -> Double)? = null): Mat {
         val w = 1080
         val h = 1920
         val a = Math.toRadians(degrees)
@@ -39,6 +41,7 @@ class CloseUpRegistrationTest {
             val inCard = u >= 0 && v >= 0 && u <= 63 && v <= 88 &&
                 !(u < r && v < r && (r - u) * (r - u) + (r - v) * (r - v) > r * r)
             val base = when {
+                !inCard && floorAbove != null && y < floorAbove(x) -> FLOOR
                 !inCard -> TABLE
                 u < 3.0 || v < 3.0 -> BORDER
                 else -> ART
@@ -123,5 +126,12 @@ class CloseUpRegistrationTest {
     fun `no card, no result`() {
         val table = Mat(1920, 1080, CvType.CV_8UC3, org.opencv.core.Scalar(70.0, 120.0, 160.0))
         assertThat(CloseUpRegistration.lineUp(listOf(table, table), CardCorner.TOP_LEFT, 3.0, 3.0)).isEmpty()
+    }
+
+    @Test
+    fun `the table's own edge near the card is not taken for the card's edge`() {
+        // the card lies near the table's edge: beyond it, the darker floor, at an angle to the card
+        val f = topLeftCloseUp(floorAbove = { x -> 120 + x * 0.14 })
+        assertLinedUp(CloseUpRegistration.lineUp(listOf(f, f), CardCorner.TOP_LEFT, 3.0, 3.0).firstOrNull())
     }
 }
