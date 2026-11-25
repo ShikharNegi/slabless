@@ -229,7 +229,15 @@ today).
   PERSISTENT marks running along the edge (≥2.5 mm, ≥3× longer than deep) without touching it are
   print (copyright line), since print doesn't change with tilt; small corner marks (<0.8 mm²)
   lying ≥60% on the rounded corner's rim (outer 0.8 mm of a 3 mm radius) are the cut edge's sheen;
-  band-deep means ≥70% of the band; beside glare a mark needs ≥1 mm². Checked against a clean
+  band-deep means ≥70% of the band; beside glare a mark needs ≥1 mm². The square band's corner holds a
+  little table outside the card's rounded corner (radius ~3.5 mm on all test cards, not 3): pixels
+  there whose median colour matches the table (sampled 0.3–1.5 mm outside both edges, within 1.2× its
+  85th-percentile spread, ≥8 ΔE) are left out (a pebbled red mat made a ~2 mm² "mark" at clean
+  corners); worn/bent tips past the curve are white, not table-coloured, so they stay (c8/c14 corner
+  whitening still found). Per frame, pixels within the top-hat's reach of the frame's uncovered
+  (black) part don't count. Checked on card-videos8–15: clean c12/c13 8–9 → 9–10, c15 7–8 → 8–9,
+  damaged c8 6–7 and c14 unchanged. Known: a sparkly holo border lit by the torch's hotspot in every
+  frame can still read as a persistent mark (c15 front, 2.6 mm²). Checked against a clean
   card (card-video9: back 7 false marks → 4 tiny ones). Areas
   glared in nearly every frame are reported as unchecked. On the damaged test card (back) it finds
   the chip, fold whitening, both corner scratches and right-edge marks, with no left-edge false marks.

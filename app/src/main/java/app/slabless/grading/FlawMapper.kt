@@ -86,12 +86,20 @@ object FlawMapper {
     private const val MIN_AREA_MM2 = 0.25
     private const val CORNER_ZONE_MM = 1.5
     private const val CORNER_MAX_MM = 8.0
-    /** Trading cards' corners are rounded with about this radius. */
-    private const val CORNER_RADIUS_MM = 3.0
+    /** Trading cards' corners are rounded with about this radius (3.5 mm fits all the test cards better than 3). */
+    private const val CORNER_RADIUS_MM = 3.5
     /** The rim: the outer part of the rounded corner, this deep. */
     private const val RIM_MM = 0.8
     private const val RIM_MAX_AREA_MM2 = 0.8
     private const val RIM_SHARE = 0.6
+    /** Table colour is sampled this far out from the card's edges... */
+    private const val TABLE_FROM_MM = 0.3
+    /** ...up to this short of the edge... */
+    private const val TABLE_GAP_MM = 0.5
+    /** ...along this length of each side past the corner. */
+    private const val TABLE_ALONG_MM = 8.0
+    private const val TABLE_SPREAD_SCALE = 1.2
+    private const val TABLE_MIN_DE = 8.0
     private const val GLARE_MIN_AREA_MM2 = 1.0
     private const val STRIP_MIN_MM = 5.0
     private const val STRIP_MAX_CONTRAST = 18.0
@@ -126,23 +134,40 @@ object FlawMapper {
         val depthY = min(BAND_TO_MM, borderDownMm - BAND_INNER_GAP_MM).coerceAtLeast(BAND_FROM_MM + 0.5)
         val innerX = (cornerMm + depthX) * s
         val innerY = (cornerMm + depthY) * s
-        fun inBand(x: Int, y: Int) = x >= edge && y >= edge && (x < innerX || y < innerY)
-        // The card's corner is rounded: the rim along the curve catches the torch like the straight
-        // cut edges do. Small marks lying mostly on it are that sheen, not damage.
+        // The card's corner is rounded, so the square band's corner holds a little table. Where that
+        // table looks like table (its colour across the frames matches the table beside the card) it
+        // is left out of the band like the cut edges are: a red mat is brighter than a dark-blue
+        // border and showed up as a "mark" at every corner. A worn or bent corner sticks out past the
+        // ideal curve but is white or grey, not table-coloured, so it stays in. The rim along the
+        // curve catches the torch like the straight cut edges do: small marks lying mostly on it are
+        // that sheen, not damage.
         val r = CORNER_RADIUS_MM * s
         val c0 = cornerMm * s + r
         val rimIn = (r - RIM_MM * s) * (r - RIM_MM * s)
+        val table = tableBeyondCurve(frames, w, h, s, cornerMm, c0, r - BAND_FROM_MM * s)
+        fun inBand(x: Int, y: Int) = x >= edge && y >= edge && (x < innerX || y < innerY) && !table[y * w + x]
         fun onRim(x: Int, y: Int) = x < c0 && y < c0 && (c0 - x) * (c0 - x) + (c0 - y) * (c0 - y) > rimIn
 
         val tops = ArrayList<ByteArray>(n)
         val glare = ArrayList<BooleanArray>(n)
+        val valid = ArrayList<BooleanArray>(n)
         val seen = IntArray(w * h)
         val topKernel = Imgproc.getStructuringElement(Imgproc.MORPH_ELLIPSE, Size(TOP_HAT_PX, TOP_HAT_PX))
+        // Where a frame has no picture (black, outside what the close-up showed), the top-hat's
+        // neighbourhood reaches into black and makes the border beside it look bright: only pixels
+        // at least that far from a frame's uncovered part count for that frame.
+        val coverKernel = Imgproc.getStructuringElement(Imgproc.MORPH_RECT, Size(TOP_HAT_PX + 4, TOP_HAT_PX + 4))
         for (frame in frames) {
             val gray = Mat()
             Imgproc.cvtColor(frame, gray, Imgproc.COLOR_BGR2GRAY)
-            val g = ByteArray(w * h).also { gray.get(0, 0, it) }
-            for (i in g.indices) if (g[i].toInt() != 0) seen[i]++
+            val cover = Mat()
+            Imgproc.threshold(gray, cover, 0.0, 255.0, Imgproc.THRESH_BINARY)
+            Imgproc.erode(cover, cover, coverKernel)
+            val c = ByteArray(w * h).also { cover.get(0, 0, it) }
+            cover.release()
+            val ok = BooleanArray(w * h) { c[it].toInt() != 0 }
+            valid += ok
+            for (i in ok.indices) if (ok[i]) seen[i]++
             val top = Mat()
             Imgproc.morphologyEx(gray, top, Imgproc.MORPH_TOPHAT, topKernel)
             tops += ByteArray(w * h).also { top.get(0, 0, it) }
@@ -161,6 +186,7 @@ object FlawMapper {
             glare += BooleanArray(w * h) { (b[it].toInt() and 0xff) > limit }
         }
         topKernel.release()
+        coverKernel.release()
 
         val persist = ByteArray(w * h)
         val flash = ByteArray(w * h)
@@ -168,7 +194,7 @@ object FlawMapper {
         val vals = IntArray(n)
         for (i in 0 until w * h) {
             var k = 0
-            for (f in 0 until n) if (!glare[f][i]) vals[k++] = tops[f][i].toInt() and 0xff
+            for (f in 0 until n) if (valid[f][i] && !glare[f][i]) vals[k++] = tops[f][i].toInt() and 0xff
             clear[i] = k
             if (k < 3) continue
             vals.sort(0, k)
@@ -274,6 +300,82 @@ object FlawMapper {
             listOf(mask, labels, stats, centroids).forEach { it.release() }
         }
         return FlawMap(marks, if (bandPx == 0) 1.0 else uncheckedPx.toDouble() / bandPx)
+    }
+
+    @Volatile var lastTableInfo = ""
+
+    /**
+     * Pixels in the corner square, outside a curve of [radius] (px) around ([c0], [c0]), whose
+     * median colour across the frames is the table's: sampled in strips just beside the card's two
+     * edges, away from the corner. Lab distance within [TABLE_SPREAD_SCALE] × the table's own spread
+     * (wood grain varies) and at least [TABLE_MIN_DE].
+     */
+    private fun tableBeyondCurve(frames: List<Mat>, w: Int, h: Int, s: Double, cornerMm: Double, c0: Double, radius: Double): BooleanArray {
+        val out = BooleanArray(w * h)
+        val n = frames.size
+        val labs = frames.map { f ->
+            val lab = Mat()
+            Imgproc.cvtColor(f, lab, Imgproc.COLOR_BGR2Lab)
+            ByteArray(w * h * 3).also { lab.get(0, 0, it); lab.release() }
+        }
+        val grays = frames.map { f ->
+            val g = Mat()
+            Imgproc.cvtColor(f, g, Imgproc.COLOR_BGR2GRAY)
+            ByteArray(w * h).also { g.get(0, 0, it); g.release() }
+        }
+        val ch = IntArray(n)
+        fun median(x: Int, y: Int): IntArray? {
+            val i = y * w + x
+            val res = IntArray(3)
+            for (c in 0..2) {
+                var k = 0
+                for (f in 0 until n) if (grays[f][i].toInt() != 0) ch[k++] = labs[f][i * 3 + c].toInt() and 0xff
+                if (k < 3) return null
+                java.util.Arrays.sort(ch, 0, k)
+                res[c] = ch[k / 2]
+            }
+            return res
+        }
+        fun de(a: IntArray, b: IntArray): Double {
+            // 8-bit Lab: L is scaled by 255/100
+            val dl = (a[0] - b[0]) * 100.0 / 255
+            val da = (a[1] - b[1]).toDouble()
+            val db = (a[2] - b[2]).toDouble()
+            return kotlin.math.sqrt(dl * dl + da * da + db * db)
+        }
+        val from = (TABLE_FROM_MM * s).toInt()
+        val to = ((cornerMm - TABLE_GAP_MM) * s).toInt()
+        val along = (TABLE_ALONG_MM * s).toInt()
+        val start = c0.toInt()
+        val samples = ArrayList<IntArray>()
+        if (to > from) {
+            for (a in start until minOf(start + along, maxOf(w, h)) step 3) for (d in from until to step 3) {
+                if (a < h) median(d, a)?.let { samples += it } // beside the side edge
+                if (a < w) median(a, d)?.let { samples += it } // beside the top edge
+            }
+        }
+        if (samples.size < 20) {
+            lastTableInfo = "table: too few samples"
+            return out
+        }
+        val ref = IntArray(3) { c -> samples.map { it[c] }.sorted()[samples.size / 2] }
+        val dists = samples.map { de(it, ref) }.sorted()
+        val limit = maxOf(TABLE_MIN_DE, dists[(dists.size * 0.85).toInt()] * TABLE_SPREAD_SCALE)
+        val r2 = radius * radius
+        var count = 0
+        val end = minOf(c0.toInt(), w, h)
+        for (y in 0 until end) for (x in 0 until end) {
+            val dx = c0 - x
+            val dy = c0 - y
+            if (dx * dx + dy * dy <= r2) continue
+            val m = median(x, y) ?: continue
+            if (de(m, ref) <= limit) {
+                out[y * w + x] = true
+                count++
+            }
+        }
+        lastTableInfo = "table Lab %s spread85 %.1f limit %.1f px %d".format(ref.joinToString(","), dists[(dists.size * 0.85).toInt()], limit, count)
+        return out
     }
 
     /** Subtracts an opening with a long line along each edge's band: removes bright runs along the edges. */

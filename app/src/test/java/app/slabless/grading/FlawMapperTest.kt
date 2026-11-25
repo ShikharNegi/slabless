@@ -121,4 +121,64 @@ class FlawMapperTest {
         })
         assertThat(map.marks).isEmpty()
     }
+
+    /** Rounds the card's corner off with a 3.5 mm radius: [table] shows outside the curve. */
+    private fun roundCorner(m: Mat, table: Scalar, shift: Double = 0.0) {
+        val r = 3.5
+        val outside = Mat(m.size(), CvType.CV_8UC1, Scalar(0.0))
+        Imgproc.rectangle(outside, Point(mm(shift), mm(shift)), Point(mm(r), mm(r)), Scalar(255.0), -1)
+        Imgproc.circle(outside, Point(mm(r + shift), mm(r + shift)), (r * S).toInt(), Scalar(0.0), -1)
+        m.setTo(table, outside)
+        outside.release()
+    }
+
+    /** A red mat with a pebbled surface (dense small highlights, the same in every frame), rounded corner. */
+    private fun redMat(m: Mat, i: Int) {
+        val red = Scalar(40.0, 40.0, 200.0)
+        // lined-up frames wobble by a few pixels: the corner isn't in exactly the same place
+        val shift = ((i % 3) - 1) * 0.1
+        Imgproc.rectangle(m, Point(0.0, 0.0), Point(SIZE.toDouble(), mm(shift)), red, -1)
+        Imgproc.rectangle(m, Point(0.0, 0.0), Point(mm(shift), SIZE.toDouble()), red, -1)
+        roundCorner(m, red, shift)
+        val table = Mat()
+        org.opencv.core.Core.inRange(m, red, red, table)
+        val pebbles = Mat(m.size(), CvType.CV_8UC1, Scalar(0.0))
+        val rng = Random(3)
+        repeat(9000) { Imgproc.circle(pebbles, Point(rng.nextInt(SIZE).toDouble(), rng.nextInt(SIZE).toDouble()), 2, Scalar(255.0), -1) }
+        org.opencv.core.Core.bitwise_and(pebbles, table, pebbles)
+        m.setTo(Scalar(110.0, 120.0, 255.0), pebbles)
+        listOf(table, pebbles).forEach { it.release() }
+    }
+
+    @Test
+    fun `a table brighter than the border, showing at the rounded corner, is not a mark`() {
+        // a pebbled red mat is brighter than a dark-blue border: the square band's corner holds some of it
+        val map = FlawMapper.map(frames { m, i -> redMat(m, i) })
+        assertThat(map.marks).isEmpty()
+    }
+
+    @Test
+    fun `whitening on a worn corner past the ideal curve is still found`() {
+        val map = FlawMapper.map(frames { m, i ->
+            redMat(m, i)
+            // a bent, whitened tip sticking out past the curve
+            Imgproc.ellipse(m, Point(mm(1.1), mm(1.1)), org.opencv.core.Size(1.1 * S, 0.5 * S), -45.0, 0.0, 360.0, Scalar(235.0, 235.0, 235.0), -1)
+        })
+        val mark = map.marks.single()
+        assertThat(mark.xMm).isLessThan(1.5)
+        assertThat(mark.yMm).isLessThan(1.5)
+    }
+
+    @Test
+    fun `the border next to where the close-up has no picture is not a mark`() {
+        // frames end at different heights (the close-up didn't reach further): black below, with the
+        // thin bright seam lined-up frames get along their edge
+        val map = FlawMapper.map(frames { m, i ->
+            val end = mm(16.0 + (i % 4) * 0.3)
+            Imgproc.rectangle(m, Point(0.0, end), Point(SIZE.toDouble(), SIZE.toDouble()), Scalar(0.0, 0.0, 0.0), -1)
+            Imgproc.line(m, Point(0.0, end - 2), Point(SIZE.toDouble(), end - 2), Scalar(200.0, 200.0, 200.0), 2)
+        })
+        assertThat(map.marks).isEmpty()
+    }
 }
+
