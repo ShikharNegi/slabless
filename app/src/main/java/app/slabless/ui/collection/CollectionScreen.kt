@@ -1,5 +1,6 @@
 package app.slabless.ui.collection
 
+import app.slabless.ui.components.CardPicture
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -60,7 +61,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -90,7 +90,6 @@ import app.slabless.ui.components.SlablessIcons
 import app.slabless.ui.components.formatMoney
 import app.slabless.ui.components.formatUpdated
 import app.slabless.ui.scan.label
-import coil3.compose.AsyncImage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -408,12 +407,7 @@ private fun CardGroupRow(
     ) {
         Column {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                val thumb = Modifier.width(48.dp).aspectRatio(63f / 88f).clip(RoundedCornerShape(5.dp))
-                if (group.imageUrl != null) {
-                    AsyncImage(group.imageUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = thumb)
-                } else {
-                    Box(thumb.background(colors.border))
-                }
+                CardPicture(group.imageUrl, RoundedCornerShape(5.dp), Modifier.width(48.dp).aspectRatio(63f / 88f))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(group.name, style = MaterialTheme.typography.titleMedium, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)

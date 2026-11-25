@@ -57,6 +57,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -89,6 +90,7 @@ import app.slabless.theme.SlablessTheme
 import app.slabless.ui.components.LocalHaptics
 import app.slabless.ui.components.SlablessIcons
 import app.slabless.ui.components.formatMoney
+import kotlinx.coroutines.delay
 
 @Composable
 fun ScanScreen(
@@ -190,9 +192,20 @@ fun ScanContent(
     onReview: () -> Unit,
     onOpenEntry: (BatchEntry) -> Unit,
     camera: @Composable (onFrame: (ScanReading) -> Unit, torchOn: Boolean) -> Unit,
+    bannerMillis: Long = 5_000,
 ) {
     val colors = SlablessTheme.colors
     var torchOn by rememberSaveable { mutableStateOf(false) }
+    // The latest result shows for a few seconds; saved, so it doesn't come back after a visit to search.
+    var hiddenSeq by rememberSaveable { mutableIntStateOf(0) }
+    val seq = state.banner?.seq ?: 0
+    LaunchedEffect(seq) {
+        if (seq > hiddenSeq) {
+            delay(bannerMillis)
+            hiddenSeq = seq
+        }
+    }
+    val shown = if (seq > hiddenSeq) state else state.copy(banner = null)
 
     Scaffold(
         containerColor = colors.background,
@@ -236,7 +249,7 @@ fun ScanContent(
                     .clip(RoundedCornerShape(20.dp)),
             ) {
                 if (hasCameraPermission) {
-                    CameraStage(state, torchOn, onFrame, onShutter, camera)
+                    CameraStage(shown, torchOn, onFrame, onShutter, camera)
                 } else {
                     Box(Modifier.fillMaxSize().background(colors.surface)) {
                         PermissionNeeded(permissionAsked, onRequestPermission, onOpenSettings, onTypeInstead = onTypeIt)

@@ -1,5 +1,6 @@
 package app.slabless.ui.cardpage
 
+import app.slabless.ui.components.CardPicture
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -51,7 +52,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -167,17 +167,16 @@ fun CardPageContent(
     ) {
         item {
             Row(verticalAlignment = Alignment.Top) {
-                val image = Modifier.width(120.dp).aspectRatio(63f / 88f).clip(RoundedCornerShape(8.dp))
-                if (card.imageSmallUrl != null) {
-                    AsyncImage(
-                        model = card.imageLargeUrl ?: card.imageSmallUrl,
-                        contentDescription = "Card image. Tap to enlarge",
-                        contentScale = ContentScale.Fit,
-                        modifier = image.clickable(role = Role.Button) { zoomed = true },
-                    )
-                } else {
-                    Box(image.background(colors.border))
-                }
+                val image = Modifier.width(120.dp).aspectRatio(63f / 88f)
+                val url = card.imageLargeUrl ?: card.imageSmallUrl
+                CardPicture(
+                    url = url,
+                    shape = RoundedCornerShape(8.dp),
+                    contentDescription = "Card image. Tap to enlarge",
+                    contentScale = ContentScale.Fit,
+                    label = true,
+                    modifier = if (url != null) image.clickable(role = Role.Button) { zoomed = true } else image,
+                )
                 Spacer(Modifier.width(16.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(card.name, style = MaterialTheme.typography.headlineSmall, color = colors.text, modifier = Modifier.semantics { heading() })

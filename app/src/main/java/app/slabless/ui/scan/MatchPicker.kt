@@ -1,9 +1,8 @@
 package app.slabless.ui.scan
 
+import app.slabless.ui.components.CardPicture
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -39,8 +38,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -54,7 +51,6 @@ import app.slabless.ui.binders.BinderSlot
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.components.CardShape
 import app.slabless.ui.components.formatMoney
-import coil3.compose.AsyncImage
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
@@ -152,12 +148,7 @@ private fun MatchRow(match: CardMatch, selected: Boolean, showSelection: Boolean
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            val thumb = Modifier.width(64.dp).aspectRatio(63f / 88f).clip(RoundedCornerShape(6.dp))
-            if (card.imageSmallUrl != null) {
-                AsyncImage(card.imageSmallUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = thumb)
-            } else {
-                Box(thumb.background(colors.border))
-            }
+            CardPicture(card.imageSmallUrl, RoundedCornerShape(6.dp), Modifier.width(64.dp).aspectRatio(63f / 88f))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(card.name, style = MaterialTheme.typography.titleMedium, color = colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)

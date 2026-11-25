@@ -1,8 +1,8 @@
 package app.slabless.ui.search
 
+import app.slabless.ui.components.CardPicture
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -41,10 +41,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -58,7 +56,6 @@ import app.slabless.data.cards.SearchHit
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.components.SlablessCard
 import app.slabless.ui.components.formatMoney
-import coil3.compose.AsyncImage
 import androidx.compose.runtime.getValue
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -199,12 +196,7 @@ private fun HitRow(hit: SearchHit, onClick: () -> Unit) {
     val colors = SlablessTheme.colors
     SlablessCard(Modifier.fillMaxWidth(), onClick = onClick) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            val thumb = Modifier.width(48.dp).aspectRatio(63f / 88f).clip(RoundedCornerShape(5.dp))
-            if (hit.imageUrl != null) {
-                AsyncImage(hit.imageUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = thumb)
-            } else {
-                Box(thumb.background(colors.border))
-            }
+            CardPicture(hit.imageUrl, RoundedCornerShape(5.dp), Modifier.width(48.dp).aspectRatio(63f / 88f))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(hit.name, style = MaterialTheme.typography.titleMedium, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)

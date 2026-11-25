@@ -1,9 +1,9 @@
 package app.slabless.ui.scan
 
+import app.slabless.ui.components.CardPicture
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,8 +38,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -50,7 +48,6 @@ import app.slabless.data.batch.BatchEntry
 import app.slabless.data.cards.CardMatch
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.components.formatMoney
-import coil3.compose.AsyncImage
 
 /** A tray row's sheet: pick its version, or remove it. Shared by the scan and review screens. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -189,12 +186,7 @@ fun TrayItemContent(entry: BatchEntry, onRemove: () -> Unit, onRemoveOne: () -> 
 
 @Composable
 fun CardThumb(url: String?, modifier: Modifier = Modifier) {
-    val shaped = modifier.aspectRatio(63f / 88f).clip(RoundedCornerShape(5.dp))
-    if (url != null) {
-        AsyncImage(url, contentDescription = null, contentScale = ContentScale.Crop, modifier = shaped)
-    } else {
-        Box(shaped.background(SlablessTheme.colors.border))
-    }
+    CardPicture(url, RoundedCornerShape(5.dp), modifier.aspectRatio(63f / 88f))
 }
 
 /** A candidate's usual-variant price: Cardmarket EUR if known, else TCGplayer USD. */

@@ -1,0 +1,86 @@
+# Slabless
+
+A free Android app for trading card collectors. Scan your cards into a collection, follow what
+they're worth, and check a card's condition before you decide whether to send it for grading.
+
+No accounts, no subscriptions, no ads. Everything is stored on your phone, and everything except
+price lookups works offline.
+
+## Features
+
+- **Batch scanning.** Point the camera at one card after another. The collector number (e.g.
+  `125/197`) and name are read on the phone with ML Kit, and each card is added to a tray by
+  itself. A second copy of the same card counts as ×2. At the end you set condition, binder,
+  variant, quantity and price paid, then add the whole batch at once. Cards scanned offline wait in
+  the tray and are looked up when you're back online.
+- **Search** by name, number or both (`greninja 100`, `100/086`, `TG12`).
+- **Collection** grouped by card, with variants (holo, reverse holo, stamps…), condition, price
+  paid, and named, coloured **binders**.
+- **Prices** from Cardmarket (EUR) as the main price and TCGplayer (USD) as the second, refreshed
+  at most once a day per card, with a 30/90-day price chart.
+- **Pre-grade (estimate).** Record a short tilt video of each side; the app finds the card, measures
+  centering, builds a glare-free picture and checks corners and edges. An optional detailed check
+  adds close-ups of each corner. The result is an estimated range on the 1–10 scale ("8–9") with
+  the reasons behind it; you can add or dismiss flaws by hand and share a summary image or a PDF
+  report. It is an estimate only, never an official grade.
+- **Themes** (light and dark, plus fun themes), **backup and restore** (JSON), CSV export for
+  spreadsheets, and optional vibration feedback while scanning.
+
+## Privacy
+
+- No account and no analytics. Camera frames and tilt videos are processed on the phone; videos are
+  deleted after analysis.
+- The only server the app talks to is [TCGdex](https://tcgdex.dev), for card details, prices and
+  pictures.
+
+## Building
+
+You need Android Studio (recent), or JDK 17+ with the Android SDK (compile SDK 37). The app runs on
+Android 8.0 (API 26) and newer.
+
+```bash
+./gradlew assembleDebug        # debug APK
+./gradlew testDebugUnitTest    # unit tests (JVM + Robolectric, no emulator needed)
+./gradlew lintDebug            # lint
+./gradlew assembleRelease      # release build (checks the R8 rules)
+```
+
+Screenshots of the screens in every theme (Robolectric + Roborazzi, no emulator):
+
+```bash
+./gradlew testDebugUnitTest -Pscreenshots
+```
+
+They're written to `app/build/outputs/roborazzi/`. The camera, OCR and recording parts can only
+be tried on a real phone.
+
+## Tech
+
+Kotlin, Jetpack Compose with Material 3, a single activity and MVVM. Room for the collection,
+DataStore for settings, Hilt for dependency injection and coroutines/Flow throughout. CameraX and
+ML Kit text recognition for scanning, OpenCV for the pre-grade image work, and Retrofit/OkHttp
+with kotlinx.serialization for TCGdex.
+
+```
+app/src/main/java/app/slabless/
+  data/        Room database, repositories, TCGdex client, backups, scan tray, price refresh
+  scan/        reading the collector number and name from camera text (plain Kotlin)
+  grading/     pre-grade image pipeline on OpenCV's Java API (runs in JVM tests)
+  theme/       theme colours, contrast checks, Material 3 mapping
+  ui/          Compose screens and ViewModels, by feature
+```
+
+`CLAUDE.md` has the detailed design notes: the data model, the scan and pre-grade pipelines, and
+what has been tuned on real recordings.
+
+## Card data
+
+Card details, prices and pictures come from [TCGdex](https://tcgdex.dev), a free, open-source
+card database. Some cards, such as new promos, have no picture there yet; the app shows a
+placeholder and picks the picture up once it's added.
+
+## Disclaimer
+
+Slabless is an independent project. It is not affiliated with or endorsed by any card game
+publisher, grading company, Cardmarket or TCGplayer. Pre-grade results are estimates for your own
+use, not grades.

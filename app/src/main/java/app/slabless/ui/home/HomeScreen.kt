@@ -1,5 +1,6 @@
 package app.slabless.ui.home
 
+import app.slabless.ui.components.CardPicture
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,9 +28,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -48,7 +47,6 @@ import app.slabless.ui.components.SlablessLogo
 import app.slabless.ui.components.formatMoney
 import app.slabless.ui.components.formatMoneyChange
 import app.slabless.ui.components.formatUpdated
-import coil3.compose.AsyncImage
 import androidx.compose.runtime.getValue
 
 /** Stateful entry point: gets its ViewModel from Hilt and passes plain state down. */
@@ -188,17 +186,8 @@ private fun RecentCard(card: RecentCardUi, modifier: Modifier = Modifier, onClic
     val colors = SlablessTheme.colors
     SlablessCard(modifier, onClick = onClick) {
         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            val thumbModifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(63f / 88f) // standard trading card proportions
-                .clip(RoundedCornerShape(8.dp))
-            if (card.imageUrl != null) {
-                AsyncImage(card.imageUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = thumbModifier)
-            } else {
-                Box(thumbModifier.background(colors.border), contentAlignment = Alignment.Center) {
-                    Icon(SlablessIcons.Collection, contentDescription = null, tint = colors.mutedText)
-                }
-            }
+            // standard trading card proportions
+            CardPicture(card.imageUrl, RoundedCornerShape(8.dp), Modifier.fillMaxWidth().aspectRatio(63f / 88f))
             Spacer(Modifier.padding(2.dp))
             Text(
                 card.name, style = MaterialTheme.typography.bodyMedium, color = colors.text,

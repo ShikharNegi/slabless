@@ -116,7 +116,8 @@ has been out of view for 8 frames in a row, so it isn't added twice; shown again
 goes ×2 (same candidate set, or the same single printing). Several printings → added as "Pick version"
 (`PickVersionContent`). Offline or TCGdex 5xx/429 → kept in the tray unlooked-up (same reading again
 → ×2) and retried after the next successful scan and when Review opens; not found then → taken out
-with a message. Tapping the camera picture = scan now (name-only readings never stabilise; tapping
+with a message. The result pill over the camera hides after 5 s (`hiddenSeq` saved, so it doesn't
+reappear after a visit to search). Tapping the camera picture = scan now (name-only readings never stabilise; tapping
 while only the card just added is in view says so). Tap a tray tile → pick version / remove.
 Review (`ScanReviewScreen`): condition and binder for all (new rows inherit the binder, and the
 condition if all rows share one), per row variant / condition / −+ (− at 1 removes, with Undo) /
@@ -327,6 +328,10 @@ today).
   The damaged card-videos14 back's scratches show as lines the ordinary picture hides (the 20 mm one
   clearly above anything on clean backs), but fainter ones are as strong as false lines on clean
   backs (alignment residue at print edges, border edge, speckle); holo fronts lined up poorly (30/83).
+  card-videos16 (S26 Ultra): even with a 640×480 analysis stream CameraX picked 720p video with the
+  live check, so the fallback re-bound without it: 4K (3840×2160), fixed 10 s, no auto-stop or tilt ticks.
+  Likely cause: Preview + VideoCapture + ImageAnalysis isn't a guaranteed stream combination at
+  RECORD size; a live check from preview snapshots instead of an analysis stream would keep 4K.
   Found: full-card recordings up to card-videos15 were 720p (live-check stream at 1280×720 made
   CameraX lower the video; fixed, see the live check above); close-ups were 4K. Next: check new
   recordings are 4K, log motion-sensor tilt, re-record known damage + clean.
@@ -392,6 +397,11 @@ today).
   Shown automatically the first time a pre-grade starts (DataStore `pregrade_tutorial_seen`), skippable,
   reopened from "How to scan" under Record on the Ready screen. Pictures are drawn with Canvas (no
   artwork). Screenshots: `ScanTutorialTest` with `-Pscreenshots`.
+- Card pictures go through `CardPicture` (ui/components): TCGdex has no pictures for some sets yet (all
+  of MEP promos, Nov 2026), so a placeholder ("No picture yet" on the card page) shows, also when
+  loading fails; `CardCache` re-reads details with every price refresh, so a picture added later appears.
+- `README.md` is the public overview (features, privacy, build commands); keep it in step with big
+  features. No trademarked names in it (same rule as the app).
 - Camera/OCR can only be verified on a real device (no emulator in CI/cloud sessions).
 
 ## Commands
