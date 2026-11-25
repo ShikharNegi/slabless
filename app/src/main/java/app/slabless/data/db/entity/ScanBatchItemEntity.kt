@@ -1,0 +1,56 @@
+package app.slabless.data.db.entity
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/**
+ * One card in the scan tray: scanned, not yet added to the collection (v9). Stored in the
+ * database rather than in memory so a long batch survives the app being closed.
+ *
+ * - looked up, one printing: [cardId] set;
+ * - looked up, several printings: [candidateIds] set, [cardId] null until the user picks one;
+ * - not looked up (offline / card database down): only the reading; goes to Waiting when the
+ *   batch is added.
+ */
+@Entity(
+    tableName = "scan_batch",
+    foreignKeys = [
+        ForeignKey(
+            entity = BinderEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["binder_id"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
+    ],
+    indices = [Index("binder_id")],
+)
+data class ScanBatchItemEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** Epoch millis of the first scan; the tray shows the newest first. */
+    @ColumnInfo(name = "scanned_at") val scannedAt: Long,
+    @ColumnInfo(name = "collector_number") val collectorNumber: String?,
+    @ColumnInfo(name = "printed_total") val printedTotal: String?,
+    @ColumnInfo(name = "name_guess") val nameGuess: String?,
+    /** Comma-separated card ids (cached in `cards`), best first; null = not looked up yet. */
+    @ColumnInfo(name = "candidate_ids") val candidateIds: String?,
+    /** The chosen printing; null while a version still has to be picked. */
+    @ColumnInfo(name = "card_id") val cardId: String?,
+    /** null = the card's usual variant. */
+    @ColumnInfo(name = "variant_id") val variantId: String? = null,
+    val quantity: Int = 1,
+    val condition: CardCondition = CardCondition.NEAR_MINT,
+    @ColumnInfo(name = "purchase_price_cents") val purchasePriceCents: Long? = null,
+    /** null = Unsorted. Set for the whole batch at once. */
+    @ColumnInfo(name = "binder_id") val binderId: Long? = null,
+) {
+    init {
+        require(quantity >= 1) { "quantity must be at least 1" }
+    }
+
+    val candidates: List<String> get() = candidateIds?.split(',')?.filter { it.isNotBlank() }.orEmpty()
+    val lookedUp: Boolean get() = candidateIds != null
+    val needsPick: Boolean get() = lookedUp && cardId == null
+}

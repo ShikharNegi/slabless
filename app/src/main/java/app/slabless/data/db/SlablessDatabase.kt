@@ -11,6 +11,7 @@ import app.slabless.data.db.dao.CollectionDao
 import app.slabless.data.db.dao.PendingScanDao
 import app.slabless.data.db.dao.PreGradeDao
 import app.slabless.data.db.dao.PriceHistoryDao
+import app.slabless.data.db.dao.ScanBatchDao
 import app.slabless.data.db.dao.SetDao
 import app.slabless.data.db.entity.BinderEntity
 import app.slabless.data.db.entity.CardEntity
@@ -19,6 +20,7 @@ import app.slabless.data.db.entity.CollectionItemEntity
 import app.slabless.data.db.entity.PendingScanEntity
 import app.slabless.data.db.entity.PreGradeEntity
 import app.slabless.data.db.entity.PriceHistoryEntity
+import app.slabless.data.db.entity.ScanBatchItemEntity
 import app.slabless.data.db.entity.SetEntity
 
 /**
@@ -35,6 +37,7 @@ import app.slabless.data.db.entity.SetEntity
  * v6: `pre_grades` (centering per side, optional card link, estimated range).
  * v7: `pre_grades.grade_likely` and `pre_grades.close_ups` (close-up marks as JSON).
  * v8: `pre_grades.user_edits` (flaws added by hand, marks dismissed; JSON).
+ * v9: `scan_batch` (the scan tray: cards scanned but not yet added).
  */
 @Database(
     entities = [
@@ -46,8 +49,9 @@ import app.slabless.data.db.entity.SetEntity
         CardVariantEntity::class,
         BinderEntity::class,
         PreGradeEntity::class,
+        ScanBatchItemEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -57,6 +61,7 @@ import app.slabless.data.db.entity.SetEntity
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7),
         AutoMigration(from = 7, to = 8),
+        AutoMigration(from = 8, to = 9),
     ],
 )
 abstract class SlablessDatabase : RoomDatabase() {
@@ -69,6 +74,7 @@ abstract class SlablessDatabase : RoomDatabase() {
     abstract fun priceHistoryDao(): PriceHistoryDao
     abstract fun setDao(): SetDao
     abstract fun pendingScanDao(): PendingScanDao
+    abstract fun scanBatchDao(): ScanBatchDao
 
     companion object {
         const val NAME = "slabless.db"

@@ -1,0 +1,295 @@
+package app.slabless.data.batch
+
+import androidx.room.withTransaction
+import app.slabless.data.cards.CardLookup
+import app.slabless.data.cards.CardMatch
+import app.slabless.data.cards.CollectorNumberFormat
+import app.slabless.data.cards.LookupResult
+import app.slabless.data.collection.CollectionRepository
+import app.slabless.data.db.SlablessDatabase
+import app.slabless.data.db.entity.CardCondition
+import app.slabless.data.db.entity.CardVariantEntity
+import app.slabless.data.db.entity.ScanBatchItemEntity
+import app.slabless.data.pending.PendingScanRepository
+import app.slabless.scan.CollectorNumber
+import app.slabless.scan.ScanReading
+import java.time.Clock
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/** A tray row with the cached cards it may be. */
+data class BatchEntry(val item: ScanBatchItemEntity, val candidates: List<CardMatch>) {
+    val id: Long get() = item.id
+    val quantity: Int get() = item.quantity
+    val chosen: CardMatch? get() = item.cardId?.let { id -> candidates.firstOrNull { it.card.id == id } }
+    val needsPick: Boolean get() = item.needsPick && candidates.isNotEmpty()
+    /** Not looked up yet (scanned offline); goes to Waiting unless it's looked up before adding. */
+    val waiting: Boolean get() = !item.lookedUp || (chosen == null && !needsPick)
+    val reading: ScanReading get() = item.toReading()
+
+    /** The chosen variant, or the card's usual one. */
+    val variant: CardVariantEntity?
+        get() = chosen?.let { m -> m.variants.firstOrNull { it.variantId == item.variantId } ?: m.defaultVariant }
+
+    /** One copy's Cardmarket (EUR) price, as the collection values it: the variant's, else the card's. */
+    val unitEurCents: Long?
+        get() = chosen?.let { m -> if (m.variants.isEmpty()) m.cardmarketEurCents else variant?.cardmarketEurCents }
+
+    val title: String
+        get() = (chosen ?: candidates.firstOrNull())?.card?.name
+            ?: item.nameGuess?.takeIf { it.isNotBlank() }
+            ?: reading.collectorNumber?.toString()
+            ?: "Unread card"
+
+    /** As printed, e.g. "125/197". */
+    val displayNumber: String?
+        get() = chosen?.card?.let { CollectorNumberFormat.display(it.number, it.setPrintedTotal) }
+            ?: reading.collectorNumber?.toString()
+}
+
+/** What scanning one card did to the tray. */
+sealed interface BatchScanOutcome {
+    val reading: ScanReading
+
+    /** A new row; check [BatchEntry.needsPick]. */
+    data class Added(override val reading: ScanReading, val entry: BatchEntry) : BatchScanOutcome
+    /** The same card again: its row's quantity went up. */
+    data class AddedAgain(override val reading: ScanReading, val entry: BatchEntry) : BatchScanOutcome
+    /** Couldn't look it up now ([offline], or the card database is down); kept in the tray. */
+    data class Waiting(override val reading: ScanReading, val offline: Boolean) : BatchScanOutcome
+    data class NotFound(override val reading: ScanReading) : BatchScanOutcome
+    data class Error(override val reading: ScanReading, val code: Int) : BatchScanOutcome
+}
+
+data class BatchSummary(
+    /** Copies in the tray. */
+    val cards: Int,
+    val eurCents: Long,
+    /** Copies that go to Waiting: not looked up yet. */
+    val waiting: Int,
+    /** Copies whose version still has to be picked (they go to Waiting too if added now). */
+    val needsPick: Int,
+) {
+    val ready: Int get() = cards - waiting - needsPick
+
+    companion object {
+        fun of(entries: List<BatchEntry>) = BatchSummary(
+            cards = entries.sumOf { it.quantity },
+            eurCents = entries.sumOf { (it.unitEurCents ?: 0L) * it.quantity },
+            waiting = entries.filter { it.waiting }.sumOf { it.quantity },
+            needsPick = entries.filter { it.needsPick }.sumOf { it.quantity },
+        )
+    }
+}
+
+data class AddAllResult(val added: Int, val waiting: Int)
+
+/**
+ * The scan tray: every scanned card lands here first, and the whole batch is added to the
+ * collection in one go after review. Scanning the same card again raises its quantity.
+ */
+@Singleton
+class ScanBatchRepository @Inject constructor(
+    private val db: SlablessDatabase,
+    private val lookup: CardLookup,
+    private val collection: CollectionRepository,
+    private val pending: PendingScanRepository,
+    private val clock: Clock,
+) {
+    private val dao = db.scanBatchDao()
+    // Scans, retries and edits read-then-write rows; one at a time so a merge never misses a row.
+    private val mutex = Mutex()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observe(): Flow<List<BatchEntry>> = dao.observeAll().mapLatest { withMatches(it) }
+
+    suspend fun entries(): List<BatchEntry> = withMatches(dao.all())
+
+    /** Looks [reading] up and puts the result in the tray. */
+    suspend fun scan(reading: ScanReading): BatchScanOutcome = when (val result = lookup.lookup(reading)) {
+        is LookupResult.Found -> mutex.withLock { storeFound(reading, result.matches) }
+        LookupResult.NotFound -> BatchScanOutcome.NotFound(reading)
+        LookupResult.Offline -> mutex.withLock { storeWaiting(reading, offline = true) }
+        is LookupResult.Failed ->
+            if (result.retryable) mutex.withLock { storeWaiting(reading, offline = false) }
+            else BatchScanOutcome.Error(reading, result.code)
+    }
+
+    /**
+     * Looks up rows scanned while offline. Stops at the first one that still can't be reached.
+     * Rows the card database doesn't know are removed and returned.
+     */
+    suspend fun retryWaiting(): List<ScanReading> {
+        val notFound = mutableListOf<ScanReading>()
+        for (item in dao.all().filterNot { it.lookedUp }) {
+            when (val result = lookup.lookup(item.toReading())) {
+                is LookupResult.Found -> mutex.withLock {
+                    val current = dao.getById(item.id) ?: return@withLock
+                    val ids = result.matches.map { it.card.id }
+                    val same = sameCard(dao.all().filter { it.id != current.id }, ids)
+                    db.withTransaction {
+                        if (same != null) {
+                            dao.update(same.copy(quantity = (same.quantity + current.quantity).coerceAtMost(MAX_QUANTITY)))
+                            dao.deleteById(current.id)
+                        } else {
+                            dao.update(current.copy(candidateIds = ids.joinToString(","), cardId = ids.singleOrNull()))
+                        }
+                    }
+                }
+                LookupResult.NotFound -> {
+                    mutex.withLock { dao.deleteById(item.id) }
+                    notFound += item.toReading()
+                }
+                is LookupResult.Failed -> if (result.retryable) return notFound
+                LookupResult.Offline -> return notFound
+            }
+        }
+        return notFound
+    }
+
+    suspend fun pick(id: Long, cardId: String) = edit(id) {
+        if (cardId in it.candidates) it.copy(cardId = cardId, variantId = null) else it
+    }
+
+    suspend fun setVariant(id: Long, variantId: String) = edit(id) { it.copy(variantId = variantId) }
+    suspend fun setCondition(id: Long, condition: CardCondition) = edit(id) { it.copy(condition = condition) }
+    suspend fun setQuantity(id: Long, quantity: Int) = edit(id) { it.copy(quantity = quantity.coerceIn(1, MAX_QUANTITY)) }
+    suspend fun setPurchasePrice(id: Long, cents: Long?) = edit(id) { it.copy(purchasePriceCents = cents) }
+
+    suspend fun setConditionForAll(condition: CardCondition) = mutex.withLock { dao.setConditionForAll(condition) }
+    suspend fun setBinderForAll(binderId: Long?) = mutex.withLock { dao.setBinderForAll(binderId) }
+
+    /** Takes one copy off a row as a row of its own (e.g. one copy is a different variant). */
+    suspend fun splitOne(id: Long) = mutex.withLock {
+        val item = dao.getById(id) ?: return@withLock
+        if (item.quantity < 2) return@withLock
+        db.withTransaction {
+            dao.update(item.copy(quantity = item.quantity - 1))
+            dao.insert(item.copy(id = 0, quantity = 1))
+        }
+    }
+
+    /** Removes a row; returns it so it can be put back ([restore]). */
+    suspend fun remove(id: Long): ScanBatchItemEntity? = mutex.withLock {
+        dao.getById(id)?.also { dao.deleteById(id) }
+    }
+
+    suspend fun restore(item: ScanBatchItemEntity) = mutex.withLock {
+        if (dao.getById(item.id) == null) dao.insert(item)
+    }
+
+    suspend fun clear() = mutex.withLock { dao.deleteAll() }
+
+    /**
+     * Adds the batch to the collection and empties the tray. Rows not looked up yet, or still
+     * waiting for a version pick, go to Waiting (one entry per copy) instead.
+     */
+    suspend fun addAll(): AddAllResult = mutex.withLock {
+        db.withTransaction {
+            var added = 0
+            var waiting = 0
+            // Oldest first, so the collection's "recent" order matches the scanning order.
+            for (entry in withMatches(dao.all()).asReversed()) {
+                val item = entry.item
+                val chosen = entry.chosen
+                when {
+                    chosen != null -> {
+                        collection.addMatch(
+                            chosen, item.quantity, item.condition, item.purchasePriceCents,
+                            variantId = item.variantId ?: chosen.defaultVariant?.variantId.orEmpty(),
+                            binderId = item.binderId,
+                        )
+                        added += item.quantity
+                    }
+                    entry.needsPick -> {
+                        repeat(item.quantity) { pending.saveResolved(entry.reading, item.candidates) }
+                        waiting += item.quantity
+                    }
+                    else -> {
+                        repeat(item.quantity) { pending.save(entry.reading) }
+                        waiting += item.quantity
+                    }
+                }
+            }
+            dao.deleteAll()
+            AddAllResult(added, waiting)
+        }
+    }
+
+    private suspend fun storeFound(reading: ScanReading, matches: List<CardMatch>): BatchScanOutcome {
+        val ids = matches.map { it.card.id }
+        val items = dao.all()
+        val same = sameCard(items, ids)
+        if (same != null) {
+            val updated = same.copy(quantity = (same.quantity + 1).coerceAtMost(MAX_QUANTITY), scannedAt = clock.millis())
+            dao.update(updated)
+            return BatchScanOutcome.AddedAgain(reading, entryFor(updated, matches))
+        }
+        val row = newRow(reading, items).copy(candidateIds = ids.joinToString(","), cardId = ids.singleOrNull())
+        val stored = row.copy(id = dao.insert(row))
+        return BatchScanOutcome.Added(reading, entryFor(stored, matches))
+    }
+
+    private suspend fun storeWaiting(reading: ScanReading, offline: Boolean): BatchScanOutcome {
+        val items = dao.all()
+        val same = items.firstOrNull { !it.lookedUp && it.toReading().sameCardAs(reading) }
+        if (same != null) {
+            dao.update(same.copy(quantity = (same.quantity + 1).coerceAtMost(MAX_QUANTITY), scannedAt = clock.millis()))
+        } else {
+            dao.insert(newRow(reading, items))
+        }
+        return BatchScanOutcome.Waiting(reading, offline)
+    }
+
+    /** A new row takes the batch's binder, and its condition if every row shares one ("set for all" sticks). */
+    private fun newRow(reading: ScanReading, items: List<ScanBatchItemEntity>) = ScanBatchItemEntity(
+        scannedAt = clock.millis(),
+        collectorNumber = reading.collectorNumber?.number,
+        printedTotal = reading.collectorNumber?.printedTotal,
+        nameGuess = reading.name,
+        candidateIds = null,
+        cardId = null,
+        condition = items.map { it.condition }.distinct().singleOrNull() ?: CardCondition.NEAR_MINT,
+        binderId = items.firstOrNull()?.binderId,
+    )
+
+    /** The row this lookup result belongs to: the same candidates, or the same single printing. */
+    private fun sameCard(items: List<ScanBatchItemEntity>, ids: List<String>): ScanBatchItemEntity? {
+        val set = ids.toSet()
+        return items.firstOrNull { it.lookedUp && (it.candidates.toSet() == set || (ids.size == 1 && it.cardId == ids[0])) }
+    }
+
+    private fun entryFor(item: ScanBatchItemEntity, matches: List<CardMatch>) =
+        BatchEntry(item, matches.filter { it.card.id in item.candidates.toSet() }.ifEmpty { matches })
+
+    private suspend fun edit(id: Long, change: (ScanBatchItemEntity) -> ScanBatchItemEntity) = mutex.withLock {
+        val item = dao.getById(id) ?: return@withLock
+        val updated = change(item)
+        if (updated != item) dao.update(updated)
+    }
+
+    private suspend fun withMatches(items: List<ScanBatchItemEntity>): List<BatchEntry> {
+        val byId = lookup.cachedMatches(items.flatMap { it.candidates }.distinct()).associateBy { it.card.id }
+        return items.map { item -> BatchEntry(item, item.candidates.mapNotNull(byId::get)) }
+    }
+
+    companion object {
+        const val MAX_QUANTITY = 99
+    }
+}
+
+fun ScanBatchItemEntity.toReading() = ScanReading(
+    collectorNumber = collectorNumber?.let { CollectorNumber(it, printedTotal) },
+    name = nameGuess,
+)
+
+/** Same printed number, or (without one) the same name. */
+private fun ScanReading.sameCardAs(other: ScanReading): Boolean = when {
+    collectorNumber != null || other.collectorNumber != null -> collectorNumber == other.collectorNumber
+    else -> name.equals(other.name, ignoreCase = true)
+}

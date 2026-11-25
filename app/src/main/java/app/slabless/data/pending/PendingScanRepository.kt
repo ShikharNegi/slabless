@@ -44,6 +44,18 @@ class PendingScanRepository @Inject constructor(
         return id
     }
 
+    /** A scan already looked up whose version the user still has to pick (from a scan batch). */
+    suspend fun saveResolved(reading: ScanReading, candidateIds: List<String>): Long = dao.insert(
+        PendingScanEntity(
+            collectorNumber = reading.collectorNumber?.number,
+            printedTotal = reading.collectorNumber?.printedTotal,
+            nameGuess = reading.name,
+            createdAt = clock.millis(),
+            status = PendingScanStatus.READY,
+            candidateIds = candidateIds.joinToString(","),
+        ),
+    )
+
     /** Schedules resolution if anything is still waiting (called at app start). */
     suspend fun scheduleIfNeeded() {
         if (dao.getByStatus(PendingScanStatus.PENDING).isNotEmpty()) scheduler.scheduleResolve()

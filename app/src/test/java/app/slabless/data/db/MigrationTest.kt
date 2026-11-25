@@ -116,4 +116,25 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun `v8 to v9 keeps waiting scans and adds an empty scan tray`() = runTest {
+        helper.createDatabase(dbName, 8).apply {
+            execSQL(
+                "INSERT INTO pending_scans (collector_number, printed_total, name_guess, created_at, status, attempts) " +
+                    "VALUES ('125', '197', NULL, 5, 'PENDING', 0)",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 9, true).close()
+        val db = Room.databaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext, SlablessDatabase::class.java, dbName,
+        ).allowMainThreadQueries().build()
+        try {
+            assertThat(db.pendingScanDao().getById(1)?.collectorNumber).isEqualTo("125")
+            assertThat(db.scanBatchDao().all()).isEmpty()
+        } finally {
+            db.close()
+        }
+    }
 }
