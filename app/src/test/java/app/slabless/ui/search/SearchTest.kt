@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.slabless.data.cards.CardCache
 import app.slabless.data.cards.CardLookupRepository
@@ -59,7 +60,7 @@ class SearchViewModelTest {
 
     @Test
     fun `typing searches the phone, submitting searches online`() = runTest {
-        val vm = SearchViewModel(repo)
+        val vm = SearchViewModel(repo, SavedStateHandle())
         vm.onQueryChange("leaf")
         assertThat(vm.state.first { it.query == "leaf" }.showingOnline).isFalse()
         vm.submit()
@@ -74,7 +75,7 @@ class SearchViewModelTest {
 
     @Test
     fun `number search, then the card is found offline on the phone`() = runTest {
-        val vm = SearchViewModel(repo)
+        val vm = SearchViewModel(repo, SavedStateHandle())
         vm.onQueryChange("7/100")
         vm.submit()
         vm.state.first { it.remote is RemoteSearch.Done }
@@ -86,8 +87,16 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun `opened with a query, it searches for it straight away`() = runTest {
+        val vm = SearchViewModel(repo, SavedStateHandle(mapOf("query" to "leaf")))
+        assertThat(vm.currentQuery.value).isEqualTo("leaf")
+        val done = vm.state.first { it.remote is RemoteSearch.Done }
+        assertThat((done.remote as RemoteSearch.Done).hits.single().cardId).isEqualTo("s1-7")
+    }
+
+    @Test
     fun `blank submit does nothing`() = runTest {
-        val vm = SearchViewModel(repo)
+        val vm = SearchViewModel(repo, SavedStateHandle())
         vm.submit()
         assertThat(vm.state.value.remote).isEqualTo(RemoteSearch.Idle)
     }

@@ -94,6 +94,7 @@ app/src/main/java/app/slabless/
   data/remote/          TCGdex Retrofit API + DTOs, exact-decimal price parsing
   data/cards/           SetRepository (weekly set list), CardLookupRepository (scan → matches)
   data/pending/         offline scan queue + WorkManager worker (resolves when online)
+  data/batch/           ScanBatchRepository: the scan tray (scan → tray → review → add all)
   scan/                 pure-Kotlin OCR parsing (collector number, name), CameraX/ML Kit analyzer
   grading/              pre-grade image pipeline on OpenCV's Java API only (no Android), JVM-testable
   data/grading/         pre-grade storage, video frame extraction, analyzer (deletes video in finally)
@@ -109,8 +110,23 @@ Scan flow: camera frames → ML Kit OCR → `CollectorNumberParser`/`CardNameGue
 - otherwise / no hit: `cards?name=like:…`
 Cards from the separate mobile game (TCGdex "tcgp" series) are always filtered out.
 Candidates are cached in `cards`; ranking is name similarity, then newest set.
-Offline or TCGdex 5xx/429 → saved in `pending_scans`, resolved by
-`ResolvePendingScansWorker`, then picked by the user under Collection → Waiting.
+Batch scanning (mockup approved): every lookup result goes into the tray (`scan_batch`) instead of
+an add form; the screen keeps scanning. `RepeatGuard` ignores the card just scanned until its number
+has been out of view for 8 frames in a row, so it isn't added twice; shown again after that, its row
+goes ×2 (same candidate set, or the same single printing). Several printings → added as "Pick version"
+(`PickVersionContent`). Offline or TCGdex 5xx/429 → kept in the tray unlooked-up (same reading again
+→ ×2) and retried after the next successful scan and when Review opens; not found then → taken out
+with a message. Tapping the camera picture = scan now (name-only readings never stabilise; tapping
+while only the card just added is in view says so). Tap a tray tile → pick version / remove.
+Review (`ScanReviewScreen`): condition and binder for all (new rows inherit the binder, and the
+condition if all rows share one), per row variant / condition / −+ (− at 1 removes, with Undo) /
+price paid, "split one off" when ×2+. "Add" (`addAll`, one transaction, oldest first) adds picked
+rows via `addMatch` (merge rule applies), sends unpicked rows to `pending_scans` as READY with their
+candidates and unlooked-up rows as PENDING (one entry per copy), empties the tray, closes the scan
+screens and the shell shows "Added N cards" (`AppMessages`). "Search instead" removes the row and
+opens search with name + number (`SearchRoute(query)`, searched straight away).
+Pending scans: resolved by `ResolvePendingScansWorker`, then picked under Collection → Waiting
+(`MatchPicker`).
 
 Data model (Room, schema JSON exported to `app/schemas/`):
 - `cards`: one row per printing (TCGdex id, e.g. `sv03.5-025`, as PK), plus denormalised
@@ -122,6 +138,9 @@ Data model (Room, schema JSON exported to `app/schemas/`):
   ships 3.18.
 - `sets` (v2): TCGdex set list + lazily fetched code/series/release date.
 - `pending_scans` (v2): scans waiting for network or for the user's pick.
+- `scan_batch` (v9): the scan tray, not in backups. Reading (number/total/name), `candidate_ids`
+  (null = not looked up), `card_id` (null = version not picked), variant/quantity/condition/price
+  paid/binder (FK SET NULL).
 - `card_variants` (v3): printing variants per card (PK card_id + TCGdex variantId: the id
   repeats across cards), each with its own Cardmarket EUR / TCGplayer USD price.
   `collection_items.variant_id` and `price_history.variant_id` are "" for pre-v3 rows,

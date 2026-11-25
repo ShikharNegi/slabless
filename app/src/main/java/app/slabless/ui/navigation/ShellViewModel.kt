@@ -6,7 +6,9 @@ import app.slabless.data.collection.CollectionRepository
 import app.slabless.data.collection.RecentlyRemoved
 import app.slabless.data.collection.RemovedCopy
 import app.slabless.data.settings.SettingsRepository
+import app.slabless.ui.components.AppMessages
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -14,13 +16,17 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-/** App-wide UI state for the shell: the "Removed … Undo" message and the vibration switch. */
+/** App-wide UI state for the shell: the "Removed … Undo" message, other confirmations and the vibration switch. */
 @HiltViewModel
 class ShellViewModel @Inject constructor(
     private val recentlyRemoved: RecentlyRemoved,
     private val collection: CollectionRepository,
     settings: SettingsRepository,
+    appMessages: AppMessages,
 ) : ViewModel() {
+
+    /** Confirmations posted by screens that have since closed. */
+    val messages: Flow<String> = appMessages.messages
 
     val removed: StateFlow<RemovedCopy?> = recentlyRemoved.removed
 

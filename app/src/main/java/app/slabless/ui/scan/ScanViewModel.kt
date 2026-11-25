@@ -1,122 +1,148 @@
 package app.slabless.ui.scan
 
-import app.slabless.ui.components.Buzz
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.slabless.data.cards.CardLookup
-import app.slabless.data.cards.CardMatch
-import app.slabless.data.cards.LookupResult
-import app.slabless.data.collection.CollectionRepository
-import app.slabless.data.db.entity.CardCondition
-import app.slabless.data.pending.PendingScanRepository
+import app.slabless.data.batch.BatchEntry
+import app.slabless.data.batch.BatchScanOutcome
+import app.slabless.data.batch.BatchSummary
+import app.slabless.data.batch.ScanBatchRepository
+import app.slabless.data.db.entity.ScanBatchItemEntity
+import app.slabless.scan.RepeatGuard
 import app.slabless.scan.ScanReading
 import app.slabless.scan.ScanStabilizer
+import app.slabless.ui.components.Buzz
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-sealed interface ScanUiState {
-    data object Scanning : ScanUiState
-    data class LookingUp(val reading: ScanReading) : ScanUiState
-    data class Matches(val reading: ScanReading, val matches: List<CardMatch>) : ScanUiState
-    data class NotFound(val reading: ScanReading) : ScanUiState
-    /** Saved to the pending queue: [offline] = no connection, otherwise TCGdex was unavailable. */
-    data class SavedForLater(val reading: ScanReading, val offline: Boolean) : ScanUiState
-    data class Error(val reading: ScanReading, val code: Int) : ScanUiState
+/** The latest scan's result, shown over the camera. [seq] makes a repeat of the same result a new one. */
+data class ScanBanner(val seq: Int, val outcome: BatchScanOutcome)
+
+data class ScanUiState(
+    val lookingUp: Boolean = false,
+    val banner: ScanBanner? = null,
+    /** The tray, newest first. */
+    val entries: List<BatchEntry> = emptyList(),
+) {
+    val summary: BatchSummary get() = BatchSummary.of(entries)
+    /** The row the latest scan went to (highlighted in the tray). */
+    val latestId: Long?
+        get() = when (val o = banner?.outcome) {
+            is BatchScanOutcome.Added -> o.entry.id
+            is BatchScanOutcome.AddedAgain -> o.entry.id
+            else -> null
+        }
 }
 
-/** One-off messages (shown as snackbars), as opposed to persistent screen state. */
+/** One-off messages (snackbars), as opposed to persistent screen state. */
 sealed interface ScanEvent {
-    data class Added(val cardName: String) : ScanEvent
     data object NothingReadYet : ScanEvent
+    /** Tapped while only the card just scanned is in view. */
+    data object AlreadyInBatch : ScanEvent
+    data class Removed(val title: String, val item: ScanBatchItemEntity) : ScanEvent
+    /** Scanned offline, then not found once online: taken out of the tray. */
+    data class WaitingNotFound(val readings: List<ScanReading>) : ScanEvent
 }
 
+/**
+ * Batch scanning: every recognised card goes straight into the tray ([ScanBatchRepository]);
+ * quantity, condition and binder are set for the whole batch on the review screen.
+ */
 @HiltViewModel
-class ScanViewModel @Inject constructor(
-    private val lookup: CardLookup,
-    private val pending: PendingScanRepository,
-    private val collection: CollectionRepository,
-) : ViewModel() {
+class ScanViewModel @Inject constructor(private val batch: ScanBatchRepository) : ViewModel() {
 
     private val stabilizer = ScanStabilizer()
+    private val guard = RepeatGuard()
     private var latest: ScanReading? = null
+    private var seq = 0
+    private var retryJob: Job? = null
 
-    private val _state = MutableStateFlow<ScanUiState>(ScanUiState.Scanning)
-    val state: StateFlow<ScanUiState> = _state.asStateFlow()
+    private val lookingUp = MutableStateFlow(false)
+    private val banner = MutableStateFlow<ScanBanner?>(null)
+
+    val state: StateFlow<ScanUiState> = combine(lookingUp, banner, batch.observe()) { busy, b, entries ->
+        ScanUiState(busy, b, entries)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ScanUiState())
 
     private val _events = Channel<ScanEvent>(Channel.BUFFERED)
     val events: Flow<ScanEvent> = _events.receiveAsFlow()
 
-    /** Called for every analysed camera frame; searches once the reading is stable. */
+    /** Called for every analysed camera frame; looks the card up once its number is read steadily. */
     fun onFrame(reading: ScanReading) {
-        if (_state.value != ScanUiState.Scanning) return
+        if (lookingUp.value) return
+        if (!guard.allows(reading)) return
         if (!reading.isEmpty) latest = reading
         stabilizer.offer(reading)?.let(::search)
     }
 
-    /** Shutter button: search with the best reading so far, even if not yet stable. */
+    /** Tap on the camera: look up the best reading so far now, without waiting for a steady read. */
     fun onShutter() {
+        if (lookingUp.value) return
         val reading = latest
-        if (reading == null) _events.trySend(ScanEvent.NothingReadYet) else search(reading)
-    }
-
-    fun add(
-        match: CardMatch,
-        variantId: String?,
-        quantity: Int,
-        condition: CardCondition,
-        purchasePriceCents: Long?,
-        binderId: Long? = null,
-    ) {
-        viewModelScope.launch {
-            collection.addMatch(
-                match, quantity, condition, purchasePriceCents,
-                variantId = variantId ?: match.defaultVariant?.variantId.orEmpty(),
-                binderId = binderId,
-            )
-            _events.send(ScanEvent.Added(match.card.name))
-            rescan() // ready for the next card: collectors usually scan several in a row
+        when {
+            reading != null -> search(reading)
+            guard.blocking -> _events.trySend(ScanEvent.AlreadyInBatch)
+            else -> _events.trySend(ScanEvent.NothingReadYet)
         }
     }
 
-    fun rescan() {
-        stabilizer.reset()
-        latest = null
-        _state.value = ScanUiState.Scanning
+    fun remove(entry: BatchEntry) {
+        viewModelScope.launch {
+            batch.remove(entry.id)?.let { _events.send(ScanEvent.Removed(entry.title, it)) }
+        }
+    }
+
+    fun removeOne(entry: BatchEntry) {
+        viewModelScope.launch { batch.setQuantity(entry.id, entry.quantity - 1) }
+    }
+
+    fun undoRemove(item: ScanBatchItemEntity) {
+        viewModelScope.launch { batch.restore(item) }
+    }
+
+    fun pick(entry: BatchEntry, cardId: String) {
+        viewModelScope.launch { batch.pick(entry.id, cardId) }
     }
 
     private fun search(reading: ScanReading) {
-        _state.value = ScanUiState.LookingUp(reading)
+        lookingUp.value = true
         viewModelScope.launch {
-            _state.value = when (val result = lookup.lookup(reading)) {
-                is LookupResult.Found -> ScanUiState.Matches(reading, result.matches)
-                LookupResult.NotFound -> ScanUiState.NotFound(reading)
-                LookupResult.Offline -> {
-                    pending.save(reading)
-                    ScanUiState.SavedForLater(reading, offline = true)
-                }
-                is LookupResult.Failed -> if (result.retryable) {
-                    pending.save(reading)
-                    ScanUiState.SavedForLater(reading, offline = false)
-                } else {
-                    ScanUiState.Error(reading, result.code)
-                }
+            val outcome = try {
+                batch.scan(reading)
+            } finally {
+                // Ready for the next card; this one has to leave the frame before it counts again.
+                guard.block(reading.collectorNumber)
+                stabilizer.reset()
+                latest = null
+                lookingUp.value = false
             }
+            banner.value = ScanBanner(++seq, outcome)
+            if (outcome is BatchScanOutcome.Added || outcome is BatchScanOutcome.AddedAgain) retryWaiting()
+        }
+    }
+
+    /** Online again: look up the cards scanned while offline. */
+    private fun retryWaiting() {
+        if (retryJob?.isActive == true || state.value.summary.waiting == 0) return
+        retryJob = viewModelScope.launch {
+            val notFound = batch.retryWaiting()
+            if (notFound.isNotEmpty()) _events.send(ScanEvent.WaitingNotFound(notFound))
         }
     }
 }
 
-/** The buzz for moving from [previous] to [current]: a card recognised, saved for later, or not found. */
-fun scanBuzz(previous: ScanUiState?, current: ScanUiState): Buzz? = when {
-    previous != null && previous::class == current::class -> null
-    current is ScanUiState.Matches -> Buzz.CONFIRM
-    current is ScanUiState.SavedForLater -> Buzz.DOUBLE
-    current is ScanUiState.NotFound || current is ScanUiState.Error -> Buzz.REJECT
-    else -> null
+/** The buzz for a scan's result: added, worth a look (again / pick a version / saved for later), or not found. */
+fun batchBuzz(outcome: BatchScanOutcome): Buzz = when (outcome) {
+    is BatchScanOutcome.Added -> if (outcome.entry.needsPick) Buzz.DOUBLE else Buzz.CONFIRM
+    is BatchScanOutcome.AddedAgain, is BatchScanOutcome.Waiting -> Buzz.DOUBLE
+    is BatchScanOutcome.NotFound, is BatchScanOutcome.Error -> Buzz.REJECT
 }

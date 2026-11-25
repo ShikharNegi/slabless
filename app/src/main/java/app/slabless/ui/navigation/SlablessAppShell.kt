@@ -37,6 +37,7 @@ import app.slabless.ui.grades.PreGradeAdjustScreen
 import app.slabless.ui.grades.PreGradeResultScreen
 import app.slabless.ui.home.HomeScreen
 import app.slabless.ui.pending.PendingScanScreen
+import app.slabless.ui.scan.ScanReviewScreen
 import app.slabless.ui.scan.ScanScreen
 import app.slabless.ui.components.LocalHaptics
 import app.slabless.ui.components.rememberHaptics
@@ -61,6 +62,13 @@ fun SlablessAppShell(
         if (result == SnackbarResult.ActionPerformed) shellViewModel.undo(copy) else shellViewModel.dismiss(copy)
     }
 
+    LaunchedEffect(shellViewModel) {
+        shellViewModel.messages.collect { message ->
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(message)
+        }
+    }
+
     val backStackEntry by navController.currentBackStackEntryAsState()
     // Full-screen flows (camera) hide the bottom bar; only the four tabs show it.
     val onTopLevel = backStackEntry?.destination?.let { dest ->
@@ -77,7 +85,7 @@ fun SlablessAppShell(
         NavHost(navController, startDestination = HomeRoute, modifier = Modifier.padding(padding)) {
             composable<HomeRoute> {
                 HomeScreen(
-                    onSearch = { navController.navigate(SearchRoute) },
+                    onSearch = { navController.navigate(SearchRoute()) },
                     onScan = { navController.navigate(ScanRoute) },
                     onPreGrade = { navController.navigate(PreGradeFlowRoute) },
                     onSeeAll = { navController.navigateTopLevel(TopLevelDestination.COLLECTION) },
@@ -88,7 +96,7 @@ fun SlablessAppShell(
             composable<CollectionRoute> {
                 CollectionScreen(
                     onScan = { navController.navigate(ScanRoute) },
-                    onSearch = { navController.navigate(SearchRoute) },
+                    onSearch = { navController.navigate(SearchRoute()) },
                     onOpenPending = { id -> navController.navigate(PendingScanRoute(id)) },
                     onOpenCard = { id -> navController.navigate(CardPageRoute(id)) },
                     onManageBinders = { navController.navigate(ManageBindersRoute) },
@@ -121,7 +129,20 @@ fun SlablessAppShell(
             composable<PreGradeAdjustRoute> { PreGradeAdjustScreen(onClose = { navController.popBackStack() }) }
             composable<SettingsRoute> { SettingsScreen() }
             composable<ScanRoute> {
-                ScanScreen(onBack = { navController.popBackStack() }, onTypeIt = { navController.navigate(SearchRoute) })
+                ScanScreen(
+                    onBack = { navController.popBackStack() },
+                    onTypeIt = { navController.navigate(SearchRoute()) },
+                    onSearch = { query -> navController.navigate(SearchRoute(query)) },
+                    onReview = { navController.navigate(ScanReviewRoute) },
+                )
+            }
+            composable<ScanReviewRoute> {
+                ScanReviewScreen(
+                    onBack = { navController.popBackStack() },
+                    onSearch = { query -> navController.navigate(SearchRoute(query)) },
+                    // Added: leave the scan screens and go back to where scanning started.
+                    onDone = { navController.popBackStack<ScanRoute>(inclusive = true) },
+                )
             }
             composable<SearchRoute> {
                 SearchScreen(

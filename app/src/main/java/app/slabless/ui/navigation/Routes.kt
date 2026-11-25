@@ -28,8 +28,10 @@ import kotlinx.serialization.Serializable
 @Serializable data class PreGradeAddFlawRoute(val id: Long)
 /** Create, rename, recolour, reorder and delete binders. */
 @Serializable data object ManageBindersRoute
-/** Find a card by name or number to add it manually. */
-@Serializable data object SearchRoute
+/** Find a card by name or number to add it manually; [query] is searched for straight away. */
+@Serializable data class SearchRoute(val query: String = "")
+/** Check the scan batch, set details for all cards and add them. */
+@Serializable data object ScanReviewRoute
 
 enum class TopLevelDestination(val route: Any, val label: String, val icon: ImageVector) {
     HOME(HomeRoute, "Home", Icons.Filled.Home),

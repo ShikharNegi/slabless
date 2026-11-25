@@ -10,93 +10,118 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.slabless.data.cards.CardMatch
+import app.slabless.data.batch.BatchEntry
+import app.slabless.data.batch.BatchScanOutcome
 import app.slabless.scan.ScanReading
 import app.slabless.theme.SlablessTheme
-import app.slabless.ui.binders.BinderField
-import app.slabless.ui.binders.BinderSlot
-import app.slabless.ui.components.SlablessIcons
-import app.slabless.ui.components.Buzz
 import app.slabless.ui.components.LocalHaptics
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import app.slabless.ui.components.SlablessIcons
+import app.slabless.ui.components.formatMoney
 
 @Composable
-fun ScanScreen(onBack: () -> Unit, onTypeIt: () -> Unit, viewModel: ScanViewModel = hiltViewModel()) {
+fun ScanScreen(
+    onBack: () -> Unit,
+    onTypeIt: () -> Unit,
+    onSearch: (query: String) -> Unit,
+    onReview: () -> Unit,
+    viewModel: ScanViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
 
     val haptics = LocalHaptics.current
-    // Eyes are on the card while scanning: a buzz says it was recognised (or not).
-    val lastState = remember { arrayOfNulls<ScanUiState>(1) }
-    LaunchedEffect(state) {
-        scanBuzz(lastState[0], state)?.let(haptics::play)
-        lastState[0] = state
-    }
+    // Eyes are on the card while scanning: a buzz says it went into the tray (or didn't).
+    LaunchedEffect(state.banner?.seq) { state.banner?.let { haptics.play(batchBuzz(it.outcome)) } }
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
-            haptics.play(if (event is ScanEvent.Added) Buzz.CONFIRM else Buzz.REJECT)
             snackbar.currentSnackbarData?.dismiss()
-            snackbar.showSnackbar(
-                when (event) {
-                    is ScanEvent.Added -> "Added ${event.cardName} to your collection"
-                    ScanEvent.NothingReadYet -> "Couldn't read the card yet. Hold it steady, or type the number."
-                },
-            )
+            when (event) {
+                ScanEvent.NothingReadYet ->
+                    snackbar.showSnackbar("Couldn't read the card yet. Hold it steady, or type it in.")
+                ScanEvent.AlreadyInBatch ->
+                    snackbar.showSnackbar("That card is already in the batch. For another copy, take it out of view and show it again.")
+                is ScanEvent.WaitingNotFound -> snackbar.showSnackbar(
+                    "Nothing matched ${event.readings.joinToString { describe(it) ?: "a scan" }} (scanned offline), so it was taken out of the batch.",
+                    duration = SnackbarDuration.Long,
+                )
+                is ScanEvent.Removed -> {
+                    val result = snackbar.showSnackbar("Removed ${event.title}", actionLabel = "Undo", duration = SnackbarDuration.Long)
+                    if (result == SnackbarResult.ActionPerformed) viewModel.undoRemove(event.item)
+                }
+            }
         }
     }
 
@@ -110,6 +135,8 @@ fun ScanScreen(onBack: () -> Unit, onTypeIt: () -> Unit, viewModel: ScanViewMode
         askedOnce = true
     }
     LaunchedEffect(Unit) { if (!hasCamera && !askedOnce) permissionLauncher.launch(Manifest.permission.CAMERA) }
+
+    var openId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     ScanContent(
         state = state,
@@ -126,16 +153,26 @@ fun ScanScreen(onBack: () -> Unit, onTypeIt: () -> Unit, viewModel: ScanViewMode
         onFrame = viewModel::onFrame,
         onShutter = viewModel::onShutter,
         onTypeIt = onTypeIt,
-        onAdd = viewModel::add,
-        onRescan = viewModel::rescan,
+        onReview = onReview,
+        onOpenEntry = { openId = it.id },
         camera = { onFrame, torch -> CardCamera(onReading = onFrame, torchOn = torch, modifier = Modifier.fillMaxSize()) },
-        binderSlot = { selected, onSelect -> BinderField(selected, onSelect) },
     )
+
+    state.entries.firstOrNull { it.id == openId }?.let { entry ->
+        BatchEntrySheet(
+            entry = entry,
+            onDismiss = { openId = null },
+            onPick = { viewModel.pick(entry, it); openId = null },
+            onSearch = { viewModel.remove(entry); openId = null; onSearch(searchQuery(entry)) },
+            onRemove = { viewModel.remove(entry); openId = null },
+            onRemoveOne = { viewModel.removeOne(entry); openId = null },
+        )
+    }
 }
 
 /**
- * Stateless scan UI. The camera is passed in as a slot so tests and previews can render
- * every state without real camera hardware.
+ * Stateless scan UI: camera on top, the batch tray below. The camera is passed in as a slot
+ * so tests and previews can render every state without real camera hardware.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -150,12 +187,12 @@ fun ScanContent(
     onFrame: (ScanReading) -> Unit,
     onShutter: () -> Unit,
     onTypeIt: () -> Unit,
-    onAdd: (CardMatch, String?, Int, app.slabless.data.db.entity.CardCondition, Long?, Long?) -> Unit,
-    onRescan: () -> Unit,
+    onReview: () -> Unit,
+    onOpenEntry: (BatchEntry) -> Unit,
     camera: @Composable (onFrame: (ScanReading) -> Unit, torchOn: Boolean) -> Unit,
-    binderSlot: BinderSlot? = null,
 ) {
     val colors = SlablessTheme.colors
+    var torchOn by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         containerColor = colors.background,
@@ -165,16 +202,21 @@ fun ScanContent(
         topBar = {
             TopAppBar(
                 windowInsets = WindowInsets(0),
-                title = { Text("Scan a card") },
+                title = { Text("Scan cards") },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
                 },
                 actions = {
-                    TextButton(onClick = onTypeIt) {
-                        Icon(SlablessIcons.Keyboard, contentDescription = null, tint = colors.accentText)
-                        Spacer(Modifier.size(8.dp))
-                        Text("Type it in", color = colors.accentText)
+                    if (hasCameraPermission) {
+                        IconToggleButton(checked = torchOn, onCheckedChange = { torchOn = it }) {
+                            Icon(
+                                SlablessIcons.Flash,
+                                contentDescription = if (torchOn) "Turn torch off" else "Turn torch on",
+                                tint = if (torchOn) colors.accent else colors.text,
+                            )
+                        }
                     }
+                    TextButton(onClick = onTypeIt) { Text("Type it in", color = colors.accentText) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = colors.background,
@@ -185,108 +227,257 @@ fun ScanContent(
             )
         },
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
-            when (state) {
-                ScanUiState.Scanning, is ScanUiState.LookingUp ->
-                    if (hasCameraPermission) {
-                        CameraStage(state is ScanUiState.LookingUp, onFrame, onShutter, camera)
-                    } else {
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+                    .clip(RoundedCornerShape(20.dp)),
+            ) {
+                if (hasCameraPermission) {
+                    CameraStage(state, torchOn, onFrame, onShutter, camera)
+                } else {
+                    Box(Modifier.fillMaxSize().background(colors.surface)) {
                         PermissionNeeded(permissionAsked, onRequestPermission, onOpenSettings, onTypeInstead = onTypeIt)
                     }
-                is ScanUiState.Matches -> MatchPicker(
-                    title = if (state.matches.size == 1) "Is this your card?" else "Which card is it?",
-                    subtitle = describe(state.reading)?.let { "Scanned: $it" },
-                    matches = state.matches,
-                    onAdd = onAdd,
-                    binderSlot = binderSlot,
-                    footer = { ScanAgainButtons(onRescan, onType = onTypeIt) },
-                )
-                is ScanUiState.NotFound -> Message(
-                    title = "No matching card found",
-                    body = "Nothing matched ${describe(state.reading) ?: "that scan"}. Try again with the number in focus, or type it in.",
-                    onRescan = onRescan,
-                    onType = onTypeIt,
-                )
-                is ScanUiState.SavedForLater -> Message(
-                    title = "Saved for later",
-                    body = (if (state.offline) "You're offline. " else "The card database isn't responding right now. ") +
-                        "This scan will be looked up automatically once it's reachable. " +
-                        "You'll find it under Collection → Waiting.",
-                    onRescan = onRescan,
-                    rescanLabel = "Scan next card",
-                )
-                is ScanUiState.Error -> Message(
-                    title = "Lookup failed",
-                    body = "The card database returned an error (${state.code}). Please try again.",
-                    onRescan = onRescan,
-                    onType = onTypeIt,
-                )
+                }
             }
+            Tray(state, onOpenEntry)
+            BatchBar(state, onReview)
         }
     }
-
 }
-
-private fun describe(reading: ScanReading): String? =
-    listOfNotNull(reading.collectorNumber?.toString(), reading.name).joinToString(" · ").ifBlank { null }
 
 @Composable
 private fun CameraStage(
-    lookingUp: Boolean,
+    state: ScanUiState,
+    torchOn: Boolean,
     onFrame: (ScanReading) -> Unit,
     onShutter: () -> Unit,
     camera: @Composable (onFrame: (ScanReading) -> Unit, torchOn: Boolean) -> Unit,
-    binderSlot: BinderSlot? = null,
 ) {
-    var torchOn by rememberSaveable { mutableStateOf(false) }
-    // Fixed dark scrims: the camera image is unpredictable, so these don't follow the theme.
+    // Fixed dark scrim: the camera image is unpredictable, so this doesn't follow the theme.
     val scrim = Color.Black.copy(alpha = 0.72f)
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            // Tapping the picture looks the card up right away (e.g. a card read only by name).
+            .clickable(onClickLabel = "Scan now", onClick = onShutter),
+    ) {
         camera(onFrame, torchOn)
         CardFrameOverlay(Modifier.fillMaxSize())
+        ScanStatus(state, Modifier.align(Alignment.TopCenter).padding(14.dp))
         Text(
-            if (lookingUp) "Looking up card…" else "Fit the card inside the frame. Keep the number at the bottom in focus.",
+            "Cards are added on their own. Hold each one in the frame, or tap to scan now.",
             color = Color.White,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center,
             modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(16.dp)
-                .background(scrim, RoundedCornerShape(12.dp))
-                .padding(horizontal = 14.dp, vertical = 8.dp)
-                .semantics { liveRegion = LiveRegionMode.Polite },
+                .align(Alignment.BottomCenter)
+                .padding(12.dp)
+                .background(scrim, RoundedCornerShape(10.dp))
+                .padding(horizontal = 12.dp, vertical = 6.dp),
         )
-        Column(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (lookingUp) {
-                CircularProgressIndicator(color = SlablessTheme.colors.primary, modifier = Modifier.size(56.dp))
-            } else {
-                FilledIconButton(
-                    onClick = onShutter,
-                    modifier = Modifier.size(72.dp),
-                    shape = CircleShape,
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = SlablessTheme.colors.primary,
-                        contentColor = SlablessTheme.colors.onPrimary,
-                    ),
-                ) { Icon(SlablessIcons.Camera, contentDescription = "Scan now", modifier = Modifier.size(32.dp)) }
+    }
+}
+
+/** The latest scan's result as a pill over the camera; read out by TalkBack. */
+@Composable
+private fun ScanStatus(state: ScanUiState, modifier: Modifier) {
+    val colors = SlablessTheme.colors
+    val outcome = state.banner?.outcome
+    if (!state.lookingUp && outcome == null) return
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.border),
+        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (state.lookingUp) {
+                CircularProgressIndicator(color = colors.accent, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Looking up card…", style = MaterialTheme.typography.labelLarge, color = colors.text)
+                return@Row
             }
-        }
-        IconToggleButton(
-            checked = torchOn,
-            onCheckedChange = { torchOn = it },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(24.dp).background(scrim, CircleShape),
-        ) {
-            Icon(
-                SlablessIcons.Flash,
-                contentDescription = if (torchOn) "Turn torch off" else "Turn torch on",
-                tint = if (torchOn) SlablessTheme.colors.primary else Color.White,
+            val status = outcome?.let(::statusOf) ?: return@Row
+            Icon(status.icon, contentDescription = null, tint = status.tint(), modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                status.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = colors.text,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
             )
+            status.detail?.let {
+                Text(" · $it", style = MaterialTheme.typography.labelLarge, color = colors.mutedText, maxLines = 1)
+            }
         }
     }
 }
+
+private enum class StatusKind { DONE, LOOK, FAILED }
+
+private data class ScanStatusText(val kind: StatusKind, val title: String, val detail: String?) {
+    val icon: ImageVector
+        get() = when (kind) {
+            StatusKind.DONE -> Icons.Filled.Check
+            StatusKind.LOOK -> Icons.Filled.Info
+            StatusKind.FAILED -> Icons.Filled.Close
+        }
+
+    @Composable
+    fun tint(): Color = when (kind) {
+        StatusKind.DONE -> SlablessTheme.colors.successText
+        StatusKind.LOOK -> SlablessTheme.colors.accentText
+        StatusKind.FAILED -> SlablessTheme.colors.warningText
+    }
+}
+
+private fun statusOf(outcome: BatchScanOutcome): ScanStatusText = when (outcome) {
+    is BatchScanOutcome.Added ->
+        if (outcome.entry.needsPick) {
+            ScanStatusText(StatusKind.LOOK, "${outcome.entry.title} added", "pick its version later")
+        } else {
+            ScanStatusText(StatusKind.DONE, "${outcome.entry.title} added", "show the next card")
+        }
+    is BatchScanOutcome.AddedAgain ->
+        ScanStatusText(StatusKind.DONE, "${outcome.entry.title} ×${outcome.entry.quantity}", "another copy")
+    is BatchScanOutcome.Waiting ->
+        ScanStatusText(StatusKind.LOOK, "Saved ${describe(outcome.reading) ?: "scan"}", if (outcome.offline) "you're offline" else "looked up later")
+    is BatchScanOutcome.NotFound ->
+        ScanStatusText(StatusKind.FAILED, "Nothing matched ${describe(outcome.reading) ?: "that"}", "try again or type it in")
+    is BatchScanOutcome.Error ->
+        ScanStatusText(StatusKind.FAILED, "Lookup failed (${outcome.code})", "try again")
+}
+
+/** The cards scanned so far, newest first; tap one to pick its version or remove it. */
+@Composable
+private fun Tray(state: ScanUiState, onOpenEntry: (BatchEntry) -> Unit) {
+    val colors = SlablessTheme.colors
+    val shown = state.entries.filterNot { it.waiting }
+    val waiting = state.summary.waiting
+    val listState = rememberLazyListState()
+    // A new scan goes in front: bring it into view.
+    LaunchedEffect(state.latestId) { if (shown.isNotEmpty()) listState.animateScrollToItem(0) }
+    Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.Bottom) {
+            Text(
+                "This batch", style = MaterialTheme.typography.titleSmall, color = colors.text,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
+            if (shown.size > 2) Text("Swipe for more", style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
+        }
+        if (state.entries.isEmpty()) {
+            Text(
+                "Cards you scan collect here. Set quantity, condition and binder for all of them at the end.",
+                style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
+                modifier = Modifier.padding(horizontal = 16.dp).heightIn(min = 56.dp),
+            )
+        } else if (shown.isNotEmpty()) {
+            LazyRow(
+                state = listState,
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(shown, key = { it.id }) { entry ->
+                    TrayTile(entry, highlighted = entry.id == state.latestId, onClick = { onOpenEntry(entry) })
+                }
+            }
+        }
+        if (waiting > 0) {
+            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(SlablessIcons.Clock, contentDescription = null, tint = colors.mutedText, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "$waiting waiting to be looked up (no connection)",
+                    style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrayTile(entry: BatchEntry, highlighted: Boolean, onClick: () -> Unit) {
+    val colors = SlablessTheme.colors
+    val needsPick = entry.needsPick
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = colors.surface,
+        border = BorderStroke(
+            if (highlighted) 2.dp else 1.dp,
+            if (highlighted || needsPick) colors.accent else colors.border,
+        ),
+        modifier = Modifier.width(176.dp).clickable(onClickLabel = if (needsPick) "Pick version" else "Options", onClick = onClick),
+    ) {
+        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (needsPick) {
+                Box(
+                    Modifier.width(40.dp).height(56.dp).background(colors.border, RoundedCornerShape(5.dp)),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Filled.Info, contentDescription = null, tint = colors.accentText, modifier = Modifier.size(20.dp)) }
+            } else {
+                CardThumb(entry.chosen?.card?.imageSmallUrl, Modifier.width(40.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        entry.title, style = MaterialTheme.typography.titleSmall, color = colors.text,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (entry.quantity > 1) {
+                        Spacer(Modifier.width(6.dp))
+                        QuantityBadge(entry.quantity)
+                    }
+                }
+                entry.displayNumber?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.mutedText) }
+                if (needsPick) {
+                    Text("Pick version", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = colors.accentText)
+                } else {
+                    val price = entry.unitEurCents?.let { formatMoney(it * entry.quantity, "EUR") }
+                        ?: entry.variant?.let(::variantPriceText)
+                    Text(price ?: "No price", style = MaterialTheme.typography.labelMedium, color = if (price != null) colors.text else colors.mutedText)
+                }
+            }
+        }
+    }
+}
+
+/** Count, value and the way on to review. */
+@Composable
+private fun BatchBar(state: ScanUiState, onReview: () -> Unit) {
+    val colors = SlablessTheme.colors
+    val summary = state.summary
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(cardsText(summary.cards), style = MaterialTheme.typography.titleMedium, color = colors.text)
+            worthText(summary.eurCents)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.mutedText) }
+        }
+        Button(
+            onClick = onReview,
+            enabled = summary.cards > 0,
+            modifier = Modifier.heightIn(min = 52.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
+        ) {
+            Text("Review")
+            Spacer(Modifier.width(4.dp))
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+        }
+    }
+}
+
+fun describe(reading: ScanReading): String? =
+    listOfNotNull(reading.collectorNumber?.toString(), reading.name).joinToString(" · ").ifBlank { null }
+
+/** What "Search instead" types into the search box: the name and number read. */
+fun searchQuery(entry: BatchEntry): String =
+    listOfNotNull(entry.candidates.firstOrNull()?.card?.name ?: entry.item.nameGuess, entry.reading.collectorNumber?.toString())
+        .joinToString(" ")
 
 /** Darkens everything outside a card-shaped window to guide framing. */
 @Composable
@@ -328,47 +519,6 @@ private fun PermissionNeeded(asked: Boolean, onRequest: () -> Unit, onOpenSettin
             TextButton(onClick = onOpenSettings) { Text("Open app settings", color = colors.accentText) }
         }
         TextButton(onClick = onTypeInstead) { Text("Type the number instead", color = colors.accentText) }
-    }
-}
-
-@Composable
-private fun Message(
-    title: String,
-    body: String,
-    onRescan: () -> Unit,
-    rescanLabel: String = "Scan again",
-    onType: (() -> Unit)? = null,
-) {
-    val colors = SlablessTheme.colors
-    Column(
-        Modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(title, style = MaterialTheme.typography.titleLarge, color = colors.text, textAlign = TextAlign.Center)
-        Text(body, style = MaterialTheme.typography.bodyMedium, color = colors.mutedText, textAlign = TextAlign.Center)
-        Spacer(Modifier.size(4.dp))
-        Button(
-            onClick = onRescan,
-            colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
-        ) { Text(rescanLabel) }
-        if (onType != null) {
-            TextButton(onClick = onType) { Text("Type the number instead", color = colors.accentText) }
-        }
-    }
-}
-
-@Composable
-private fun ScanAgainButtons(onRescan: () -> Unit, onType: () -> Unit) {
-    val colors = SlablessTheme.colors
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Not the right card?", style = MaterialTheme.typography.bodyMedium, color = colors.mutedText)
-        OutlinedButton(
-            onClick = onRescan,
-            border = BorderStroke(1.dp, colors.border),
-            modifier = Modifier.heightIn(min = 48.dp),
-        ) { Text("Scan again", color = colors.text) }
-        TextButton(onClick = onType) { Text("Type the number instead", color = colors.accentText) }
     }
 }
 

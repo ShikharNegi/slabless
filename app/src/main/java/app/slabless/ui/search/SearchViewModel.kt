@@ -1,5 +1,6 @@
 package app.slabless.ui.search
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.slabless.data.cards.CardSearchRepository
@@ -42,7 +43,10 @@ data class SearchUiState(
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class SearchViewModel @Inject constructor(private val repo: CardSearchRepository) : ViewModel() {
+class SearchViewModel @Inject constructor(
+    private val repo: CardSearchRepository,
+    savedStateHandle: SavedStateHandle,
+) : ViewModel() {
 
     private val query = MutableStateFlow("")
     private val remote = MutableStateFlow<RemoteSearch>(RemoteSearch.Idle)
@@ -56,6 +60,14 @@ class SearchViewModel @Inject constructor(private val repo: CardSearchRepository
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState("", emptyList(), RemoteSearch.Idle))
 
     val currentQuery: StateFlow<String> = query.asStateFlow()
+
+    init {
+        // Opened with a query (e.g. "Search instead" on a scan): search for it straight away.
+        savedStateHandle.get<String>("query")?.takeIf { it.isNotBlank() }?.let {
+            query.value = it
+            submit()
+        }
+    }
 
     fun onQueryChange(text: String) {
         query.value = text

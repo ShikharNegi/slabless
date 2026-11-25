@@ -2,12 +2,13 @@ package app.slabless.ui.scan
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
+import app.slabless.data.batch.AddAllResult
+import app.slabless.data.batch.BatchScanOutcome
+import app.slabless.data.batch.ScanBatchRepository
 import app.slabless.data.cards.CardLookup
 import app.slabless.data.cards.CardMatch
 import app.slabless.data.cards.LookupResult
 import app.slabless.data.collection.CollectionRepository
-import app.slabless.data.db.entity.CardCondition
-import app.slabless.data.db.entity.PriceSource
 import app.slabless.data.pending.PendingScanRepository
 import app.slabless.scan.CollectorNumber
 import app.slabless.scan.ScanReading
@@ -15,8 +16,11 @@ import app.slabless.testing.MainDispatcherRule
 import app.slabless.testing.MutableClock
 import app.slabless.testing.card
 import app.slabless.testing.inMemoryDatabase
+import app.slabless.ui.components.AppMessages
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Rule
@@ -30,91 +34,111 @@ class ScanViewModelTest {
 
     private val db = inMemoryDatabase()
     private val clock = MutableClock()
-    private val match = CardMatch(card("s1-7", name = "Leafling"), cardmarketEurCents = 250, tcgplayerUsdCents = 300)
-    private var result: LookupResult = LookupResult.Found(listOf(match))
+    private val match = CardMatch(card("s1-7", name = "Leafling", number = "7", total = 100), cardmarketEurCents = 250, tcgplayerUsdCents = 300)
+    private val otherMatch = CardMatch(card("s1-9", name = "Other", number = "9", total = 100), 100, null)
+    private val known = listOf(match, otherMatch).associateBy { it.card.id }
+    private val results = mutableMapOf<String, LookupResult>("7/100" to LookupResult.Found(listOf(match)))
     private val lookups = mutableListOf<ScanReading>()
     private val fakeLookup = object : CardLookup {
-        override suspend fun lookup(reading: ScanReading): LookupResult { lookups += reading; return result }
-        override suspend fun cachedMatches(ids: List<String>) = emptyList<CardMatch>()
+        override suspend fun lookup(reading: ScanReading): LookupResult {
+            lookups += reading
+            return results[reading.collectorNumber.toString()] ?: LookupResult.NotFound
+        }
+        override suspend fun cachedMatches(ids: List<String>) = ids.mapNotNull { known[it] }
     }
-    private var scheduled = 0
-    private val pending = PendingScanRepository(db.pendingScanDao(), fakeLookup, { scheduled++ }, clock)
-    private val collection = CollectionRepository(db, clock)
-    private val vm = ScanViewModel(fakeLookup, pending, collection)
+    private val pending = PendingScanRepository(db.pendingScanDao(), fakeLookup, {}, clock)
+    private val batch = ScanBatchRepository(db, fakeLookup, CollectionRepository(db, clock), pending, clock)
+    // Lazy: the ViewModel captures Dispatchers.Main when built, so only after MainDispatcherRule swapped it.
+    private val vm by lazy { ScanViewModel(batch) }
 
     private val reading = ScanReading(CollectorNumber("7", "100"), "Leafling")
+    private val nothing = ScanReading(null, null)
 
     @After fun tearDown() = db.close()
 
-    /** Triggers a lookup the way the shutter does: one frame read, then "Scan now". */
-    private fun searchFor(number: String, total: String, name: String? = null) {
-        vm.onFrame(ScanReading(CollectorNumber(number, total), name))
-        vm.onShutter()
-    }
+    private fun frames(r: ScanReading, n: Int = 3) = repeat(n) { vm.onFrame(r) }
 
-    /** Lookups that save pending scans finish on Room's threads; wait for the final state. */
-    private suspend fun settled() = vm.state.first { it !is ScanUiState.LookingUp }
+    /** Lookups store rows on Room's threads; wait for the screen state to catch up. */
+    private suspend fun settledOn(seq: Int) = vm.state.first { !it.lookingUp && it.banner?.seq == seq && (it.entries.isNotEmpty() || it.banner?.outcome is BatchScanOutcome.NotFound) }
 
     @Test
-    fun `searches only after three identical frames`() {
-        vm.onFrame(reading); vm.onFrame(reading)
+    fun `a card read steadily goes into the tray, and counts again only after leaving the frame`() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        frames(reading, 2)
         assertThat(lookups).isEmpty()
         vm.onFrame(reading)
-        assertThat(lookups).containsExactly(reading)
-        assertThat(vm.state.value).isEqualTo(ScanUiState.Matches(reading, listOf(match)))
-        // Frames arriving while showing results are ignored.
-        repeat(5) { vm.onFrame(reading) }
+        val first = settledOn(1)
+        assertThat(first.banner?.outcome).isInstanceOf(BatchScanOutcome.Added::class.java)
+        assertThat(first.entries.single().title).isEqualTo("Leafling")
+        assertThat(first.latestId).isEqualTo(first.entries.single().id)
+
+        // Still in view: ignored.
+        frames(reading, 10)
         assertThat(lookups).hasSize(1)
+        // Taken away, then shown again: a second copy.
+        frames(nothing, 8)
+        frames(reading)
+        val second = vm.state.first { it.banner?.seq == 2 && it.entries.singleOrNull()?.quantity == 2 }
+        assertThat(second.banner?.outcome).isInstanceOf(BatchScanOutcome.AddedAgain::class.java)
+        assertThat(second.summary.eurCents).isEqualTo(500)
     }
 
     @Test
-    fun `shutter uses the latest reading, or says nothing was read`() = runTest {
+    fun `tapping says when nothing was read, or when the card is already in`() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         vm.events.test {
             vm.onShutter()
             assertThat(awaitItem()).isEqualTo(ScanEvent.NothingReadYet)
+            frames(reading)
+            settledOn(1)
+            vm.onFrame(reading)
+            vm.onShutter()
+            assertThat(awaitItem()).isEqualTo(ScanEvent.AlreadyInBatch)
         }
-        vm.onFrame(ScanReading(null, null))
-        vm.onFrame(reading)
+    }
+
+    @Test
+    fun `a name read once can be looked up with a tap`() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        val nameOnly = ScanReading(null, "Leafling")
+        vm.onFrame(nameOnly)
         vm.onShutter()
-        assertThat(lookups).containsExactly(reading)
+        assertThat(settledOn(1).banner?.outcome).isEqualTo(BatchScanOutcome.NotFound(nameOnly))
+        assertThat(lookups).containsExactly(nameOnly)
     }
 
     @Test
-    fun `offline scans are saved as pending`() = runTest {
-        result = LookupResult.Offline
-        searchFor("7", "100", "Leafling")
-        assertThat(settled()).isEqualTo(ScanUiState.SavedForLater(ScanReading(CollectorNumber("7", "100"), "Leafling"), offline = true))
-        val saved = pending.observe().first().single()
-        assertThat(saved.collectorNumber).isEqualTo("7")
-        assertThat(scheduled).isEqualTo(1)
+    fun `offline scans wait, and are looked up once a scan gets through`() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        results["7/100"] = LookupResult.Offline
+        frames(reading)
+        val offline = vm.state.first { it.banner?.seq == 1 && it.summary.waiting == 1 }
+        assertThat(offline.banner?.outcome).isEqualTo(BatchScanOutcome.Waiting(reading, offline = true))
+
+        results["7/100"] = LookupResult.Found(listOf(match))
+        val other = ScanReading(CollectorNumber("9", "100"), "Other")
+        results["9/100"] = LookupResult.Found(listOf(otherMatch))
+        frames(other)
+        // The waiting Leafling was looked up after Other got through.
+        vm.state.first { it.summary.waiting == 0 && it.entries.any { e -> e.chosen?.card?.id == "s1-7" } }
+        assertThat(lookups.map { it.collectorNumber.toString() }).containsExactly("7/100", "9/100", "7/100").inOrder()
     }
 
     @Test
-    fun `server outage saves pending, client error does not`() = runTest {
-        result = LookupResult.Failed(503, retryable = true)
-        searchFor("7", "100")
-        assertThat(settled()).isInstanceOf(ScanUiState.SavedForLater::class.java)
-        vm.rescan()
-        result = LookupResult.Failed(400, retryable = false)
-        searchFor("7", "100")
-        assertThat(settled()).isInstanceOf(ScanUiState.Error::class.java)
-        assertThat(pending.observe().first()).hasSize(1)
-    }
-
-    @Test
-    fun `adding a match stores it with its prices and returns to scanning`() = runTest {
-        db.cardDao().insertIfAbsent(match.card) // cached by the lookup in real use
-        searchFor("7", "100")
-        vm.events.test {
-            vm.add(match, variantId = null, quantity = 2, condition = CardCondition.EXCELLENT, purchasePriceCents = 199)
-            assertThat(awaitItem()).isEqualTo(ScanEvent.Added("Leafling"))
+    fun `adding the batch posts a confirmation and closes`() = runTest {
+        db.cardDao().insertIfAbsent(match.card)
+        val messages = AppMessages()
+        frames(reading)
+        vm.state.first { it.entries.isNotEmpty() }
+        val review = ScanReviewViewModel(batch, messages)
+        messages.messages.test {
+            review.addAll()
+            assertThat(awaitItem()).isEqualTo("Added 1 card to your collection")
         }
-        assertThat(vm.state.value).isEqualTo(ScanUiState.Scanning)
-        val owned = collection.observeCollection().first().single()
-        assertThat(owned.quantity).isEqualTo(2)
-        assertThat(owned.condition).isEqualTo(CardCondition.EXCELLENT)
-        assertThat(owned.latestPriceCents).isEqualTo(250)
-        assertThat(db.priceHistoryDao().getForCard("s1-7").map { it.source })
-            .containsExactly(PriceSource.CARDMARKET, PriceSource.TCGPLAYER)
+        review.done.first { it }
+        assertThat(batch.entries()).isEmpty()
+        assertThat(addedMessage(AddAllResult(added = 3, waiting = 2)))
+            .isEqualTo("Added 3 cards to your collection. 2 more in Collection → Waiting.")
+        assertThat(addedMessage(AddAllResult(added = 0, waiting = 1))).isEqualTo("1 card saved under Collection → Waiting")
     }
 }

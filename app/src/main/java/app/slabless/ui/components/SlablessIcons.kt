@@ -42,6 +42,11 @@ object SlablessIcons {
             "M6,9h2v2h-2zM10,9h2v2h-2zM14,9h2v2h-2zM6,13h2v2h-2zM16,13h2v2h-2zM10,13h4v2h-4zM18,9h2v2h-2z",
     )
     val Flash: ImageVector = icon("Flash", "M7,2v11h3v9l7,-12h-4l4,-8z")
+    val Clock: ImageVector = icon(
+        "Clock",
+        "M2,12a10,10 0 1,0 20,0a10,10 0 1,0 -20,0z M4,12a8,8 0 1,0 16,0a8,8 0 1,0 -16,0z " +
+            "M11,7h2v4.42l3.4,1.96l-1,1.73l-4.4,-2.54z",
+    )
 
     private fun icon(name: String, path: String) = ImageVector.Builder(
         name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,
