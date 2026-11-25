@@ -2,6 +2,7 @@ package app.slabless.data.settings
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -20,6 +21,8 @@ data class AppSettings(
     val themeId: String = ThemeCatalog.DEFAULT_THEME_ID,
     val appearance: Appearance = Appearance.SYSTEM,
     val collectionSort: CollectionSort = CollectionSort.RECENT,
+    /** Short vibrations when a card is recognised and while recording a pre-grade. */
+    val vibration: Boolean = true,
 )
 
 @Singleton
@@ -38,6 +41,7 @@ class SettingsRepository @Inject constructor(
                 collectionSort = prefs[COLLECTION_SORT]
                     ?.let { stored -> CollectionSort.entries.firstOrNull { it.name == stored } }
                     ?: CollectionSort.RECENT,
+                vibration = prefs[VIBRATION] ?: true,
             )
         }
         .distinctUntilChanged()
@@ -54,9 +58,14 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[COLLECTION_SORT] = sort.name }
     }
 
+    suspend fun setVibration(on: Boolean) {
+        dataStore.edit { it[VIBRATION] = on }
+    }
+
     private companion object {
         val THEME_ID = stringPreferencesKey("theme_id")
         val APPEARANCE = stringPreferencesKey("appearance")
         val COLLECTION_SORT = stringPreferencesKey("collection_sort")
+        val VIBRATION = booleanPreferencesKey("vibration")
     }
 }

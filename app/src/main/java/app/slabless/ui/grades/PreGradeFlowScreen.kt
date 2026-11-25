@@ -1,5 +1,6 @@
 package app.slabless.ui.grades
 
+import app.slabless.ui.components.LocalHaptics
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -111,6 +112,20 @@ fun PreGradeFlowScreen(onClose: () -> Unit, onDone: (Long) -> Unit, viewModel: P
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { hasCamera = it }
     LaunchedEffect(Unit) { if (!hasCamera) permission.launch(Manifest.permission.CAMERA) }
+
+    // Vibration: the user is looking at the card, not the screen, while tilting.
+    val haptics = LocalHaptics.current
+    val last = remember { arrayOfNulls<PreGradeFlowState>(1) }
+    LaunchedEffect(state) {
+        preGradeBuzz(last[0], state)?.let(haptics::play)
+        last[0] = state
+    }
+    val tiltsDone = coverage.tiltsDone.size
+    val tiltsBefore = remember { intArrayOf(0) }
+    LaunchedEffect(tiltsDone, state is PreGradeFlowState.Recording) {
+        if (state is PreGradeFlowState.Recording) tiltBuzz(tiltsBefore[0], tiltsDone, coverage.done)?.let(haptics::play)
+        tiltsBefore[0] = if (state is PreGradeFlowState.Recording) tiltsDone else 0
+    }
 
     // Recording is driven here because CameraX lives in the UI layer (bound to the screen).
     val current = state

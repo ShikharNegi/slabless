@@ -358,6 +358,13 @@ today).
   card page rows show their binder and ⋮ → "Move to binder…" (how many); Collection has
   binder filter chips with totals, a pinned "Binders" button (`ManageBindersScreen`:
   create/rename/recolour/reorder/delete), and long-press multi-select → "Move to binder".
+- Vibration (`ui/components/Haptics.kt`): `LocalHaptics` provided by the app shell, `Buzz` TICK /
+  CONFIRM / DOUBLE / REJECT played with Android's built-in feedback effects (`performHapticFeedback`,
+  no VIBRATE permission, follows the phone's touch-vibration setting) when Settings → Feedback →
+  Vibration (DataStore `vibration`, default on) is on. Rules are pure functions: `scanBuzz` (card
+  recognised = confirm, saved for later = double, not found/error = reject), `preGradeBuzz` (recording
+  or close-up ended = confirm, card not found/failed = reject), `tiltBuzz` (tick per side tilted toward,
+  not the last). Can only be felt on a real phone.
 - Camera/OCR can only be verified on a real device (no emulator in CI/cloud sessions).
 
 ## Commands

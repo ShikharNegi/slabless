@@ -1,5 +1,6 @@
 package app.slabless.ui.scan
 
+import app.slabless.ui.components.Buzz
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.slabless.data.cards.CardLookup
@@ -109,4 +110,13 @@ class ScanViewModel @Inject constructor(
             }
         }
     }
+}
+
+/** The buzz for moving from [previous] to [current]: a card recognised, saved for later, or not found. */
+fun scanBuzz(previous: ScanUiState?, current: ScanUiState): Buzz? = when {
+    previous != null && previous::class == current::class -> null
+    current is ScanUiState.Matches -> Buzz.CONFIRM
+    current is ScanUiState.SavedForLater -> Buzz.DOUBLE
+    current is ScanUiState.NotFound || current is ScanUiState.Error -> Buzz.REJECT
+    else -> null
 }

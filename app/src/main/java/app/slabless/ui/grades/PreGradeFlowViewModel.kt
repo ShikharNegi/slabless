@@ -1,6 +1,7 @@
 package app.slabless.ui.grades
 
 import android.content.Context
+import app.slabless.ui.components.Buzz
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.slabless.data.grading.CloseUpVideos
@@ -202,3 +203,20 @@ class PreGradeFlowViewModel @Inject constructor(
         (_state.value as? PreGradeFlowState.CloseUpRecording)?.file?.delete()
     }
 }
+
+/**
+ * The buzz for moving from [previous] to [current]: a recording or close-up finished (by itself or
+ * with Stop), or the card couldn't be found or analysed.
+ */
+fun preGradeBuzz(previous: PreGradeFlowState?, current: PreGradeFlowState): Buzz? = when {
+    previous != null && previous::class == current::class -> null
+    current is PreGradeFlowState.CardNotFound || current is PreGradeFlowState.Failed -> Buzz.REJECT
+    previous is PreGradeFlowState.Recording || previous is PreGradeFlowState.CloseUpRecording -> Buzz.CONFIRM
+    else -> null
+}
+
+/**
+ * A light tick each time one more side has been tilted toward while recording ([before] → [now] sides
+ * done); none for the last one, as recording then stops and that has its own buzz.
+ */
+fun tiltBuzz(before: Int, now: Int, allDone: Boolean): Buzz? = if (now > before && !allDone) Buzz.TICK else null

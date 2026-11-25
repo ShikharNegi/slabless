@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -78,7 +81,7 @@ fun SettingsScreen(
     }
     Box(Modifier.fillMaxSize()) {
         state?.let {
-            SettingsContent(it, viewModel::selectTheme, viewModel::setAppearance) {
+            SettingsContent(it, viewModel::selectTheme, viewModel::setAppearance, onVibration = viewModel::setVibration) {
                 BackupSection(
                     state = backupState,
                     backupFileName = backupViewModel.backupFileName(),
@@ -100,6 +103,7 @@ fun SettingsContent(
     state: SettingsUiState,
     onSelectTheme: (String) -> Unit,
     onAppearance: (Appearance) -> Unit,
+    onVibration: (Boolean) -> Unit = {},
     dataSection: @Composable () -> Unit = {},
 ) {
     val colors = SlablessTheme.colors
@@ -134,6 +138,8 @@ fun SettingsContent(
                 onClick = { onSelectTheme(option.theme.id) },
             )
         }
+        item { SectionTitle("Feedback") }
+        item { VibrationRow(state.vibration, onVibration) }
         item { SectionTitle("Your data") }
         item { dataSection() }
         item { SectionTitle("About") }
@@ -151,6 +157,34 @@ fun SettingsContent(
                 )
             }
         }
+    }
+}
+
+/** The whole row toggles (a large touch target), and screen readers announce it as one switch. */
+@Composable
+private fun VibrationRow(on: Boolean, onChange: (Boolean) -> Unit) {
+    val colors = SlablessTheme.colors
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .toggleable(value = on, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Vibration", style = MaterialTheme.typography.bodyLarge, color = colors.text)
+            Text(
+                "A short buzz when a card is recognised and while recording a pre-grade. " +
+                    "Also follows your phone's vibration setting.",
+                style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
+            )
+        }
+        Switch(
+            checked = on, onCheckedChange = null,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = colors.onPrimary, checkedTrackColor = colors.primary,
+                uncheckedThumbColor = colors.mutedText, uncheckedTrackColor = colors.surface, uncheckedBorderColor = colors.border,
+            ),
+        )
     }
 }
 

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -89,6 +90,17 @@ class ScreensTest {
         compose.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Estimated grade 8–9"))
         compose.onNodeWithContentDescription("Estimated grade 8–9").performClick()
         assertThat(clicks).containsExactly("search", "scan", "pregrade", "seeall", "grades").inOrder()
+    }
+
+    @Test
+    fun `the vibration switch reports the change`() {
+        var vibration: Boolean? = null
+        setThemed(catalog.default.light!!) {
+            SettingsContent(settingsState("classic"), onSelectTheme = {}, onAppearance = {}, onVibration = { vibration = it })
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Vibration"))
+        compose.onNodeWithText("Vibration").performClick()
+        assertThat(vibration).isFalse()
     }
 
     @Test

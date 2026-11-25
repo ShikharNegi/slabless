@@ -2,6 +2,7 @@ package app.slabless.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.slabless.data.settings.SettingsRepository
 import app.slabless.theme.Appearance
 import app.slabless.theme.ThemeDefinition
 import app.slabless.theme.ThemeRepository
@@ -20,6 +21,7 @@ data class SettingsUiState(
     val themes: List<ThemeOption>,
     val selectedThemeId: String,
     val appearance: Appearance,
+    val vibration: Boolean = true,
 ) {
     val selectedTheme: ThemeDefinition? get() = themes.firstOrNull { it.theme.id == selectedThemeId }?.theme
 }
@@ -27,21 +29,28 @@ data class SettingsUiState(
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val themeRepository: ThemeRepository,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
 
     val state: StateFlow<SettingsUiState?> = combine(
         flow { emit(themeRepository.catalog()) },
         themeRepository.selection,
-    ) { catalog, selection ->
+        settings.settings,
+    ) { catalog, selection, app ->
         SettingsUiState(
             themes = catalog.themes.map { ThemeOption(it, themeRepository.isUnlocked(it)) },
             selectedThemeId = selection.theme.id,
             appearance = selection.appearance,
+            vibration = app.vibration,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun selectTheme(id: String) {
         viewModelScope.launch { themeRepository.selectTheme(id) }
+    }
+
+    fun setVibration(on: Boolean) {
+        viewModelScope.launch { settings.setVibration(on) }
     }
 
     fun setAppearance(appearance: Appearance) {

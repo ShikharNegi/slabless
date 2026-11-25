@@ -69,6 +69,8 @@ import app.slabless.theme.SlablessTheme
 import app.slabless.ui.binders.BinderField
 import app.slabless.ui.binders.BinderSlot
 import app.slabless.ui.components.SlablessIcons
+import app.slabless.ui.components.Buzz
+import app.slabless.ui.components.LocalHaptics
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
@@ -78,8 +80,16 @@ fun ScanScreen(onBack: () -> Unit, onTypeIt: () -> Unit, viewModel: ScanViewMode
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
 
+    val haptics = LocalHaptics.current
+    // Eyes are on the card while scanning: a buzz says it was recognised (or not).
+    val lastState = remember { arrayOfNulls<ScanUiState>(1) }
+    LaunchedEffect(state) {
+        scanBuzz(lastState[0], state)?.let(haptics::play)
+        lastState[0] = state
+    }
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
+            haptics.play(if (event is ScanEvent.Added) Buzz.CONFIRM else Buzz.REJECT)
             snackbar.currentSnackbarData?.dismiss()
             snackbar.showSnackbar(
                 when (event) {

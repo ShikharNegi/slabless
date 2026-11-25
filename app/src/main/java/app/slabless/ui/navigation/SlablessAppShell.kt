@@ -38,6 +38,9 @@ import app.slabless.ui.grades.PreGradeResultScreen
 import app.slabless.ui.home.HomeScreen
 import app.slabless.ui.pending.PendingScanScreen
 import app.slabless.ui.scan.ScanScreen
+import app.slabless.ui.components.LocalHaptics
+import app.slabless.ui.components.rememberHaptics
+import androidx.compose.runtime.CompositionLocalProvider
 import app.slabless.ui.search.SearchScreen
 import app.slabless.ui.settings.SettingsScreen
 import androidx.compose.runtime.getValue
@@ -64,6 +67,8 @@ fun SlablessAppShell(
         TopLevelDestination.entries.any { dest.hasRoute(it.route::class) }
     } ?: true
 
+    val vibration by shellViewModel.vibration.collectAsStateWithLifecycle()
+    CompositionLocalProvider(LocalHaptics provides rememberHaptics(vibration)) {
     Scaffold(
         containerColor = SlablessTheme.colors.background,
         bottomBar = { if (onTopLevel) SlablessBottomBar(navController) },
@@ -128,6 +133,7 @@ fun SlablessAppShell(
             composable<CardPageRoute> { CardPageScreen(onClose = { navController.popBackStack() }) }
             composable<ManageBindersRoute> { ManageBindersScreen(onBack = { navController.popBackStack() }) }
         }
+    }
     }
 }
 

@@ -31,4 +31,14 @@ class SettingsRepositoryTest {
             assertThat(awaitItem()).isEqualTo(AppSettings("tidepool", Appearance.DARK))
         }
     }
+
+    @Test
+    fun `vibration is on by default and can be turned off`() = runTest {
+        val repo = SettingsRepository(testPreferencesDataStore(tmp.root, backgroundScope))
+        repo.settings.test {
+            assertThat(awaitItem().vibration).isTrue()
+            repo.setVibration(false)
+            assertThat(awaitItem().vibration).isFalse()
+        }
+    }
 }
