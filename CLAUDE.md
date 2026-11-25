@@ -261,7 +261,9 @@ today).
   PERSISTENT marks running along the edge (≥2.5 mm, ≥3× longer than deep) without touching it are
   print (copyright line), since print doesn't change with tilt; small corner marks (<0.8 mm²)
   lying ≥60% on the rounded corner's rim (outer 0.8 mm of a 3 mm radius) are the cut edge's sheen;
-  band-deep means ≥70% of the band; beside glare a mark needs ≥1 mm². The square band's corner holds a
+  band-deep means ≥70% of the band; beside glare a mark needs ≥1 mm². "At the corner" = starts within
+  1.5 mm of both edges, or on the rounded corner (within 1.5 mm of one edge and 3.5 mm of the other) when
+  not band-deep (card-videos16 back: a white fleck 2 mm along, beside glare, was dropped as grain; c8–c15 unchanged). The square band's corner holds a
   little table outside the card's rounded corner (radius ~3.5 mm on all test cards, not 3): pixels
   there whose median colour matches the table (sampled 0.3–1.5 mm outside both edges, within 1.2× its
   85th-percentile spread, ≥8 ΔE) are left out (a pebbled red mat made a ~2 mm² "mark" at clean

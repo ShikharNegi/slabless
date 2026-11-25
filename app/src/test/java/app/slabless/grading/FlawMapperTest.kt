@@ -158,6 +158,20 @@ class FlawMapperTest {
     }
 
     @Test
+    fun `a fleck on the corner's curve beside glare is a corner mark, not grain`() {
+        // card-videos16: a white fleck on the rounded corner, 2 mm along the bottom edge, with the
+        // torch's glare on the border next to it; it used to be dropped as a small speck beside glare
+        val map = FlawMapper.map(frames { m, _ ->
+            roundCorner(m, Scalar(70.0, 120.0, 160.0))
+            Imgproc.circle(m, Point(mm(6.5), mm(1.5)), (2.5 * S).toInt(), Scalar(225.0, 215.0, 210.0), -1)
+            Imgproc.ellipse(m, Point(mm(2.9), mm(1.5)), org.opencv.core.Size(0.6 * S, 0.45 * S), 20.0, 0.0, 360.0, Scalar(235.0, 235.0, 235.0), -1)
+        })
+        val fleck = map.marks.single { it.xMm < 3.5 && it.yMm < 3.5 }
+        assertThat(fleck.kind).isEqualTo(MarkKind.PERSISTENT)
+        assertThat(fleck.xMm).isGreaterThan(1.5)
+    }
+
+    @Test
     fun `whitening on a worn corner past the ideal curve is still found`() {
         val map = FlawMapper.map(frames { m, i ->
             redMat(m, i)

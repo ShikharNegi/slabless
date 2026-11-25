@@ -257,12 +257,16 @@ object FlawMapper {
                     cnt++
                 }
                 val mark = FlawMark(kind, left / s - cornerMm, top / s - cornerMm, bw / s, bh / s, area, if (cnt == 0) 0.0 else sum / cnt / mad)
-                // a chip or fold at the corner is compact; a long patch starting there is grain
-                val atCorner = mark.xMm < CORNER_ZONE_MM && mark.yMm < CORNER_ZONE_MM && mark.lengthMm <= CORNER_MAX_MM
                 // depth across the border and length along it, for the side edge and the top edge
                 val sideDeep = mark.xMm < 0.6 && mark.widthMm >= GRAIN_DEPTH_SHARE * (depthX - BAND_FROM_MM)
                 val topDeep = mark.yMm < 0.6 && mark.heightMm >= GRAIN_DEPTH_SHARE * (depthY - BAND_FROM_MM)
                 val fillsDepth = sideDeep || topDeep
+                // A chip or fold at the corner is compact; a long patch starting there is grain. The
+                // corner is rounded, so a spot on its curve can start up to its radius along one edge
+                // (a white fleck 2 mm along on a white mat, card-videos16); a patch as deep as the border
+                // there is still the grain beside glare.
+                val atCorner = mark.lengthMm <= CORNER_MAX_MM && min(mark.xMm, mark.yMm) < CORNER_ZONE_MM &&
+                    (max(mark.xMm, mark.yMm) < CORNER_ZONE_MM || (max(mark.xMm, mark.yMm) < CORNER_RADIUS_MM && !fillsDepth))
                 // Damage is shallow (edge whitening), narrow (a scratch across the border) or compact
                 // (a chip): a patch as deep as the border and long along it is the stock's grain.
                 val patch = (sideDeep && mark.heightMm >= GRAIN_LENGTH_MM) || (topDeep && mark.widthMm >= GRAIN_LENGTH_MM)
