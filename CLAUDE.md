@@ -405,6 +405,17 @@ today).
   parallax/flow bend detection is noise on plain/holo areas. Plan: surface check from the close-ups
   (30 px/mm, crease was the strongest feature there) once detailed checks of clean cards exist to
   measure false alarms. Prototype: scratchpad only.
+  Dents (card-videos19, two pressed into a plain text box): they show only in the few full-card frames
+  where the torch's bright spot sits right next to them (dark/bright curve on its shoulder); every stacked
+  picture (glare-free, median, p90 − median) averages them away. "Glare-edge" prototype (scratchpad,
+  `glare_edge.py` + `ge_score.py`): frames flattened and ECC-aligned to the median, per frame fine detail
+  minus the per-pixel median of fine detail, print explained away locally (least squares on the median's
+  detail, its blur and x/y derivatives: glare wash-out, motion blur, small shifts), noise = max(typical
+  frame, local), 2 mm line filter at 12 angles, per angle the sum over frames of what exceeds a threshold
+  (a mark repeats at one place and angle, noise doesn't). Result: a clear line on that card scores 8 vs
+  ≤3.4 on plain areas of clean fronts (c16/c17), but the two shallow dents score 2–2.6, the noise level;
+  15 fps instead of 5 doubled signal and noise alike. False peaks: silver frame lines (foil print changes
+  with light), shiny borders, holo art, and on backs the same design spots on two different cards.
   Next: surface flaw map from close-ups; 4c scoring
   (whole-number range + sub-grades), detailed report with defect close-ups and "Not a
   flaw", card linking via OCR, Home "Last pre-grade" and card-page summary.
