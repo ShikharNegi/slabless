@@ -55,23 +55,118 @@ object GlareRemover {
 
     /** Returns a new picture (caller releases it); [reference] and [others] are not changed. */
     fun remove(reference: Mat, others: List<Mat>): Mat {
+        val aligned = align(reference, others)
+        try {
+            return fill(reference, aligned)
+        } finally {
+            aligned.forEach { it.release() }
+        }
+    }
+
+    /**
+     * Copies of [others] lined up with [reference] (caller releases them); frames that can't be lined
+     * up are left out, and with fewer than [MIN_FRAMES] − 1 to start from none are tried.
+     */
+    fun align(reference: Mat, others: List<Mat>): List<Mat> {
+        if (others.size < MIN_FRAMES - 1) return emptyList()
+        val correlations = ArrayList<Double>()
+        Aligner(reference).use { aligner ->
+            val with = PrintAlign.Matcher()
+            val out = others.mapNotNull { m -> aligner.fit(m, with, correlations)?.let { k -> warp(m, k).also { k.release() } } }
+            lastCorrelations = correlations
+            return out
+        }
+    }
+
+    /** [m] moved onto the reference by a fit from [Aligner.fit] (a new Mat). */
+    fun warp(m: Mat, fit: Mat): Mat {
+        val out = Mat()
+        Imgproc.warpPerspective(m, out, fit, m.size(), Imgproc.INTER_LINEAR + Imgproc.WARP_INVERSE_MAP)
+        return out
+    }
+
+    /**
+     * Lines frames up with one [reference] view. [fit] may be called from several threads at once, each
+     * with its own [PrintAlign.Matcher].
+     */
+    class Aligner(private val reference: Mat) : AutoCloseable {
+        private val w = reference.width()
+        private val h = reference.height()
+        private val refSmall = smallGray(reference)
+        // print matching needs the standard framed layout (card + margin) to know where the card is
+        private val refPrint = if (w == CardGeometry.FRAMED_WIDTH_PX && h == CardGeometry.FRAMED_HEIGHT_PX) {
+            PrintAlign.Matcher().let { PrintAlign.describe(reference, it) }
+        } else {
+            null
+        }
+
+        /**
+         * How [m] maps onto the reference (3×3, for [warp]; caller releases), or null if it can't be lined
+         * up: a start from the card's print ([PrintAlign]: outlines differ by tenths of a mm between views,
+         * and on holo foil the moving glare steered fine alignment started from "no movement" into wrong
+         * fits), then fine alignment (ECC, perspective), kept only if it then matches well; otherwise the
+         * print's own fit. Each fine-alignment correlation is added to [correlations].
+         */
+        internal fun fit(m: Mat, with: PrintAlign.Matcher, correlations: MutableList<Double>? = null): Mat? {
+            if (m.width() != w || m.height() != h) return null
+            val start = refPrint?.let { ref ->
+                val print = PrintAlign.describe(m, with)
+                try { PrintAlign.homography(ref, print, with) } finally { print.release() }
+            }
+            val warp = Mat.eye(3, 3, CvType.CV_32F)
+            start?.let { (k, _) -> warp.put(0, 0, FloatArray(9) { k[it].toFloat() }) }
+            val small = smallGray(m)
+            val correlation = try {
+                Video.findTransformECC(refSmall, small, warp, Video.MOTION_HOMOGRAPHY, TermCriteria(TermCriteria.COUNT + TermCriteria.EPS, 50, 1e-5), Mat(), 5)
+            } catch (e: Exception) {
+                // OpenCV throws when the images don't converge (too different)
+                Double.NaN
+            } finally {
+                small.release()
+            }
+            correlations?.let { synchronized(it) { it += correlation } }
+            if (start != null && (correlation.isNaN() || correlation < MIN_CORRELATION)) {
+                // fine alignment wandered off (or failed): the print's own fit
+                warp.put(0, 0, FloatArray(9) { start.first[it].toFloat() })
+            } else if (correlation.isNaN()) {
+                warp.release()
+                return null
+            }
+            // Frames are already flattened to the card's corners, so a right answer barely moves them;
+            // one that moves a corner of the picture far would paint colours from the wrong place.
+            val corners = listOf(0.0 to 0.0, w / SMALL to 0.0, 0.0 to h / SMALL, w / SMALL to h / SMALL)
+            val k = FloatArray(9).also { warp.get(0, 0, it) }
+            for ((x, y) in corners) {
+                val z = k[6] * x + k[7] * y + k[8]
+                val dx = (k[0] * x + k[1] * y + k[2]) / z - x
+                val dy = (k[3] * x + k[4] * y + k[5]) / z - y
+                if (kotlin.math.hypot(dx, dy) * SMALL > MAX_SHIFT_PX) {
+                    warp.release()
+                    return null
+                }
+            }
+            // the transform was found on half-size copies: scale it to full size
+            val up = Mat.eye(3, 3, CvType.CV_32F).apply { put(0, 0, SMALL); put(1, 1, SMALL) }
+            val down = Mat.eye(3, 3, CvType.CV_32F).apply { put(0, 0, 1 / SMALL); put(1, 1, 1 / SMALL) }
+            val full = Mat()
+            Core.gemm(up, warp, 1.0, Mat(), 0.0, full)
+            Core.gemm(full, down, 1.0, Mat(), 0.0, full)
+            listOf(warp, up, down).forEach { it.release() }
+            return full
+        }
+
+        override fun close() {
+            refSmall.release()
+            refPrint?.release()
+        }
+    }
+
+    /** [reference] with its glare filled in from [aligned] (lined up by [align]); a new Mat. */
+    fun fill(reference: Mat, aligned: List<Mat>): Mat {
         val out = reference.clone()
-        if (others.size < MIN_FRAMES - 1) return out
         val w = reference.width()
         val h = reference.height()
-        val refSmall = smallGray(reference)
-        val aligned = ArrayList<Mat>()
-        val with = PrintAlign.Matcher()
-        // print matching needs the standard framed layout (card + margin) to know where the card is
-        val framed = w == CardGeometry.FRAMED_WIDTH_PX && h == CardGeometry.FRAMED_HEIGHT_PX
-        val refPrint = if (framed) PrintAlign.describe(reference, with) else null
-        val correlations = ArrayList<Double>()
-        try {
-            for (m in others) {
-                if (m.width() != w || m.height() != h) continue
-                lineUp(refSmall, refPrint, with, m, w, h, correlations)?.let { aligned += it }
-            }
-            lastCorrelations = correlations
+        run {
             if (aligned.size < MIN_FRAMES - 1) return out
             val frames = listOf(reference) + aligned
             val n = frames.size
@@ -164,10 +259,6 @@ object GlareRemover {
             lastReplaced = replaced
             lastFrames = n
             return out
-        } finally {
-            refSmall.release()
-            refPrint?.release()
-            aligned.forEach { it.release() }
         }
     }
 
@@ -182,60 +273,5 @@ object GlareRemover {
         s.release()
         Imgproc.GaussianBlur(f, f, Size(5.0, 5.0), 0.0)
         return f
-    }
-
-    /**
-     * [m] warped onto the reference, or null if it can't be lined up: a start from the card's print
-     * ([PrintAlign]: outlines differ by tenths of a mm between views, and on holo foil the moving glare
-     * steered fine alignment started from "no movement" into wrong fits), then fine alignment (ECC,
-     * perspective), kept only if it then matches well; otherwise the print's own fit.
-     */
-    private fun lineUp(refSmall: Mat, refPrint: PrintAlign.Features?, with: PrintAlign.Matcher, m: Mat, w: Int, h: Int, correlations: MutableList<Double>): Mat? {
-        val start = refPrint?.let { ref ->
-            val print = PrintAlign.describe(m, with)
-            try { PrintAlign.homography(ref, print, with) } finally { print.release() }
-        }
-        val warp = Mat.eye(3, 3, CvType.CV_32F)
-        start?.let { (k, _) -> warp.put(0, 0, FloatArray(9) { k[it].toFloat() }) }
-        val small = smallGray(m)
-        val correlation = try {
-            Video.findTransformECC(refSmall, small, warp, Video.MOTION_HOMOGRAPHY, TermCriteria(TermCriteria.COUNT + TermCriteria.EPS, 50, 1e-5), Mat(), 5)
-        } catch (e: Exception) {
-            // OpenCV throws when the images don't converge (too different)
-            Double.NaN
-        } finally {
-            small.release()
-        }
-        correlations += correlation
-        if (start != null && (correlation.isNaN() || correlation < MIN_CORRELATION)) {
-            // fine alignment wandered off (or failed): the print's own fit
-            warp.put(0, 0, FloatArray(9) { start.first[it].toFloat() })
-        } else if (correlation.isNaN()) {
-            warp.release()
-            return null
-        }
-        // Frames are already flattened to the card's corners, so a right answer barely moves them;
-        // one that moves a corner of the picture far would paint colours from the wrong place.
-        val corners = listOf(0.0 to 0.0, w / SMALL to 0.0, 0.0 to h / SMALL, w / SMALL to h / SMALL)
-        val k = FloatArray(9).also { warp.get(0, 0, it) }
-        for ((x, y) in corners) {
-            val z = k[6] * x + k[7] * y + k[8]
-            val dx = (k[0] * x + k[1] * y + k[2]) / z - x
-            val dy = (k[3] * x + k[4] * y + k[5]) / z - y
-            if (kotlin.math.hypot(dx, dy) * SMALL > MAX_SHIFT_PX) {
-                warp.release()
-                return null
-            }
-        }
-        // the transform was found on half-size copies: scale it to full size
-        val up = Mat.eye(3, 3, CvType.CV_32F).apply { put(0, 0, SMALL); put(1, 1, SMALL) }
-        val down = Mat.eye(3, 3, CvType.CV_32F).apply { put(0, 0, 1 / SMALL); put(1, 1, 1 / SMALL) }
-        val full = Mat()
-        Core.gemm(up, warp, 1.0, Mat(), 0.0, full)
-        Core.gemm(full, down, 1.0, Mat(), 0.0, full)
-        val out = Mat()
-        Imgproc.warpPerspective(m, out, full, Size(w.toDouble(), h.toDouble()), Imgproc.INTER_LINEAR + Imgproc.WARP_INVERSE_MAP)
-        listOf(warp, up, down, full).forEach { it.release() }
-        return out
     }
 }

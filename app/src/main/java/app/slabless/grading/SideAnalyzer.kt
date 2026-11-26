@@ -2,7 +2,10 @@ package app.slabless.grading
 
 import kotlin.math.abs
 import org.opencv.core.Mat
+import org.opencv.core.MatOfByte
+import org.opencv.core.MatOfInt
 import org.opencv.core.Size
+import org.opencv.imgcodecs.Imgcodecs
 import org.opencv.imgproc.Imgproc
 
 /** Result for one side (front or back) of the card. */
@@ -19,10 +22,15 @@ class SideAnalysis(
     val centeringSamples: List<Centering> = emptyList(),
     /** Whether the outlines of the views centering was read from agree ([OutlineAgreement]). */
     val outline: OutlineCheck? = null,
+    /** Lines that caught the light across frames ([SurfaceCheck]); null if too few frames lined up. */
+    val surface: SurfaceResult? = null,
 ) {
     val cardFound: Boolean get() = bestWarps.isNotEmpty()
 
-    fun release() = bestWarps.forEach { it.release() }
+    fun release() {
+        bestWarps.forEach { it.release() }
+        surface?.release()
+    }
 }
 
 /**
@@ -35,8 +43,14 @@ class SideAnalyzer(
     private val keep: Int = 12,
     private val centeringFrom: Int = 12,
     private val detectMaxSide: Int = 1280,
-    /** Frames kept, spread over the whole recording, to fill in the picture's glare. */
-    private val spreadKeep: Int = 24,
+    /**
+     * Frames kept, spread over the whole recording, to fill in the picture's glare and check the surface:
+     * every frame with the card (a recording hands over at most 60), kept as JPEGs (about a tenth of the
+     * memory); halved if it fills up.
+     */
+    private val spreadKeep: Int = 64,
+    private val surfaceTuning: SurfaceCheck.Tuning = SurfaceCheck.Tuning(),
+    spreadEvery: Int = 1,
 ) {
 
     private data class Scored(val warp: Mat, val sharpness: Double)
@@ -44,12 +58,19 @@ class SideAnalyzer(
     private val best = mutableListOf<Scored>()
     private var seen = 0
     private var withCard = 0
+    /** Time spent in the last [finish] on lining frames up, filling glare and the surface check (debug note). */
+    var alignMillis = 0L
+        private set
+    var fillMillis = 0L
+        private set
+    var surfaceMillis = 0L
+        private set
     /** Views whose outline was corrected by [EdgeRefiner] (for the debug note). */
     var refined = 0
         private set
-    /** Every [stride]-th flattened view, in arrival order; thinned out as it fills up. */
-    private val spread = mutableListOf<Mat>()
-    private var stride = 1
+    /** Every [stride]-th flattened view (JPEG), in arrival order; thinned out as it fills up. */
+    private val spread = mutableListOf<MatOfByte>()
+    private var stride = spreadEvery
     private var sinceKept = 0
 
     /**
@@ -92,13 +113,14 @@ class SideAnalyzer(
         } finally {
             gray.release(); card.release()
         }
+        // Spread-out views for glare removal and the surface check: the glare moves as the phone tilts,
+        // so views from across the recording show what's under it. Halve the set when it's full.
+        val take = synchronized(this) { (++sinceKept >= stride).also { if (it) sinceKept = 0 } }
+        val jpeg = if (take) MatOfByte().also { Imgcodecs.imencode(".jpg", warp, it, MatOfInt(Imgcodecs.IMWRITE_JPEG_QUALITY, SPREAD_QUALITY)) } else null
         // Prefer frames where the outline was found most clearly, not just the sharpest.
         synchronized(this) {
-            // Spread-out views for glare removal: the glare moves as the phone tilts, so views
-            // from across the recording show what's under it. Halve the set when it's full.
-            if (++sinceKept >= stride) {
-                sinceKept = 0
-                spread += warp.clone()
+            if (jpeg != null) {
+                spread += jpeg
                 if (spread.size >= spreadKeep) {
                     val dropped = spread.filterIndexed { i, _ -> i % 2 == 1 }
                     dropped.forEach { it.release() }
@@ -144,12 +166,55 @@ class SideAnalyzer(
         fun disagreement(m: Centering) =
             abs(m.leftMm - centering.leftMm) + abs(m.rightMm - centering.rightMm) + abs(m.topMm - centering.topMm) + abs(m.bottomMm - centering.bottomMm)
         val shown = (measured.firstOrNull { disagreement(it.second) <= 0.6 } ?: measured.minBy { disagreement(it.second) }).first
-        // The saved picture: the chosen frame with its glare filled in from the other frames.
+        // The saved picture: the chosen frame with its glare filled in from the other frames. The same
+        // frames, lined up with it, show where the surface catches the light.
         val others = warps.filter { it !== shown }
-        val picture = GlareRemover.remove(shown, spread.ifEmpty { others })
+        val sources: List<() -> Mat> =
+            if (spread.isNotEmpty()) spread.map { b -> { Imgcodecs.imdecode(b, Imgcodecs.IMREAD_COLOR) } } else others.map { m -> { m.clone() } }
+        var t = System.currentTimeMillis()
+        val picture: Mat
+        var surface: SurfaceResult? = null
+        GlareRemover.Aligner(shown).use { aligner ->
+            val fits = arrayOfNulls<Mat>(sources.size)
+            val correlations = ArrayList<Double>()
+            try {
+                Parallel.forEach(sources.size, resource = { PrintAlign.Matcher() }) { with, i ->
+                    val m = sources[i]()
+                    try { fits[i] = aligner.fit(m, with, correlations) } finally { m.release() }
+                }
+                GlareRemover.lastCorrelations = correlations
+                val ok = fits.indices.filter { fits[it] != null }
+                fun lined(i: Int): Mat {
+                    val m = sources[i]()
+                    try { return GlareRemover.warp(m, fits[i]!!) } finally { m.release() }
+                }
+                alignMillis = System.currentTimeMillis() - t; t = System.currentTimeMillis()
+                val glare = evenly(ok, GLARE_FRAMES).map { lined(it) }
+                picture = try { GlareRemover.fill(shown, glare) } finally { glare.forEach { it.release() } }
+                fillMillis = System.currentTimeMillis() - t; t = System.currentTimeMillis()
+                surface = try {
+                    SurfaceCheck.check(ok.size + 1, { i -> if (i == 0) shown.clone() else lined(ok[i - 1]) }, picture, surfaceTuning)
+                } catch (e: Exception) {
+                    null // a surface check that fails must not cost the rest of the pre-grade
+                }
+                surfaceMillis = System.currentTimeMillis() - t
+            } finally {
+                fits.forEach { it?.release() }
+            }
+        }
         spread.forEach { it.release() }
         spread.clear()
         shown.release()
-        return SideAnalysis(listOf(picture) + others, centering, seen, withCard, c, outline)
+        return SideAnalysis(listOf(picture) + others, centering, seen, withCard, c, outline, surface)
+    }
+
+    /** [k] of [items], evenly spread (all of them if there are no more than [k]). */
+    private fun <T> evenly(items: List<T>, k: Int): List<T> =
+        if (items.size <= k) items else List(k) { items[it * items.size / k] }
+
+    private companion object {
+        const val SPREAD_QUALITY = 95
+        /** Frames the glare is filled in from: plenty, and their pixels are held in memory at once. */
+        const val GLARE_FRAMES = 20
     }
 }

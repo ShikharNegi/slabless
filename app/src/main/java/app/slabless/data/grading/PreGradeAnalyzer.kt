@@ -3,6 +3,7 @@ package app.slabless.data.grading
 import app.slabless.grading.GlareRemover
 import app.slabless.grading.SideAnalysis
 import app.slabless.grading.SideAnalyzer
+import app.slabless.grading.SurfaceCheck
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -86,6 +87,12 @@ class PreGradeAnalyzer @Inject constructor(private val debugVideos: DebugVideos)
                 "centering: ${result.centering}\n" +
                 "glare removed: ${GlareRemover.lastReplaced} px from ${GlareRemover.lastFrames} frames " +
                 "(fine alignment ok in ${GlareRemover.lastCorrelations.count { it >= 0.8 }} of ${GlareRemover.lastCorrelations.size})\n" +
+                "finish: line-up ${analyzer.alignMillis} ms, glare fill ${analyzer.fillMillis} ms, surface ${analyzer.surfaceMillis} ms (${SurfaceCheck.lastTimes.trim()})\n" +
+                "surface: ${result.surface?.let { s ->
+                    "${s.framesChecked} frames, ${"%.0f".format(100.0 * s.unchecked.count { !it } / s.unchecked.size)}% checked, " +
+                        "strongest %.1f, ${s.marks.size} possible marks".format(SurfaceCheck.lastPeak) +
+                        s.marks.joinToString("") { m -> "\n  at %.1f, %.1f mm, %.1f mm long, %.0f°, score %.1f, in %d frames".format(m.xMm, m.yMm, m.lengthMm, m.angleDeg, m.score, m.frames) }
+                } ?: "not run"}\n" +
                 "outline corrected (edge ≥1 mm off) in ${analyzer.refined} frames\n" +
                 "outline check: ${result.outline?.let { o ->
                     "${o.agreeing} of ${o.compared} views agree${if (o.unreliable) " (UNRELIABLE: centering not counted)" else ""}, " +
