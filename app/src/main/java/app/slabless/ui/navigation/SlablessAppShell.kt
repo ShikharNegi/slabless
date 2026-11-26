@@ -96,7 +96,7 @@ fun SlablessAppShell(
                 HomeScreen(
                     onSearch = { navController.navigate(SearchRoute()) },
                     onScan = { navController.navigate(ScanRoute) },
-                    onPreGrade = { navController.navigate(PreGradeFlowRoute) },
+                    onPreGrade = { navController.navigate(PreGradeFlowRoute()) },
                     onSeeAll = { navController.navigateTopLevel(TopLevelDestination.COLLECTION) },
                     onOpenGrades = { navController.navigateTopLevel(TopLevelDestination.GRADES) },
                     onOpenCard = { id -> navController.navigate(CardPageRoute(id)) },
@@ -116,7 +116,7 @@ fun SlablessAppShell(
             }
             composable<GradesRoute> {
                 GradesScreen(
-                    onNew = { navController.navigate(PreGradeFlowRoute) },
+                    onNew = { navController.navigate(PreGradeFlowRoute()) },
                     onOpen = { id -> navController.navigate(PreGradeResultRoute(id)) },
                     onOpenAnalysis = { id -> navController.navigate(PreGradeAnalysingRoute(id)) },
                 )

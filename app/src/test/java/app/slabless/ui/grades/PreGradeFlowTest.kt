@@ -16,9 +16,18 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.slabless.data.cards.CardLookup
+import app.slabless.data.cards.CardMatch
+import app.slabless.data.cards.LookupResult
+import app.slabless.data.collection.CollectionRepository
 import app.slabless.data.db.dao.PreGradeWithCard
+import app.slabless.data.db.entity.CardLinkStatus
+import app.slabless.data.grading.CardTextReader
+import app.slabless.data.grading.PreGradeCardLinker
+import app.slabless.data.grading.reading
 import app.slabless.data.db.entity.PreGradeEntity
 import app.slabless.data.grading.PreGradeAnalysisQueue
 import app.slabless.data.db.entity.PreGradeStatus
@@ -35,7 +44,10 @@ import app.slabless.grading.SideAnalysis
 import app.slabless.grading.SyntheticCard
 import app.slabless.grading.Tilt
 import app.slabless.testing.MainDispatcherRule
+import app.slabless.scan.CollectorNumber
+import app.slabless.scan.ScanReading
 import app.slabless.testing.MutableClock
+import app.slabless.testing.card
 import app.slabless.testing.inMemoryDatabase
 import app.slabless.theme.SlablessTheme
 import app.slabless.theme.ThemeCatalogParser
@@ -96,7 +108,20 @@ class PreGradeFlowViewModelTest {
     private val queued = mutableListOf<Long>()
     private val queue = PreGradeAnalysisQueue { queued += it }
 
-    private fun vm() = PreGradeFlowViewModel(fake, queue, repo, ApplicationProvider.getApplicationContext(), clock)
+    /** What the fake text reader "reads" on the front. */
+    private var readOnFront: ScanReading? = ScanReading(CollectorNumber("7", "100"), "Leafling")
+    private val reader = CardTextReader { views -> check(views.isNotEmpty()); readOnFront }
+    private val noLookup = object : CardLookup {
+        override suspend fun lookup(reading: ScanReading) = LookupResult.Offline
+        override suspend fun cachedMatches(ids: List<String>) = emptyList<CardMatch>()
+    }
+    private var linkScheduled = 0
+    private val linker by lazy { PreGradeCardLinker(db, noLookup, CollectionRepository(db, clock), { linkScheduled++ }) }
+
+    private fun vm(cardId: String? = null) = PreGradeFlowViewModel(
+        fake, queue, repo, reader, linker, ApplicationProvider.getApplicationContext(), clock,
+        SavedStateHandle(mapOf(CARD_ID to cardId)),
+    )
 
     private fun PreGradeFlowViewModel.recordCloseUp() {
         startCloseUp()
@@ -129,6 +154,32 @@ class PreGradeFlowViewModelTest {
         assertThat(row.hasBack).isTrue()
         assertThat(row.frontLeft).isEqualTo(360)
         assertThat(row.backTop).isEqualTo(240)
+        // the front's number was read; looking it up waits for the internet
+        assertThat(row.linkStatus).isEqualTo(CardLinkStatus.WAITING)
+        assertThat(row.reading()).isEqualTo(ScanReading(CollectorNumber("7", "100"), "Leafling"))
+        assertThat(linkScheduled).isEqualTo(1)
+    }
+
+    @Test
+    fun `nothing read on the front, or started from a card's page`() = runTest {
+        readOnFront = null
+        val unread = vm()
+        unread.recordNow()
+        unread.state.first { it == PreGradeFlowState.AskBack }
+        unread.skipBack()
+        val a = unread.state.first { it is PreGradeFlowState.Done } as PreGradeFlowState.Done
+        assertThat(repo.observe(a.id).first()!!.preGrade.linkStatus).isEqualTo(CardLinkStatus.UNREAD)
+
+        db.cardDao().insertIfAbsent(card("s1-7", name = "Leafling", number = "7", total = 100))
+        val again = vm(cardId = "s1-7")
+        again.recordNow()
+        again.state.first { it == PreGradeFlowState.AskBack }
+        again.skipBack()
+        val b = again.state.first { it is PreGradeFlowState.Done } as PreGradeFlowState.Done
+        val row = repo.observe(b.id).first()!!
+        assertThat(row.card?.id).isEqualTo("s1-7")
+        assertThat(row.preGrade.linkStatus).isEqualTo(CardLinkStatus.CHOSEN)
+        assertThat(linkScheduled).isEqualTo(0)
     }
 
     @Test

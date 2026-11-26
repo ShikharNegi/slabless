@@ -2,9 +2,12 @@ package app.slabless.ui.grades
 
 import android.content.Context
 import app.slabless.ui.components.Buzz
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.slabless.data.grading.CardTextReader
 import app.slabless.data.grading.PendingCloseUp
+import app.slabless.data.grading.PreGradeCardLinker
 import app.slabless.data.grading.PreGradeAnalysisQueue
 import app.slabless.data.grading.PreGradeRepository
 import app.slabless.data.grading.RecordingFiles
@@ -13,12 +16,15 @@ import app.slabless.data.grading.SideVideoAnalyzer
 import app.slabless.grading.CardCorner
 import app.slabless.grading.CardFace
 import app.slabless.grading.SideAnalysis
+import app.slabless.scan.ScanReading
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.time.Clock
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,15 +53,23 @@ class PreGradeFlowViewModel @Inject constructor(
     private val analyzer: SideVideoAnalyzer,
     private val queue: PreGradeAnalysisQueue,
     private val repository: PreGradeRepository,
+    private val textReader: CardTextReader,
+    private val linker: PreGradeCardLinker,
     @ApplicationContext private val context: Context,
     private val clock: Clock,
+    savedState: SavedStateHandle,
 ) : ViewModel() {
+
+    /** Started from a card's page ("Pre-grade it again"): that card is linked, nothing needs reading. */
+    private val knownCardId: String? = savedState.get<String>(CARD_ID)
 
     private val _state = MutableStateFlow<PreGradeFlowState>(PreGradeFlowState.Ready(CardSide.FRONT))
     val state: StateFlow<PreGradeFlowState> = _state.asStateFlow()
 
     private var front: SideAnalysis? = null
     private var back: SideAnalysis? = null
+    /** The front's number and name, read in the background while the rest is recorded. */
+    private var frontReading: Deferred<ScanReading?>? = null
     /** Close-ups recorded so far; analysed in the background once everything is recorded. */
     private val closeUpFiles = mutableListOf<PendingCloseUp>()
 
@@ -102,10 +116,31 @@ class PreGradeFlowViewModel @Inject constructor(
                 return@launch
             }
             when (side) {
-                CardSide.FRONT -> { front?.release(); front = result }
+                CardSide.FRONT -> { front?.release(); front = result; readFront(result) }
                 CardSide.BACK -> { back?.release(); back = result }
             }
             if (_detailed.value) _state.value = PreGradeFlowState.CloseUpReady(side, CardCorner.entries.first()) else sideDone(side)
+        }
+    }
+
+    /**
+     * Reads the card's number from the front's best views (copies, as the analysis may be released before
+     * reading ends), to link the pre-grade to its card once saved.
+     */
+    private fun readFront(result: SideAnalysis) {
+        frontReading?.cancel()
+        if (knownCardId != null) return
+        val views = result.bestWarps.take(READ_VIEWS).map { it.clone() }
+        frontReading = viewModelScope.async {
+            try {
+                textReader.read(views)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null // not being able to read it never stops the pre-grade
+            } finally {
+                views.forEach { it.release() }
+            }
         }
     }
 
@@ -182,7 +217,18 @@ class PreGradeFlowViewModel @Inject constructor(
                 PreGradeFlowState.Done(repository.save(frontResult, backResult, closeUps = if (_detailed.value) emptyMap() else null))
             }
             releaseAll()
+            link(done.id)
             _state.value = done
+        }
+    }
+
+    /** The card it's of: the one it was started from, else what was read on the front (looked up once online). */
+    private suspend fun link(id: Long) {
+        if (knownCardId != null) {
+            linker.link(id, knownCardId)
+        } else {
+            linker.attachReading(id, frontReading?.await())
+            frontReading = null
         }
     }
 
@@ -192,6 +238,7 @@ class PreGradeFlowViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        frontReading?.cancel()
         releaseAll()
         // left before the end: the close-ups recorded so far go (they're also in the cache, cleaned at start-up)
         closeUpFiles.forEach { it.video.delete() }
@@ -199,6 +246,12 @@ class PreGradeFlowViewModel @Inject constructor(
         (_state.value as? PreGradeFlowState.CloseUpRecording)?.file?.delete()
     }
 }
+
+/** Navigation argument: the card a pre-grade started from its page is of. */
+const val CARD_ID = "cardId"
+
+/** Views of the front tried for reading its number. */
+private const val READ_VIEWS = 3
 
 /**
  * The buzz for moving from [previous] to [current]: a recording or close-up finished (by itself or

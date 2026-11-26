@@ -1,6 +1,8 @@
 package app.slabless.di
 
+import app.slabless.data.grading.CardTextReader
 import app.slabless.data.grading.CloseUpVideos
+import app.slabless.data.grading.MlKitCardTextReader
 import app.slabless.data.grading.CloseUpAnalyzer
 import app.slabless.data.grading.PreGradeAnalysisQueue
 import app.slabless.data.grading.PreGradeAnalyzer
@@ -27,4 +29,7 @@ abstract class GradingModule {
 
     @Binds
     abstract fun bindLinkScheduler(impl: WorkManagerPreGradeLinkScheduler): PreGradeLinkScheduler
+
+    @Binds
+    abstract fun bindTextReader(impl: MlKitCardTextReader): CardTextReader
 }

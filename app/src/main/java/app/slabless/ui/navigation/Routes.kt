@@ -17,8 +17,8 @@ import kotlinx.serialization.Serializable
 @Serializable data class PendingScanRoute(val pendingId: Long)
 /** One card with all its variants: owned copies, quick add, prices. */
 @Serializable data class CardPageRoute(val cardId: String)
-/** Record and analyse a card (front, optionally back). */
-@Serializable data object PreGradeFlowRoute
+/** Record and analyse a card (front, optionally back); [cardId]: started from that card's page, so linked to it. */
+@Serializable data class PreGradeFlowRoute(val cardId: String? = null)
 /** One pre-grade's results. */
 @Serializable data class PreGradeResultRoute(val id: Long)
 /** A detailed check being analysed in the background: its progress (opens the result when done). */

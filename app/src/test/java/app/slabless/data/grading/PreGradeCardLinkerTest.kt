@@ -210,4 +210,15 @@ class PreGradeCardLinkerTest {
         assertThat(b.candidateIds()).containsExactly("s2-7", "s3-7").inOrder()
         assertThat(b.linkNumber to b.linkTotal).isEqualTo("7" to "100")
     }
+
+    @Test
+    fun `readings of several views are combined, the number first`() {
+        val nameOnly = ScanReading(null, "Leafling")
+        val numberOnly = ScanReading(CollectorNumber("7", "100"), null)
+        assertThat(MlKitCardTextReader.combine(listOf(nameOnly, numberOnly)))
+            .isEqualTo(ScanReading(CollectorNumber("7", "100"), "Leafling"))
+        assertThat(MlKitCardTextReader.combine(listOf(nameOnly))).isEqualTo(nameOnly)
+        assertThat(MlKitCardTextReader.combine(listOf(ScanReading(null, " ")))).isNull()
+        assertThat(MlKitCardTextReader.combine(emptyList())).isNull()
+    }
 }
