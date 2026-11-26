@@ -43,6 +43,16 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun `debug builds record for analysis by default, and it can be turned off to compare`() = runTest {
+        val repo = SettingsRepository(testPreferencesDataStore(tmp.root, backgroundScope))
+        repo.settings.test {
+            assertThat(awaitItem().analysisVideo).isTrue()
+            repo.setAnalysisVideo(false)
+            assertThat(awaitItem().analysisVideo).isFalse()
+        }
+    }
+
+    @Test
     fun `the scan tutorial is remembered once seen`() = runTest {
         val repo = SettingsRepository(testPreferencesDataStore(tmp.root, backgroundScope))
         repo.settings.test {

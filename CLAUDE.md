@@ -252,7 +252,11 @@ today).
   flattened views centering was read from) for tuning on real footage; release builds keep none. Debug full-card
   recordings also log the phone's rotation (`MotionLog`: game rotation vector + gyroscope at 200 Hz, the most
   allowed without the high-sampling-rate permission, sensor clock, CameraX's Start event time) to
-  `<video>_motion.csv`, kept with the copy, deleted with the video and by the start-up clean-up. Saved pictures are framed: card + 8 mm margin in `front-m80.jpg` (margin in the name; older
+  `<video>_motion.csv`, kept with the copy, deleted with the video and by the start-up clean-up. Debug builds
+  also have Settings → Debug → "Pre-grade video for analysis" (DataStore `debug_analysis_video`, default on;
+  release builds always use the phone's usual video): `setVideoStabilizationEnabled(false)` and
+  `setTargetVideoEncodingBitRate(150 Mbit/s)` (usual 4K ≈ 60), for comparing recordings both ways; the note's
+  camera line says which, and the video line gives the real bitrate. Saved pictures are framed: card + 8 mm margin in `front-m80.jpg` (margin in the name; older
   `front-framed.jpg` = 4 mm, `front.jpg` = none), up to 1100 px.
   "Adjust lines" (`PreGradeAdjustScreen`, `EdgeLines`) lets the user drag/nudge the 4 edge and
   4 border lines; moving an edge re-crops the picture (`ResultImages.recrop`).

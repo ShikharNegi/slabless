@@ -127,6 +127,10 @@ class ScanTutorialViewModel @Inject constructor(private val settings: SettingsRe
     fun markSeen() {
         viewModelScope.launch { settings.setPreGradeTutorialSeen() }
     }
+
+    /** Debug builds: record for analysis (stabilisation off, higher bitrate); release builds use the phone's usual video. */
+    val analysisVideo: StateFlow<Boolean> = settings.settings.map { app.slabless.BuildConfig.DEBUG && it.analysisVideo }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 }
 
 /** "How to scan": a few pages, skippable; [onDone] when finished or skipped (also on system Back). */

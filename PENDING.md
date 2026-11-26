@@ -7,10 +7,13 @@ Everything still to do, in one place. Updated with every change that adds or fin
 
 - [x] **Clean card with the new build** (card-videos20, plain mat): no possible marks on either side. Same
       card on wood (card-videos21): none either, and both sides got the "edges hard to find" warning.
-- [ ] **Record with the motion log** (new debug build): the folded card (card-videos22's) and a flat card,
-      front only is enough, on the same mat, a quick check each. The debug folder now has a
-      `scan_<time>_front_motion.csv` next to each full-card video (the phone's rotation during recording);
-      upload them with the videos as usual.
+- [ ] **Record with the motion log, and both video settings** (new debug build): Settings → Debug →
+      "Pre-grade video for analysis" (stabilisation off, ~150 Mbit/s instead of ~60). Record each card twice,
+      once with the switch on and once off: the folded card (card-videos22's) and a flat card with known marks
+      (card-videos19's knife scratch and pressed dents), front only, detailed check on, same mat. Upload as
+      usual: the notes say which setting each used, and `_motion.csv` files come with the full-card videos.
+      Then compare: outline agreement, surface check (scratch score vs noise, dents), the card-shape bow and
+      the folded corner's height, close-up line-up.
 - [ ] **Card linking on the phone** (reading the number can only be checked on a real phone): a
       few pre-grades of cards with a clear number, a holo/glary one, and one offline. Does it link the
       right card? If the number isn't read, note the card (set, where the number is printed).

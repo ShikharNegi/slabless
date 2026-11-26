@@ -86,7 +86,8 @@ class DebugVideos internal constructor(
                     val ms = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
                     val frames = if (Build.VERSION.SDK_INT >= 28) r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toLongOrNull() else null
                     val fps = if (frames != null && ms != null && ms > 0) " at %.0f fps".format(frames * 1000.0 / ms) else ""
-                    if (w != null && h != null) append("video: ${w}x$h$fps, ${(ms ?: 0) / 100 / 10.0} s\n")
+                    val rate = if (ms != null && ms > 0) ", %.0f Mbit/s".format(video.length() * 8.0 / 1000 / ms) else ""
+                    if (w != null && h != null) append("video: ${w}x$h$fps, ${(ms ?: 0) / 100 / 10.0} s$rate\n")
                 } finally {
                     r.release()
                 }

@@ -22,6 +22,8 @@ data class SettingsUiState(
     val selectedThemeId: String,
     val appearance: Appearance,
     val vibration: Boolean = true,
+    /** Debug builds: the recording experiment's switch ([app.slabless.data.settings.AppSettings.analysisVideo]). */
+    val analysisVideo: Boolean = true,
 ) {
     val selectedTheme: ThemeDefinition? get() = themes.firstOrNull { it.theme.id == selectedThemeId }?.theme
 }
@@ -42,6 +44,7 @@ class SettingsViewModel @Inject constructor(
             selectedThemeId = selection.theme.id,
             appearance = selection.appearance,
             vibration = app.vibration,
+            analysisVideo = app.analysisVideo,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -51,6 +54,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setVibration(on: Boolean) {
         viewModelScope.launch { settings.setVibration(on) }
+    }
+
+    fun setAnalysisVideo(on: Boolean) {
+        viewModelScope.launch { settings.setAnalysisVideo(on) }
     }
 
     fun setAppearance(appearance: Appearance) {

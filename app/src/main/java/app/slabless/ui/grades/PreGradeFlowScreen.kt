@@ -105,6 +105,7 @@ fun PreGradeFlowScreen(
     tutorial: ScanTutorialViewModel = hiltViewModel(),
     notificationAsk: NotificationAskViewModel = hiltViewModel(),
 ) {
+    val analysisVideo by tutorial.analysisVideo.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
     // "How to scan": opens by itself the first time, and from the Ready screen's link any time.
     val tutorialSeen by tutorial.seen.collectAsStateWithLifecycle()
@@ -231,7 +232,7 @@ fun PreGradeFlowScreen(
                 onHowTo = { showTutorial = true },
                 camera = {
                     val closeUp = state is PreGradeFlowState.CloseUpReady || state is PreGradeFlowState.CloseUpRecording
-                    TiltCameraPreview(recorder, torch, Modifier.fillMaxSize(), liveCheck = !closeUp)
+                    TiltCameraPreview(recorder, torch, Modifier.fillMaxSize(), liveCheck = !closeUp, forAnalysis = analysisVideo)
                 },
             )
         }

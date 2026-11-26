@@ -125,13 +125,28 @@ class TiltRecorder {
 /** Zoom for quarter close-ups. */
 const val CLOSEUP_ZOOM = 2f
 
+/** Bitrate asked for when recording for analysis (the phone's usual 4K is ~60 Mbit/s); the encoder may cap it. */
+const val ANALYSIS_BITRATE = 150_000_000
+
 @Composable
-fun TiltCameraPreview(recorder: TiltRecorder, torchOn: Boolean, modifier: Modifier = Modifier, liveCheck: Boolean = true) {
+fun TiltCameraPreview(
+    recorder: TiltRecorder,
+    torchOn: Boolean,
+    modifier: Modifier = Modifier,
+    liveCheck: Boolean = true,
+    /**
+     * Record for analysis (debug-build experiment): video stabilisation off, since it warps each frame a little
+     * to cancel hand shake (the card's shape is worked out from how the print moves), and [ANALYSIS_BITRATE],
+     * as compression smooths the fine surface detail scratches and dents show in. The video only lives a few
+     * seconds, so its size doesn't matter.
+     */
+    forAnalysis: Boolean = false,
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var surfaceRequest by remember { mutableStateOf<SurfaceRequest?>(null) }
 
-    LaunchedEffect(lifecycleOwner, liveCheck) {
+    LaunchedEffect(lifecycleOwner, liveCheck, forAnalysis) {
         val provider = suspendCancellableCoroutine { cont ->
             val future = ProcessCameraProvider.getInstance(context)
             future.addListener({ runCatching { future.get() }.fold(cont::resume, cont::resumeWithException) }, ContextCompat.getMainExecutor(context))
@@ -144,8 +159,11 @@ fun TiltCameraPreview(recorder: TiltRecorder, torchOn: Boolean, modifier: Modifi
             .setQualitySelector(
                 QualitySelector.fromOrderedList(listOf(Quality.UHD, Quality.FHD, Quality.HD), FallbackStrategy.lowerQualityOrHigherThan(Quality.HD)),
             )
+            .apply { if (forAnalysis) setTargetVideoEncodingBitRate(ANALYSIS_BITRATE) }
             .build()
-        val capture = VideoCapture.withOutput(videoRecorder)
+        val capture = VideoCapture.Builder(videoRecorder)
+            .apply { if (forAnalysis) setVideoStabilizationEnabled(false) }
+            .build()
         // A small extra stream for the live check. Android cameras run only certain combinations
         // of streams at once: with a 1280x720 analysis stream, CameraX quietly lowered the video
         // to 720p even on high-end phones. 640x480 is plenty for finding the card's outline.
@@ -199,6 +217,12 @@ fun TiltCameraPreview(recorder: TiltRecorder, torchOn: Boolean, modifier: Modifi
             }
             if (!recorder.liveCoverage || !liveCheck) {
                 capture.resolutionInfo?.resolution?.let { setup += ", video ${it.width}x${it.height}" }
+            }
+            setup += if (forAnalysis) {
+                val canStabilise = recorder.camera?.let { Recorder.getVideoCapabilities(it.cameraInfo).isStabilizationSupported } ?: false
+                "; for analysis: stabilisation off (phone ${if (canStabilise) "can" else "can't"} stabilise), bitrate asked ${ANALYSIS_BITRATE / 1_000_000} Mbit/s"
+            } else {
+                "; phone's usual video (stabilisation and bitrate as the phone chooses)"
             }
             DebugVideos.cameraSetup = setup
             recorder.videoCapture = capture

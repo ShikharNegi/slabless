@@ -81,7 +81,10 @@ fun SettingsScreen(
     }
     Box(Modifier.fillMaxSize()) {
         state?.let {
-            SettingsContent(it, viewModel::selectTheme, viewModel::setAppearance, onVibration = viewModel::setVibration) {
+            SettingsContent(
+                it, viewModel::selectTheme, viewModel::setAppearance, onVibration = viewModel::setVibration,
+                onAnalysisVideo = viewModel::setAnalysisVideo.takeIf { app.slabless.BuildConfig.DEBUG },
+            ) {
                 BackupSection(
                     state = backupState,
                     backupFileName = backupViewModel.backupFileName(),
@@ -104,6 +107,8 @@ fun SettingsContent(
     onSelectTheme: (String) -> Unit,
     onAppearance: (Appearance) -> Unit,
     onVibration: (Boolean) -> Unit = {},
+    /** Debug builds only (null hides the Debug section). */
+    onAnalysisVideo: ((Boolean) -> Unit)? = null,
     dataSection: @Composable () -> Unit = {},
 ) {
     val colors = SlablessTheme.colors
@@ -139,7 +144,24 @@ fun SettingsContent(
             )
         }
         item { SectionTitle("Feedback") }
-        item { VibrationRow(state.vibration, onVibration) }
+        item {
+            SwitchRow(
+                "Vibration",
+                "A short buzz when a card is recognised and while recording a pre-grade. Also follows your phone's vibration setting.",
+                state.vibration, onVibration,
+            )
+        }
+        if (onAnalysisVideo != null) {
+            item { SectionTitle("Debug") }
+            item {
+                SwitchRow(
+                    "Pre-grade video for analysis",
+                    "Records with the phone's video stabilisation off and a higher bitrate. Off: the phone's usual video. " +
+                        "Each debug note says which was used.",
+                    state.analysisVideo, onAnalysisVideo,
+                )
+            }
+        }
         item { SectionTitle("Your data") }
         item { dataSection() }
         item { SectionTitle("About") }
@@ -162,7 +184,7 @@ fun SettingsContent(
 
 /** The whole row toggles (a large touch target), and screen readers announce it as one switch. */
 @Composable
-private fun VibrationRow(on: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(title: String, detail: String, on: Boolean, onChange: (Boolean) -> Unit) {
     val colors = SlablessTheme.colors
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp)
@@ -171,12 +193,8 @@ private fun VibrationRow(on: Boolean, onChange: (Boolean) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Vibration", style = MaterialTheme.typography.bodyLarge, color = colors.text)
-            Text(
-                "A short buzz when a card is recognised and while recording a pre-grade. " +
-                    "Also follows your phone's vibration setting.",
-                style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
-            )
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = colors.text)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
         }
         Switch(
             checked = on, onCheckedChange = null,

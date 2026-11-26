@@ -27,6 +27,11 @@ data class AppSettings(
     val preGradeTutorialSeen: Boolean = false,
     /** Asked once (the first detailed check) whether to notify when a background analysis finishes. */
     val notificationsAsked: Boolean = false,
+    /**
+     * Debug builds: record pre-grade videos with the phone's video stabilisation off and a higher bitrate
+     * (an experiment: stabilisation warps each frame a little, compression smooths fine surface detail).
+     */
+    val analysisVideo: Boolean = true,
 )
 
 @Singleton
@@ -46,6 +51,7 @@ class SettingsRepository @Inject constructor(
                     ?.let { stored -> CollectionSort.entries.firstOrNull { it.name == stored } }
                     ?: CollectionSort.RECENT,
                 vibration = prefs[VIBRATION] ?: true,
+                analysisVideo = prefs[ANALYSIS_VIDEO] ?: true,
                 preGradeTutorialSeen = prefs[PREGRADE_TUTORIAL_SEEN] ?: false,
                 notificationsAsked = prefs[NOTIFICATIONS_ASKED] ?: false,
             )
@@ -68,6 +74,10 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[VIBRATION] = on }
     }
 
+    suspend fun setAnalysisVideo(on: Boolean) {
+        dataStore.edit { it[ANALYSIS_VIDEO] = on }
+    }
+
     suspend fun setPreGradeTutorialSeen() {
         dataStore.edit { it[PREGRADE_TUTORIAL_SEEN] = true }
     }
@@ -83,5 +93,6 @@ class SettingsRepository @Inject constructor(
         val VIBRATION = booleanPreferencesKey("vibration")
         val PREGRADE_TUTORIAL_SEEN = booleanPreferencesKey("pregrade_tutorial_seen")
         val NOTIFICATIONS_ASKED = booleanPreferencesKey("notifications_asked")
+        val ANALYSIS_VIDEO = booleanPreferencesKey("debug_analysis_video")
     }
 }
