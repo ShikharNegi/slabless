@@ -38,6 +38,9 @@ data class CollectionTotals(
     val setCount: Int,
 )
 
+/** Copies a pre-grade is linked to (v13): they keep their own rows. */
+internal const val PRE_GRADED_IDS = "SELECT collection_item_id FROM pre_grades WHERE collection_item_id IS NOT NULL"
+
 @Dao
 interface CollectionDao {
 
@@ -49,6 +52,18 @@ interface CollectionDao {
 
     @Query("DELETE FROM collection_items WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    /** The user's copies (rows) of one card, oldest first. */
+    @Query("SELECT * FROM collection_items WHERE card_id = :cardId ORDER BY date_added ASC, id ASC")
+    suspend fun copiesOf(cardId: String): List<CollectionItemEntity>
+
+    /** How many copies of one card the user owns. */
+    @Query("SELECT COALESCE(SUM(quantity), 0) FROM collection_items WHERE card_id = :cardId")
+    suspend fun ownedCopies(cardId: String): Int
+
+    /** Whether a pre-grade is linked to this copy (then it keeps a row of its own). */
+    @Query("SELECT EXISTS(SELECT 1 FROM pre_grades WHERE collection_item_id = :id)")
+    suspend fun isPreGraded(id: Long): Boolean
 
     @Query("SELECT * FROM collection_items WHERE id = :id")
     suspend fun getById(id: Long): CollectionItemEntity?
@@ -66,7 +81,8 @@ interface CollectionDao {
 
     /**
      * An existing copy that a new one should merge into: same card, variant, condition and
-     * binder, and the new price paid is empty or identical. Newest first.
+     * binder, and the new price paid is empty or identical. Newest first. A copy with a pre-grade is
+     * never merged into: it keeps its own row, so the pre-grade stays with that one copy.
      * (`IS` instead of `=` so that NULL binder ids — Unsorted — compare equal.)
      */
     @Query(
@@ -75,6 +91,7 @@ interface CollectionDao {
         WHERE card_id = :cardId AND variant_id = :variantId AND condition = :condition
           AND binder_id IS :binderId
           AND (:purchasePriceCents IS NULL OR purchase_price_cents = :purchasePriceCents)
+          AND id NOT IN ($PRE_GRADED_IDS)
         ORDER BY date_added DESC, id DESC LIMIT 1
         """,
     )
@@ -86,12 +103,13 @@ interface CollectionDao {
         binderId: Long?,
     ): CollectionItemEntity?
 
-    /** An identical copy (same everything incl. price paid) in [binderId], for moves. */
+    /** An identical copy (same everything incl. price paid) in [binderId], for moves; never a pre-graded one. */
     @Query(
         """
         SELECT * FROM collection_items
         WHERE card_id = :cardId AND variant_id = :variantId AND condition = :condition
           AND binder_id IS :binderId AND purchase_price_cents IS :purchasePriceCents AND id != :excludeId
+          AND id NOT IN ($PRE_GRADED_IDS)
         ORDER BY id LIMIT 1
         """,
     )

@@ -1,0 +1,177 @@
+package app.slabless.data.grading
+
+import androidx.room.withTransaction
+import app.slabless.data.cards.CardLookup
+import app.slabless.data.cards.CardMatch
+import app.slabless.data.cards.LookupResult
+import app.slabless.data.collection.CollectionRepository
+import app.slabless.data.db.SlablessDatabase
+import app.slabless.data.db.entity.CardCondition
+import app.slabless.data.db.entity.CardLinkStatus
+import app.slabless.data.db.entity.PreGradeEntity
+import app.slabless.scan.CollectorNumber
+import app.slabless.scan.NameSimilarity
+import app.slabless.scan.ScanReading
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Schedules looking up pre-grades' readings once online; an interface so tests don't need WorkManager. */
+fun interface PreGradeLinkScheduler {
+    fun scheduleLink()
+}
+
+/**
+ * Links pre-grades to cards. The front's number (and name) is read while it's analysed; looking it up
+ * needs the internet, so it's done by [LinkPreGradeCardsWorker], which WorkManager starts once online.
+ * Exactly one card fits → linked straight away (the user can change it); several → the user picks.
+ * Once linked, if the user owns exactly one copy of the card, the pre-grade is that copy's.
+ * Linking never adds a card to the collection by itself.
+ */
+@Singleton
+class PreGradeCardLinker @Inject constructor(
+    private val db: SlablessDatabase,
+    private val lookup: CardLookup,
+    private val collection: CollectionRepository,
+    private val scheduler: PreGradeLinkScheduler,
+) {
+    private val dao = db.preGradeDao()
+    private val items = db.collectionDao()
+
+    /** Stores what was read on a new pre-grade's front and schedules the lookup (nothing read: UNREAD). */
+    suspend fun attachReading(id: Long, reading: ScanReading?) {
+        val row = dao.getById(id) ?: return
+        if (reading == null || reading.isEmpty) {
+            dao.update(row.copy(linkStatus = CardLinkStatus.UNREAD))
+            return
+        }
+        dao.update(
+            row.copy(
+                linkStatus = CardLinkStatus.WAITING,
+                linkNumber = reading.collectorNumber?.number,
+                linkTotal = reading.collectorNumber?.printedTotal,
+                linkName = reading.name,
+            ),
+        )
+        scheduler.scheduleLink()
+    }
+
+    /** Schedules the lookup if any pre-grade is still waiting for it (called at app start). */
+    suspend fun scheduleIfNeeded() {
+        if (dao.withLinkStatus(CardLinkStatus.WAITING).isNotEmpty()) scheduler.scheduleLink()
+    }
+
+    enum class Outcome { DONE, RETRY_LATER }
+
+    /** Looks up every waiting pre-grade's reading. Stops and asks to retry while offline or TCGdex is down. */
+    suspend fun resolveAll(): Outcome {
+        for (row in dao.withLinkStatus(CardLinkStatus.WAITING)) {
+            val reading = row.reading()
+            if (reading == null) {
+                dao.setLink(row.id, null, CardLinkStatus.UNREAD, null, null)
+                continue
+            }
+            when (val result = lookup.lookup(reading)) {
+                is LookupResult.Found -> found(row, reading, result.matches)
+                LookupResult.NotFound -> dao.setLink(row.id, null, CardLinkStatus.NOT_FOUND, null, null)
+                LookupResult.Offline -> return Outcome.RETRY_LATER
+                is LookupResult.Failed ->
+                    if (result.retryable) return Outcome.RETRY_LATER else dao.setLink(row.id, null, CardLinkStatus.NOT_FOUND, null, null)
+            }
+        }
+        return Outcome.DONE
+    }
+
+    private suspend fun found(row: PreGradeEntity, reading: ScanReading, matches: List<CardMatch>) {
+        // still waiting? (the user may have linked it by hand meanwhile)
+        if (dao.getById(row.id)?.linkStatus != CardLinkStatus.WAITING) return
+        val ids = matches.map { it.card.id }
+        val single = pickOne(ids, reading.name) { id -> matches.first { it.card.id == id }.card.name }
+        if (single != null) {
+            linkCard(row.id, single, CardLinkStatus.FOUND)
+        } else {
+            // the ones the user owns first, otherwise as ranked (best name match, newest set)
+            val owned = ids.filter { items.ownedCopies(it) > 0 }.toSet()
+            val ordered = ids.sortedByDescending { it in owned }
+            dao.setLink(row.id, null, CardLinkStatus.PICK, ordered.joinToString(","), null)
+        }
+    }
+
+    /** Links [cardId] (picked or searched by the user). Clears the copy unless it's the only one. */
+    suspend fun link(id: Long, cardId: String) = linkCard(id, cardId, CardLinkStatus.CHOSEN)
+
+    private suspend fun linkCard(id: Long, cardId: String, status: CardLinkStatus) = db.withTransaction {
+        val copies = items.copiesOf(cardId)
+        // the only copy you own: it's that one (Change is on the result page)
+        val only = copies.singleOrNull()?.takeIf { it.quantity == 1 }?.id
+        dao.setLink(id, cardId, status, null, only)
+    }
+
+    /** "Remove the link": the pre-grade belongs to no card (not looked up again). */
+    suspend fun unlink(id: Long) = dao.setLink(id, null, null, null, null)
+
+    /**
+     * Says which copy the pre-grade is ([itemId] null: "not one of these"). A row of several copies is
+     * split, so the pre-grade sits on one copy of its own.
+     */
+    suspend fun chooseCopy(id: Long, itemId: Long?) = db.withTransaction {
+        if (itemId == null) {
+            dao.setCopy(id, null)
+            return@withTransaction
+        }
+        val item = items.getById(itemId) ?: return@withTransaction
+        val target = if (item.quantity > 1) {
+            items.update(item.copy(quantity = item.quantity - 1))
+            items.insert(item.copy(id = 0, quantity = 1))
+        } else {
+            item.id
+        }
+        dao.setCopy(id, target)
+    }
+
+    /**
+     * "Add to collection" on a linked card you don't own: one Near mint copy in its usual variant, which
+     * is then this pre-grade's copy.
+     */
+    suspend fun addToCollection(id: Long): Boolean {
+        val cardId = dao.getById(id)?.cardId ?: return false
+        val match = lookup.cachedMatches(listOf(cardId)).firstOrNull() ?: return false
+        return db.withTransaction {
+            val item = collection.addMatch(match, quantity = 1, condition = CardCondition.NEAR_MINT, purchasePriceCents = null)
+            dao.setCopy(id, item)
+            true
+        }
+    }
+
+    /** The cards to pick from while a pre-grade is PICK, in the stored order. */
+    suspend fun candidates(id: Long): List<CardMatch> {
+        return lookup.cachedMatches(dao.getById(id)?.candidateIds().orEmpty())
+    }
+
+    companion object {
+        /** A name read this well, and clearly better than the rest, settles which of several cards it is. */
+        const val NAME_SURE = 0.85
+        const val NAME_MARGIN = 0.15
+
+        /**
+         * The one card a reading fits: the only candidate, or the only one whose name matches what was read
+         * well ([NAME_SURE]) and clearly better than the next ([NAME_MARGIN]). Null: the user picks.
+         */
+        fun pickOne(ids: List<String>, readName: String?, nameOf: (String) -> String): String? {
+            ids.singleOrNull()?.let { return it }
+            if (readName.isNullOrBlank() || ids.isEmpty()) return null
+            val scored = ids.map { it to NameSimilarity.score(readName, nameOf(it)) }.sortedByDescending { it.second }
+            val (best, score) = scored.first()
+            val next = scored.getOrNull(1)?.second ?: 0.0
+            return best.takeIf { score >= NAME_SURE && score - next >= NAME_MARGIN }
+        }
+    }
+}
+
+/** The cards to pick from while the link is PICK. */
+fun PreGradeEntity.candidateIds(): List<String> = linkCandidates?.split(',')?.filter { it.isNotBlank() }.orEmpty()
+
+/** What was read on the front, to look up again; null if nothing was. */
+fun PreGradeEntity.reading(): ScanReading? {
+    val number = linkNumber?.let { CollectorNumber(it, linkTotal) }
+    return ScanReading(number, linkName).takeUnless { it.isEmpty }
+}

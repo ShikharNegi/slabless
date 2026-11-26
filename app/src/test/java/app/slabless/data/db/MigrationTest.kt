@@ -209,4 +209,33 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun `v12 to v13 keeps pre-grades and their card, with no reading or copy`() = runTest {
+        helper.createDatabase(dbName, 12).apply {
+            execSQL(
+                "INSERT INTO cards (id, name, set_id, set_name, number) VALUES ('s1-7', 'Leafling', 's1', 'Set One', '7')",
+            )
+            execSQL(
+                "INSERT INTO pre_grades (image_key, created_at, card_id, front_left, front_right, front_top, front_bottom, " +
+                    "back_left, back_right, back_top, back_bottom, has_back, grade_low, grade_high, grade_likely, close_ups, user_edits, " +
+                    "status, seen, analysis_done, analysis_total, surface) " +
+                    "VALUES ('k', 5, 's1-7', 240, 250, 300, 230, NULL, NULL, NULL, NULL, 0, 7, 9, 9, NULL, NULL, 'READY', 1, 0, 0, '{}')",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 13, true).close()
+        val db = Room.databaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext, SlablessDatabase::class.java, dbName,
+        ).allowMainThreadQueries().build()
+        try {
+            val row = db.preGradeDao().all().single()
+            assertThat(row.cardId).isEqualTo("s1-7")
+            assertThat(row.surface).isEqualTo("{}")
+            assertThat(row.linkStatus).isNull()
+            assertThat(row.collectionItemId).isNull()
+        } finally {
+            db.close()
+        }
+    }
 }

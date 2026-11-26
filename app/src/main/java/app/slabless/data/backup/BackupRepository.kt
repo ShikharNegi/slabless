@@ -13,8 +13,10 @@ import app.slabless.data.db.entity.CardVariantEntity
 import app.slabless.data.db.entity.CollectionItemEntity
 import app.slabless.data.db.entity.PendingScanEntity
 import app.slabless.data.db.entity.PendingScanStatus
+import app.slabless.data.db.entity.CardLinkStatus
 import app.slabless.data.db.entity.PreGradeEntity
 import app.slabless.data.db.entity.PreGradeStatus
+import app.slabless.data.grading.candidateIds
 import app.slabless.data.grading.withEstimate
 import app.slabless.data.db.entity.PriceHistoryEntity
 import app.slabless.data.db.entity.PriceSource
@@ -59,7 +61,7 @@ class BackupRepository @Inject constructor(
             val pending = dao.allPending()
             // only finished pre-grades: one still analysing (or failed) depends on videos on this phone
             val preGrades = db.preGradeDao().all().filter { it.status == PreGradeStatus.READY }
-            val cardIds = (copies.map { it.cardId } + pending.flatMap { it.candidates } + preGrades.mapNotNull { it.cardId }).distinct()
+            val cardIds = (copies.map { it.cardId } + pending.flatMap { it.candidates } + preGrades.flatMap { listOfNotNull(it.cardId) + it.candidateIds() }).distinct()
             BackupFile(
                 exportedAt = clock.millis(),
                 appVersion = BuildConfig.VERSION_NAME,
@@ -78,6 +80,10 @@ class BackupRepository @Inject constructor(
                         frontOutline = outline(it.frontOutlineViews, it.frontOutlineAgree),
                         backOutline = outline(it.backOutlineViews, it.backOutlineAgree),
                         surface = it.surface,
+                        copyId = it.collectionItemId,
+                        link = it.linkStatus?.let { status ->
+                            BackupCardLink(status.name, it.linkNumber, it.linkTotal, it.linkName, it.linkCandidates)
+                        },
                     )
                 },
             )
@@ -192,6 +198,7 @@ class BackupRepository @Inject constructor(
             // (pre-grades still analysing stay: they aren't in backups, and their videos are still here)
             db.preGradeDao().deleteFinished()
             val knownCards = backup.cards.map { it.id }.toSet()
+            val knownCopies = backup.copies.map { it.id }.toSet()
             db.preGradeDao().insertAll(
                 backup.preGrades.map { p ->
                     fun side(v: List<Int?>, i: Int) = v.getOrNull(i)
@@ -204,6 +211,11 @@ class BackupRepository @Inject constructor(
                         frontOutlineViews = p.frontOutline?.getOrNull(0), frontOutlineAgree = p.frontOutline?.getOrNull(1),
                         backOutlineViews = p.backOutline?.getOrNull(0), backOutlineAgree = p.backOutline?.getOrNull(1),
                         surface = p.surface,
+                        collectionItemId = p.copyId?.takeIf { it in knownCopies },
+                        linkStatus = p.link?.status?.let { s -> CardLinkStatus.entries.firstOrNull { it.name == s } },
+                        linkNumber = p.link?.number, linkTotal = p.link?.total, linkName = p.link?.name,
+                        linkCandidates = p.link?.candidates
+                            ?.split(',')?.filter { it in knownCards }?.joinToString(",")?.takeIf { it.isNotEmpty() },
                     ).withEstimate() // older backups have no stored range: work it out
                 },
             )

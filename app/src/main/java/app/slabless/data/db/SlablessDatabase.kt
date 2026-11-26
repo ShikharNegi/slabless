@@ -40,6 +40,8 @@ import app.slabless.data.db.entity.SetEntity
  * v9: `scan_batch` (the scan tray: cards scanned but not yet added).
  * v10: `pre_grades` outline check columns. v11: background analysis columns.
  * v12: `pre_grades.surface` (the surface check's possible marks, JSON).
+ * v13: `pre_grades` card link (what was read, link status, candidates) and `collection_item_id`
+ * (which copy; a new foreign key, so Room rebuilds the table during the auto-migration).
  */
 @Database(
     entities = [
@@ -53,7 +55,7 @@ import app.slabless.data.db.entity.SetEntity
         PreGradeEntity::class,
         ScanBatchItemEntity::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -67,6 +69,7 @@ import app.slabless.data.db.entity.SetEntity
         AutoMigration(from = 9, to = 10),
         AutoMigration(from = 10, to = 11),
         AutoMigration(from = 11, to = 12),
+        AutoMigration(from = 12, to = 13),
     ],
 )
 abstract class SlablessDatabase : RoomDatabase() {

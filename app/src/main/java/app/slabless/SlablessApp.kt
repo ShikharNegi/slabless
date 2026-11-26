@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import app.slabless.data.grading.PreGradeAnalysisQueue
+import app.slabless.data.grading.PreGradeCardLinker
 import app.slabless.data.grading.PreGradeRepository
 import app.slabless.data.grading.RecordingFiles
 import app.slabless.data.pending.PendingScanRepository
@@ -30,6 +31,7 @@ class SlablessApp : Application(), Configuration.Provider {
     @Inject lateinit var priceRefresh: PriceRefreshScheduler
     @Inject lateinit var preGrades: PreGradeRepository
     @Inject lateinit var analysisQueue: PreGradeAnalysisQueue
+    @Inject lateinit var cardLinker: PreGradeCardLinker
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
 
     override val workManagerConfiguration: Configuration
@@ -39,6 +41,8 @@ class SlablessApp : Application(), Configuration.Provider {
         super.onCreate()
         // Safety net: re-queue resolution for any scans saved before the app was closed.
         appScope.launch { pendingScans.scheduleIfNeeded() }
+        // ...and the lookup of pre-graded cards read while offline.
+        appScope.launch { cardLinker.scheduleIfNeeded() }
         // Daily price refresh (no-op if already scheduled).
         priceRefresh.scheduleDaily()
         // Remove tilt videos left behind if the app was killed mid-analysis.

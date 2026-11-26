@@ -1,0 +1,949 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 13,
+    "identityHash": "e36d2f5fd8e6271b999ab30f3cc553bc",
+    "entities": [
+      {
+        "tableName": "cards",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `set_id` TEXT NOT NULL, `set_name` TEXT NOT NULL, `set_code` TEXT, `number` TEXT NOT NULL, `set_printed_total` INTEGER, `rarity` TEXT, `image_small_url` TEXT, `image_large_url` TEXT, `latest_price_cents` INTEGER, `latest_price_currency` TEXT, `latest_price_source` TEXT, `price_updated_at` INTEGER, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "setId",
+            "columnName": "set_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "setName",
+            "columnName": "set_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "setCode",
+            "columnName": "set_code",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "number",
+            "columnName": "number",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "setPrintedTotal",
+            "columnName": "set_printed_total",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "rarity",
+            "columnName": "rarity",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "imageSmallUrl",
+            "columnName": "image_small_url",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "imageLargeUrl",
+            "columnName": "image_large_url",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "latestPriceCents",
+            "columnName": "latest_price_cents",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "latestPriceCurrency",
+            "columnName": "latest_price_currency",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "latestPriceSource",
+            "columnName": "latest_price_source",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "priceUpdatedAt",
+            "columnName": "price_updated_at",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_cards_set_id",
+            "unique": false,
+            "columnNames": [
+              "set_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_cards_set_id` ON `${TABLE_NAME}` (`set_id`)"
+          },
+          {
+            "name": "index_cards_name",
+            "unique": false,
+            "columnNames": [
+              "name"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_cards_name` ON `${TABLE_NAME}` (`name`)"
+          }
+        ]
+      },
+      {
+        "tableName": "collection_items",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `card_id` TEXT NOT NULL, `variant_id` TEXT NOT NULL DEFAULT '', `quantity` INTEGER NOT NULL, `condition` TEXT NOT NULL, `purchase_price_cents` INTEGER, `purchase_currency` TEXT NOT NULL, `date_added` INTEGER NOT NULL, `binder_id` INTEGER, FOREIGN KEY(`card_id`) REFERENCES `cards`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`binder_id`) REFERENCES `binders`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cardId",
+            "columnName": "card_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "variantId",
+            "columnName": "variant_id",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "quantity",
+            "columnName": "quantity",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "condition",
+            "columnName": "condition",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "purchasePriceCents",
+            "columnName": "purchase_price_cents",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "purchaseCurrency",
+            "columnName": "purchase_currency",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dateAdded",
+            "columnName": "date_added",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "binderId",
+            "columnName": "binder_id",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_collection_items_card_id",
+            "unique": false,
+            "columnNames": [
+              "card_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_collection_items_card_id` ON `${TABLE_NAME}` (`card_id`)"
+          },
+          {
+            "name": "index_collection_items_date_added",
+            "unique": false,
+            "columnNames": [
+              "date_added"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_collection_items_date_added` ON `${TABLE_NAME}` (`date_added`)"
+          },
+          {
+            "name": "index_collection_items_binder_id",
+            "unique": false,
+            "columnNames": [
+              "binder_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_collection_items_binder_id` ON `${TABLE_NAME}` (`binder_id`)"
+          },
+          {
+            "name": "index_collection_items_card_id_variant_id_condition",
+            "unique": false,
+            "columnNames": [
+              "card_id",
+              "variant_id",
+              "condition"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_collection_items_card_id_variant_id_condition` ON `${TABLE_NAME}` (`card_id`, `variant_id`, `condition`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "cards",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "card_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "binders",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "binder_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "price_history",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `card_id` TEXT NOT NULL, `variant_id` TEXT NOT NULL DEFAULT '', `source` TEXT NOT NULL, `price_cents` INTEGER NOT NULL, `currency` TEXT NOT NULL, `recorded_day` INTEGER NOT NULL, FOREIGN KEY(`card_id`) REFERENCES `cards`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cardId",
+            "columnName": "card_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "variantId",
+            "columnName": "variant_id",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "priceCents",
+            "columnName": "price_cents",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "currency",
+            "columnName": "currency",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recordedDay",
+            "columnName": "recorded_day",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_price_history_card_id_variant_id_source_recorded_day",
+            "unique": true,
+            "columnNames": [
+              "card_id",
+              "variant_id",
+              "source",
+              "recorded_day"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_price_history_card_id_variant_id_source_recorded_day` ON `${TABLE_NAME}` (`card_id`, `variant_id`, `source`, `recorded_day`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "cards",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "card_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "sets",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `printed_total` INTEGER, `total` INTEGER, `listed_at` INTEGER NOT NULL, `serie_id` TEXT, `serie_name` TEXT, `abbreviation` TEXT, `release_date` TEXT, `details_fetched_at` INTEGER, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "printedTotal",
+            "columnName": "printed_total",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "total",
+            "columnName": "total",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "listedAt",
+            "columnName": "listed_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "serieId",
+            "columnName": "serie_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "serieName",
+            "columnName": "serie_name",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "abbreviation",
+            "columnName": "abbreviation",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "releaseDate",
+            "columnName": "release_date",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "detailsFetchedAt",
+            "columnName": "details_fetched_at",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_sets_printed_total",
+            "unique": false,
+            "columnNames": [
+              "printed_total"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_sets_printed_total` ON `${TABLE_NAME}` (`printed_total`)"
+          }
+        ]
+      },
+      {
+        "tableName": "pending_scans",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `collector_number` TEXT, `printed_total` TEXT, `name_guess` TEXT, `created_at` INTEGER NOT NULL, `status` TEXT NOT NULL, `candidate_ids` TEXT, `attempts` INTEGER NOT NULL, `last_attempt_at` INTEGER)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "collectorNumber",
+            "columnName": "collector_number",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "printedTotal",
+            "columnName": "printed_total",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "nameGuess",
+            "columnName": "name_guess",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "candidateIds",
+            "columnName": "candidate_ids",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "attempts",
+            "columnName": "attempts",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastAttemptAt",
+            "columnName": "last_attempt_at",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "card_variants",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`card_id` TEXT NOT NULL, `variant_id` TEXT NOT NULL, `type` TEXT NOT NULL, `label` TEXT NOT NULL, `sort_order` INTEGER NOT NULL, `cardmarket_eur_cents` INTEGER, `tcgplayer_usd_cents` INTEGER, `prices_updated_at` INTEGER, `cardmarket_avg7_cents` INTEGER, `cardmarket_avg30_cents` INTEGER, PRIMARY KEY(`card_id`, `variant_id`), FOREIGN KEY(`card_id`) REFERENCES `cards`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "cardId",
+            "columnName": "card_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "variantId",
+            "columnName": "variant_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "label",
+            "columnName": "label",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sortOrder",
+            "columnName": "sort_order",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cardmarketEurCents",
+            "columnName": "cardmarket_eur_cents",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "tcgplayerUsdCents",
+            "columnName": "tcgplayer_usd_cents",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "pricesUpdatedAt",
+            "columnName": "prices_updated_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "cardmarketAvg7Cents",
+            "columnName": "cardmarket_avg7_cents",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "cardmarketAvg30Cents",
+            "columnName": "cardmarket_avg30_cents",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "card_id",
+            "variant_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_card_variants_card_id",
+            "unique": false,
+            "columnNames": [
+              "card_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_card_variants_card_id` ON `${TABLE_NAME}` (`card_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "cards",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "card_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "binders",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `color` TEXT NOT NULL, `sort_order` INTEGER NOT NULL, `created_at` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "color",
+            "columnName": "color",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sortOrder",
+            "columnName": "sort_order",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "pre_grades",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `image_key` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `card_id` TEXT, `front_left` INTEGER, `front_right` INTEGER, `front_top` INTEGER, `front_bottom` INTEGER, `back_left` INTEGER, `back_right` INTEGER, `back_top` INTEGER, `back_bottom` INTEGER, `has_back` INTEGER NOT NULL, `grade_low` INTEGER, `grade_high` INTEGER, `grade_likely` INTEGER, `close_ups` TEXT, `user_edits` TEXT, `front_outline_views` INTEGER, `front_outline_agree` INTEGER, `back_outline_views` INTEGER, `back_outline_agree` INTEGER, `status` TEXT NOT NULL DEFAULT 'READY', `seen` INTEGER NOT NULL DEFAULT 1, `analysis_done` INTEGER NOT NULL DEFAULT 0, `analysis_total` INTEGER NOT NULL DEFAULT 0, `analysis_started_at` INTEGER, `surface` TEXT, `link_status` TEXT, `link_number` TEXT, `link_total` TEXT, `link_name` TEXT, `link_candidates` TEXT, `collection_item_id` INTEGER, FOREIGN KEY(`card_id`) REFERENCES `cards`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`collection_item_id`) REFERENCES `collection_items`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "imageKey",
+            "columnName": "image_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cardId",
+            "columnName": "card_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "frontLeft",
+            "columnName": "front_left",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "frontRight",
+            "columnName": "front_right",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "frontTop",
+            "columnName": "front_top",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "frontBottom",
+            "columnName": "front_bottom",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "backLeft",
+            "columnName": "back_left",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "backRight",
+            "columnName": "back_right",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "backTop",
+            "columnName": "back_top",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "backBottom",
+            "columnName": "back_bottom",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "hasBack",
+            "columnName": "has_back",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gradeLow",
+            "columnName": "grade_low",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "gradeHigh",
+            "columnName": "grade_high",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "gradeLikely",
+            "columnName": "grade_likely",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "closeUps",
+            "columnName": "close_ups",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "userEdits",
+            "columnName": "user_edits",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "frontOutlineViews",
+            "columnName": "front_outline_views",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "frontOutlineAgree",
+            "columnName": "front_outline_agree",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "backOutlineViews",
+            "columnName": "back_outline_views",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "backOutlineAgree",
+            "columnName": "back_outline_agree",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'READY'"
+          },
+          {
+            "fieldPath": "seen",
+            "columnName": "seen",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          },
+          {
+            "fieldPath": "analysisDone",
+            "columnName": "analysis_done",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "analysisTotal",
+            "columnName": "analysis_total",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "analysisStartedAt",
+            "columnName": "analysis_started_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "surface",
+            "columnName": "surface",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "linkStatus",
+            "columnName": "link_status",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "linkNumber",
+            "columnName": "link_number",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "linkTotal",
+            "columnName": "link_total",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "linkName",
+            "columnName": "link_name",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "linkCandidates",
+            "columnName": "link_candidates",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "collectionItemId",
+            "columnName": "collection_item_id",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_pre_grades_card_id",
+            "unique": false,
+            "columnNames": [
+              "card_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_pre_grades_card_id` ON `${TABLE_NAME}` (`card_id`)"
+          },
+          {
+            "name": "index_pre_grades_created_at",
+            "unique": false,
+            "columnNames": [
+              "created_at"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_pre_grades_created_at` ON `${TABLE_NAME}` (`created_at`)"
+          },
+          {
+            "name": "index_pre_grades_collection_item_id",
+            "unique": false,
+            "columnNames": [
+              "collection_item_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_pre_grades_collection_item_id` ON `${TABLE_NAME}` (`collection_item_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "cards",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "card_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "collection_items",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "collection_item_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "scan_batch",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `scanned_at` INTEGER NOT NULL, `collector_number` TEXT, `printed_total` TEXT, `name_guess` TEXT, `candidate_ids` TEXT, `card_id` TEXT, `variant_id` TEXT, `quantity` INTEGER NOT NULL, `condition` TEXT NOT NULL, `purchase_price_cents` INTEGER, `binder_id` INTEGER, FOREIGN KEY(`binder_id`) REFERENCES `binders`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "scannedAt",
+            "columnName": "scanned_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "collectorNumber",
+            "columnName": "collector_number",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "printedTotal",
+            "columnName": "printed_total",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "nameGuess",
+            "columnName": "name_guess",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "candidateIds",
+            "columnName": "candidate_ids",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "cardId",
+            "columnName": "card_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "variantId",
+            "columnName": "variant_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "quantity",
+            "columnName": "quantity",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "condition",
+            "columnName": "condition",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "purchasePriceCents",
+            "columnName": "purchase_price_cents",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "binderId",
+            "columnName": "binder_id",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_scan_batch_binder_id",
+            "unique": false,
+            "columnNames": [
+              "binder_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_scan_batch_binder_id` ON `${TABLE_NAME}` (`binder_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "binders",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "binder_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e36d2f5fd8e6271b999ab30f3cc553bc')"
+    ]
+  }
+}

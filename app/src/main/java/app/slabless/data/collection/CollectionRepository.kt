@@ -179,9 +179,13 @@ class CollectionRepository @Inject constructor(
         id
     }
 
-    suspend fun increment(itemId: Long) {
-        val item = items.getById(itemId) ?: return
-        if (item.quantity < MAX_QUANTITY) items.update(item.copy(quantity = item.quantity + 1))
+    /** One more copy; for a pre-graded copy the new one gets a row of its own (the pre-grade is that copy's). */
+    suspend fun increment(itemId: Long) = db.withTransaction {
+        val item = items.getById(itemId) ?: return@withTransaction
+        when {
+            items.isPreGraded(item.id) -> items.insert(item.copy(id = 0, quantity = 1, dateAdded = clock.millis()))
+            item.quantity < MAX_QUANTITY -> items.update(item.copy(quantity = item.quantity + 1))
+        }
     }
 
     /** One fewer copy; at zero the copy is removed and returned (for Undo). */
@@ -205,7 +209,12 @@ class CollectionRepository @Inject constructor(
         val item = items.getById(itemId) ?: return@withTransaction null
         if (item.binderId == toBinderId) return@withTransaction item.id
         val moving = quantity.coerceIn(1, item.quantity)
-        val target = items.findIdentical(item.cardId, item.variantId, item.condition, item.purchasePriceCents, toBinderId, item.id)
+        // a pre-graded copy moves as it is (merging it away would lose which copy the pre-grade is)
+        val target = if (moving == item.quantity && items.isPreGraded(item.id)) {
+            null
+        } else {
+            items.findIdentical(item.cardId, item.variantId, item.condition, item.purchasePriceCents, toBinderId, item.id)
+        }
         if (moving == item.quantity) {
             if (target != null) {
                 items.update(target.copy(quantity = (target.quantity + moving).coerceAtMost(MAX_QUANTITY)))

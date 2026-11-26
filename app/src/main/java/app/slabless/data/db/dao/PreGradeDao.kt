@@ -48,6 +48,26 @@ interface PreGradeDao {
     @Query("SELECT * FROM pre_grades WHERE card_id = :cardId ORDER BY created_at DESC LIMIT 1")
     fun observeLatestForCard(cardId: String): Flow<PreGradeWithCard?>
 
+    /** Every pre-grade of one card, newest first (the card page's list). */
+    @Transaction
+    @Query("SELECT * FROM pre_grades WHERE card_id = :cardId ORDER BY created_at DESC, id DESC")
+    fun observeForCard(cardId: String): Flow<List<PreGradeWithCard>>
+
+    @Query("SELECT * FROM pre_grades WHERE link_status = :status ORDER BY id")
+    suspend fun withLinkStatus(status: app.slabless.data.db.entity.CardLinkStatus): List<PreGradeEntity>
+
+    @Query(
+        """
+        UPDATE pre_grades SET card_id = :cardId, link_status = :status, link_candidates = :candidates,
+            collection_item_id = :itemId
+        WHERE id = :id
+        """,
+    )
+    suspend fun setLink(id: Long, cardId: String?, status: app.slabless.data.db.entity.CardLinkStatus?, candidates: String?, itemId: Long?)
+
+    @Query("UPDATE pre_grades SET collection_item_id = :itemId WHERE id = :id")
+    suspend fun setCopy(id: Long, itemId: Long?)
+
     @Query("SELECT * FROM pre_grades ORDER BY id")
     suspend fun all(): List<PreGradeEntity>
 

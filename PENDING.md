@@ -32,9 +32,11 @@ Everything still to do, in one place. Updated with every change that adds or fin
 - [ ] **Live check at 4K:** the S26 falls back to a fixed 10 s recording without auto-stop or tilt ticks,
       because CameraX lowers the video to 720p with the live check's extra stream. Idea: run the live check
       on preview snapshots instead.
-- [ ] **Link a pre-grade to a card** (read the card's number with OCR) and show it on the result page
-      (the "linked card" row from the approved layout). Mockup waiting for the owner's approval:
-      https://claude.ai/artifact/QLEwoxsrjJkrLk1PSYbVoJ
+- [ ] **Link a pre-grade to a card** (read the card's number with OCR) and show it on the result page,
+      per the approved mockup (https://claude.ai/artifact/QLEwoxsrjJkrLk1PSYbVoJ; owner: link straight away
+      when one card fits, and to your only copy when you own one). In progress: storage, lookup, copies
+      and backups done; reading the number in the pre-grade flow, the result page's Card section and the
+      card page's pre-grades list to do.
 - [x] **Home "Last pre-grade" card:** the newest pre-grade (range, centering, main reason; analysing,
       failed and NEW states), tap opens it, "See all" opens Grades.
 - [ ] **Pre-grade summary on the card page**, once pre-grades can be linked to a card (above).

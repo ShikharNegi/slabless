@@ -357,6 +357,6 @@ class PreGradeStorageTest {
         val file = backups.build()
         val saved = file.preGrades.single { it.imageKey == repo.observe(id).first()!!.preGrade.imageKey }
         assertThat(StoredSurface.decode(saved.surface)!!.front!!.marks()).hasSize(2)
-        assertThat(file.version).isEqualTo(7)
+        assertThat(file.version).isEqualTo(8)
     }
 }

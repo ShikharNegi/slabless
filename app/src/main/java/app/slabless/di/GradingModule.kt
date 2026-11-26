@@ -4,7 +4,9 @@ import app.slabless.data.grading.CloseUpVideos
 import app.slabless.data.grading.CloseUpAnalyzer
 import app.slabless.data.grading.PreGradeAnalysisQueue
 import app.slabless.data.grading.PreGradeAnalyzer
+import app.slabless.data.grading.PreGradeLinkScheduler
 import app.slabless.data.grading.WorkManagerPreGradeAnalysisQueue
+import app.slabless.data.grading.WorkManagerPreGradeLinkScheduler
 import app.slabless.data.grading.SideVideoAnalyzer
 import dagger.Binds
 import dagger.Module
@@ -22,4 +24,7 @@ abstract class GradingModule {
 
     @Binds
     abstract fun bindAnalysisQueue(impl: WorkManagerPreGradeAnalysisQueue): PreGradeAnalysisQueue
+
+    @Binds
+    abstract fun bindLinkScheduler(impl: WorkManagerPreGradeLinkScheduler): PreGradeLinkScheduler
 }

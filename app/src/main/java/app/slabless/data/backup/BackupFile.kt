@@ -25,8 +25,8 @@ data class BackupFile(
 ) {
     companion object {
         const val FORMAT = "slabless-backup"
-        /** 2: binders. 3: pre-grades. 4: pre-grade close-up marks. 5: hand edits. 6: outline checks. 7: surface check. Older versions still restore (missing fields default). */
-        const val CURRENT_VERSION = 7
+        /** 2: binders. 3: pre-grades. 4: pre-grade close-up marks. 5: hand edits. 6: outline checks. 7: surface check. 8: card link and copy. Older versions still restore (missing fields default). */
+        const val CURRENT_VERSION = 8
     }
 }
 
@@ -51,6 +51,19 @@ data class BackupPreGrade(
     val backOutline: List<Int>? = null,
     /** Version 7: the surface check's possible marks (JSON, as stored; their crop pictures stay on the phone). */
     val surface: String? = null,
+    /** Version 8: which copy it is (a [BackupCopy.id]), and how the card was linked (status, what was read, candidates). */
+    val copyId: Long? = null,
+    val link: BackupCardLink? = null,
+)
+
+/** A pre-grade's card link (version 8): `CardLinkStatus` name, the reading, and the cards to pick from. */
+@Serializable
+data class BackupCardLink(
+    val status: String,
+    val number: String? = null,
+    val total: String? = null,
+    val name: String? = null,
+    val candidates: String? = null,
 )
 
 @Serializable
