@@ -50,11 +50,14 @@ Everything still to do, in one place. Updated with every change that adds or fin
       and only talks to TCGdex).
 - [ ] Store listing and screenshots without trademarked names or artwork (same rule as the app).
 - [ ] Check what a new personal developer account needs before production (closed test with testers).
-- [ ] Decide on money (see the note below) and do the checks that come with charging: card pictures and
-      names (IP), TCGdex's and the price sources' terms, Play's payments policy.
+- [ ] **"Support Slabless" option** (owner's decision: no paywall, nothing locked). Voluntary one-time tips
+      through Google Play Billing (a few amounts, they unlock nothing, a thank-you note), e.g. under
+      Settings. Needs a mockup first, a Play payments profile, and testing on a Play test track (billing
+      can't be tried in a local build). It's the one part of the app besides price lookups that needs the
+      internet. Before taking money: check the card pictures and names (IP) and TCGdex's and the price
+      sources' terms.
 - [ ] Release signing key, kept safe (losing it means you can't update the app).
 
 ## Ideas, not planned
 
-- A one-time "supporter" unlock (fun themes; `ThemeEntitlements` is already the switch for it).
 - Optional "buy" links to Cardmarket/TCGplayer on the card page (affiliate programs, if their terms allow).

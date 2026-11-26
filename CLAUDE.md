@@ -43,7 +43,9 @@ Android-specific decisions when making them.
    start. Results are an estimated range ("8–9") with reasons, never an
    official grade.
 5. Themes picker in Settings. Structure the code so fun themes could become
-   a one-time unlock later, but don't build any payments now.
+   a one-time unlock later, but don't build any payments now. (Owner, Nov 2026:
+   no paywall after all, nothing gets locked; a voluntary tip option instead, see
+   `PENDING.md`. `ThemeEntitlements` stays, with everything unlocked.)
 6. Binders (done): users create named, coloured binders and sort copies into
    them; the main collection is the union of all binders plus Unsorted.
 
