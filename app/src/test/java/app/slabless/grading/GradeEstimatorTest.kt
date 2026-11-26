@@ -195,4 +195,28 @@ class GradeEstimatorTest {
         assertThat(UserFlawPicture.toCardMm(80.0 + 315.0, 80.0 + 440.0, 80)).isEqualTo(31.5 to 44.0)
         assertThat(UserFlawPicture.toCardMm(10.0, 10.0, 80)).isNull()
     }
+
+    @Test
+    fun `once the surface was checked, Surface is 9 and says why when that's what holds the grade`() {
+        val e = GradeEstimator.estimate(SideInput(perfect, clean()), SideInput(perfect, clean()), surfaceChecked = true)
+        assertThat(e.categories[GradeCategory.SURFACE]).isEqualTo(9)
+        // clean cards still land at 9–10
+        assertThat(e.low to e.high).isEqualTo(9 to 10)
+        assertThat(e.likely).isEqualTo(9)
+        assertThat(e.reasons.single().text).isEqualTo(GradeEstimator.SURFACE_NOTHING_FOUND)
+
+        // when something else is weaker, the surface line isn't one of the reasons
+        val off = GradeEstimator.estimate(SideInput(centering(1.5, 3.5, 2.5, 2.5), clean()), SideInput(perfect, clean()), surfaceChecked = true)
+        assertThat(off.categories[GradeCategory.CENTERING]).isLessThan(9)
+        assertThat(off.reasons.map { it.text }).doesNotContain(GradeEstimator.SURFACE_NOTHING_FOUND)
+    }
+
+    @Test
+    fun `a possible mark the user confirmed counts like a flaw added by hand`() {
+        val dent = UserFlaw(CardFace.FRONT, FlawType.DENT, FlawSeverity.LIGHT, 24.6, 53.3, confirmed = true)
+        val e = GradeEstimator.estimate(SideInput(perfect, clean()), SideInput(perfect, clean()), userFlaws = listOf(dent), surfaceChecked = true)
+        assertThat(e.categories[GradeCategory.SURFACE]).isEqualTo(7)
+        assertThat(e.reasons.first().text).isEqualTo("Front surface: light dent (you confirmed it)")
+        assertThat(e.reasons.map { it.text }).doesNotContain(GradeEstimator.SURFACE_NOTHING_FOUND)
+    }
 }

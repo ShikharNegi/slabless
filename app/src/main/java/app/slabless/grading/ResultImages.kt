@@ -16,7 +16,7 @@ import org.opencv.imgproc.Imgproc
  * (the roadmap caps results at 1 MB). Images are kept at up to [maxSide] px and the JPEG
  * quality is stepped down until everything fits; only if that isn't enough are they shrunk.
  */
-class ResultImages(private val budgetBytes: Long = 1_000_000, private val maxSide: Int = 1100) {
+class ResultImages(private val budgetBytes: Long = BUDGET_BYTES, private val maxSide: Int = 1100) {
 
     /** Encodes and writes [images] (file name → image); returns the total size written. */
     fun write(dir: File, images: Map<String, Mat>): Long {
@@ -106,6 +106,9 @@ class ResultImages(private val budgetBytes: Long = 1_000_000, private val maxSid
     companion object {
         private val QUALITIES = listOf(88, 80, 70, 60, 50, 40)
         /** Card plus [CardGeometry.MARGIN_PX] of its surroundings; the margin is in the name. */
+        /** All of a pre-grade's pictures together stay under this. */
+        const val BUDGET_BYTES = 1_000_000L
+
         const val FRONT = "front-m${CardGeometry.MARGIN_PX}.jpg"
         const val BACK = "back-m${CardGeometry.MARGIN_PX}.jpg"
         /** Pictures saved with a 4 mm margin, before the margin was in the name. */

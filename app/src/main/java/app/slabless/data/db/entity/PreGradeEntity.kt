@@ -76,4 +76,9 @@ data class PreGradeEntity(
     @ColumnInfo(name = "analysis_total", defaultValue = "0") val analysisTotal: Int = 0,
     /** v11: when the current analysis attempt started (for "about N min left"). */
     @ColumnInfo(name = "analysis_started_at") val analysisStartedAt: Long? = null,
+    /**
+     * v12: the surface check's possible marks per side and what it couldn't check, as JSON
+     * (`StoredSurface`). Null for older rows: then Surface is graded only from flaws added by hand.
+     */
+    @ColumnInfo(name = "surface") val surface: String? = null,
 )

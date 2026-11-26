@@ -38,6 +38,8 @@ import app.slabless.data.db.entity.SetEntity
  * v7: `pre_grades.grade_likely` and `pre_grades.close_ups` (close-up marks as JSON).
  * v8: `pre_grades.user_edits` (flaws added by hand, marks dismissed; JSON).
  * v9: `scan_batch` (the scan tray: cards scanned but not yet added).
+ * v10: `pre_grades` outline check columns. v11: background analysis columns.
+ * v12: `pre_grades.surface` (the surface check's possible marks, JSON).
  */
 @Database(
     entities = [
@@ -51,7 +53,7 @@ import app.slabless.data.db.entity.SetEntity
         PreGradeEntity::class,
         ScanBatchItemEntity::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -64,6 +66,7 @@ import app.slabless.data.db.entity.SetEntity
         AutoMigration(from = 8, to = 9),
         AutoMigration(from = 9, to = 10),
         AutoMigration(from = 10, to = 11),
+        AutoMigration(from = 11, to = 12),
     ],
 )
 abstract class SlablessDatabase : RoomDatabase() {

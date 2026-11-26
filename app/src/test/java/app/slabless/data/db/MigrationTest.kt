@@ -185,4 +185,28 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun `v11 to v12 keeps pre-grades, with no surface check`() = runTest {
+        helper.createDatabase(dbName, 11).apply {
+            execSQL(
+                "INSERT INTO pre_grades (image_key, created_at, card_id, front_left, front_right, front_top, front_bottom, " +
+                    "back_left, back_right, back_top, back_bottom, has_back, grade_low, grade_high, grade_likely, close_ups, user_edits, " +
+                    "status, seen, analysis_done, analysis_total) " +
+                    "VALUES ('k', 5, NULL, 240, 250, 300, 230, NULL, NULL, NULL, NULL, 0, 7, 9, 9, NULL, NULL, 'READY', 1, 0, 0)",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 12, true).close()
+        val db = Room.databaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext, SlablessDatabase::class.java, dbName,
+        ).allowMainThreadQueries().build()
+        try {
+            val row = db.preGradeDao().all().single()
+            assertThat(row.surface).isNull()
+            assertThat(row.gradeLikely).isEqualTo(9)
+        } finally {
+            db.close()
+        }
+    }
 }

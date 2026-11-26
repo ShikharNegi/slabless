@@ -5,6 +5,7 @@ import app.slabless.grading.CardFace
 import app.slabless.grading.DismissedMark
 import app.slabless.grading.FlawSeverity
 import app.slabless.grading.FlawType
+import app.slabless.grading.SurfaceAnswer
 import app.slabless.grading.UserFlaw
 import app.slabless.grading.FlawMap
 import app.slabless.grading.FlawMark
@@ -67,7 +68,7 @@ data class StoredMark(
     }
 }
 
-private inline fun <reified T : Enum<T>> enumValueOrNull(name: String): T? = enumValues<T>().firstOrNull { it.name == name }
+internal inline fun <reified T : Enum<T>> enumValueOrNull(name: String): T? = enumValues<T>().firstOrNull { it.name == name }
 
 /**
  * What the user changed by hand on a pre-grade, as stored in `pre_grades.user_edits` (JSON):
@@ -78,9 +79,12 @@ data class StoredUserEdits(
     val version: Int = 1,
     val added: List<StoredUserFlaw> = emptyList(),
     val dismissed: List<StoredDismissed> = emptyList(),
+    /** Answers about the surface check's possible marks (one per mark at most). */
+    val surface: List<StoredSurfaceAnswer> = emptyList(),
 ) {
     fun flaws(): List<UserFlaw> = added.mapNotNull { it.toFlaw() }
     fun dismissedMarks(): List<DismissedMark> = dismissed.mapNotNull { it.toMark() }
+    fun surfaceAnswers(): List<SurfaceAnswer> = surface.mapNotNull { it.toAnswer() }
 
     fun encode(): String = json.encodeToString(serializer(), this)
 

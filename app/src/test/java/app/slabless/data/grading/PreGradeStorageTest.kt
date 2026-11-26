@@ -21,6 +21,10 @@ import app.slabless.grading.CardGeometry
 import app.slabless.grading.EdgeLine
 import app.slabless.grading.EdgeLines
 import app.slabless.grading.ResultImages
+import app.slabless.grading.SurfaceAnswer
+import app.slabless.grading.SurfaceMark
+import app.slabless.grading.SurfaceResult
+import app.slabless.grading.SurfaceVerdict
 import app.slabless.testing.MutableClock
 import app.slabless.testing.card
 import app.slabless.testing.inMemoryDatabase
@@ -295,5 +299,64 @@ class PreGradeStorageTest {
 
         repo.removeFlaw(restored.id, crease)
         assertThat(repo.observe(restored.id).first()!!.preGrade.gradeLikely).isEqualTo(7)
+    }
+
+    /** Two possible marks on the front, each with two crops; the rest of the card checked. */
+    private fun surface(): SurfaceResult {
+        val marks = listOf(SurfaceMark(24.6, 53.3, 2.0, 165.0, 4.7, 6), SurfaceMark(40.0, 70.0, 1.6, 90.0, 4.1, 3))
+        val crops = marks.map { List(2) { noisy(140, 140) } }
+        val unchecked = BooleanArray(SurfaceResult.GRID_W * SurfaceResult.GRID_H) { i -> i % SurfaceResult.GRID_W < 4 }
+        return SurfaceResult(marks, 32, unchecked, crops)
+    }
+
+    @Test
+    fun `the surface check's possible marks are saved with their crops, and count only once confirmed`() = runTest {
+        val found = surface()
+        val id = repo.save(SideResult(front, noisy(), surface = found), SideResult(Centering(2.0, 2.0, 2.5, 1.5, 0.9), noisy()))
+        found.release()
+        val row = repo.observe(id).first()!!.preGrade
+        val stored = StoredSurface.decode(row.surface)!!
+        assertThat(stored.front!!.marks().map { it.xMm }).containsExactly(24.6, 40.0).inOrder()
+        assertThat(stored.front!!.frames).isEqualTo(32)
+        assertThat(stored.front!!.uncheckedCells()[0]).isTrue()
+        assertThat(stored.front!!.uncheckedCells()[10]).isFalse()
+        assertThat(stored.back).isNull()
+        assertThat(repo.surfaceCrops(row, CardFace.FRONT, 0)).hasSize(2)
+        // the crops fit in the pictures' budget
+        assertThat(repo.imageDir(row.imageKey).listFiles()!!.sumOf { it.length() }).isAtMost(ResultImages.BUDGET_BYTES)
+
+        // checked, nothing confirmed: Surface 9
+        assertThat(repo.estimate(row)!!.categories[GradeCategory.SURFACE]).isEqualTo(9)
+
+        // a confirmed light dent: Surface 7; the other mark isn't a flaw
+        repo.answerSurfaceMark(id, SurfaceAnswer(CardFace.FRONT, 0, SurfaceVerdict.FLAW, FlawType.DENT, FlawSeverity.LIGHT))
+        repo.answerSurfaceMark(id, SurfaceAnswer(CardFace.FRONT, 1, SurfaceVerdict.NOT_A_FLAW))
+        val answered = repo.observe(id).first()!!.preGrade
+        assertThat(repo.estimate(answered)!!.categories[GradeCategory.SURFACE]).isEqualTo(7)
+        assertThat(answered.gradeLikely).isEqualTo(repo.estimate(answered)!!.likely)
+
+        // changing the answer replaces it; undo takes it back
+        repo.answerSurfaceMark(id, SurfaceAnswer(CardFace.FRONT, 0, SurfaceVerdict.FLAW, FlawType.SCRATCH, FlawSeverity.LIGHT))
+        assertThat(repo.estimate(repo.observe(id).first()!!.preGrade)!!.categories[GradeCategory.SURFACE]).isEqualTo(8)
+        repo.clearSurfaceAnswer(id, CardFace.FRONT, 0)
+        val undone = repo.observe(id).first()!!.preGrade
+        assertThat(StoredUserEdits.decode(undone.userEdits).surfaceAnswers().map { it.mark }).containsExactly(1)
+        assertThat(repo.estimate(undone)!!.categories[GradeCategory.SURFACE]).isEqualTo(9)
+    }
+
+    @Test
+    fun `pre-grades from before the surface check have no Surface grade, and backups keep the marks`() = runTest {
+        val old = repo.save(SideResult(front, noisy()), back = null)
+        assertThat(repo.estimate(repo.observe(old).first()!!.preGrade)!!.categories[GradeCategory.SURFACE]).isNull()
+
+        val found = surface()
+        val id = repo.save(SideResult(front, noisy(), surface = found), back = null)
+        found.release()
+        repo.answerSurfaceMark(id, SurfaceAnswer(CardFace.FRONT, 0, SurfaceVerdict.UNSURE))
+        val backups = BackupRepository(ApplicationProvider.getApplicationContext(), db, clock, Dispatchers.Unconfined)
+        val file = backups.build()
+        val saved = file.preGrades.single { it.imageKey == repo.observe(id).first()!!.preGrade.imageKey }
+        assertThat(StoredSurface.decode(saved.surface)!!.front!!.marks()).hasSize(2)
+        assertThat(file.version).isEqualTo(7)
     }
 }

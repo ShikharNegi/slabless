@@ -169,8 +169,8 @@ class PreGradeFlowViewModel @Inject constructor(
         val f = front ?: return
         _state.value = PreGradeFlowState.Saving
         viewModelScope.launch {
-            val frontResult = SideResult(f.centering, f.bestWarps.firstOrNull(), f.outline)
-            val backResult = back?.let { b -> SideResult(b.centering, b.bestWarps.firstOrNull(), b.outline) }
+            val frontResult = SideResult(f.centering, f.bestWarps.firstOrNull(), f.outline, f.surface)
+            val backResult = back?.let { b -> SideResult(b.centering, b.bestWarps.firstOrNull(), b.outline, b.surface) }
             val done = if (_detailed.value && closeUpFiles.isNotEmpty()) {
                 // the close-ups take minutes: saved now, analysed in the background
                 val id = repository.saveForAnalysis(frontResult, backResult, closeUpFiles.toList())

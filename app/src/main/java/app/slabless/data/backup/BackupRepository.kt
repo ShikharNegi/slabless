@@ -77,6 +77,7 @@ class BackupRepository @Inject constructor(
                         it.hasBack, it.gradeLow, it.gradeHigh, it.gradeLikely, it.closeUps, it.userEdits,
                         frontOutline = outline(it.frontOutlineViews, it.frontOutlineAgree),
                         backOutline = outline(it.backOutlineViews, it.backOutlineAgree),
+                        surface = it.surface,
                     )
                 },
             )
@@ -202,6 +203,7 @@ class BackupRepository @Inject constructor(
                         gradeLikely = p.gradeLikely, closeUps = p.closeUps, userEdits = p.userEdits,
                         frontOutlineViews = p.frontOutline?.getOrNull(0), frontOutlineAgree = p.frontOutline?.getOrNull(1),
                         backOutlineViews = p.backOutline?.getOrNull(0), backOutlineAgree = p.backOutline?.getOrNull(1),
+                        surface = p.surface,
                     ).withEstimate() // older backups have no stored range: work it out
                 },
             )

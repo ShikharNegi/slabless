@@ -19,6 +19,8 @@ import app.slabless.grading.GradeEstimator
 import app.slabless.grading.OutlineCheck
 import app.slabless.grading.SideInput
 import app.slabless.grading.ResultImages
+import app.slabless.grading.SurfaceAnswer
+import app.slabless.grading.SurfaceResult
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.time.Clock
@@ -31,12 +33,15 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import org.opencv.android.OpenCVLoader
 import org.opencv.core.Mat
+import org.opencv.core.MatOfInt
+import org.opencv.imgcodecs.Imgcodecs
 
 /**
  * What one side contributes to a saved pre-grade. [image] is a framed warp (card + margin);
- * [outline]: whether the views centering was read from agreed on the card's edges.
+ * [outline]: whether the views centering was read from agreed on the card's edges; [surface]: what
+ * the surface check found (its crops are saved with the pictures).
  */
-class SideResult(val centering: Centering?, val image: Mat?, val outline: OutlineCheck? = null)
+class SideResult(val centering: Centering?, val image: Mat?, val outline: OutlineCheck? = null, val surface: SurfaceResult? = null)
 
 /** A saved side picture and how many [EdgeLines] units of surroundings it has around the card. */
 data class SideImage(val file: File, val margin: Int)
@@ -112,7 +117,10 @@ class PreGradeRepository internal constructor(
             front.image?.let { put(ResultImages.FRONT, it) }
             back?.image?.let { put(ResultImages.BACK, it) }
         }
-        if (images.isNotEmpty()) ResultImages().write(File(baseDir, key), images)
+        // the possible marks' crops first (small, fixed quality); the pictures get what's left of the budget
+        val cropBytes = writeSurfaceCrops(File(baseDir, key), CardFace.FRONT, front.surface) +
+            writeSurfaceCrops(File(baseDir, key), CardFace.BACK, back?.surface)
+        if (images.isNotEmpty()) ResultImages(budgetBytes = ResultImages.BUDGET_BYTES - cropBytes).write(File(baseDir, key), images)
         return PreGradeEntity(
             imageKey = key,
             createdAt = clock.millis(),
@@ -130,7 +138,21 @@ class PreGradeRepository internal constructor(
             frontOutlineAgree = front.outline?.agreeing,
             backOutlineViews = back?.outline?.compared,
             backOutlineAgree = back?.outline?.agreeing,
+            surface = StoredSurface.of(front.surface, back?.surface)?.encode(),
         )
+    }
+
+    /** Saves the crops of one side's possible marks as small JPEGs; returns the bytes written. */
+    private fun writeSurfaceCrops(dir: File, face: CardFace, surface: SurfaceResult?): Long {
+        if (surface == null || surface.crops.all { it.isEmpty() }) return 0
+        dir.mkdirs()
+        var total = 0L
+        val params = MatOfInt(Imgcodecs.IMWRITE_JPEG_QUALITY, CROP_QUALITY)
+        for ((i, crops) in surface.crops.withIndex()) for ((j, crop) in crops.withIndex()) {
+            val file = File(dir, StoredSurface.cropName(face, i, j))
+            if (Imgcodecs.imwrite(file.absolutePath, crop, params)) total += file.length()
+        }
+        return total
     }
 
     suspend fun get(id: Long): PreGradeEntity? = withContext(io) { dao.getById(id) }
@@ -198,6 +220,25 @@ class PreGradeRepository internal constructor(
     suspend fun addFlaw(id: Long, flaw: UserFlaw) = editUser(id) { it.copy(added = it.added + StoredUserFlaw.of(flaw)) }
 
     suspend fun removeFlaw(id: Long, flaw: UserFlaw) = editUser(id) { e -> e.copy(added = e.added.filterNot { it.toFlaw() == flaw }) }
+
+    /**
+     * The user's answer about one of the surface check's possible marks (replacing any earlier one): a
+     * flaw of [SurfaceAnswer.type]/[SurfaceAnswer.severity] counts like one added by hand.
+     */
+    suspend fun answerSurfaceMark(id: Long, answer: SurfaceAnswer) = editUser(id) { e ->
+        e.copy(surface = e.surface.filterNot { it.face == answer.face.name && it.mark == answer.mark } + StoredSurfaceAnswer.of(answer))
+    }
+
+    /** Takes back the answer about a possible mark (Undo): it's waiting to be checked again. */
+    suspend fun clearSurfaceAnswer(id: Long, face: CardFace, mark: Int) = editUser(id) { e ->
+        e.copy(surface = e.surface.filterNot { it.face == face.name && it.mark == mark })
+    }
+
+    /** The crops of a side's [mark]-th possible mark that are on this phone (none after a restore elsewhere). */
+    fun surfaceCrops(row: PreGradeEntity, face: CardFace, mark: Int): List<File> {
+        val count = StoredSurface.decode(row.surface)?.side(face)?.marks?.getOrNull(mark)?.crops ?: return emptyList()
+        return (0 until count).mapNotNull { imageFile(row, StoredSurface.cropName(face, mark, it)) }
+    }
 
     /** The user says a detected mark isn't a flaw: it's left out of the estimate (undo with [restoreMark]). */
     suspend fun dismissMark(id: Long, mark: DismissedMark) = editUser(id) { it.copy(dismissed = it.dismissed + StoredDismissed.of(mark)) }
@@ -271,6 +312,7 @@ class PreGradeRepository internal constructor(
         const val DIR = "pregrades"
         const val VIDEO_DIR = "pregrade-videos"
         const val STALE_FAILED_MILLIS = 2L * 24 * 60 * 60 * 1000
+        private const val CROP_QUALITY = 80
         /** A close-up recording's name: scan_<time>_<front|back>_q<1-4>.mp4. */
         private val CLOSE_UP_NAME = Regex("scan_\\d+_(front|back)_q([1-4])\\.mp4")
     }
@@ -287,11 +329,13 @@ fun estimateOf(row: PreGradeEntity): GradeEstimate? {
     fun quarters(face: CardFace) = maps.filterKeys { it.first == face }.mapKeys { it.key.second }
     val back = row.backCentering()?.takeIf { row.hasBack }
     val edits = StoredUserEdits.decode(row.userEdits)
+    val surface = StoredSurface.decode(row.surface)
     return GradeEstimator.estimateOrNull(
         SideInput(front, quarters(CardFace.FRONT), centeringDoubtful = row.edgesUnclear(CardFace.FRONT) != null),
         back?.let { SideInput(it, quarters(CardFace.BACK), centeringDoubtful = row.edgesUnclear(CardFace.BACK) != null) },
-        userFlaws = edits.flaws(),
+        userFlaws = edits.flaws() + confirmedFlaws(surface, edits.surfaceAnswers()),
         dismissed = edits.dismissedMarks(),
+        surfaceChecked = surface?.checked == true,
     )
 }
 

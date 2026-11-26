@@ -25,8 +25,8 @@ data class BackupFile(
 ) {
     companion object {
         const val FORMAT = "slabless-backup"
-        /** 2: binders. 3: pre-grades. 4: pre-grade close-up marks. 5: hand edits. 6: outline checks. Older versions still restore (missing fields default). */
-        const val CURRENT_VERSION = 6
+        /** 2: binders. 3: pre-grades. 4: pre-grade close-up marks. 5: hand edits. 6: outline checks. 7: surface check. Older versions still restore (missing fields default). */
+        const val CURRENT_VERSION = 7
     }
 }
 
@@ -49,6 +49,8 @@ data class BackupPreGrade(
     /** Version 6: the outline check per side: views compared and how many agreed (null = not doubted). */
     val frontOutline: List<Int>? = null,
     val backOutline: List<Int>? = null,
+    /** Version 7: the surface check's possible marks (JSON, as stored; their crop pictures stay on the phone). */
+    val surface: String? = null,
 )
 
 @Serializable

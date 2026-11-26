@@ -12,13 +12,29 @@ enum class FlawType(val label: String) {
 
 enum class FlawSeverity(val label: String) { LIGHT("Light"), CLEAR("Clear") }
 
-/** A flaw the user marked on a side's picture, at mm from that side's top-left corner (as seen). */
+/**
+ * A flaw the user marked on a side's picture, at mm from that side's top-left corner (as seen), or a
+ * possible mark the surface check found that they [confirmed] (graded the same way).
+ */
 data class UserFlaw(
     val face: CardFace,
     val type: FlawType,
     val severity: FlawSeverity,
     val xMm: Double,
     val yMm: Double,
+    val confirmed: Boolean = false,
+)
+
+/** The user's answer about a possible mark from the surface check. */
+enum class SurfaceVerdict { FLAW, NOT_A_FLAW, UNSURE }
+
+/** [mark]: its index in that side's possible marks; [type]/[severity] for a [SurfaceVerdict.FLAW]. */
+data class SurfaceAnswer(
+    val face: CardFace,
+    val mark: Int,
+    val verdict: SurfaceVerdict,
+    val type: FlawType? = null,
+    val severity: FlawSeverity? = null,
 )
 
 /** A detected mark the user said is not a flaw: which close-up it came from and where in it. */
@@ -89,7 +105,7 @@ object UserFlaws {
             is FlawPlace.Edge -> "${p.edge.label.lowercase()} edge"
             FlawPlace.Surface -> "surface"
         }
-        return "${f.face.label} $where: ${f.severity.label.lowercase()} ${f.type.label.lowercase()} (added by you)"
+        return "${f.face.label} $where: ${f.severity.label.lowercase()} ${f.type.label.lowercase()} (${if (f.confirmed) "you confirmed it" else "added by you"})"
     }
 }
 

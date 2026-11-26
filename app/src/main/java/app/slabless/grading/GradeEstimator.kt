@@ -55,7 +55,9 @@ data class GradeEstimate(
  *   marks seen only at some angles count at [ANGLE_WEIGHT]: a light scratch is less than
  *   whitening); specks below [MIN_SEVERITY] cost nothing; an edge with several real marks loses
  *   a point. Thresholds checked on four clean cards and one deliberately damaged card. Corners and Edges are each their worst spot.
- * - Surface: not measured yet (only the border band is), so it's left out rather than guessed.
+ * - Surface: once the surface check ran, 9 (a phone video can't rule out shallow dents, so never a
+ *   10), lowered by any flaw the user added there or confirmed among its possible marks; without
+ *   the check (older pre-grades) only by such flaws, else left out rather than guessed.
  * - Overall: set by the weakest category; one point higher only when the others are clearly
  *   better. The range is that and one above with close-ups of everything, wider without.
  * The app never says whether a card is worth grading: it shows this and its reasons only.
@@ -68,17 +70,23 @@ object GradeEstimator {
     /** Marks starting within this distance of both edges belong to the corner. */
     private const val CORNER_MM = 4.0
     private const val MAX_UNCHECKED = 0.3
+    const val SURFACE_NOTHING_FOUND = "Surface: nothing found, but a phone video can't rule out shallow dents, so it counts as 9"
+
+    /** What Surface is when the surface check ran and nothing was confirmed. */
+    const val SURFACE_CHECKED = 9
 
     /**
-     * [userFlaws]: flaws the user added by hand (they count like measured ones, and give Surface a
-     * grade); [dismissed]: detected marks the user said aren't flaws (left out).
+     * [userFlaws]: flaws the user added by hand or confirmed among the surface check's possible marks
+     * (they count like measured ones, and give Surface a grade); [dismissed]: detected marks the user
+     * said aren't flaws (left out); [surfaceChecked]: the surface check ran (Surface gets a grade).
      */
     fun estimate(
         front: SideInput,
         back: SideInput? = null,
         userFlaws: List<UserFlaw> = emptyList(),
         dismissed: List<DismissedMark> = emptyList(),
-    ): GradeEstimate = requireNotNull(estimateOrNull(front, back, userFlaws, dismissed)) { "Nothing measured to estimate from" }
+        surfaceChecked: Boolean = false,
+    ): GradeEstimate = requireNotNull(estimateOrNull(front, back, userFlaws, dismissed, surfaceChecked)) { "Nothing measured to estimate from" }
 
     /**
      * As [estimate], but null when nothing is left to estimate from: a quick check whose only
@@ -89,6 +97,7 @@ object GradeEstimator {
         back: SideInput? = null,
         userFlaws: List<UserFlaw> = emptyList(),
         dismissed: List<DismissedMark> = emptyList(),
+        surfaceChecked: Boolean = false,
     ): GradeEstimate? {
         val sides = listOfNotNull(CardFace.FRONT to front, back?.let { CardFace.BACK to it })
 
@@ -125,7 +134,7 @@ object GradeEstimator {
         }
 
         // Hand-added flaws hold their spot to their grade (lower of that and what was measured).
-        var surface: Int? = null
+        var surface: Int? = if (surfaceChecked) SURFACE_CHECKED else null
         var surfaceCount = 0
         for (f in userFlaws) {
             val g = UserFlaws.grade(f.type, f.severity)
@@ -184,7 +193,11 @@ object GradeEstimator {
                 high = if (likely == 10) 10 else likely + 1
             }
         }
-        val reasons = reasons(centeringGrades, sides, corners, edges, analysed == 0, userFlaws)
+        val reasons = reasons(centeringGrades, sides, corners, edges, analysed == 0, userFlaws).toMutableList()
+        // nothing confirmed on the surface, and that's what keeps the grade below 10: say why
+        if (surfaceChecked && surfaceCount == 0 && surface == weakest) {
+            reasons.add(reasons.indexOfFirst { it.grade > SURFACE_CHECKED }.let { if (it < 0) reasons.size else it }, GradeReason(GradeCategory.SURFACE, SURFACE_CHECKED, SURFACE_NOTHING_FOUND))
+        }
         return GradeEstimate(low, high, likely, confidence, categories, corners, edges, reasons)
     }
 
