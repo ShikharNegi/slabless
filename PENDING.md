@@ -5,12 +5,12 @@ Everything still to do, in one place. Updated with every change that adds or fin
 
 ## Waiting on the owner (recordings and checks)
 
-- [ ] **Clean card with the new build** (surface check): how many possible marks does a clean side get?
-      Front and back, debug files as card-videos20.
+- [x] **Clean card with the new build** (card-videos20, plain mat): no possible marks on either side. Same
+      card on wood (card-videos21): none either, and both sides got the "edges hard to find" warning.
 - [ ] **A naturally damaged card** (a scratch, dent or crease you didn't make), detailed check on:
       does the surface check find real-world damage?
-- [ ] **Timing on the S26:** how long each side takes now (debug note, line `finish:`; it was 13.5 s per
-      side before the surface check).
+- [x] **Timing on the S26:** each side 14–16 s (was 13.5 s; the surface check's part is 1–2.5 s). The
+      ~1.5 minutes is the detailed check's 8 close-ups in the background, 8–12 s each.
 - [ ] **4K test set on different surfaces** (plain mat, wood, patterned mat), to re-check card finding and
       centering on 4K footage.
 - [ ] **Pre-grade against real grades:** before the next grading submission, pre-grade each card (detailed
@@ -26,6 +26,8 @@ Everything still to do, in one place. Updated with every change that adds or fin
 - [ ] **Shallow dents** aren't found (they score like noise). Idea: join the 2 mm line pieces into longer
       curves. Not promised to work.
 - [ ] **"Record again" right after a failed close-up**, instead of finding out at the end.
+- [ ] Maybe: **faster close-up analysis** (8 close-ups take ~1.5 min in the background: line-up 5–7 s and
+      flaw map 2.5–6 s each). Idea: two at a time, if memory allows (4K frames).
 - [ ] **Holo confetti and glare speckle** still read as small persistent marks in the close-ups
       (a colour rule there risks missing whitening on blue backs).
 - [ ] **Live check at 4K:** the S26 falls back to a fixed 10 s recording without auto-stop or tilt ticks,
@@ -33,7 +35,9 @@ Everything still to do, in one place. Updated with every change that adds or fin
       on preview snapshots instead.
 - [ ] **Link a pre-grade to a card** (read the card's number with OCR) and show it on the result page
       (the "linked card" row from the approved layout).
-- [ ] **Home "Last pre-grade" card** and a pre-grade summary on the card page.
+- [x] **Home "Last pre-grade" card:** the newest pre-grade (range, centering, main reason; analysing,
+      failed and NEW states), tap opens it, "See all" opens Grades.
+- [ ] **Pre-grade summary on the card page**, once pre-grades can be linked to a card (above).
 - [ ] **Phone tilt from the motion sensor:** log it with each recording; then re-try the reflection map
       on 4K footage.
 - [ ] Maybe: **"N to check" on Grades rows** for pre-grades with unanswered possible marks.
@@ -52,10 +56,10 @@ Everything still to do, in one place. Updated with every change that adds or fin
 - [ ] **README pictures:** 4–6 screenshots from the phone with real cards (collection, scan, card page, a
       pre-grade result) and a short screen recording of a pre-grade. The owner takes them; they go in
       `docs/` and the README.
-- [ ] **Walk through the code:** one part at a time, owner's choice of order (suggested: data layer and
-      Room, then the scan flow, then the pre-grade pipeline), so every design decision can be explained in
-      an interview.
-- [ ] **Build one feature yourself** with a review, e.g. the Home "Last pre-grade" card.
+- [ ] **Walk through the code:** one part at a time, as tours in `docs/code-tour/`, so every design decision
+      can be explained in an interview. Done: 1, the Home "Last pre-grade" card (database to screen).
+      Next suggested: the scan flow, then the pre-grade pipeline.
+- [ ] **Try the exercises** at the end of each tour (small changes to make yourself; Claude reviews them).
 - [ ] **A write-up of one hard problem** (how the glare is removed, or how the surface check tells a
       scratch from print), as a blog post or a page in `docs/`.
 

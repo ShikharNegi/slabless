@@ -23,6 +23,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,11 +59,12 @@ fun HomeScreen(
     onSeeAll: () -> Unit,
     onOpenGrades: () -> Unit,
     onOpenCard: (String) -> Unit,
+    onOpenPreGrade: (id: Long, inProgress: Boolean) -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     // collectAsStateWithLifecycle stops collecting while the app is in the background.
     val state by viewModel.state.collectAsStateWithLifecycle()
-    state?.let { HomeContent(it, onSearch, onScan, onPreGrade, onSeeAll, onOpenGrades, onOpenCard) }
+    state?.let { HomeContent(it, onSearch, onScan, onPreGrade, onSeeAll, onOpenGrades, onOpenCard, onOpenPreGrade) }
 }
 
 /** Stateless UI: easy to preview and test because it only takes data and callbacks. */
@@ -75,6 +77,7 @@ fun HomeContent(
     onSeeAll: () -> Unit = {},
     onOpenGrades: () -> Unit = {},
     onOpenCard: (String) -> Unit = {},
+    onOpenPreGrade: (id: Long, inProgress: Boolean) -> Unit = { _, _ -> },
 ) {
     Column(
         Modifier
@@ -87,7 +90,7 @@ fun HomeContent(
         ValueCard(state.summary)
         ActionButtons(onScan, onPreGrade)
         if (state.recentlyAdded.isEmpty()) EmptyCollectionHint() else RecentlyAdded(state.recentlyAdded, onSeeAll, onOpenCard)
-        state.lastPreGrade?.let { LastPreGrade(it, onOpenGrades) }
+        state.lastPreGrade?.let { grade -> LastPreGrade(grade, onSeeAll = onOpenGrades, onOpen = { onOpenPreGrade(grade.id, grade.inProgress) }) }
         Spacer(Modifier.padding(4.dp))
     }
 }
@@ -222,20 +225,33 @@ private fun EmptyCollectionHint() {
 }
 
 @Composable
-private fun LastPreGrade(grade: PreGradeUi, onOpen: () -> Unit) {
+private fun LastPreGrade(grade: PreGradeUi, onSeeAll: () -> Unit, onOpen: () -> Unit) {
     val colors = SlablessTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionHeader("Last pre-grade", null) {}
+        SectionHeader("Last pre-grade", "See all", onSeeAll)
         SlablessCard(Modifier.fillMaxWidth(), onClick = onOpen) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 GradeRing(
                     grade.gradeRange, grade.ringFraction,
-                    Modifier.semantics { contentDescription = "Estimated grade ${grade.gradeRange}" },
+                    Modifier.semantics {
+                        contentDescription = if (grade.ringFraction > 0f) "Estimated grade ${grade.gradeRange}" else grade.label
+                    },
                 )
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Estimated range", style = MaterialTheme.typography.labelLarge, color = colors.mutedText)
-                    Text("Centering ${grade.centering}", style = MaterialTheme.typography.bodyMedium, color = colors.text)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(grade.label, style = MaterialTheme.typography.labelLarge, color = colors.mutedText)
+                        if (grade.isNew) {
+                            Spacer(Modifier.width(8.dp))
+                            Surface(shape = RoundedCornerShape(8.dp), color = colors.primary) {
+                                Text(
+                                    "NEW", style = MaterialTheme.typography.labelSmall, color = colors.onPrimary,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                    }
+                    grade.centering?.let { Text("Centering $it", style = MaterialTheme.typography.bodyMedium, color = colors.text) }
                     grade.flaggedIssue?.let {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Filled.Warning, contentDescription = "Issue", tint = colors.warning, modifier = Modifier.size(16.dp))
@@ -243,6 +259,7 @@ private fun LastPreGrade(grade: PreGradeUi, onOpen: () -> Unit) {
                             Text(it, style = MaterialTheme.typography.bodySmall, color = colors.warningText)
                         }
                     }
+                    grade.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.mutedText) }
                 }
             }
         }

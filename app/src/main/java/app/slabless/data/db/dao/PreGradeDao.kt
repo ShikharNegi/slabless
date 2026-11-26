@@ -39,6 +39,11 @@ interface PreGradeDao {
     @Query("SELECT * FROM pre_grades WHERE id = :id")
     fun observe(id: Long): Flow<PreGradeWithCard?>
 
+    /** The most recent pre-grade, finished or not (Home's "Last pre-grade" card); null when there are none. */
+    @Transaction
+    @Query("SELECT * FROM pre_grades ORDER BY created_at DESC, id DESC LIMIT 1")
+    fun observeLatest(): Flow<PreGradeWithCard?>
+
     @Transaction
     @Query("SELECT * FROM pre_grades WHERE card_id = :cardId ORDER BY created_at DESC LIMIT 1")
     fun observeLatestForCard(cardId: String): Flow<PreGradeWithCard?>

@@ -69,6 +69,7 @@ class PreGradeRepository internal constructor(
     fun observeAll(): Flow<List<PreGradeWithCard>> = dao.observeAll()
     fun observe(id: Long): Flow<PreGradeWithCard?> = dao.observe(id)
     fun observeLatestForCard(cardId: String): Flow<PreGradeWithCard?> = dao.observeLatestForCard(cardId)
+    fun observeLatest(): Flow<PreGradeWithCard?> = dao.observeLatest()
 
     /**
      * Saves a finished pre-grade and its images (kept under 1 MB), with the close-up findings of a

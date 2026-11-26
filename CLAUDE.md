@@ -443,7 +443,10 @@ today).
 - OpenCV: Android 4.x AAR in the app; `org.openpnp:opencv` (desktop) in unit tests, with
   the Android AAR excluded from unit-test runtime classpaths. Load natives in tests with
   `OpenCvTestSupport.load()`. Release builds ship ARM ABIs only (x86 is emulator-only).
-- Home still shows no pre-grade card yet (see `PENDING.md`).
+- Home "Last pre-grade" card: `PreGradeDao.observeLatest()` → `HomeViewModel` (combined with the collection
+  flows) → `PreGradeWithCard.toHomeUi(estimate)` (pure: READY range/centering/top reason below 10/NEW,
+  ANALYSING "…" + "N of M close-ups done", FAILED "Couldn't finish") → `LastPreGrade`; tap opens the result
+  (or the analysing screen), "See all" opens Grades. Walk-through for the owner: `docs/code-tour/`.
 - Pre-grade share (`ui/grades/share`): Share in the result top bar → "Summary image" (1080 px wide JPEG:
   card with centering lines, estimate, sub-grades, top 3 reasons) or "Full report (PDF)" (`ReportPages`,
   3 A4 pages drawn with `PdfDocument`: overview + centering; corners and edges; surface, findings, method,

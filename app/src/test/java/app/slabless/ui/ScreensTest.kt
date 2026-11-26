@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -81,15 +82,17 @@ class ScreensTest {
                 onPreGrade = { clicks += "pregrade" },
                 onSeeAll = { clicks += "seeall" },
                 onOpenGrades = { clicks += "grades" },
+                onOpenPreGrade = { id, inProgress -> clicks += "open $id $inProgress" },
             )
         }
         compose.onNodeWithText("Search cards to add by name or number").performClick()
         compose.onNodeWithText("Scan a card").performClick()
         compose.onNodeWithText("Pre-grade").performClick()
-        compose.onNodeWithText("See all").performClick()
+        compose.onAllNodesWithText("See all")[0].performClick() // recently added → the collection
         compose.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Estimated grade 8–9"))
-        compose.onNodeWithContentDescription("Estimated grade 8–9").performClick()
-        assertThat(clicks).containsExactly("search", "scan", "pregrade", "seeall", "grades").inOrder()
+        compose.onAllNodesWithText("See all")[1].performClick() // last pre-grade → the Grades tab
+        compose.onNodeWithContentDescription("Estimated grade 8–9").performClick() // the card → that pre-grade
+        assertThat(clicks).containsExactly("search", "scan", "pregrade", "seeall", "grades", "open 0 false").inOrder()
     }
 
     @Test

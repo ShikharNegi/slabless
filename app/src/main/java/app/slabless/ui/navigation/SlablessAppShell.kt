@@ -100,6 +100,9 @@ fun SlablessAppShell(
                     onSeeAll = { navController.navigateTopLevel(TopLevelDestination.COLLECTION) },
                     onOpenGrades = { navController.navigateTopLevel(TopLevelDestination.GRADES) },
                     onOpenCard = { id -> navController.navigate(CardPageRoute(id)) },
+                    onOpenPreGrade = { id, inProgress ->
+                        navController.navigate(if (inProgress) PreGradeAnalysingRoute(id) else PreGradeResultRoute(id))
+                    },
                 )
             }
             composable<CollectionRoute> {
