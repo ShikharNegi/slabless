@@ -1,6 +1,7 @@
 package app.slabless.data.grading
 
 import android.graphics.Bitmap
+import androidx.core.graphics.createBitmap
 import app.slabless.grading.CardWarper
 import app.slabless.scan.CardTextAnalyzer
 import app.slabless.scan.ScanReading
@@ -65,7 +66,7 @@ class MlKitCardTextReader @Inject constructor() : CardTextReader {
         try {
             Imgproc.resize(card, big, Size(card.cols() * SCALE, card.rows() * SCALE), 0.0, 0.0, Imgproc.INTER_CUBIC)
             Imgproc.cvtColor(big, rgba, if (big.channels() == 1) Imgproc.COLOR_GRAY2RGBA else Imgproc.COLOR_BGR2RGBA)
-            return Bitmap.createBitmap(rgba.cols(), rgba.rows(), Bitmap.Config.ARGB_8888).also { Utils.matToBitmap(rgba, it) }
+            return createBitmap(rgba.cols(), rgba.rows()).also { Utils.matToBitmap(rgba, it) }
         } finally {
             card.release(); big.release(); rgba.release()
         }

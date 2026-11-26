@@ -31,6 +31,7 @@ import androidx.navigation.toRoute
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.collection.CollectionScreen
 import app.slabless.ui.grades.GradesScreen
+import app.slabless.ui.grades.LinkCardScreen
 import app.slabless.ui.grades.PreGradeAnalysingScreen
 import app.slabless.ui.grades.PreGradeFlowScreen
 import app.slabless.ui.grades.AddFlawScreen
@@ -150,8 +151,11 @@ fun SlablessAppShell(
                     onClose = { navController.popBackStack() },
                     onAdjust = { back -> navController.navigate(PreGradeAdjustRoute(id, back)) },
                     onAddFlaw = { navController.navigate(PreGradeAddFlawRoute(id)) },
+                    onFindCard = { query -> navController.navigate(LinkCardRoute(id, query)) },
+                    onOpenCard = { cardId -> navController.navigate(CardPageRoute(cardId)) },
                 )
             }
+            composable<LinkCardRoute> { LinkCardScreen(onClose = { navController.popBackStack() }) }
             composable<PreGradeAddFlawRoute> { AddFlawScreen(onClose = { navController.popBackStack() }) }
             composable<PreGradeAdjustRoute> { PreGradeAdjustScreen(onClose = { navController.popBackStack() }) }
             composable<SettingsRoute> { SettingsScreen() }
@@ -178,7 +182,16 @@ fun SlablessAppShell(
                 )
             }
             composable<PendingScanRoute> { PendingScanScreen(onClose = { navController.popBackStack() }) }
-            composable<CardPageRoute> { CardPageScreen(onClose = { navController.popBackStack() }) }
+            composable<CardPageRoute> { entry ->
+                val cardId = entry.toRoute<CardPageRoute>().cardId
+                CardPageScreen(
+                    onClose = { navController.popBackStack() },
+                    onOpenPreGrade = { id, inProgress ->
+                        navController.navigate(if (inProgress) PreGradeAnalysingRoute(id) else PreGradeResultRoute(id))
+                    },
+                    onPreGrade = { navController.navigate(PreGradeFlowRoute(cardId)) },
+                )
+            }
             composable<ManageBindersRoute> { ManageBindersScreen(onBack = { navController.popBackStack() }) }
         }
     }

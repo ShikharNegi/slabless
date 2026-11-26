@@ -154,6 +154,11 @@ Data model (Room, schema JSON exported to `app/schemas/`):
   in the image folder (inside the 1 MB budget: written first, pictures get the rest). Answers live in `user_edits`
   (`StoredUserEdits.surface`: FLAW with type/severity, NOT_A_FLAW, UNSURE). Null = check not run (older rows).
   Backup v7 carries it (crops stay on the phone).
+- `pre_grades` card link (v13): `link_status` (`CardLinkStatus`: WAITING, FOUND, CHOSEN, PICK, NOT_FOUND, UNREAD;
+  null = older rows or link removed), what was read (`link_number/total/name`), `link_candidates` (ids, owned first)
+  and `collection_item_id` (which copy; FK SET NULL). A pre-graded copy keeps its own row: `findMergeTarget` /
+  `findIdentical` skip copies a pre-grade points at, `increment` on one adds a new row, moving one never merges it.
+  Backup v8 carries the link and the copy (`BackupPreGrade.copyId`, `link`).
 - `scan_batch` (v9): the scan tray, not in backups. Reading (number/total/name), `candidate_ids`
   (null = not looked up), `card_id` (null = version not picked), variant/quantity/condition/price
   paid/binder (FK SET NULL).
@@ -365,7 +370,23 @@ today).
   Automatic surface detection (tried on close-ups, card-videos14): a light-catching scratch on a holo
   front was found; scratches on the matte back look like printed lines at every tilt and aren't
   separable from the design without a reference picture (not allowed). The full-card surface check
-  below replaced this. The linked-card row is still to do.
+  below replaced this.
+  Card link (mockup approved; owner: link straight away when one card fits, and to your only copy): while the
+  rest is recorded, `MlKitCardTextReader` (`CardTextReader`, faked in tests) runs ML Kit on the front's
+  glare-free view enlarged 2× (digits are ~13 px at 10 px/mm), then the next 2 views, then the first upside down,
+  through the scanner's `CardTextAnalyzer.toReading`. After saving, `PreGradeCardLinker.attachReading` stores it
+  (nothing read = UNREAD) and `LinkPreGradeCardsWorker` (WorkManager, network required, APPEND_OR_REPLACE; also
+  queued at app start while any is WAITING) looks it up with the scan's `CardLookup`: one card, or one whose
+  name matches what was read (≥0.85 and 0.15 ahead of the next, `pickOne`) → FOUND; several → PICK; none →
+  NOT_FOUND. Linking picks the copy when you own exactly one. Started from a card page ("Pre-grade it again",
+  `PreGradeFlowRoute(cardId)`) the card is linked as CHOSEN and nothing is read. Result page: Card section at the
+  end (`CardLinkSection`: linked card with Open card page / Change, Add to collection when not owned, "Which copy?"
+  → `CopyChoices` sheet when you own 2+ (picking a ×2 row splits one off, `chooseCopy`); PICK list; WAITING /
+  UNREAD / NOT_FOUND with Find the card); `LinkCardScreen` (route `LinkCardRoute(id, query)`, the app's search
+  filled in with what was read; a found card is fetched via `ensureFresh` before linking; Remove the link). Card
+  page: "Pre-grades" list (newest first, your photo, range, date, quick/detailed, which copy, "Earlier check of"
+  when the copy was checked again; `CardPageViewModel.preGradesOf`) and a "Pre-graded 8–9" chip on each copy's
+  row. OCR on the pre-grade picture can only be checked on a real phone.
   `EdgeRefiner` (after each warp in `SideAnalyzer.offer`): per side, colour profile across the edge
   averaged along its middle 60%, from 7.5 mm out to 4 mm in (table colour from 7.5–5.5 mm out, so
   a side 3–4 mm off — the border/art line taken for the edge — is still caught); the card starts at the outermost clear

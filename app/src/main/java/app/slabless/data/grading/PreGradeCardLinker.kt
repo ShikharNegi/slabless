@@ -12,8 +12,44 @@ import app.slabless.data.db.entity.PreGradeEntity
 import app.slabless.scan.CollectorNumber
 import app.slabless.scan.NameSimilarity
 import app.slabless.scan.ScanReading
+import app.slabless.data.db.entity.BinderEntity
+import app.slabless.data.db.entity.CardEntity
+import app.slabless.data.db.entity.CollectionItemEntity
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+
+/** One of the user's copies (a collection row) of the linked card, for "which copy is it?". */
+data class OwnedCopy(
+    val item: CollectionItemEntity,
+    /** The variant's label ("Holo"), null when the copy has none set. */
+    val variantLabel: String?,
+    val binder: BinderEntity?,
+    /** Other pre-grades of this copy, newest first. */
+    val preGrades: List<PreGradeEntity>,
+)
+
+/** Everything the result page's Card section shows. */
+data class CardLink(
+    val status: CardLinkStatus?,
+    val card: CardEntity?,
+    /** What was read on the front, if anything. */
+    val reading: ScanReading?,
+    /** While [status] is PICK: the cards to pick from, owned ones first, and which of them are owned. */
+    val candidates: List<CardEntity> = emptyList(),
+    val ownedCandidates: Set<String> = emptySet(),
+    /** The user's copies of [card] (rows, oldest first) and which one this pre-grade is. */
+    val copies: List<OwnedCopy> = emptyList(),
+    val copyId: Long? = null,
+) {
+    val ownedCount: Int get() = copies.sumOf { it.item.quantity }
+    val copy: OwnedCopy? get() = copies.firstOrNull { it.item.id == copyId }
+}
 
 /** Schedules looking up pre-grades' readings once online; an interface so tests don't need WorkManager. */
 fun interface PreGradeLinkScheduler {
@@ -96,8 +132,15 @@ class PreGradeCardLinker @Inject constructor(
         }
     }
 
-    /** Links [cardId] (picked or searched by the user). Clears the copy unless it's the only one. */
-    suspend fun link(id: Long, cardId: String) = linkCard(id, cardId, CardLinkStatus.CHOSEN)
+    /**
+     * Links [cardId] (picked or searched by the user). Clears the copy unless it's the only one. False if the
+     * card isn't stored on the phone (a search result whose details couldn't be fetched).
+     */
+    suspend fun link(id: Long, cardId: String): Boolean {
+        if (db.cardDao().getById(cardId) == null) return false
+        linkCard(id, cardId, CardLinkStatus.CHOSEN)
+        return true
+    }
 
     private suspend fun linkCard(id: Long, cardId: String, status: CardLinkStatus) = db.withTransaction {
         val copies = items.copiesOf(cardId)
@@ -139,6 +182,36 @@ class PreGradeCardLinker @Inject constructor(
             val item = collection.addMatch(match, quantity = 1, condition = CardCondition.NEAR_MINT, purchasePriceCents = null)
             dao.setCopy(id, item)
             true
+        }
+    }
+
+    /** The Card section of one pre-grade's result page, kept up to date. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeLink(id: Long): Flow<CardLink?> = dao.observe(id).flatMapLatest { row ->
+        val p = row?.preGrade ?: return@flatMapLatest flowOf(null)
+        val card = row.card
+        if (card == null) {
+            return@flatMapLatest flowOf(Unit).map {
+                val candidates = if (p.linkStatus == CardLinkStatus.PICK) lookup.cachedMatches(p.candidateIds()).map { it.card } else emptyList()
+                CardLink(
+                    p.linkStatus, null, p.reading(), candidates,
+                    candidates.filter { items.ownedCopies(it.id) > 0 }.map { it.id }.toSet(),
+                )
+            }
+        }
+        combine(items.observeForCard(card.id), db.binderDao().observeAll(), dao.observeForCard(card.id)) { copies, binders, preGrades ->
+            val variants = db.cardVariantDao().forCard(card.id).associateBy { it.variantId }
+            val binderById = binders.associateBy { it.id }
+            CardLink(
+                p.linkStatus, card, p.reading(),
+                copies = copies.map { c ->
+                    OwnedCopy(
+                        c, variants[c.variantId]?.label, c.binderId?.let(binderById::get),
+                        preGrades.map { it.preGrade }.filter { it.collectionItemId == c.id && it.id != p.id },
+                    )
+                },
+                copyId = p.collectionItemId,
+            )
         }
     }
 

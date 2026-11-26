@@ -26,7 +26,9 @@ import app.slabless.data.collection.RecentlyRemoved
 import app.slabless.data.db.entity.CardCondition
 import app.slabless.data.db.entity.CardVariantEntity
 import app.slabless.data.db.entity.CollectionItemEntity
+import app.slabless.data.db.entity.PreGradeEntity
 import app.slabless.data.db.entity.PriceSource
+import app.slabless.data.grading.PreGradeRepository
 import app.slabless.data.prices.PricePoint
 import app.slabless.data.prices.PriceRefreshRepository
 import app.slabless.testing.FakeTcgdex
@@ -117,7 +119,27 @@ class CardPageViewModelTest {
     @After fun tearDown() { db.close(); tcgdex.close() }
 
     private fun vm(cardId: String = "s1-7") =
-        CardPageViewModel(SavedStateHandle(mapOf("cardId" to cardId)), CardPageRepository(db), collection, refresh, removed)
+        CardPageViewModel(SavedStateHandle(mapOf("cardId" to cardId)), CardPageRepository(db), collection, refresh, removed, preGrades)
+
+    private val preGrades = PreGradeRepository(db, java.io.File("build/tmp/cardpage-pregrades"), clock, kotlinx.coroutines.Dispatchers.Unconfined)
+
+    @Test
+    fun `lists the card's pre-grades and puts the latest on its copy`() = runTest {
+        val copy = collection.addOneOfVariant("s1-7", "n")
+        fun row(at: Long, low: Int, item: Long?) = PreGradeEntity(
+            imageKey = "k$at", createdAt = at, cardId = "s1-7", frontLeft = 250, frontRight = 250, frontTop = 250, frontBottom = 250,
+            gradeLow = low, gradeHigh = low + 1, gradeLikely = low, collectionItemId = item,
+        )
+        db.preGradeDao().insert(row(1_000, 7, copy))
+        val latest = db.preGradeDao().insert(row(3_000, 8, copy))
+        db.preGradeDao().insert(row(2_000, 9, null))
+        val loaded = vm().loaded { it.preGrades.size == 3 }
+        assertThat(loaded.preGrades.map { it.copy }).containsExactly("Your copy in Unsorted", "Copy not chosen", "Earlier check of your copy in Unsorted").inOrder()
+        assertThat(loaded.preGrades.map { it.earlier }).containsExactly(false, false, true).inOrder()
+        val owned = loaded.rows.single { it.itemId == copy }
+        assertThat(owned.preGradeId).isEqualTo(latest)
+        assertThat(owned.preGradeRange).isEqualTo(loaded.preGrades.first().summary.gradeRange)
+    }
 
     private suspend fun CardPageViewModel.loaded(predicate: (CardPageUiState.Loaded) -> Boolean = { true }) =
         state.first { it is CardPageUiState.Loaded && predicate(it) } as CardPageUiState.Loaded
@@ -197,6 +219,38 @@ class CardPageScreenTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun `lists pre-grades with the copy each one is, and a chip on that copy`() {
+        val summary = app.slabless.ui.home.PreGradeUi(42, "8–9", 0.9f, "Estimated range", null, flaggedIssue = "Light whitening, back top-left corner")
+        val grades = listOf(
+            CardPreGrade(summary, now, detailed = true, copy = "Your copy in Trade", earlier = false, photo = null),
+            CardPreGrade(summary.copy(id = 41, gradeRange = "7–8", flaggedIssue = null), now - 86_400_000L * 50, false, "Earlier check of your copy in Trade", true, null),
+        )
+        val rows = CardPageViewModel.buildRows(data).map { if (it.itemId == 1L) it.copy(preGradeRange = "8–9", preGradeId = 42) else it }
+        val opened = mutableListOf<Long>()
+        var again = 0
+        compose.setContent {
+            SlablessTheme(catalog.default.light!!) {
+                Box(Modifier.background(SlablessTheme.colors.background)) {
+                    CardPageContent(
+                        data = data, rows = rows, fetch = PriceRefreshRepository.CardFetch.FRESH,
+                        onPlus = {}, onMinus = {}, onSave = { _, _, _, _, _ -> }, onRemove = {}, onMove = { _, _, _ -> }, now = now,
+                        preGrades = grades, onOpenPreGrade = { id, _ -> opened += id }, onPreGrade = { again++ },
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Your copy in Trade").assertIsDisplayed()
+        compose.onNodeWithText("Light whitening, back top-left corner").assertIsDisplayed()
+        compose.onNodeWithText("Earlier check of your copy in Trade").performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Pre-grade it again"))
+        compose.onNodeWithText("Pre-grade it again").performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Pre-graded 8–9"))
+        compose.onNodeWithText("Pre-graded 8–9").performClick()
+        assertThat(opened).containsExactly(41L, 42L).inOrder()
+        assertThat(again).isEqualTo(1)
     }
 
     @Test

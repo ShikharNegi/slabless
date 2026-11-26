@@ -7,6 +7,9 @@ Everything still to do, in one place. Updated with every change that adds or fin
 
 - [x] **Clean card with the new build** (card-videos20, plain mat): no possible marks on either side. Same
       card on wood (card-videos21): none either, and both sides got the "edges hard to find" warning.
+- [ ] **Card linking on the phone** (reading the number can only be checked on a real phone): a
+      few pre-grades of cards with a clear number, a holo/glary one, and one offline. Does it link the
+      right card? If the number isn't read, note the card (set, where the number is printed).
 - [ ] **A naturally damaged card** (a scratch, dent or crease you didn't make), detailed check on:
       does the surface check find real-world damage?
 - [x] **Timing on the S26:** each side 14–16 s (was 13.5 s; the surface check's part is 1–2.5 s). The
@@ -32,14 +35,12 @@ Everything still to do, in one place. Updated with every change that adds or fin
 - [ ] **Live check at 4K:** the S26 falls back to a fixed 10 s recording without auto-stop or tilt ticks,
       because CameraX lowers the video to 720p with the live check's extra stream. Idea: run the live check
       on preview snapshots instead.
-- [ ] **Link a pre-grade to a card** (read the card's number with OCR) and show it on the result page,
-      per the approved mockup (https://claude.ai/artifact/QLEwoxsrjJkrLk1PSYbVoJ; owner: link straight away
-      when one card fits, and to your only copy when you own one). In progress: storage, lookup, copies
-      and backups done; reading the number in the pre-grade flow, the result page's Card section and the
-      card page's pre-grades list to do.
+- [x] **Link a pre-grade to a card:** the front's number is read while recording, looked up once online,
+      linked straight away when one card fits (several: you pick; not read: you search), and to your copy
+      (picked by itself when you own one). The card page lists all its pre-grades with a chip on each copy.
 - [x] **Home "Last pre-grade" card:** the newest pre-grade (range, centering, main reason; analysing,
       failed and NEW states), tap opens it, "See all" opens Grades.
-- [ ] **Pre-grade summary on the card page**, once pre-grades can be linked to a card (above).
+- [x] **Pre-grades on the card page:** listed newest first, with "Pre-grade it again".
 - [ ] **Phone tilt from the motion sensor:** log it with each recording; then re-try the reflection map
       on 4K footage.
 - [ ] Maybe: **"N to check" on Grades rows** for pre-grades with unanswered possible marks.

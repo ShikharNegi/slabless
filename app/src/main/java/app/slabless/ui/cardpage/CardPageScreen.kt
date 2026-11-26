@@ -89,12 +89,25 @@ import app.slabless.ui.scan.rememberAddDetails
 import coil3.compose.AsyncImage
 import java.time.Instant
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import app.slabless.ui.grades.PreGradePhoto
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CardPageScreen(onClose: () -> Unit, viewModel: CardPageViewModel = hiltViewModel()) {
+fun CardPageScreen(
+    onClose: () -> Unit,
+    /** Opens a pre-grade ([inProgress]: still analysing or failed, so its progress screen). */
+    onOpenPreGrade: (id: Long, inProgress: Boolean) -> Unit = { _, _ -> },
+    /** "Pre-grade it again": a new pre-grade of this card. */
+    onPreGrade: () -> Unit = {},
+    viewModel: CardPageViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val colors = SlablessTheme.colors
     Scaffold(
@@ -134,6 +147,9 @@ fun CardPageScreen(onClose: () -> Unit, viewModel: CardPageViewModel = hiltViewM
                 onMove = viewModel::move,
                 modifier = Modifier.padding(padding),
                 binderSlot = { selected, onSelect -> BinderField(selected, onSelect, label = "Move to") },
+                preGrades = s.preGrades,
+                onOpenPreGrade = onOpenPreGrade,
+                onPreGrade = onPreGrade,
             )
         }
     }
@@ -153,6 +169,9 @@ fun CardPageContent(
     modifier: Modifier = Modifier,
     binderSlot: BinderSlot? = null,
     now: Long = System.currentTimeMillis(),
+    preGrades: List<CardPreGrade> = emptyList(),
+    onOpenPreGrade: (id: Long, inProgress: Boolean) -> Unit = { _, _ -> },
+    onPreGrade: () -> Unit = {},
 ) {
     val colors = SlablessTheme.colors
     val card = data.card
@@ -199,6 +218,23 @@ fun CardPageContent(
             }
         }
         item { TotalCard(data) }
+        item {
+            Text(
+                "Pre-grades", style = MaterialTheme.typography.titleMedium, color = colors.text,
+                modifier = Modifier.padding(top = 4.dp).semantics { heading() },
+            )
+        }
+        if (preGrades.isEmpty()) {
+            item { Text("Not pre-graded yet.", style = MaterialTheme.typography.bodyMedium, color = colors.mutedText) }
+        }
+        items(preGrades, key = { "pregrade-${it.summary.id}" }) { g ->
+            PreGradeListRow(g) { onOpenPreGrade(g.summary.id, g.summary.inProgress) }
+        }
+        item {
+            OutlinedButton(onClick = onPreGrade, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(if (preGrades.isEmpty()) "Pre-grade it" else "Pre-grade it again", color = colors.text)
+            }
+        }
         if (data.copies.isNotEmpty()) item { HistoryCard(data, rows, now) }
         item {
             Text(
@@ -211,7 +247,10 @@ fun CardPageContent(
             )
         }
         items(rows, key = { "${it.itemId ?: "new"}-${it.variantId}" }) { row ->
-            CopyRowItem(row, onPlus = { onPlus(row) }, onMinus = { onMinus(row) }, onMore = { editingItemId = row.itemId })
+            CopyRowItem(
+                row, onPlus = { onPlus(row) }, onMinus = { onMinus(row) }, onMore = { editingItemId = row.itemId },
+                onOpenPreGrade = { id -> onOpenPreGrade(id, preGrades.firstOrNull { it.summary.id == id }?.summary?.inProgress == true) },
+            )
         }
     }
 
@@ -318,7 +357,7 @@ private fun HistoryCard(data: CardPageData, rows: List<CopyRow>, now: Long) {
 }
 
 @Composable
-private fun CopyRowItem(row: CopyRow, onPlus: () -> Unit, onMinus: () -> Unit, onMore: () -> Unit) {
+private fun CopyRowItem(row: CopyRow, onPlus: () -> Unit, onMinus: () -> Unit, onMore: () -> Unit, onOpenPreGrade: (Long) -> Unit = {}) {
     val colors = SlablessTheme.colors
     val owned = row.itemId != null
     SlablessCard(Modifier.fillMaxWidth()) {
@@ -338,6 +377,19 @@ private fun CopyRowItem(row: CopyRow, onPlus: () -> Unit, onMinus: () -> Unit, o
                         BinderDot(row.binderColor, size = 10.dp)
                         Spacer(Modifier.width(6.dp))
                         Text(row.binderName ?: UNSORTED_LABEL, style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
+                    }
+                }
+                if (row.preGradeId != null) {
+                    Surface(
+                        onClick = { onOpenPreGrade(row.preGradeId) },
+                        shape = RoundedCornerShape(12.dp), color = colors.background, border = BorderStroke(1.dp, colors.mutedText),
+                        modifier = Modifier.padding(vertical = 2.dp).heightIn(min = 32.dp)
+                            .semantics { contentDescription = "Pre-graded ${row.preGradeRange}. Open the result" },
+                    ) {
+                        Text(
+                            "Pre-graded ${row.preGradeRange}", style = MaterialTheme.typography.labelMedium, color = colors.text,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
                     }
                 }
                 Text(
@@ -509,6 +561,39 @@ private fun MoveCopiesForm(
                     "Move $count to ${data.binder(target)?.name ?: UNSORTED_LABEL}"
                 },
             )
+        }
+    }
+}
+
+/** One pre-grade of this card: your photo, its range, date and which copy it is. */
+@Composable
+private fun PreGradeListRow(g: CardPreGrade, onClick: () -> Unit) {
+    val colors = SlablessTheme.colors
+    val date = Instant.ofEpochMilli(g.createdAt).atZone(ZoneId.systemDefault()).toLocalDate()
+        .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+    SlablessCard(Modifier.fillMaxWidth(), onClick = onClick) {
+        Row(
+            Modifier.heightIn(min = 76.dp).padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            g.photo?.let { PreGradePhoto(it, Modifier.width(44.dp)) }
+            Text(
+                g.summary.gradeRange, style = MaterialTheme.typography.titleLarge,
+                color = if (g.earlier) colors.mutedText else colors.text,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.widthIn(min = 52.dp),
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    "$date · ${if (g.summary.inProgress) g.summary.label else if (g.detailed) "Detailed" else "Quick"}",
+                    style = MaterialTheme.typography.titleSmall, color = colors.text,
+                )
+                g.copy?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.mutedText) }
+                if (!g.earlier) {
+                    g.summary.flaggedIssue?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.warningText) }
+                }
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.accentText)
         }
     }
 }

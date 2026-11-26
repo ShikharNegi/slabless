@@ -27,7 +27,9 @@ price lookups works offline.
   adds close-ups of each corner, analysed in the background (with a notification when it's ready, if
   you allow it), so you don't have to wait on the screen. The result is an estimated range on the 1–10 scale ("8–9") with
   the reasons behind it; you can add or dismiss flaws by hand and share a summary image or a PDF
-  report. It is an estimate only, never an official grade.
+  report. It is an estimate only, never an official grade. The card's number is read from the video
+  to link the pre-grade to the card (and to your copy of it, if you own several), so each card's page
+  lists its pre-grades.
 - **Themes** (light and dark, plus fun themes), **backup and restore** (JSON), CSV export for
   spreadsheets, and optional vibration feedback while scanning.
 

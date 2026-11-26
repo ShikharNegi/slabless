@@ -1,5 +1,10 @@
 package app.slabless.ui.grades
 
+import app.slabless.data.db.entity.PreGradeEntity
+import app.slabless.data.grading.CardLink
+import app.slabless.data.grading.PreGradeCardLinker
+import java.io.File
+
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -156,8 +161,21 @@ class PreGradeResultViewModel @Inject constructor(
     private val repository: PreGradeRepository,
     private val sharer: PreGradeSharer,
     notifications: PreGradeNotifications,
+    private val linker: PreGradeCardLinker,
 ) : ViewModel() {
     private val id = savedStateHandle.toRoute<PreGradeResultRoute>().id
+
+    /** The Card section: the linked card and your copies of it, or a way to find it. */
+    val link: StateFlow<CardLink?> = linker.observeLink(id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The saved front picture of a pre-grade (shown small next to its copy). */
+    fun photoOf(row: PreGradeEntity): File? = repository.sideImage(row, back = false)?.file
+
+    val linkActions = LinkActions(
+        onPick = { cardId -> viewModelScope.launch { linker.link(id, cardId) } },
+        onAddToCollection = { viewModelScope.launch { linker.addToCollection(id) } },
+        onChooseCopy = { itemId -> viewModelScope.launch { linker.chooseCopy(id, itemId) } },
+    )
 
     init {
         // opened: no longer "NEW", and its "ready" notification has done its job
@@ -239,10 +257,14 @@ fun PreGradeResultScreen(
     onClose: () -> Unit,
     onAdjust: (back: Boolean) -> Unit,
     onAddFlaw: () -> Unit,
+    /** Find the card by name or number, starting from [query] (what was read on it). */
+    onFindCard: (query: String) -> Unit = {},
+    onOpenCard: (cardId: String) -> Unit = {},
     viewModel: PreGradeResultViewModel = hiltViewModel(),
 ) {
     val colors = SlablessTheme.colors
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val link by viewModel.link.collectAsStateWithLifecycle()
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var chooseShare by rememberSaveable { mutableStateOf(false) }
     val sharing by viewModel.sharing.collectAsStateWithLifecycle()
@@ -277,6 +299,15 @@ fun PreGradeResultScreen(
                     onAddFlaw, viewModel.actions.onNotAFlaw, viewModel.actions.onRestore, viewModel.actions.onRemoveFlaw,
                     viewModel.actions.onAnswer, viewModel.actions.onClearAnswer,
                 ),
+                link = link,
+                linkActions = LinkActions(
+                    onPick = viewModel.linkActions.onPick,
+                    onFind = { onFindCard(link?.searchQuery().orEmpty()) },
+                    onOpenCard = onOpenCard,
+                    onAddToCollection = viewModel.linkActions.onAddToCollection,
+                    onChooseCopy = viewModel.linkActions.onChooseCopy,
+                ),
+                photoOf = viewModel::photoOf,
             )
         }
     }
@@ -367,6 +398,10 @@ fun PreGradeResultContent(
     modifier: Modifier = Modifier,
     onAdjust: (back: Boolean) -> Unit = {},
     actions: ResultActions = ResultActions(),
+    /** The Card section (at the end); null while loading. */
+    link: CardLink? = null,
+    linkActions: LinkActions = LinkActions(),
+    photoOf: (PreGradeEntity) -> File? = { null },
 ) {
     val colors = SlablessTheme.colors
     val p = ui.row.preGrade
@@ -393,8 +428,11 @@ fun PreGradeResultContent(
                 style = MaterialTheme.typography.headlineSmall, color = colors.text, modifier = Modifier.semantics { heading() },
             )
             Text(
-                Instant.ofEpochMilli(p.createdAt).atZone(ZoneId.systemDefault()).toLocalDate()
-                    .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
+                listOfNotNull(
+                    ui.row.card?.setAndNumber(),
+                    Instant.ofEpochMilli(p.createdAt).atZone(ZoneId.systemDefault()).toLocalDate()
+                        .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
+                ).joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
             )
         }
@@ -501,8 +539,14 @@ fun PreGradeResultContent(
                 }
             }
         }
+
+        link?.let { CardLinkSection(it, linkActions, photoOf = photoOf) }
     }
 }
+
+/** What to search for when finding the card by hand: the linked card, else what was read on it. */
+fun CardLink.searchQuery(): String = card?.let { "${it.name} ${it.number}" }
+    ?: listOfNotNull(reading?.name, reading?.collectorNumber?.toString()).joinToString(" ")
 
 @Composable
 private fun SectionTitle(title: String, grade: Int?, modifier: Modifier = Modifier) {
