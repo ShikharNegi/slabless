@@ -421,7 +421,7 @@ today).
   (gradient of the glare-free picture), outside "busy" areas (typical-frame noise > 2.5× the card's: holo),
   slivers < 1.5 mm opened away. Marks: score ≥ 4 grown to 40% for length, ≥1.5 mm, shown in ≥3 frames, ≤4 per
   side, with up to 6 crops (14 mm, 140 px) of the frames they showed best in. On the recordings (6 fps, app
-  pipeline): card-videos19's front line and back scratch 4.7 each, clean fronts c16/c17 nothing; backs flag
+  pipeline): card-videos19's front line (a knife scratch the owner made) and back scratch 4.7 each, clean fronts c16/c17 nothing; backs flag
   some print spots (~4–5; same places on different cards), c14 front 13.8. The two shallow dents pressed into
   c19 score 2–2.6 (noise level): the page says shallow dents may not show and points to Add a flaw. Finish
   step ~6–11 s on a PC per side (line-up 2–5, fill 1–2, check 2–4.5); debug note logs the times and marks.
