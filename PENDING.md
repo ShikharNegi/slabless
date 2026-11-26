@@ -1,0 +1,60 @@
+# Pending
+
+Everything still to do, in one place. Updated with every change that adds or finishes an item
+(see the rule in `CLAUDE.md`). Last updated: 26 Nov 2026.
+
+## Waiting on the owner (recordings and checks)
+
+- [ ] **Clean card with the new build** (surface check): how many possible marks does a clean side get?
+      Front and back, debug files as card-videos20.
+- [ ] **A naturally damaged card** (a scratch, dent or crease you didn't make), detailed check on:
+      does the surface check find real-world damage?
+- [ ] **Timing on the S26:** how long each side takes now (debug note, line `finish:`; it was 13.5 s per
+      side before the surface check).
+- [ ] **4K test set on different surfaces** (plain mat, wood, patterned mat), to re-check card finding and
+      centering on 4K footage.
+
+## App work
+
+### Pre-grade
+
+- [ ] **Surface check tuning**, once the recordings above exist: false marks per side (card backs flag a
+      few printed spots), and the threshold (score 4).
+- [ ] **Shallow dents** aren't found (they score like noise). Idea: join the 2 mm line pieces into longer
+      curves. Not promised to work.
+- [ ] **"Record again" right after a failed close-up**, instead of finding out at the end.
+- [ ] **Holo confetti and glare speckle** still read as small persistent marks in the close-ups
+      (a colour rule there risks missing whitening on blue backs).
+- [ ] **Live check at 4K:** the S26 falls back to a fixed 10 s recording without auto-stop or tilt ticks,
+      because CameraX lowers the video to 720p with the live check's extra stream. Idea: run the live check
+      on preview snapshots instead.
+- [ ] **Link a pre-grade to a card** (read the card's number with OCR) and show it on the result page
+      (the "linked card" row from the approved layout).
+- [ ] **Home "Last pre-grade" card** and a pre-grade summary on the card page.
+- [ ] **Phone tilt from the motion sensor:** log it with each recording; then re-try the reflection map
+      on 4K footage.
+- [ ] Maybe: **"N to check" on Grades rows** for pre-grades with unanswered possible marks.
+- [ ] Maybe: an **ML first step for finding the card** on busy surfaces.
+- [ ] Proposed, not decided: **combined close-up pictures** for Corners/Edges/Findings (would have to fit
+      the 1 MB picture budget).
+
+### Small
+
+- [ ] Lint: 6 "use the KTX function" suggestions in `ui/grades/share/PreGradeReport.kt`.
+
+## Before publishing
+
+- [ ] Play Console: declare the foreground-service types (dataSync, mediaProcessing) used by the
+      background analysis.
+- [ ] Privacy policy page (Play requires one; the app uses the camera and stores everything on the phone,
+      and only talks to TCGdex).
+- [ ] Store listing and screenshots without trademarked names or artwork (same rule as the app).
+- [ ] Check what a new personal developer account needs before production (closed test with testers).
+- [ ] Decide on money (see the note below) and do the checks that come with charging: card pictures and
+      names (IP), TCGdex's and the price sources' terms, Play's payments policy.
+- [ ] Release signing key, kept safe (losing it means you can't update the app).
+
+## Ideas, not planned
+
+- A one-time "supporter" unlock (fun themes; `ThemeEntitlements` is already the switch for it).
+- Optional "buy" links to Cardmarket/TCGplayer on the card page (affiliate programs, if their terms allow).

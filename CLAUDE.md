@@ -22,6 +22,8 @@ Android-specific decisions when making them.
 - Everything works offline except price lookups.
 - Write unit tests for DAOs, repositories and theme loading.
 - Commit after each working step with a clear message.
+- Keep `PENDING.md` up to date: add new pending items (including things the owner is asked to
+  record or check) and tick or remove finished ones, in the same commit as the change.
 
 ## Roadmap (for context)
 1. Collection: cards with name, set, number, rarity, image URL, quantity,
@@ -435,13 +437,11 @@ today).
   The scan tutorial's tilt step says to let the bright spot pass over the whole card.
   Prototypes (scratchpad): `glare_edge.py`/`ge_score.py` (15 px/mm, same idea); earlier attempts on stacked
   pictures and optical flow didn't separate marks from print.
-  Next: 4c scoring
-  (whole-number range + sub-grades), detailed report with defect close-ups and "Not a
-  flaw", card linking via OCR, Home "Last pre-grade" and card-page summary.
+  What's still to do is in `PENDING.md`.
 - OpenCV: Android 4.x AAR in the app; `org.openpnp:opencv` (desktop) in unit tests, with
   the Android AAR excluded from unit-test runtime classpaths. Load natives in tests with
   `OpenCvTestSupport.load()`. Release builds ship ARM ABIs only (x86 is emulator-only).
-- Home still shows no pre-grade card yet (4c).
+- Home still shows no pre-grade card yet (see `PENDING.md`).
 - Pre-grade share (`ui/grades/share`): Share in the result top bar → "Summary image" (1080 px wide JPEG:
   card with centering lines, estimate, sub-grades, top 3 reasons) or "Full report (PDF)" (`ReportPages`,
   3 A4 pages drawn with `PdfDocument`: overview + centering; corners and edges; surface, findings, method,
