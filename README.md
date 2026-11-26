@@ -1,5 +1,7 @@
 # Slabless
 
+[![Tests](https://github.com/ShikharNegi/slabless/actions/workflows/tests.yml/badge.svg)](https://github.com/ShikharNegi/slabless/actions/workflows/tests.yml)
+
 A free Android app for trading card collectors. Scan your cards into a collection, follow what
 they're worth, and check a card's condition before you decide whether to send it for grading.
 

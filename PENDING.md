@@ -13,6 +13,9 @@ Everything still to do, in one place. Updated with every change that adds or fin
       side before the surface check).
 - [ ] **4K test set on different surfaces** (plain mat, wood, patterned mat), to re-check card finding and
       centering on 4K footage.
+- [ ] **Pre-grade against real grades:** before the next grading submission, pre-grade each card (detailed
+      check), then compare with the grades that come back. Also pre-grade one card 5 times to see how much
+      the estimate moves. Even 10–20 cards say more than further tuning.
 
 ## App work
 
@@ -41,6 +44,20 @@ Everything still to do, in one place. Updated with every change that adds or fin
 ### Small
 
 - [ ] Lint: 6 "use the KTX function" suggestions in `ui/grades/share/PreGradeReport.kt`.
+
+## Showcase (for the resume)
+
+- [x] **Tests on GitHub:** unit tests and lint run on every push (`.github/workflows/tests.yml`), with a
+      badge in the README.
+- [ ] **README pictures:** 4–6 screenshots from the phone with real cards (collection, scan, card page, a
+      pre-grade result) and a short screen recording of a pre-grade. The owner takes them; they go in
+      `docs/` and the README.
+- [ ] **Walk through the code:** one part at a time, owner's choice of order (suggested: data layer and
+      Room, then the scan flow, then the pre-grade pipeline), so every design decision can be explained in
+      an interview.
+- [ ] **Build one feature yourself** with a review, e.g. the Home "Last pre-grade" card.
+- [ ] **A write-up of one hard problem** (how the glare is removed, or how the surface check tells a
+      scratch from print), as a blog post or a page in `docs/`.
 
 ## Before publishing
 
