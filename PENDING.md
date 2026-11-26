@@ -30,15 +30,15 @@ Everything still to do, in one place. Updated with every change that adds or fin
       side has only mat inside it; c22's 11 mm misreads are gone, c12 back / c17 back / c19 front agree
       more, nothing worse on c8–c19. Crops of a side whose edges were hard to find say they may be off.
       c22's front is still "edges hard to find" (views 1–4 mm apart), most likely because of the bend (below).
-- [ ] **Bends aren't detected at all** (card-videos22's front is bent at the top right; nothing flagged,
-      the top-right close-up couldn't be lined up). Prototype done (scratchpad `bend/`: `shape.py`,
-      `mesh.py`, viewer `card-shape.html`): the card's shape from the tilt video (print features matched to
-      the flattened picture, camera poses and 3D points solved together). The phone's camera comes out the
-      same on every recording (focal 1350 px per 1920, same lens distortion). After taking off a gentle ~1 mm
-      lengthwise bow every card shows (the method, probably the rolling shutter): c22's top-right corner
-      +3.8 mm; flat c16/c17/c19 within ±0.4 mm. Needs ~1.5 min on a PC in Python. Next, if wanted: a
-      "possible bend" finding in the app, and maybe the 3D view (mockup first). Owner: record more
-      bent/warped cards (and flat ones on the same mat) to set a threshold.
+- [ ] **Bends aren't detected at all** (card-videos22's front, folded at the top-right corner). Prototype
+      (scratchpad `bend/`: `shape.py`, `mesh.py`, viewer `card-shape.html`): the card's shape from the tilt
+      video. It finds the right place (c22's top-right corner rises; flat c16/c17/c19 stay level after taking
+      off a ~1 mm bow every card shows) but not the right size: 3.8 mm measured, about 1 mm real (owner's side
+      photos). The height scales with the assumed camera (focal 1150→5.3 mm, 1600→2.9, 2200→1.2) while the
+      fit barely changes: with ±20–30° of tilt, "higher" and "tilted more" look alike. Next idea: record the
+      phone's rotation from the motion sensor with each video, which fixes the tilt and so the height (and
+      likely the bow). Until then a bend can only be flagged as "this area isn't level with the rest".
+      Owner: more bent/warped and flat cards on the same mat.
 - [ ] **Surface check tuning**, once the recordings above exist: false marks per side (card backs flag a
       few printed spots), and the threshold (score 4).
 - [ ] **Shallow dents** aren't found (they score like noise). Idea: join the 2 mm line pieces into longer
@@ -56,7 +56,7 @@ Everything still to do, in one place. Updated with every change that adds or fin
       failed and NEW states), tap opens it, "See all" opens Grades.
 - [x] **Pre-grades on the card page:** listed newest first, with "Pre-grade it again".
 - [ ] **Phone tilt from the motion sensor:** log it with each recording; then re-try the reflection map
-      on 4K footage.
+      on 4K footage, and use it to get real heights for the bend check (above).
 - [ ] Maybe: **"N to check" on Grades rows** for pre-grades with unanswered possible marks.
 - [ ] Maybe: an **ML first step for finding the card** on busy surfaces.
 - [ ] Proposed, not decided: **combined close-up pictures** for Corners/Edges/Findings (would have to fit
