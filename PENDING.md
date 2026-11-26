@@ -10,7 +10,8 @@ Everything still to do, in one place. Updated with every change that adds or fin
 - [ ] **A naturally damaged card** (a scratch, dent or crease you didn't make), detailed check on:
       does the surface check find real-world damage?
 - [x] **Timing on the S26:** each side 14–16 s (was 13.5 s; the surface check's part is 1–2.5 s). The
-      ~1.5 minutes is the detailed check's 8 close-ups in the background, 8–12 s each.
+      ~1.5 minutes is the detailed check's 8 close-ups in the background, 8–12 s each: fine as it is
+      (owner), since it runs in the background.
 - [ ] **4K test set on different surfaces** (plain mat, wood, patterned mat), to re-check card finding and
       centering on 4K footage.
 - [ ] **Pre-grade against real grades:** before the next grading submission, pre-grade each card (detailed
@@ -26,8 +27,6 @@ Everything still to do, in one place. Updated with every change that adds or fin
 - [ ] **Shallow dents** aren't found (they score like noise). Idea: join the 2 mm line pieces into longer
       curves. Not promised to work.
 - [ ] **"Record again" right after a failed close-up**, instead of finding out at the end.
-- [ ] Maybe: **faster close-up analysis** (8 close-ups take ~1.5 min in the background: line-up 5–7 s and
-      flaw map 2.5–6 s each). Idea: two at a time, if memory allows (4K frames).
 - [ ] **Holo confetti and glare speckle** still read as small persistent marks in the close-ups
       (a colour rule there risks missing whitening on blue backs).
 - [ ] **Live check at 4K:** the S26 falls back to a fixed 10 s recording without auto-stop or tilt ticks,
