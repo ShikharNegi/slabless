@@ -377,11 +377,16 @@ today).
   into its glare: weight ramps smoothly from 0 at the spot's usual (25th-percentile) brightness
   ×1.05 + 4 to 1 at ×1.25 + 15 (a hard cut-off left sharp-edged dark patches and white blobs when the
   torch glare sat in the same place in most frames, card-videos15 back). Fill = the other frames
-  weighted by exp(−(brightness − darkest)/max(4, 0.06·usual)), each gain-matched to the reference
-  (one exposure gain per frame from glare-free spots), so the least glared frames win and the fill
-  has no seams. Frames: up to 24 views spread over the recording (`SideAnalyzer.spread`, thinned by
-  halving), lined up by ECC homography on half-size copies (frames whose corners would move > 2 mm
-  are dropped). Print stays sharp away from glare (a full median softens it).
+  weighted by exp(−|brightness − target|/max(4, 0.06·usual)), target = the 25th percentile of the other
+  frames' brightness there (not the darkest: card-videos18's holo right border got dark smears and dark
+  bleed onto the face from slightly misaligned frames that were darkest there), each gain-matched to the
+  reference (one exposure gain per frame from glare-free spots), so the least glared frames win and the
+  fill has no seams. Frames: up to 24 views spread over the recording (`SideAnalyzer.spread`, thinned by
+  halving), lined up on half-size copies: a start from the print (`PrintAlign`, shared with the outline
+  check), then ECC homography, kept if its correlation is ≥ 0.8, else the print's own fit (moving holo
+  glare steered ECC from "no movement" into wrong fits); frames whose corners would move > 2 mm are
+  dropped; at least 6 frames (chosen included) or no fill. Non-framed inputs (tests) skip the print start.
+  Print stays sharp away from glare (a full median softens it).
   Reflection-map prototype (scratchpad only, `rti_analyze.py`): every full-card frame flattened, lined
   up by ECC, per pixel the tilt at which it catches the torch (weighted by brightness above its median,
   tilt from the outline's side-length ratios) minus its smooth surroundings, printed edges masked.

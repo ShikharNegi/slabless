@@ -84,7 +84,8 @@ class PreGradeAnalyzer @Inject constructor(private val debugVideos: DebugVideos)
             note = "decoder: $decoder\nframes: ${result.framesSeen}, with card: ${result.framesWithCard}\n" +
                 "total: ${System.currentTimeMillis() - started} ms on $WORKERS threads\n" +
                 "centering: ${result.centering}\n" +
-                "glare removed: ${GlareRemover.lastReplaced} px from ${GlareRemover.lastFrames} frames\n" +
+                "glare removed: ${GlareRemover.lastReplaced} px from ${GlareRemover.lastFrames} frames " +
+                "(fine alignment ok in ${GlareRemover.lastCorrelations.count { it >= 0.8 }} of ${GlareRemover.lastCorrelations.size})\n" +
                 "outline corrected (edge ≥1 mm off) in ${analyzer.refined} frames\n" +
                 "outline check: ${result.outline?.let { o ->
                     "${o.agreeing} of ${o.compared} views agree${if (o.unreliable) " (UNRELIABLE: centering not counted)" else ""}, " +

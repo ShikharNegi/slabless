@@ -34,7 +34,10 @@ object GlareRemover {
     private const val GLARE_RATIO = 1.25
     private const val GLARE_ADD = 15.0
     private const val BLUR_PX = 15.0
-    private const val MIN_FRAMES = 4
+    /** Fewer frames lined up than this (the chosen one included): too few to tell glare from the card, no fill. */
+    private const val MIN_FRAMES = 6
+    /** Fine alignment that matches worse than this is a wrong turn: the print's fit is used instead. */
+    private const val MIN_CORRELATION = 0.8
     private const val USUAL_SHARE = 0.25
     /** Largest move of a picture corner (px; 10 px = 1 mm) accepted when lining up a frame. */
     private const val MAX_SHIFT_PX = 20.0
@@ -47,6 +50,9 @@ object GlareRemover {
     private const val FILL_SOFTNESS = 0.06
     private const val FILL_SOFTNESS_MIN = 4.0
 
+    /** For the debug note and tests: the fine-alignment correlation of each frame tried by the last call. */
+    @Volatile var lastCorrelations: List<Double> = emptyList()
+
     /** Returns a new picture (caller releases it); [reference] and [others] are not changed. */
     fun remove(reference: Mat, others: List<Mat>): Mat {
         val out = reference.clone()
@@ -55,11 +61,17 @@ object GlareRemover {
         val h = reference.height()
         val refSmall = smallGray(reference)
         val aligned = ArrayList<Mat>()
+        val with = PrintAlign.Matcher()
+        // print matching needs the standard framed layout (card + margin) to know where the card is
+        val framed = w == CardGeometry.FRAMED_WIDTH_PX && h == CardGeometry.FRAMED_HEIGHT_PX
+        val refPrint = if (framed) PrintAlign.describe(reference, with) else null
+        val correlations = ArrayList<Double>()
         try {
             for (m in others) {
                 if (m.width() != w || m.height() != h) continue
-                lineUp(refSmall, m, w, h)?.let { aligned += it }
+                lineUp(refSmall, refPrint, with, m, w, h, correlations)?.let { aligned += it }
             }
+            lastCorrelations = correlations
             if (aligned.size < MIN_FRAMES - 1) return out
             val frames = listOf(reference) + aligned
             val n = frames.size
@@ -98,25 +110,31 @@ object GlareRemover {
 
             val alpha = FloatArray(w * h)
             val replacement = ByteArray(w * h * 3)
+            val fill = IntArray(n)
             for (i in 0 until w * h) {
                 val u = usualOf[i]
                 val lo = u * SOFT_RATIO + SOFT_ADD
                 val hi = u * GLARE_RATIO + GLARE_ADD
                 val a = ((b(0, i) - lo) / (hi - lo)).coerceIn(0.0, 1.0)
                 if (a <= 0.0) continue
-                // Fill: the other frames weighted by how little glare they have here (each counts
-                // less the brighter it is than the darkest one). Weights change smoothly from pixel to
-                // pixel, so the fill has no seams where the best frame changes; where the glare sat in
-                // the same place in every frame, the least glared ones still win.
-                var darkestB = Int.MAX_VALUE
-                for (f in 1 until n) if (covered(f, i)) darkestB = minOf(darkestB, b(f, i))
-                if (darkestB == Int.MAX_VALUE || darkestB >= b(0, i)) continue
+                // Fill: the other frames weighted by how close they are here to the brightness of their
+                // darker quarter: glare (brighter) counts little, and so does a frame much darker than
+                // that (a frame lined up slightly off puts the dark border over the face; the darkest
+                // frame used to win and painted those patches, card-videos18's holo border). Weights
+                // change smoothly from pixel to pixel, so the fill has no seams where the best frame
+                // changes; where the glare sat in the same place in most frames, the least glared win.
+                var k = 0
+                for (f in 1 until n) if (covered(f, i)) fill[k++] = b(f, i)
+                if (k == 0) continue
+                fill.sort(0, k)
+                val target = fill[(k - 1) / 4]
+                if (target >= b(0, i)) continue
                 val t = maxOf(FILL_SOFTNESS_MIN, u * FILL_SOFTNESS)
                 var wSum = 0.0
                 val acc = DoubleArray(3)
                 for (f in 1 until n) {
                     if (!covered(f, i)) continue
-                    val wt = Math.exp(-(b(f, i) - darkestB) / t)
+                    val wt = Math.exp(-kotlin.math.abs(b(f, i) - target) / t)
                     if (wt < 0.01) continue
                     wSum += wt
                     for (c in 0..2) acc[c] += wt * (colours[f][i * 3 + c].toInt() and 0xff) * gain[f]
@@ -148,6 +166,7 @@ object GlareRemover {
             return out
         } finally {
             refSmall.release()
+            refPrint?.release()
             aligned.forEach { it.release() }
         }
     }
@@ -165,17 +184,35 @@ object GlareRemover {
         return f
     }
 
-    /** [m] warped onto the reference (ECC, perspective), or null if it can't be lined up. */
-    private fun lineUp(refSmall: Mat, m: Mat, w: Int, h: Int): Mat? {
-        val small = smallGray(m)
+    /**
+     * [m] warped onto the reference, or null if it can't be lined up: a start from the card's print
+     * ([PrintAlign]: outlines differ by tenths of a mm between views, and on holo foil the moving glare
+     * steered fine alignment started from "no movement" into wrong fits), then fine alignment (ECC,
+     * perspective), kept only if it then matches well; otherwise the print's own fit.
+     */
+    private fun lineUp(refSmall: Mat, refPrint: PrintAlign.Features?, with: PrintAlign.Matcher, m: Mat, w: Int, h: Int, correlations: MutableList<Double>): Mat? {
+        val start = refPrint?.let { ref ->
+            val print = PrintAlign.describe(m, with)
+            try { PrintAlign.homography(ref, print, with) } finally { print.release() }
+        }
         val warp = Mat.eye(3, 3, CvType.CV_32F)
-        try {
+        start?.let { (k, _) -> warp.put(0, 0, FloatArray(9) { k[it].toFloat() }) }
+        val small = smallGray(m)
+        val correlation = try {
             Video.findTransformECC(refSmall, small, warp, Video.MOTION_HOMOGRAPHY, TermCriteria(TermCriteria.COUNT + TermCriteria.EPS, 50, 1e-5), Mat(), 5)
         } catch (e: Exception) {
-            // OpenCV throws when the images don't converge (too different): skip this frame
-            return null
+            // OpenCV throws when the images don't converge (too different)
+            Double.NaN
         } finally {
             small.release()
+        }
+        correlations += correlation
+        if (start != null && (correlation.isNaN() || correlation < MIN_CORRELATION)) {
+            // fine alignment wandered off (or failed): the print's own fit
+            warp.put(0, 0, FloatArray(9) { start.first[it].toFloat() })
+        } else if (correlation.isNaN()) {
+            warp.release()
+            return null
         }
         // Frames are already flattened to the card's corners, so a right answer barely moves them;
         // one that moves a corner of the picture far would paint colours from the wrong place.
