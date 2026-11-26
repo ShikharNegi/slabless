@@ -38,6 +38,39 @@ class DebugVideosTest {
     }
 
     @Test
+    fun `the motion log recorded with a video is kept and pruned with it, and cleaned up as stale`() {
+        val out = tmp.newFolder("debug-videos")
+        val keeper = DebugVideos({ out }, enabled = true, keep = 1)
+        val v = video("scan_1_front.mp4")
+        RecordingFiles.motionFile(v).writeText("r,1,0,0,0,1\n")
+        keeper.keep(v)
+        File(out, "scan_1_front.mp4").setLastModified(1000)
+        assertThat(File(out, "scan_1_front_motion.csv").readText()).isEqualTo("r,1,0,0,0,1\n")
+        keeper.keep(video("scan_2_back.mp4"))
+        assertThat(out.list()!!.toList()).containsExactly("scan_2_back.mp4")
+        // left in the cache by a crash: removed at app start like the videos
+        assertThat(RecordingFiles.deleteStale(tmp.root)).isEqualTo(3)
+        assertThat(RecordingFiles.motionFile(v).exists()).isFalse()
+    }
+
+    @Test
+    fun `the motion log lists readings in time order with when the video started`() {
+        val text = MotionLog.csv(
+            listOf(
+                MotionLog.Sample('g', 300, floatArrayOf(0.1f, 0.2f, 0.3f)),
+                MotionLog.Sample('r', 100, floatArrayOf(0f, 0f, 0.5f, 0.866f)),
+                MotionLog.Sample('r', 200, floatArrayOf(0f, 0f, 0.5f)), // no w on some phones
+            ),
+            videoStartNs = 150, startedNs = 50, rotationName = "Game Rotation Vector", gyroName = "Gyroscope",
+        )
+        val lines = text.lines().filter { it.isNotEmpty() }
+        assertThat(lines.filter { it.startsWith("#") }).contains("# video_start_event_ns=150")
+        assertThat(lines.filterNot { it.startsWith("#") }).containsExactly(
+            "r,100,0.0,0.0,0.5,0.866", "r,200,0.0,0.0,0.5,0.0", "g,300,0.1,0.2,0.3",
+        ).inOrder()
+    }
+
+    @Test
     fun `release builds keep nothing and a missing folder is harmless`() {
         val out = tmp.newFolder("debug-videos")
         DebugVideos({ out }, enabled = false).keep(video("scan_1.mp4"))

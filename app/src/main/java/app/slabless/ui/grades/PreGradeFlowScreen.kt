@@ -150,6 +150,8 @@ fun PreGradeFlowScreen(
                 recorder.record(
                     context, current.file,
                     durationMs = if (live) MAX_RECORD_MS else RECORD_MS,
+                    // debug builds: the phone's rotation too, for working out the card's shape (bends)
+                    logMotion = app.slabless.BuildConfig.DEBUG,
                     shouldStop = { stopRequested || (live && recorder.analyzer.coverage.value.done) },
                 ) { msLeft = it }
             } finally {

@@ -7,6 +7,10 @@ Everything still to do, in one place. Updated with every change that adds or fin
 
 - [x] **Clean card with the new build** (card-videos20, plain mat): no possible marks on either side. Same
       card on wood (card-videos21): none either, and both sides got the "edges hard to find" warning.
+- [ ] **Record with the motion log** (new debug build): the folded card (card-videos22's) and a flat card,
+      front only is enough, on the same mat, a quick check each. The debug folder now has a
+      `scan_<time>_front_motion.csv` next to each full-card video (the phone's rotation during recording);
+      upload them with the videos as usual.
 - [ ] **Card linking on the phone** (reading the number can only be checked on a real phone): a
       few pre-grades of cards with a clear number, a holo/glary one, and one offline. Does it link the
       right card? If the number isn't read, note the card (set, where the number is printed).
@@ -55,8 +59,10 @@ Everything still to do, in one place. Updated with every change that adds or fin
 - [x] **Home "Last pre-grade" card:** the newest pre-grade (range, centering, main reason; analysing,
       failed and NEW states), tap opens it, "See all" opens Grades.
 - [x] **Pre-grades on the card page:** listed newest first, with "Pre-grade it again".
-- [ ] **Phone tilt from the motion sensor:** log it with each recording; then re-try the reflection map
-      on 4K footage, and use it to get real heights for the bend check (above).
+- [ ] **Phone tilt from the motion sensor:** logged with each full-card recording in debug builds
+      (`MotionLog`, 200 Hz game rotation vector + gyroscope, `<video>_motion.csv`). Next: use it in the shape
+      prototype (match its timing to the video, then fix each frame's rotation from it) for real heights in
+      the bend check (above); later re-try the reflection map with it.
 - [ ] Maybe: **"N to check" on Grades rows** for pre-grades with unanswered possible marks.
 - [ ] Maybe: an **ML first step for finding the card** on busy surfaces.
 - [ ] Proposed, not decided: **combined close-up pictures** for Corners/Edges/Findings (would have to fit

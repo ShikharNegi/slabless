@@ -107,8 +107,14 @@ class PreGradeAnalyzer @Inject constructor(private val debugVideos: DebugVideos)
             note = "failed after ${System.currentTimeMillis() - started} ms: $e\n"
             throw e
         } finally {
+            val motion = RecordingFiles.motionFile(video)
+            if (motion.exists()) runCatching {
+                val kinds = motion.useLines { l -> l.groupingBy { it.take(2) }.eachCount() }
+                note += "motion log: ${kinds["r,"] ?: 0} rotation and ${kinds["g,"] ?: 0} gyroscope readings (${motion.name})\n"
+            }
             debugVideos.keep(video, note, pictures)
             video.delete()
+            motion.delete()
         }
     }
 

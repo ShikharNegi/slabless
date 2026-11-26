@@ -40,6 +40,8 @@ class DebugVideos internal constructor(
             val target = dir() ?: return
             target.mkdirs()
             video.copyTo(File(target, video.name), overwrite = true)
+            // the phone's rotation during the recording, when it was logged ([MotionLog])
+            RecordingFiles.motionFile(video).takeIf { it.exists() }?.copyTo(RecordingFiles.motionFile(File(target, video.name)), overwrite = true)
             val text = header(video) + note
             if (text.isNotEmpty()) File(target, video.nameWithoutExtension + ".txt").writeText(text)
             // e.g. the flattened views centering was measured on: "<video name>_w0.jpg"
@@ -58,6 +60,7 @@ class DebugVideos internal constructor(
             ?.forEach { old ->
                 target.listFiles { f -> f.name.startsWith(old.nameWithoutExtension + "_w") }?.forEach { it.delete() }
                 File(target, old.nameWithoutExtension + ".txt").delete()
+                RecordingFiles.motionFile(old).delete()
                 old.delete()
             }
     }

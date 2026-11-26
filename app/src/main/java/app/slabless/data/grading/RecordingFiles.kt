@@ -15,8 +15,13 @@ object RecordingFiles {
     fun newFile(cacheDir: File, now: Long, side: String? = null): File =
         File(cacheDir, "$PREFIX$now${side?.let { "_$it" } ?: ""}$SUFFIX")
 
-    /** Deletes stale recordings; returns how many were removed. */
+    /** The motion log recorded with [video] (debug builds): `scan_<time>_<side>_motion.csv` next to it. */
+    fun motionFile(video: File): File = File(video.parentFile, video.nameWithoutExtension + MOTION_SUFFIX)
+
+    const val MOTION_SUFFIX = "_motion.csv"
+
+    /** Deletes stale recordings and their motion logs; returns how many files were removed. */
     fun deleteStale(cacheDir: File): Int =
-        cacheDir.listFiles { f -> f.isFile && f.name.startsWith(PREFIX) && f.name.endsWith(SUFFIX) }
+        cacheDir.listFiles { f -> f.isFile && f.name.startsWith(PREFIX) && (f.name.endsWith(SUFFIX) || f.name.endsWith(MOTION_SUFFIX)) }
             ?.count { it.delete() } ?: 0
 }

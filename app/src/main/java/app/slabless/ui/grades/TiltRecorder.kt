@@ -19,6 +19,8 @@ import androidx.camera.video.QualitySelector
 import androidx.camera.video.Recorder
 import androidx.camera.video.VideoCapture
 import androidx.camera.video.VideoRecordEvent
+import app.slabless.data.grading.MotionLog
+import app.slabless.data.grading.RecordingFiles
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -79,12 +81,22 @@ class TiltRecorder {
      * Records into [file] until [shouldStop] says so or [durationMs] has passed, calling [onTick]
      * with the milliseconds left. Returns true when the file was written successfully.
      */
-    suspend fun record(context: Context, file: File, durationMs: Long, shouldStop: () -> Boolean = { false }, onTick: (Long) -> Unit): Boolean {
+    suspend fun record(
+        context: Context,
+        file: File,
+        durationMs: Long,
+        shouldStop: () -> Boolean = { false },
+        /** Also log the phone's rotation to `<file>_motion.csv` ([MotionLog]); debug builds, full-card videos. */
+        logMotion: Boolean = false,
+        onTick: (Long) -> Unit,
+    ): Boolean {
         val capture = videoCapture ?: return false
         val finished = CompletableDeferred<Boolean>()
+        val motion = if (logMotion) MotionLog(context).also { it.start() } else null
         val recording = capture.output
             .prepareRecording(context, FileOutputOptions.Builder(file).build())
             .start(ContextCompat.getMainExecutor(context)) { event ->
+                if (event is VideoRecordEvent.Start) motion?.markVideoStart()
                 if (event is VideoRecordEvent.Finalize) finished.complete(!event.hasError())
             }
         try {
@@ -98,7 +110,9 @@ class TiltRecorder {
         } finally {
             recording.stop()
         }
-        return finished.await()
+        val ok = finished.await()
+        motion?.stopTo(if (ok) RecordingFiles.motionFile(file) else null)
+        return ok
     }
 }
 
