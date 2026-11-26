@@ -33,7 +33,8 @@ Everything still to do, in one place. Updated with every change that adds or fin
       because CameraX lowers the video to 720p with the live check's extra stream. Idea: run the live check
       on preview snapshots instead.
 - [ ] **Link a pre-grade to a card** (read the card's number with OCR) and show it on the result page
-      (the "linked card" row from the approved layout).
+      (the "linked card" row from the approved layout). Mockup waiting for the owner's approval:
+      https://claude.ai/artifact/QLEwoxsrjJkrLk1PSYbVoJ
 - [x] **Home "Last pre-grade" card:** the newest pre-grade (range, centering, main reason; analysing,
       failed and NEW states), tap opens it, "See all" opens Grades.
 - [ ] **Pre-grade summary on the card page**, once pre-grades can be linked to a card (above).
