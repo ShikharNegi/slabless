@@ -35,7 +35,7 @@ object ReportContent {
     fun scopeNote(e: GradeEstimate): String? =
         if (e.categories[GradeCategory.SURFACE] == null) {
             val basis = if (e.categories[GradeCategory.CENTERING] == null) "corners and edges" else "centering, corners and edges"
-            "Based on $basis only. The card's face isn't checked automatically yet: " +
+            "Based on $basis only. The card's face wasn't checked automatically for this pre-grade: " +
                 "scratches, dents or creases there would lower this."
         } else {
             null
@@ -98,8 +98,59 @@ object ReportContent {
         return out.sortedBy { it.grade }
     }
 
+    // --- Surface check (result page and shared files) ---
+
+    const val SURFACE_NOT_CHECKED = "Not checked: shiny border, printed frame lines and holo art. They change with the light just like a mark."
+    const val SURFACE_DENTS_TITLE = "Shallow dents may not show"
+    const val SURFACE_DENTS_TEXT = "A phone video often misses them. Hold the card under a lamp with the light coming from the side and " +
+        "look along the surface. Found one? Add it."
+    const val SURFACE_SELF_CHECK_TITLE = "Check for dents yourself"
+    const val SURFACE_SELF_CHECK_TEXT = "Hold the card under a lamp with the light coming from the side and look along the surface. " +
+        "Found one? Add it and it counts towards Surface."
+    const val SURFACE_POSSIBLE = "These lines caught the light in several frames. A scratch, dent or crease does that, and so can dust or a fibre, " +
+        "so check them on the card."
+
+    /** Where on a side a possible mark is, in words ("bottom left"). */
+    fun surfaceWhere(m: SurfaceMark): String {
+        val v = when {
+            m.yMm < CardGeometry.HEIGHT_MM / 3 -> "top"
+            m.yMm < CardGeometry.HEIGHT_MM * 2 / 3 -> "middle"
+            else -> "bottom"
+        }
+        val h = when {
+            m.xMm < CardGeometry.WIDTH_MM / 3 -> "left"
+            m.xMm < CardGeometry.WIDTH_MM * 2 / 3 -> "centre"
+            else -> "right"
+        }
+        return if (v == "middle" && h == "centre") "centre" else "$v $h"
+    }
+
+    /** "Line, about 2 mm" (lengths under 1 mm aren't worth a number). */
+    fun surfaceLine(m: SurfaceMark): String = if (m.lengthMm >= 1.0) "Line, about ${Math.round(m.lengthMm)} mm" else "Short line"
+
+    fun surfaceFrames(m: SurfaceMark, framesChecked: Int) = "caught the light in ${m.frames} of $framesChecked frames"
+
+    /**
+     * What the Surface section says under its title: [checked] = the surface check ran; [toCheck]
+     * possible marks still unanswered; [grade] the Surface grade (null: none). [forOthers]: worded for
+     * a shared file.
+     */
+    fun surfaceSummary(checked: Boolean, toCheck: Int, confirmed: Int, grade: Int?, forOthers: Boolean = false): String = when {
+        !checked && grade == null ->
+            "The card's face wasn't checked automatically for this pre-grade, so scratches, dents and creases there aren't part of " +
+                "this estimate. If you can see any, add them and the estimate will include them."
+        !checked -> "From the flaws ${if (forOthers) "added by hand" else "you added"}. The card's face wasn't checked automatically for this pre-grade."
+        toCheck > 0 && !forOthers ->
+            "$toCheck possible ${if (toCheck == 1) "mark" else "marks"} to check. Surface counts as ${GradeEstimator.SURFACE_CHECKED} until you check them."
+        toCheck > 0 ->
+            "$toCheck possible ${if (toCheck == 1) "mark" else "marks"} found in the video weren't checked on the card, so they aren't counted."
+        confirmed > 0 || (grade != null && grade < GradeEstimator.SURFACE_CHECKED) ->
+            "From the marks ${if (forOthers) "confirmed by hand" else "you confirmed"} and any flaws ${if (forOthers) "added by hand" else "you added"}."
+        else -> "Nothing caught the light in the plain parts of the card. That gives ${GradeEstimator.SURFACE_CHECKED}, not 10: a phone video can't rule out shallow dents."
+    }
+
     /** How the estimate was made, in plain words (last page of the PDF). */
-    fun method(detailed: Boolean): List<String> = listOfNotNull(
+    fun method(detailed: Boolean, surfaceChecked: Boolean = false): List<String> = listOfNotNull(
         "Each side was filmed for a few seconds while being tilted. The card was found and flattened in the sharpest frames.",
         "Centering: the border widths were measured in 12 frames and the readings that agree were averaged. " +
             "Frames whose outline disagreed with the others (lined up by the card's print) were left out; when most disagreed, " +
@@ -110,7 +161,13 @@ object ReportContent {
         } else {
             "Corners and edges: this was a quick check without close-ups, so they weren't measured and the range is wider."
         },
-        "Surface: the card's face isn't checked automatically yet. Flaws marked by hand are included and labelled \"added by hand\".",
+        if (surfaceChecked) {
+            "Surface: the video's frames were lined up and the print cancelled out; lines that caught the light at the same place in " +
+                "several frames were shown as possible marks, counted only once confirmed by hand. Borders, printed lines and holo areas " +
+                "aren't checked, and shallow dents can be missed, so with nothing confirmed Surface counts as 9."
+        } else {
+            "Surface: the card's face wasn't checked automatically. Flaws marked by hand are included and labelled \"added by hand\"."
+        },
         "The overall range is set mostly by the weakest category, and is wider when confidence is lower.",
     )
 

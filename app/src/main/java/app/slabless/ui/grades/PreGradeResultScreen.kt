@@ -100,6 +100,8 @@ import app.slabless.ui.components.EmptyState
 import app.slabless.ui.components.SlablessCard
 import app.slabless.ui.components.SlablessIcons
 import app.slabless.ui.navigation.PreGradeResultRoute
+import app.slabless.data.grading.StoredSurface
+import app.slabless.grading.SurfaceAnswer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.time.ZoneId
@@ -127,6 +129,8 @@ data class PreGradeResultUi(
     /** Flaws the user added by hand, and detected marks they said aren't flaws. */
     val userFlaws: List<UserFlaw> = emptyList(),
     val dismissed: List<DismissedMark> = emptyList(),
+    /** The surface check's possible marks; null for pre-grades from before it. */
+    val surface: SurfaceUi? = null,
 )
 
 /** What the result page can ask for (kept apart so the page can be shown in tests without a ViewModel). */
@@ -135,6 +139,9 @@ class ResultActions(
     val onNotAFlaw: (DismissedMark) -> Unit = {},
     val onRestore: (DismissedMark) -> Unit = {},
     val onRemoveFlaw: (UserFlaw) -> Unit = {},
+    /** An answer about one of the surface check's possible marks, or taking one back. */
+    val onAnswer: (SurfaceAnswer) -> Unit = {},
+    val onClearAnswer: (CardFace, Int) -> Unit = { _, _ -> },
 )
 
 sealed interface PreGradeResultState {
@@ -168,6 +175,20 @@ class PreGradeResultViewModel @Inject constructor(
         } else {
             val p = row.preGrade
             val edits = StoredUserEdits.decode(p.userEdits)
+            val answers = edits.surfaceAnswers()
+            val surface = StoredSurface.decode(p.surface)?.let { stored ->
+                var number = 0
+                val marks = CardFace.entries.flatMap { face ->
+                    val side = stored.side(face) ?: return@flatMap emptyList()
+                    side.marks().mapIndexed { i, m ->
+                        val crops = withContext(Dispatchers.IO) {
+                            repository.surfaceCrops(p, face, i).mapNotNull { BitmapFactory.decodeFile(it.absolutePath)?.asImageBitmap() }
+                        }
+                        SurfaceMarkUi(++number, face, i, m, side.frames, crops, answers.firstOrNull { it.face == face && it.mark == i })
+                    }
+                }
+                SurfaceUi(CardFace.entries.mapNotNull { f -> stored.side(f)?.let { f to it.uncheckedCells() } }.toMap(), marks)
+            }
             PreGradeResultState.Loaded(
                 PreGradeResultUi(
                     row = row,
@@ -176,6 +197,7 @@ class PreGradeResultViewModel @Inject constructor(
                     estimate = repository.estimate(p),
                     userFlaws = edits.flaws(),
                     dismissed = edits.dismissedMarks(),
+                    surface = surface,
                 ),
             )
         }
@@ -206,6 +228,8 @@ class PreGradeResultViewModel @Inject constructor(
         onNotAFlaw = { m -> viewModelScope.launch { repository.dismissMark(id, m) } },
         onRestore = { m -> viewModelScope.launch { repository.restoreMark(id, m) } },
         onRemoveFlaw = { f -> viewModelScope.launch { repository.removeFlaw(id, f) } },
+        onAnswer = { a -> viewModelScope.launch { repository.answerSurfaceMark(id, a) } },
+        onClearAnswer = { face, mark -> viewModelScope.launch { repository.clearSurfaceAnswer(id, face, mark) } },
     )
 }
 
@@ -249,7 +273,10 @@ fun PreGradeResultScreen(
             PreGradeResultState.Missing -> EmptyState(SlablessIcons.Grade, "Not found", "This pre-grade was deleted.", Modifier.padding(padding))
             is PreGradeResultState.Loaded -> PreGradeResultContent(
                 s.ui, Modifier.padding(padding), onAdjust,
-                ResultActions(onAddFlaw, viewModel.actions.onNotAFlaw, viewModel.actions.onRestore, viewModel.actions.onRemoveFlaw),
+                ResultActions(
+                    onAddFlaw, viewModel.actions.onNotAFlaw, viewModel.actions.onRestore, viewModel.actions.onRemoveFlaw,
+                    viewModel.actions.onAnswer, viewModel.actions.onClearAnswer,
+                ),
             )
         }
     }
@@ -378,7 +405,7 @@ fun PreGradeResultContent(
                 style = MaterialTheme.typography.bodyMedium, color = colors.text,
             )
         } else {
-            EstimateCard(e, sides.filter { it.second.edgesUnclear != null }.map { it.first }) { reason ->
+            EstimateCard(e, sides.filter { it.second.edgesUnclear != null }.map { it.first }, ui.surface?.toCheck ?: 0, { jump(Anchor.SURFACE) }) { reason ->
                 val spot = reason.corner?.name ?: reason.edge?.name
                 val key = if (reason.face != null && spot != null) Anchor.finding(reason.face, spot) else Anchor.of(reason.category)
                 jump(if (anchors.containsKey(key)) key else Anchor.of(reason.category))
@@ -445,22 +472,7 @@ fun PreGradeResultContent(
             }
         }
 
-        val surfaceGrade = e?.categories?.get(GradeCategory.SURFACE)
-        SectionTitle("Surface", surfaceGrade, Modifier.anchor(Anchor.SURFACE))
-        Text(
-            if (surfaceGrade == null) {
-                "Not checked automatically yet: scratches, dents and creases on the card's face aren't measured, so they aren't part " +
-                    "of this estimate. If you can see any, add them and the estimate will include them."
-            } else {
-                "From the flaws you added. The card's face isn't checked automatically yet."
-            },
-            style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
-        )
-        OutlinedButton(onClick = actions.onAddFlaw, modifier = Modifier.heightIn(min = 48.dp)) {
-            Icon(Icons.Filled.Add, contentDescription = null, tint = colors.accentText)
-            Spacer(Modifier.width(8.dp))
-            Text("Add a flaw", color = colors.accentText)
-        }
+        SurfaceSection(ui, e?.categories?.get(GradeCategory.SURFACE), actions, Modifier.anchor(Anchor.SURFACE))
 
         SectionTitle("Findings", null, Modifier.anchor(Anchor.FINDINGS))
         if (findings.isEmpty() && ui.userFlaws.isEmpty()) {
@@ -517,7 +529,7 @@ private fun FoldableSection(summary: String?, startOpen: Boolean, enabled: Boole
 }
 
 @Composable
-private fun EstimateCard(e: GradeEstimate, doubtful: List<CardFace>, onReason: (GradeReason) -> Unit) {
+private fun EstimateCard(e: GradeEstimate, doubtful: List<CardFace>, toCheck: Int, onSurface: () -> Unit, onReason: (GradeReason) -> Unit) {
     val colors = SlablessTheme.colors
     val range = ReportContent.range(e)
     SlablessCard(Modifier.fillMaxWidth()) {
@@ -535,6 +547,24 @@ private fun EstimateCard(e: GradeEstimate, doubtful: List<CardFace>, onReason: (
                 }
             }
             ReportContent.centeringLeftOut(doubtful, e)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.text) }
+            if (toCheck > 0) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Show") { onSurface() },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Surface: $toCheck possible ${if (toCheck == 1) "mark" else "marks"} to check",
+                            style = MaterialTheme.typography.titleSmall, color = colors.accentText,
+                        )
+                        Text(
+                            "Surface counts as ${GradeEstimator.SURFACE_CHECKED} until you check ${if (toCheck == 1) "it" else "them"}.",
+                            style = MaterialTheme.typography.bodySmall, color = colors.text,
+                        )
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.accentText)
+                }
+            }
             ReportContent.scopeNote(e)?.let { note ->
                 Text(
                     "$note You can add them under Surface.",

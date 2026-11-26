@@ -42,6 +42,13 @@ object SlablessIcons {
             "M6,9h2v2h-2zM10,9h2v2h-2zM14,9h2v2h-2zM6,13h2v2h-2zM16,13h2v2h-2zM10,13h4v2h-4zM18,9h2v2h-2z",
     )
     val Flash: ImageVector = icon("Flash", "M7,2v11h3v9l7,-12h-4l4,-8z")
+    /** A light bulb (outline): tips. */
+    val Lamp: ImageVector = icon(
+        "Lamp",
+        "M12,2a7,7 0 0 0 -4,12.7v2.3a1,1 0 0 0 1,1h6a1,1 0 0 0 1,-1v-2.3a7,7 0 0 0 -4,-12.7z " +
+            "M12,4a5,5 0 0 1 2.9,9.1l-0.9,0.6v2.3h-4v-2.3l-0.9,-0.6a5,5 0 0 1 2.9,-9.1z M9,19h6v2h-6z",
+    )
+    val Stop: ImageVector = icon("Stop", "M6,6h12v12h-12z")
     val Clock: ImageVector = icon(
         "Clock",
         "M2,12a10,10 0 1,0 20,0a10,10 0 1,0 -20,0z M4,12a8,8 0 1,0 16,0a8,8 0 1,0 -16,0z " +

@@ -96,7 +96,8 @@ app/src/main/java/app/slabless/
   data/pending/         offline scan queue + WorkManager worker (resolves when online)
   data/batch/           ScanBatchRepository: the scan tray (scan → tray → review → add all)
   scan/                 pure-Kotlin OCR parsing (collector number, name), CameraX/ML Kit analyzer
-  grading/              pre-grade image pipeline on OpenCV's Java API only (no Android), JVM-testable
+  grading/              pre-grade image pipeline on OpenCV's Java API only (no Android), JVM-testable;
+                        `Parallel` runs per-frame work on a few threads
   data/grading/         pre-grade storage, video frame extraction, analyzer (deletes video in finally),
                         background close-up analysis (PreGradeAnalysisWorker) + notifications
   theme/                theme JSON model, loader, contrast math, M3 mapping, SlablessTheme
@@ -144,6 +145,11 @@ Data model (Room, schema JSON exported to `app/schemas/`):
 - `pre_grades` background analysis (v11): `status` READY/ANALYSING/FAILED (enum as text, default READY),
   `seen` (NEW badge), `analysis_done/total`, `analysis_started_at`. Only READY rows go into backups;
   restore replaces READY rows only (`deleteFinished`).
+- `pre_grades.surface` (v12): the surface check's possible marks per side as JSON (`StoredSurface`: frames checked,
+  marks in mm, a base64 63×88 one-mm grid of what wasn't checked, crop count); crops are `surface-<side>-<mark>-<n>.jpg`
+  in the image folder (inside the 1 MB budget: written first, pictures get the rest). Answers live in `user_edits`
+  (`StoredUserEdits.surface`: FLAW with type/severity, NOT_A_FLAW, UNSURE). Null = check not run (older rows).
+  Backup v7 carries it (crops stay on the phone).
 - `scan_batch` (v9): the scan tray, not in backups. Reading (number/total/name), `candidate_ids`
   (null = not looked up), `card_id` (null = version not picked), variant/quantity/condition/price
   paid/binder (FK SET NULL).
@@ -330,7 +336,9 @@ today).
   by worst mark's severity = area × min(contrast, 40)/20 (stored marks without contrast count as
   area), ANGLE ×0.6; severity < 0.8 costs nothing; ≥3 marks of severity ≥0.8 on an edge −1).
   Validated on 5 cards (card-videos8 damaged → 6–7; clean card-video9/10/12/13 → 8–10), categories (worst spot;
-  Surface null until a surface map exists), overall likely = weakest (+1 only when the mean of the
+  Surface: 9 once the surface check ran (`GradeEstimator.SURFACE_CHECKED`; a phone video can't rule out shallow
+  dents, owner chose a grade over "–"), lowered by confirmed marks and hand-added surface flaws; null for rows
+  without the check unless hand flaws; when 9 is the weakest, a reason says why), overall likely = weakest (+1 only when the mean of the
   others is ≥1.5 higher), range likely..likely+1 with close-ups, quick check (no close-ups) LOW
   confidence, likely ≤9 and range likely−2..likely; reasons sorted worst first (with the spot they
   are about). The estimate is recomputed from stored centering + marks whenever shown
@@ -339,10 +347,10 @@ today).
   Result page (`PreGradeResultContent`, scrolling Column so anchors work): warning → name/date →
   estimate card (range, most likely, confidence, tappable "what's holding it back") → 4 sub-grade
   tiles (tap = jump) → Centering (per side, grade, Adjust lines) → Corners/Edges (crops with grades;
-  fold to one line when nothing flagged) → Surface ("not checked yet") → Findings (crop of the saved
+  fold to one line when nothing flagged) → Surface (`SurfaceSection`, below) → Findings (crop of the saved
   picture around each flagged corner/edge mark, `GradeEstimator.markInPicture`). After a detailed
   check, corners whose close-up couldn't be lined up show "–" with a note. While Surface has no
-  grade the estimate card says it covers centering, corners and edges only.
+  grade (no surface check) the estimate card says it covers centering, corners and edges only.
   Hand edits (`pre_grades.user_edits`, v8, JSON `StoredUserEdits`; backup v5): "Add a flaw"
   (`AddFlawScreen`: tap the spot on the side picture, type scratch/dent/crease or bend/whitening or
   chip, light/clear) → `UserFlaw` placed by `UserFlaws.place` (≤4 mm from two edges = corner, ≤3 mm
@@ -352,8 +360,8 @@ today).
   that `GradeEstimator.estimate(..., dismissed)` leaves out; both undoable on the result page.
   Automatic surface detection (tried on close-ups, card-videos14): a light-catching scratch on a holo
   front was found; scratches on the matte back look like printed lines at every tilt and aren't
-  separable from the design without a reference picture (not allowed), so Surface relies on hand
-  edits for now. The linked-card row is still to do.
+  separable from the design without a reference picture (not allowed). The full-card surface check
+  below replaced this. The linked-card row is still to do.
   `EdgeRefiner` (after each warp in `SideAnalyzer.offer`): per side, colour profile across the edge
   averaged along its middle 60%, from 7.5 mm out to 4 mm in (table colour from 7.5–5.5 mm out, so
   a side 3–4 mm off — the border/art line taken for the edge — is still caught); the card starts at the outermost clear
@@ -400,23 +408,34 @@ today).
   Found: full-card recordings up to card-videos15 were 720p (live-check stream at 1280×720 made
   CameraX lower the video; fixed, see the live check above); close-ups were 4K. Next: check new
   recordings are 4K, log motion-sensor tilt, re-record known damage + clean.
-  Surface check (tried, not shipped): on the full-card video (~10 px/mm) scratches/creases can't be
-  told from print and holo sparkle, even with per-pixel optical-flow alignment and print masking;
-  parallax/flow bend detection is noise on plain/holo areas. Plan: surface check from the close-ups
-  (30 px/mm, crease was the strongest feature there) once detailed checks of clean cards exist to
-  measure false alarms. Prototype: scratchpad only.
-  Dents (card-videos19, two pressed into a plain text box): they show only in the few full-card frames
-  where the torch's bright spot sits right next to them (dark/bright curve on its shoulder); every stacked
-  picture (glare-free, median, p90 − median) averages them away. "Glare-edge" prototype (scratchpad,
-  `glare_edge.py` + `ge_score.py`): frames flattened and ECC-aligned to the median, per frame fine detail
-  minus the per-pixel median of fine detail, print explained away locally (least squares on the median's
-  detail, its blur and x/y derivatives: glare wash-out, motion blur, small shifts), noise = max(typical
-  frame, local), 2 mm line filter at 12 angles, per angle the sum over frames of what exceeds a threshold
-  (a mark repeats at one place and angle, noise doesn't). Result: a clear line on that card scores 8 vs
-  ≤3.4 on plain areas of clean fronts (c16/c17), but the two shallow dents score 2–2.6, the noise level;
-  15 fps instead of 5 doubled signal and noise alike. False peaks: silver frame lines (foil print changes
-  with light), shiny borders, holo art, and on backs the same design spots on two different cards.
-  Next: surface flaw map from close-ups; 4c scoring
+  Surface check (`SurfaceCheck`, shipped; mockup approved): dents and scratches show only in the few frames
+  where the torch's bright spot sits next to them, so stacked pictures average them away. The side analysis
+  keeps every frame with the card as a JPEG (q95, ≤64; `SideAnalyzer.spread`), lines them up with the chosen
+  frame on `Parallel.threads` threads (`GlareRemover.Aligner`: print start + ECC, as before), fills glare from
+  20 of them, then `SurfaceCheck.check` streams them (fine detail kept as 16-bit): per frame fine detail
+  (σ 0.3 mm) minus the per-pixel median of it; what the print explains removed by a local least-squares fit
+  (1 mm window, worked out at quarter size: the median detail, its blur, its x/y slopes = glare wash-out,
+  motion blur, sub-pixel shifts); noise = max(typical frame's local level, own local level); 2 mm line filter
+  at 12 angles (along minus across); per angle the sum over frames of what beats τ=1 (capped 3), neighbours
+  ±15° half-weighted; score per 30 frames. Scored only ≥4.5 mm in from the edge, ≥0.8 mm from printed edges
+  (gradient of the glare-free picture), outside "busy" areas (typical-frame noise > 2.5× the card's: holo),
+  slivers < 1.5 mm opened away. Marks: score ≥ 4 grown to 40% for length, ≥1.5 mm, shown in ≥3 frames, ≤4 per
+  side, with up to 6 crops (14 mm, 140 px) of the frames they showed best in. On the recordings (6 fps, app
+  pipeline): card-videos19's front line and back scratch 4.7 each, clean fronts c16/c17 nothing; backs flag
+  some print spots (~4–5; same places on different cards), c14 front 13.8. The two shallow dents pressed into
+  c19 score 2–2.6 (noise level): the page says shallow dents may not show and points to Add a flaw. Finish
+  step ~6–11 s on a PC per side (line-up 2–5, fill 1–2, check 2–4.5); debug note logs the times and marks.
+  Result page (`SurfaceSection`): title with "N to check" pill and grade; card picture(s) with unchecked
+  1 mm cells hatched and numbered rings; per side "N possible marks" / grade / "9, nothing found"; rows:
+  unanswered (crop, "Line, about N mm", where, frames, Check it / Not a flaw), FLAW (type, severity, "Lowers
+  Surface to N", Change/Undo), NOT_A_FLAW/UNSURE (Undo, Check again). Check sheet (`CheckMarkContent`): best
+  frame vs the glare-free picture of the spot, "Play the N frames", Scratch/Dent/Crease or bend + Light/Clear,
+  Save as a flaw / Not a flaw / Not sure. Estimate card: "Surface: N possible marks to check". Shared files:
+  `ReportContent.surfaceSummary`, method line, confirmed marks listed as "found in the video, confirmed by hand".
+  The scan tutorial's tilt step says to let the bright spot pass over the whole card.
+  Prototypes (scratchpad): `glare_edge.py`/`ge_score.py` (15 px/mm, same idea); earlier attempts on stacked
+  pictures and optical flow didn't separate marks from print.
+  Next: 4c scoring
   (whole-number range + sub-grades), detailed report with defect close-ups and "Not a
   flaw", card linking via OCR, Home "Last pre-grade" and card-page summary.
 - OpenCV: Android 4.x AAR in the app; `org.openpnp:opencv` (desktop) in unit tests, with

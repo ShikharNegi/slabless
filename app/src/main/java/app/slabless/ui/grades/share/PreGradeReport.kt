@@ -26,6 +26,9 @@ import app.slabless.grading.GradeEstimator
 import app.slabless.grading.ReportContent
 import app.slabless.grading.ReportCrops
 import app.slabless.grading.UnitRect
+import app.slabless.grading.FlawSeverity
+import app.slabless.grading.FlawType
+import app.slabless.grading.SurfaceVerdict
 import app.slabless.grading.UserFlaw
 import app.slabless.grading.UserFlawPicture
 import app.slabless.grading.UserFlaws
@@ -57,6 +60,9 @@ class PreGradeReport(
     val userFlaws: List<UserFlaw>,
     /** Corners checked up close; null for a quick check. */
     val measured: Set<Pair<CardFace, CardCorner>>?,
+    /** The surface check ran; possible marks it found that weren't checked on the card. */
+    val surfaceChecked: Boolean = false,
+    val surfaceToCheck: Int = 0,
 ) {
     /** A detailed check (close-ups) rather than a quick one. */
     val detailed: Boolean get() = measured != null
@@ -77,15 +83,22 @@ class PreGradeReport(
                     .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
                 estimate = ui.estimate,
                 sides = listOfNotNull(side(CardFace.FRONT, ui.front), side(CardFace.BACK, ui.back)),
-                userFlaws = ui.userFlaws,
+                // marks confirmed from the surface check are listed with the flaws added by hand
+                userFlaws = ui.userFlaws + ui.surface?.marks.orEmpty().mapNotNull { m ->
+                    m.answer?.takeIf { it.verdict == SurfaceVerdict.FLAW }?.let { a ->
+                        UserFlaw(m.face, a.type ?: FlawType.SCRATCH, a.severity ?: FlawSeverity.LIGHT, m.mark.xMm, m.mark.yMm, confirmed = true)
+                    }
+                },
                 measured = p.closeUpCorners(),
+                surfaceChecked = ui.surface != null,
+                surfaceToCheck = ui.surface?.toCheck ?: 0,
             )
         }
     }
 }
 
-/** Shared files are read by others: "added by you" becomes "added by hand". */
-internal fun forOthers(text: String) = text.replace("added by you", "added by hand")
+/** Shared files are read by others: "added by you" becomes "added by hand", "you confirmed it" "confirmed by hand". */
+internal fun forOthers(text: String) = text.replace("added by you", "added by hand").replace("you confirmed it", "confirmed by hand")
 
 /** Fixed colours for shared files. Text colours all pass 4.5:1 on [PAPER] and [TILE]. */
 internal object Ink {
@@ -509,16 +522,14 @@ object ReportPages {
         val surface = e?.categories?.get(GradeCategory.SURFACE)
         y += sectionTitle(p, "Surface", surface, y)
         y += p.text(
-            if (surface == null) {
-                "Not checked automatically yet: scratches, dents and creases on the card's face aren't measured, so they aren't part of this estimate."
-            } else {
-                "From the flaws added by hand. The card's face isn't checked automatically yet."
-            },
+            ReportContent.surfaceSummary(
+                r.surfaceChecked, r.surfaceToCheck, r.userFlaws.count { it.confirmed }, surface, forOthers = true,
+            ),
             M, y, CW, 9.5f, Ink.MUTED,
         ) + 14f
 
         // Method and disclaimer sit at the bottom; findings fill the space above them.
-        val method = ReportContent.method(r.detailed)
+        val method = ReportContent.method(r.detailed, r.surfaceChecked)
         val methodH = p.measure("How", CW, 14f, bold = true) + 10f +
             method.sumOf { p.measure(it, CW - 12f, 8.5f).toDouble() + 3 }.toFloat() + 10f +
             p.measure("Disclaimer", CW, 10f, bold = true) + 3f + p.measure(ReportContent.DISCLAIMER, CW, 8.5f)
@@ -552,7 +563,8 @@ object ReportPages {
             var ty = y + 2f
             when (row) {
                 is Row.User -> {
-                    ty += p.text(UserFlaws.describe(row.flaw).substringBefore(":").let { "${it} · added by hand" }, tx, ty, tw, 10.5f, bold = true) + 2f
+                    val how = if (row.flaw.confirmed) "found in the video, confirmed by hand" else "added by hand"
+                    ty += p.text(UserFlaws.describe(row.flaw).substringBefore(":").let { "$it · $how" }, tx, ty, tw, 10.5f, bold = true) + 2f
                     ty += p.text("${row.flaw.severity.label} ${row.flaw.type.label.lowercase()}", tx, ty, tw, 9.5f) + 2f
                     p.text("Holds it to ${UserFlaws.grade(row.flaw.type, row.flaw.severity)}", tx, ty, tw, 9f, Ink.MUTED)
                 }

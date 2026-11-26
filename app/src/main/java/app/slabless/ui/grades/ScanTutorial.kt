@@ -96,7 +96,8 @@ enum class TutorialStep(val title: String, val body: String, val good: String, v
     TILT(
         "Tilt slowly toward each side",
         "Tip the phone about 15–20° toward the top, right, bottom and left, like drawing a slow circle. The marks around the outline fill in " +
-            "as each side is done (with a short buzz), and recording stops by itself.",
+            "as each side is done (with a short buzz), and recording stops by itself. Let the bright spot of the torch pass over the " +
+            "whole card: scratches and dents show up right next to it.",
         "slow and even, the same amount toward every side",
         "quick jerks, tilting mostly one way, the card leaving the outline",
         "The card with arrows toward its top, right, bottom and left: tilt toward each side in turn",
