@@ -10,6 +10,7 @@ Everything still to do, in one place. Updated with every change that adds or fin
 - [ ] **Card linking on the phone** (reading the number can only be checked on a real phone): a
       few pre-grades of cards with a clear number, a holo/glary one, and one offline. Does it link the
       right card? If the number isn't read, note the card (set, where the number is printed).
+      So far: card-videos22 (holo, 006/128) found and linked to the only copy.
 - [ ] **A naturally damaged card** (a scratch, dent or crease you didn't make), detailed check on:
       does the surface check find real-world damage?
 - [x] **Timing on the S26:** each side 14–16 s (was 13.5 s; the surface check's part is 1–2.5 s). The
@@ -25,6 +26,16 @@ Everything still to do, in one place. Updated with every change that adds or fin
 
 ### Pre-grade
 
+- [ ] **Card edge taken from the mat's edge** (card-videos22, red mat with a stitched seam and black beyond
+      it): in half the frames the right side sat ~9 mm out, the saved picture came from one of those, so
+      the front's corner crops and close-ups were placed wrongly (the outline check flagged it, but only
+      for centering). First try (look further in when the found side sits in the mat) didn't trigger,
+      parked in the scratchpad. Also: when the outline check is unreliable, don't cut corners/edges from it.
+- [ ] **Bends aren't detected at all** (card-videos22's front is bent at the top right; nothing flagged,
+      the top-right close-up couldn't be lined up). Lead: the print lines up between views with one flat
+      transform except where the card isn't flat (0.5–1.3 mm off there vs 0.05–0.1 mm elsewhere), so
+      the card's shape can be estimated from how the print shifts with tilt. Prototype on c22 against
+      flat cards first; a 3D view (owner's idea) only if the shape measurement works.
 - [ ] **Surface check tuning**, once the recordings above exist: false marks per side (card backs flag a
       few printed spots), and the threshold (score 4).
 - [ ] **Shallow dents** aren't found (they score like noise). Idea: join the 2 mm line pieces into longer
