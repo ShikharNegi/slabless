@@ -26,6 +26,11 @@ class CornerLabels(val grades: Map<CardCorner, Int?>, val missing: List<CardCorn
 
 /** Wording shared by the result page and the share image/PDF, so they never disagree. */
 object ReportContent {
+    /** Under corner/edge crops of a side whose edges were hard to find: the crops are cut from that outline. */
+    const val CROPS_MAY_BE_OFF =
+        "The card's edges were hard to find on this side, so these crops may show some of the surface instead of the card. " +
+            "Check the lines with Adjust lines under Centering."
+
     const val WARNING_TITLE = "Estimate only, not an official grade"
     const val WARNING_TEXT = "Measured from a phone video, so lighting and camera quality affect it. Professional grading can differ."
 

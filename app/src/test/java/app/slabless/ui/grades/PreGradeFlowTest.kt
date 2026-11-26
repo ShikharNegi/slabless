@@ -7,10 +7,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -423,7 +425,15 @@ class PreGradeScreensTest {
         )
         val ui = PreGradeResultUi(
             PreGradeWithCard(entity, card = null),
-            SideUi(null, Centering(3.3, 1.7, 3.0, 2.3, 1.0), edgesUnclear = app.slabless.grading.OutlineCheck(12, 4)),
+            SideUi(
+                app.slabless.data.grading.SideImage(File("front.jpg"), app.slabless.grading.CardGeometry.MARGIN_PX),
+                Centering(3.3, 1.7, 3.0, 2.3, 1.0),
+                android.graphics.Bitmap.createBitmap(
+                    app.slabless.grading.CardGeometry.FRAMED_WIDTH_PX, app.slabless.grading.CardGeometry.FRAMED_HEIGHT_PX,
+                    android.graphics.Bitmap.Config.ARGB_8888,
+                ).asImageBitmap(),
+                edgesUnclear = app.slabless.grading.OutlineCheck(12, 4),
+            ),
             SideUi(null, Centering(3.1, 3.2, 3.5, 3.7, 1.0)),
             estimate = app.slabless.data.grading.estimateOf(entity),
         )
@@ -438,6 +448,9 @@ class PreGradeScreensTest {
         compose.onNodeWithText("only 4 of 12 views agreed", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Front").assertIsDisplayed() // no grade next to the front's title
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_edges_unclear_dark.png")
+        // the front's corner crops are cut from that doubtful outline, and say so
+        compose.onAllNodesWithText("Show close-ups")[0].performScrollTo().performClick()
+        compose.onAllNodesWithText(app.slabless.grading.ReportContent.CROPS_MAY_BE_OFF)[0].performScrollTo().assertIsDisplayed()
     }
 
     @Test

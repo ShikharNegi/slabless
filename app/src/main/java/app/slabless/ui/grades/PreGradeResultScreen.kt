@@ -476,6 +476,7 @@ fun PreGradeResultContent(
                         // after a detailed check, corners whose close-up couldn't be lined up show "–"
                         val labels = ReportContent.cornerGrades(face, cornerGrades, measured)
                         CornerCrops(side.bitmap!!, side.image!!.margin, face.label, grades = labels.grades)
+                        if (side.edgesUnclear != null) CropsMayBeOff()
                         val missing = labels.missing
                         if (missing.isNotEmpty()) {
                             Text(
@@ -505,6 +506,7 @@ fun PreGradeResultContent(
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("${face.label} edges", style = MaterialTheme.typography.labelLarge, color = colors.mutedText)
                         EdgeStrips(side.bitmap!!, side.image!!.margin, face.label, grades = edgeGrades.filter { it.face == face }.associate { it.edge to it.grade })
+                        if (side.edgesUnclear != null) CropsMayBeOff()
                     }
                 }
             }
@@ -547,6 +549,15 @@ fun PreGradeResultContent(
 /** What to search for when finding the card by hand: the linked card, else what was read on it. */
 fun CardLink.searchQuery(): String = card?.let { "${it.name} ${it.number}" }
     ?: listOfNotNull(reading?.name, reading?.collectorNumber?.toString()).joinToString(" ")
+
+/** Under the crops of a side whose outline the views didn't agree on: they're cut from that outline. */
+@Composable
+private fun CropsMayBeOff() {
+    Text(
+        ReportContent.CROPS_MAY_BE_OFF,
+        style = MaterialTheme.typography.bodySmall, color = SlablessTheme.colors.text,
+    )
+}
 
 @Composable
 private fun SectionTitle(title: String, grade: Int?, modifier: Modifier = Modifier) {

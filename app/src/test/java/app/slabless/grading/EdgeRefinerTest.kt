@@ -47,6 +47,36 @@ class EdgeRefinerTest {
         assertThat(s.significant).isFalse()
     }
 
+    /**
+     * A red playmat with a stitched seam and black beyond its edge (card-videos22): the right side was found on the
+     * mat's edge, [gap] px outside the card's real edge.
+     */
+    private fun onMatEdge(gap: Int, border: Scalar = Scalar(185.0, 180.0, 175.0)): Mat {
+        val m = Mat(H + 2 * M, W + 2 * M, CvType.CV_8UC3, Scalar(40.0, 35.0, 190.0)) // red mat (BGR)
+        Imgproc.rectangle(m, Point((M + W).toDouble(), 0.0), Point((W + 2 * M).toDouble(), (H + 2 * M).toDouble()), Scalar(10.0, 10.0, 12.0), -1)
+        val seam = (M + W - 1 - 25).toDouble()
+        Imgproc.line(m, Point(seam, 0.0), Point(seam, (H + 2 * M).toDouble()), Scalar(230.0, 230.0, 235.0), 6)
+        val right = M + W - 1 - gap
+        Imgproc.rectangle(m, Point(M.toDouble(), M.toDouble()), Point(right.toDouble(), (M + H - 1).toDouble()), border, -1)
+        Imgproc.rectangle(m, Point(M + 25.0, M + 25.0), Point(right - 25.0, M + H - 26.0), Scalar(60.0, 200.0, 150.0), -1)
+        return m
+    }
+
+    @Test
+    fun `a side found on the mat's edge, with a seam inside it, is moved in to the card`() {
+        val s = EdgeRefiner.shifts(onMatEdge(gap = 90), M)
+        assertThat(s.right).isWithin(3.0).of(90.0)
+        assertThat(s.left).isWithin(2.0).of(0.0)
+        assertThat(s.top).isWithin(2.0).of(0.0)
+    }
+
+    @Test
+    fun `a border the colour of the mat is never taken for mat`() {
+        // the card's border is the mat's red: the art edge 2.5 mm in must not be taken for the card's edge
+        val s = EdgeRefiner.shifts(onMatEdge(gap = 0, border = Scalar(40.0, 35.0, 190.0)), M)
+        assertThat(s.significant).isFalse()
+    }
+
     @Test
     fun `the corrected outline maps back onto the frame`() {
         val quad = CardQuad(Point(100.0, 100.0), Point(730.0, 100.0), Point(730.0, 980.0), Point(100.0, 980.0))

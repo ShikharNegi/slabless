@@ -26,11 +26,10 @@ Everything still to do, in one place. Updated with every change that adds or fin
 
 ### Pre-grade
 
-- [ ] **Card edge taken from the mat's edge** (card-videos22, red mat with a stitched seam and black beyond
-      it): in half the frames the right side sat ~9 mm out, the saved picture came from one of those, so
-      the front's corner crops and close-ups were placed wrongly (the outline check flagged it, but only
-      for centering). First try (look further in when the found side sits in the mat) didn't trigger,
-      parked in the scratchpad. Also: when the outline check is unreliable, don't cut corners/edges from it.
+- [x] **Card edge taken from the mat's edge** (card-videos22): the edge search now looks further in when a
+      side has only mat inside it; c22's 11 mm misreads are gone, c12 back / c17 back / c19 front agree
+      more, nothing worse on c8–c19. Crops of a side whose edges were hard to find say they may be off.
+      c22's front is still "edges hard to find" (views 1–4 mm apart), most likely because of the bend (below).
 - [ ] **Bends aren't detected at all** (card-videos22's front is bent at the top right; nothing flagged,
       the top-right close-up couldn't be lined up). Lead: the print lines up between views with one flat
       transform except where the card isn't flat (0.5–1.3 mm off there vs 0.05–0.1 mm elsewhere), so

@@ -393,6 +393,14 @@ today).
   change (≥35% of the strongest) after which the colour stays away from the table's (a grain line
   comes back; inner border→art changes can be stronger). Sides ≥1 mm off are moved and the frame
   re-warped. Fixes table grain parallel to an edge taken for it (border read as 1.5 mm).
+  Far pass (card-videos22: red playmat, stitched seam, black beyond its edge; the right side was put on the
+  mat's edge ~9–11 mm out in half the frames, and the saved picture came from one of those): if the 1.2–5 mm
+  just inside a side look like the table around the other sides (colour, brightness half-weighted: ≥80% within
+  30, mean ≤24), clearly more than like the card's border seen on the other sides (≤0.5×), and table and border
+  differ (≥20), the card's edge is the first lasting change further in (up to 15 mm) whose inside looks like
+  that border. On c8–c19 nothing worse (c12 back 8→12 views agree, c17 back and c19 front 11→12); wooden-table
+  borders the wood's colour don't trigger it. Corners/Edges crops of a side whose outline check failed say
+  they may be off (`ReportContent.CROPS_MAY_BE_OFF`).
   Outline check (`OutlineAgreement`, in `SideAnalyzer.finish`): the views centering is read from are
   lined up with the best one by their print (SIFT inside the card, 1 mm in from the edge, half size,
   RANSAC homography); where each view's card corners land = how far its outline is from the others'.
