@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Scanning. Not "required": manual entry still works on devices without a camera. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Vibration feedback (normal permission: granted at install, never asked). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <!-- "Pre-grade ready" (Android 13+ asks the user; the app explains why first, once). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

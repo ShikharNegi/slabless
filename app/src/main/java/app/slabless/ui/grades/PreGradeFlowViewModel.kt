@@ -265,7 +265,19 @@ fun preGradeBuzz(previous: PreGradeFlowState?, current: PreGradeFlowState): Buzz
 }
 
 /**
- * A light tick each time one more side has been tilted toward while recording ([before] → [now] sides
- * done); none for the last one, as recording then stops and that has its own buzz.
+ * While recording: a short click each time one more tilt direction is done ([before] → [now], diagonals
+ * included), and a stronger one at once when that was the last ([allDone]), rather than only when
+ * recording stops (which can be a few seconds later). The recording-finished buzz is then skipped
+ * ([recordingEndBuzz]), so it isn't felt twice.
  */
-fun tiltBuzz(before: Int, now: Int, allDone: Boolean): Buzz? = if (now > before && !allDone) Buzz.TICK else null
+fun tiltBuzz(before: Int, now: Int, allDone: Boolean): Buzz? = when {
+    now <= before -> null
+    allDone -> Buzz.CONFIRM
+    else -> Buzz.TICK
+}
+
+/** [preGradeBuzz] for a state change, unless the tilt guidance already confirmed this recording was complete. */
+fun recordingEndBuzz(previous: PreGradeFlowState?, current: PreGradeFlowState, tiltConfirmed: Boolean): Buzz? {
+    val buzz = preGradeBuzz(previous, current)
+    return if (buzz == Buzz.CONFIRM && tiltConfirmed && previous is PreGradeFlowState.Recording) null else buzz
+}

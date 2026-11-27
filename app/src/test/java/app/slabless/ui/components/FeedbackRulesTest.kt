@@ -5,6 +5,7 @@ import app.slabless.scan.ScanReading
 import app.slabless.ui.grades.CardSide
 import app.slabless.ui.grades.PreGradeFlowState
 import app.slabless.ui.grades.preGradeBuzz
+import app.slabless.ui.grades.recordingEndBuzz
 import app.slabless.ui.grades.tiltBuzz
 import app.slabless.data.batch.BatchEntry
 import app.slabless.data.batch.BatchScanOutcome
@@ -55,10 +56,31 @@ class FeedbackRulesTest {
     }
 
     @Test
-    fun `a tick for each side tilted toward, but not the last one (recording stops then)`() {
+    fun `a click for each tilt direction done, diagonals too, and a stronger one at once for the last`() {
         assertThat(tiltBuzz(before = 0, now = 1, allDone = false)).isEqualTo(Buzz.TICK)
         assertThat(tiltBuzz(before = 2, now = 3, allDone = false)).isEqualTo(Buzz.TICK)
-        assertThat(tiltBuzz(before = 3, now = 4, allDone = true)).isNull()
+        assertThat(tiltBuzz(before = 7, now = 8, allDone = true)).isEqualTo(Buzz.CONFIRM)
         assertThat(tiltBuzz(before = 2, now = 2, allDone = false)).isNull()
+        assertThat(tiltBuzz(before = 8, now = 0, allDone = false)).isNull()
+    }
+
+    @Test
+    fun `the recording-finished buzz isn't repeated when the tilt guidance already confirmed`() {
+        val recording = PreGradeFlowState.Recording(CardSide.FRONT, File("x"))
+        val analysing = PreGradeFlowState.Analyzing(CardSide.FRONT, 0f)
+        assertThat(recordingEndBuzz(recording, analysing, tiltConfirmed = true)).isNull()
+        assertThat(recordingEndBuzz(recording, analysing, tiltConfirmed = false)).isEqualTo(Buzz.CONFIRM)
+        assertThat(recordingEndBuzz(recording, PreGradeFlowState.Failed(CardSide.FRONT, "x"), tiltConfirmed = true)).isEqualTo(Buzz.REJECT)
+    }
+
+    @Test
+    fun `every buzz is a short pattern the motor can play, with a predefined effect where Android has one`() {
+        for (b in Buzz.entries) {
+            val p = BuzzPattern.of(b)
+            assertThat(p.timings.size % 2).isEqualTo(0)
+            assertThat(p.timings.sum()).isAtMost(300L)
+        }
+        assertThat(BuzzPattern.of(Buzz.TICK).timings.sum()).isLessThan(BuzzPattern.of(Buzz.CONFIRM).timings.sum())
+        assertThat(Buzz.entries.filter { BuzzPattern.of(it).predefined < 0 }).containsExactly(Buzz.REJECT)
     }
 }

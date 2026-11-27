@@ -1,5 +1,6 @@
 package app.slabless.ui.grades
 
+import app.slabless.ui.components.Buzz
 import app.slabless.ui.components.LocalHaptics
 import android.Manifest
 import android.content.pm.PackageManager
@@ -143,15 +144,28 @@ fun PreGradeFlowScreen(
     // Vibration: the user is looking at the card, not the screen, while tilting.
     val haptics = LocalHaptics.current
     val last = remember { arrayOfNulls<PreGradeFlowState>(1) }
+    // set when the tilt guidance has already buzzed "all done" for the current recording
+    val tiltConfirmed = remember { booleanArrayOf(false) }
     LaunchedEffect(state) {
-        preGradeBuzz(last[0], state)?.let(haptics::play)
+        recordingEndBuzz(last[0], state, tiltConfirmed[0])?.let(haptics::play)
+        if (state !is PreGradeFlowState.Recording) tiltConfirmed[0] = false
         last[0] = state
     }
     val tiltsDone = if (guided) tilt.count else coverage.tiltsDone.size
     val tiltsBefore = remember { intArrayOf(0) }
+    val wasRecording = remember { booleanArrayOf(false) }
     LaunchedEffect(tiltsDone, state is PreGradeFlowState.Recording) {
         val allDone = if (guided) tilt.allDone else coverage.done
-        if (state is PreGradeFlowState.Recording) tiltBuzz(tiltsBefore[0], tiltsDone, allDone)?.let(haptics::play)
+        val recording = state is PreGradeFlowState.Recording
+        // Just started: the dial may still show the previous side's count until the sensor restarts.
+        if (recording && !wasRecording[0]) tiltsBefore[0] = tiltsDone
+        wasRecording[0] = recording
+        if (recording) {
+            tiltBuzz(tiltsBefore[0], tiltsDone, allDone)?.let {
+                haptics.play(it)
+                if (it == Buzz.CONFIRM) tiltConfirmed[0] = true
+            }
+        }
         tiltsBefore[0] = if (state is PreGradeFlowState.Recording) tiltsDone else 0
     }
 

@@ -543,12 +543,16 @@ today).
   binder filter chips with totals, a pinned "Binders" button (`ManageBindersScreen`:
   create/rename/recolour/reorder/delete), and long-press multi-select → "Move to binder".
 - Vibration (`ui/components/Haptics.kt`): `LocalHaptics` provided by the app shell, `Buzz` TICK /
-  CONFIRM / DOUBLE / REJECT played with Android's built-in feedback effects (`performHapticFeedback`,
-  no VIBRATE permission, follows the phone's touch-vibration setting) when Settings → Feedback →
-  Vibration (DataStore `vibration`, default on) is on. Rules are pure functions: `scanBuzz` (card
-  recognised = confirm, saved for later = double, not found/error = reject), `preGradeBuzz` (recording
-  or close-up ended = confirm, card not found/failed = reject), `tiltBuzz` (tick per tilt direction done,
-  not the last). Can only be felt on a real phone.
+  CONFIRM / DOUBLE / REJECT played on the vibration motor (`MotorHaptics`: Android's predefined click /
+  heavy click / double click on Android 10+, short waveforms before, `BuzzPattern`; VIBRATE permission, a
+  normal one granted at install; view haptic feedback only on phones without a motor). It used to be
+  `performHapticFeedback`, but that is touch feedback: muted when the phone's touch vibration is off, and the
+  clock tick was too faint to notice while tilting. Played when Settings → Feedback → Vibration (DataStore
+  `vibration`, default on) is on. Rules are pure functions: `scanBuzz` (card recognised = confirm, saved for
+  later = double, not found/error = reject), `preGradeBuzz` (recording or close-up ended = confirm, card not
+  found/failed = reject), `tiltBuzz` (a click per tilt direction done, diagonals included; confirm at once for
+  the last one, and `recordingEndBuzz` then skips the recording-ended confirm so it isn't felt twice). Can
+  only be felt on a real phone.
 - Scan tutorial (`ui/grades/ScanTutorial.kt`, mockup approved): 4 steps (plain surface, torch does
   the lighting, fill the outline at 20–25 cm, tilt slowly in a circle) + a 5th when Detailed check
   is on (close-ups: rock gently, NOT hold still: light catching a scratch is what they look for).
