@@ -104,6 +104,9 @@ class PreGradeRepository internal constructor(
                     c.video.copyTo(target, overwrite = true)
                     c.video.delete()
                 }
+                // debug builds log the phone's tilt next to it: it moves along (kept with the debug copy, deleted with the videos)
+                val motion = RecordingFiles.motionFile(c.video)
+                if (motion.exists() && !motion.renameTo(RecordingFiles.motionFile(target))) motion.delete()
             }
             dao.insert(
                 row.copy(

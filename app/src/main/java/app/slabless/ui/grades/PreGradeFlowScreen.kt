@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -78,6 +79,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.slabless.grading.CardCorner
 import app.slabless.grading.Coverage
 import app.slabless.grading.Tilt
+import app.slabless.grading.TiltPlan
 import app.slabless.grading.TiltProgress
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.components.SlablessIcons
@@ -91,8 +93,14 @@ const val MAX_RECORD_MS = 30_000L
 /** Prompts for fixed-length recordings, each for a quarter of the time. */
 val TILT_PROMPTS = listOf("Slowly tilt left", "Now tilt right", "Tilt forward", "Tilt back")
 
-/** Length of each quarter close-up in a detailed check. */
+/** Length of each quarter close-up in a detailed check (phones without tilt guidance). */
 const val CLOSEUP_MS = 5_000L
+
+/** With tilt guidance a close-up moves on once its 4 directions are done, never before this... */
+const val CLOSEUP_MIN_MS = 3_000L
+
+/** ...and at most after this. */
+const val CLOSEUP_MAX_MS = 8_000L
 
 /**
  * With tilt guidance, recording never stops before this even when every direction is done: the analysis
@@ -148,15 +156,16 @@ fun PreGradeFlowScreen(
     val tiltConfirmed = remember { booleanArrayOf(false) }
     LaunchedEffect(state) {
         recordingEndBuzz(last[0], state, tiltConfirmed[0])?.let(haptics::play)
-        if (state !is PreGradeFlowState.Recording) tiltConfirmed[0] = false
+        if (!state.isRecording) tiltConfirmed[0] = false
         last[0] = state
     }
     val tiltsDone = if (guided) tilt.count else coverage.tiltsDone.size
     val tiltsBefore = remember { intArrayOf(0) }
     val wasRecording = remember { booleanArrayOf(false) }
-    LaunchedEffect(tiltsDone, state is PreGradeFlowState.Recording) {
-        val allDone = if (guided) tilt.allDone else coverage.done
-        val recording = state is PreGradeFlowState.Recording
+    LaunchedEffect(tiltsDone, state.isRecording) {
+        // close-ups are guided only by the motion sensor
+        val allDone = if (guided || state is PreGradeFlowState.CloseUpRecording) tilt.allDone else coverage.done
+        val recording = state.isRecording && (guided || state is PreGradeFlowState.Recording)
         // Just started: the dial may still show the previous side's count until the sensor restarts.
         if (recording && !wasRecording[0]) tiltsBefore[0] = tiltsDone
         wasRecording[0] = recording
@@ -166,7 +175,14 @@ fun PreGradeFlowScreen(
                 if (it == Buzz.CONFIRM) tiltConfirmed[0] = true
             }
         }
-        tiltsBefore[0] = if (state is PreGradeFlowState.Recording) tiltsDone else 0
+        tiltsBefore[0] = if (recording) tiltsDone else 0
+    }
+    // a double buzz each time the phone goes past the "too far" ring (once, until it's back inside)
+    val tooFar = guided && state.isRecording && tilt.tooFar
+    val wasTooFar = remember { booleanArrayOf(false) }
+    LaunchedEffect(tooFar) {
+        tooFarBuzz(wasTooFar[0], tooFar)?.let(haptics::play)
+        wasTooFar[0] = tooFar
     }
 
     // Recording is driven here because CameraX lives in the UI layer (bound to the screen).
@@ -176,7 +192,7 @@ fun PreGradeFlowScreen(
             val live = recorder.liveCoverage
             stopRequested = false
             if (live) recorder.analyzer.start()
-            if (guided) tiltSensor.start()
+            if (guided) tiltSensor.start(TiltPlan.FULL_CARD)
             val started = System.currentTimeMillis()
             // With the motion sensor, every tilt direction (plus, where the camera's live check runs too,
             // the card and its edges seen); else the live check's own tilts; else a fixed length.
@@ -205,7 +221,21 @@ fun PreGradeFlowScreen(
         }
         if (current is PreGradeFlowState.CloseUpRecording) {
             stopRequested = false
-            val ok = recorder.record(context, current.file, durationMs = CLOSEUP_MS, shouldStop = { stopRequested }) { msLeft = it }
+            if (guided) tiltSensor.start(TiltPlan.CLOSE_UP)
+            val started = System.currentTimeMillis()
+            val ok = try {
+                recorder.record(
+                    context, current.file,
+                    durationMs = if (guided) CLOSEUP_MAX_MS else CLOSEUP_MS,
+                    // debug builds: log the tilt too, to tune the close-up dial's angles on real recordings
+                    logMotion = app.slabless.BuildConfig.DEBUG,
+                    shouldStop = {
+                        stopRequested || (guided && tiltSensor.progress.value.allDone && System.currentTimeMillis() - started >= CLOSEUP_MIN_MS)
+                    },
+                ) { msLeft = it }
+            } finally {
+                tiltSensor.stop()
+            }
             viewModel.onCloseUpRecorded(ok)
         }
         if (current is PreGradeFlowState.Done) onDone(current.id, current.analysing)
@@ -331,7 +361,12 @@ fun PreGradeFlowContent(
                     when {
                         quarter != null && !recording -> "Close-up ${quarter.ordinal + 1} of 4 (${side.label}): the ${quarter.label.lowercase()} corner. " +
                             "The camera zooms in 2×: keep the phone at the usual distance and move it so this corner and half of its two edges " +
-                            "fill the frame, as shown. Then press Record and tilt gently."
+                            "fill the frame, as shown. Then press Record and " +
+                            if (progress.tilt != null) "rock the phone gently each way: the dial shows how far." else "tilt gently."
+                        quarter != null && progress.tilt != null -> when {
+                            progress.tilt.tooFar || progress.tilt.allDone -> progress.tilt.prompt
+                            else -> "Close-up ${quarter.ordinal + 1} of 4: " + progress.tilt.prompt.replaceFirstChar { it.lowercase() }
+                        }
                         quarter != null -> "Tilt gently, keeping the ${quarter.label.lowercase()} corner in the frame"
                         !recording && progress.tilt != null -> "${side.label.replaceFirstChar { it.uppercase() }}: lay the card " +
                             "${if (side == CardSide.FRONT) "face up" else "face down"} on a plain, dark surface and fill the outline. Press Record, " +
@@ -351,6 +386,9 @@ fun PreGradeFlowContent(
                         .align(Alignment.TopCenter)
                         .padding(16.dp)
                         .background(scrim, RoundedCornerShape(12.dp))
+                        .then(
+                            if (recording && progress.tilt?.tooFar == true) Modifier.border(2.dp, TOO_FAR_COLOR, RoundedCornerShape(12.dp)) else Modifier,
+                        )
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                         .semantics { liveRegion = LiveRegionMode.Polite },
                 )
@@ -360,6 +398,19 @@ fun PreGradeFlowContent(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     when {
+                        quarter != null && recording && progress.tilt != null -> {
+                            TiltDialPanel(
+                                progress.tilt, null,
+                                doneLine = if (quarter == CardCorner.BOTTOM_RIGHT) "Moving on…" else "Next corner…",
+                                doneNote = "Moves on by itself.",
+                            )
+                            if (!progress.tilt.allDone) {
+                                OutlinedButton(
+                                    onClick = onStop,
+                                    modifier = Modifier.heightIn(min = 48.dp).background(scrim, RoundedCornerShape(50)),
+                                ) { Text("Stop", color = Color.White) }
+                            }
+                        }
                         quarter != null && recording -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             ProgressRing(progress.msLeft.toFloat() / CLOSEUP_MS, "${((progress.msLeft + 999) / 1000).toInt()}")
                             OutlinedButton(

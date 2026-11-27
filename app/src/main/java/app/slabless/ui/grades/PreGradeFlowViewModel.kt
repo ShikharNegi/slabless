@@ -279,5 +279,12 @@ fun tiltBuzz(before: Int, now: Int, allDone: Boolean): Buzz? = when {
 /** [preGradeBuzz] for a state change, unless the tilt guidance already confirmed this recording was complete. */
 fun recordingEndBuzz(previous: PreGradeFlowState?, current: PreGradeFlowState, tiltConfirmed: Boolean): Buzz? {
     val buzz = preGradeBuzz(previous, current)
-    return if (buzz == Buzz.CONFIRM && tiltConfirmed && previous is PreGradeFlowState.Recording) null else buzz
+    return if (buzz == Buzz.CONFIRM && tiltConfirmed && previous?.isRecording == true) null else buzz
 }
+
+/** A double buzz when the phone goes past the dial's "too far" ring; nothing while it stays there or comes back. */
+fun tooFarBuzz(was: Boolean, now: Boolean): Buzz? = if (now && !was) Buzz.DOUBLE else null
+
+/** A full-card or close-up recording is running. */
+val PreGradeFlowState.isRecording: Boolean
+    get() = this is PreGradeFlowState.Recording || this is PreGradeFlowState.CloseUpRecording

@@ -219,7 +219,13 @@ today).
   10°), the prompt names the nearest missing direction ("Last one: …", "Got every direction"), a tick per direction,
   and recording stops when all 8 are done (plus card/edges where the camera live check also runs), never before
   `MIN_GUIDED_MS` (6 s), at most 30 s. Works at 4K (no camera stream). Phones without the sensor keep the live
-  check's own tilts or the fixed 10 s. Owner's recordings with the 4-side prompts leaned 12–24° toward the sides
+  check's own tilts or the fixed 10 s. Plans (`TiltPlan`): FULL_CARD 8 directions at 10°, too far past 25°;
+  CLOSE_UP (mockup approved; owner had been tilting too far) 4 directions at 3°, too far past 8° (at 2× zoom a few
+  degrees moves the corner across the frame; first guesses, debug builds log close-up tilt as `<video>_motion.csv`,
+  moved with the video to the analysis folder and kept with the debug copy). Too far (1° hysteresis): orange ring
+  and dot (`TOO_FAR_COLOR`), prompt "Too far: tilt back a little" with an orange border, a double buzz
+  (`tooFarBuzz`, once per excursion). Close-ups move on by themselves once all 4 are done (`CLOSEUP_MIN_MS` 3 s,
+  `CLOSEUP_MAX_MS` 8 s; without the sensor the fixed 5 s). Owner's recordings with the 4-side prompts leaned 12–24° toward the sides
   and 0–12° toward the diagonals.
   Recording stops by itself when enough is captured: `LiveCoverageAnalyzer` (CameraX
   ImageAnalysis, ~640×480 RGBA, latest frame only; at 1280×720 CameraX lowered the video to 720p on

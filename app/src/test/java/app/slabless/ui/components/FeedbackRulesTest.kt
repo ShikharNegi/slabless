@@ -6,6 +6,7 @@ import app.slabless.ui.grades.CardSide
 import app.slabless.ui.grades.PreGradeFlowState
 import app.slabless.ui.grades.preGradeBuzz
 import app.slabless.ui.grades.recordingEndBuzz
+import app.slabless.ui.grades.tooFarBuzz
 import app.slabless.ui.grades.tiltBuzz
 import app.slabless.data.batch.BatchEntry
 import app.slabless.data.batch.BatchScanOutcome
@@ -82,5 +83,14 @@ class FeedbackRulesTest {
         }
         assertThat(BuzzPattern.of(Buzz.TICK).timings.sum()).isLessThan(BuzzPattern.of(Buzz.CONFIRM).timings.sum())
         assertThat(Buzz.entries.filter { BuzzPattern.of(it).predefined < 0 }).containsExactly(Buzz.REJECT)
+    }
+
+    @Test
+    fun `a double buzz on going too far, once, and the close-up's end isn't buzzed twice either`() {
+        assertThat(tooFarBuzz(was = false, now = true)).isEqualTo(Buzz.DOUBLE)
+        assertThat(tooFarBuzz(was = true, now = true)).isNull()
+        assertThat(tooFarBuzz(was = true, now = false)).isNull()
+        val closeUp = PreGradeFlowState.CloseUpRecording(CardSide.FRONT, CardCorner.TOP_LEFT, File("x"))
+        assertThat(recordingEndBuzz(closeUp, PreGradeFlowState.CloseUpReady(CardSide.FRONT, CardCorner.TOP_RIGHT), tiltConfirmed = true)).isNull()
     }
 }

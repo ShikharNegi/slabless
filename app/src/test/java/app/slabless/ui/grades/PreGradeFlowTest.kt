@@ -42,6 +42,7 @@ import app.slabless.grading.CardFace
 import app.slabless.grading.Centering
 import app.slabless.grading.Coverage
 import app.slabless.grading.TiltDirection
+import app.slabless.grading.TiltPlan
 import app.slabless.grading.TiltProgress
 import app.slabless.grading.OpenCvTestSupport
 import app.slabless.grading.SideAnalysis
@@ -377,6 +378,41 @@ class PreGradeScreensTest {
         compose.onNodeWithText("Stopping…").assertIsDisplayed()
         compose.onNodeWithText("Stop").assertDoesNotExist()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_tilt_done_dark.png")
+    }
+
+    @Test
+    fun `close-ups show a 4-direction dial and warn when tilted too far`() {
+        val events = mutableListOf<String>()
+        val state = PreGradeFlowState.CloseUpRecording(CardSide.FRONT, CardCorner.TOP_RIGHT, File("x"))
+        val rocking = TiltProgress(setOf(TiltDirection.TOP, TiltDirection.RIGHT), leanX = -0.6, leanY = 0.1, plan = TiltPlan.CLOSE_UP)
+        flow(state, events, RecordingProgress(live = false, coverage = Coverage.EMPTY, msLeft = 6_000, tilt = rocking))
+        compose.onNodeWithText("Close-up 2 of 4: now rock gently toward the left").assertIsDisplayed()
+        compose.onNodeWithText("2 of 4").assertIsDisplayed()
+        compose.onNodeWithText("A few degrees is plenty. Keep the corner in the guide.").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_closeup_dial_dark.png")
+        compose.onNodeWithText("Stop").performClick()
+        assertThat(events).containsExactly("stop")
+    }
+
+    @Test
+    fun `a close-up tilted too far says so`() {
+        val state = PreGradeFlowState.CloseUpRecording(CardSide.FRONT, CardCorner.TOP_RIGHT, File("x"))
+        val far = TiltProgress(setOf(TiltDirection.TOP, TiltDirection.RIGHT), leanX = -3.0, leanY = 0.2, plan = TiltPlan.CLOSE_UP, tooFar = true)
+        flow(state, progress = RecordingProgress(live = false, coverage = Coverage.EMPTY, msLeft = 6_000, tilt = far))
+        compose.onNodeWithText("Too far: tilt back a little").assertIsDisplayed()
+        compose.onNodeWithText("Tilting this far moves the corner out of the frame.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Too far", substring = true).assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_closeup_toofar_dark.png")
+    }
+
+    @Test
+    fun `a close-up with all 4 directions moves on`() {
+        val state = PreGradeFlowState.CloseUpRecording(CardSide.FRONT, CardCorner.TOP_RIGHT, File("x"))
+        val done = TiltProgress(TiltPlan.CLOSE_UP.directions.toSet(), plan = TiltPlan.CLOSE_UP)
+        flow(state, progress = RecordingProgress(live = false, coverage = Coverage.EMPTY, msLeft = 6_000, tilt = done))
+        compose.onNodeWithText("Got this corner").assertIsDisplayed()
+        compose.onNodeWithText("Next corner…").assertIsDisplayed()
+        compose.onNodeWithText("Stop").assertDoesNotExist()
     }
 
     @Test

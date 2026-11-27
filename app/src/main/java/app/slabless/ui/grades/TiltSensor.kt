@@ -9,6 +9,7 @@ import android.os.Build
 import android.view.Surface
 import android.view.WindowManager
 import app.slabless.grading.TiltGuide
+import app.slabless.grading.TiltPlan
 import app.slabless.grading.TiltProgress
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,12 +37,12 @@ class TiltSensor(private val context: Context) : SensorEventListener {
     /** Whether this phone can guide the tilt at all. */
     val available: Boolean get() = sensor != null
 
-    fun start() {
+    fun start(plan: TiltPlan = TiltPlan.FULL_CARD) {
         val s = sensor ?: return
         rotation = displayRotation()
         first = true
-        guide = TiltGuide()
-        _progress.value = TiltProgress.EMPTY
+        guide = TiltGuide(plan)
+        _progress.value = TiltProgress(emptySet(), plan = plan)
         manager?.registerListener(this, s, SensorManager.SENSOR_DELAY_GAME)
     }
 

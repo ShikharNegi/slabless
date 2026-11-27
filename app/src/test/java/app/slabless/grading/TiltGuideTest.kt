@@ -26,7 +26,7 @@ class TiltGuideTest {
         return p
     }
 
-    private fun started() = TiltGuide().apply { feed(0.0, 0.0, times = 5) }
+    private fun started(plan: TiltPlan = TiltPlan.FULL_CARD) = TiltGuide(plan).apply { feed(0.0, 0.0, times = 5) }
 
     @Test fun `leaning far enough fills that direction`() {
         val g = started()
@@ -76,5 +76,36 @@ class TiltGuideTest {
         assertEquals(2.0 to -1.0, TiltGuide.toScreen(1.0, 2.0, 1))
         assertEquals(-1.0 to -2.0, TiltGuide.toScreen(1.0, 2.0, 2))
         assertEquals(-2.0 to 1.0, TiltGuide.toScreen(1.0, 2.0, 3))
+    }
+
+    @Test fun `close-ups need 4 directions at a few degrees`() {
+        val g = started(TiltPlan.CLOSE_UP)
+        assertTrue(g.feed(2.0, 90.0).done.isEmpty())
+        assertEquals(setOf(TiltDirection.TOP), g.feed(3.5, 70.0).done) // 4 directions: anything within 45° of the top
+        for (d in listOf(0.0, -90.0, 180.0)) g.feed(4.0, d)
+        assertTrue(g.progress.allDone)
+        assertEquals(4, g.progress.total)
+        assertEquals("Got this corner", g.progress.prompt)
+    }
+
+    @Test fun `close-up prompts rock gently`() {
+        val g = started(TiltPlan.CLOSE_UP)
+        g.feed(4.0, 90.0)
+        g.feed(4.0, 0.0)
+        g.feed(1.0, 180.0)
+        assertEquals("Now rock gently toward the left", g.progress.prompt)
+    }
+
+    @Test fun `leaning past the limit is too far, until clearly back inside`() {
+        val g = started(TiltPlan.CLOSE_UP)
+        assertFalse(g.feed(7.0, 0.0).tooFar)
+        val far = g.feed(9.0, 0.0)
+        assertTrue(far.tooFar)
+        assertEquals("Too far: tilt back a little", far.prompt)
+        assertTrue(g.feed(7.5, 0.0).tooFar) // within the 1° of hysteresis
+        assertFalse(g.feed(6.5, 0.0).tooFar)
+        // the full card allows far more
+        assertFalse(started().feed(20.0, 45.0).tooFar)
+        assertTrue(started().feed(27.0, 45.0).tooFar)
     }
 }
