@@ -64,17 +64,24 @@ distance >= 30°). `ThemeCatalogTest` enforces all of this for every variant.
 Base theme: **Classic** (light + dark; warning changed from amber to red so it
 no longer clashes with the amber accent).
 
-Fun themes, shown in the picker as number + name + colour swatches. Each one's
-colours match the creature with that National Dex number:
-- #258 Tidepool: light blue, orange, navy; crimson warning (distinct from the
-  orange accent)
-- #025 Spark: electric yellow, cheek red, warm cream
-- #006 Ember: flame orange, wing teal, charcoal
-- #094 Phantom: purple, red, near-black (dark only)
-- #001 Sprout: teal green, deep green, pale mint
-- #197 Moonlight: gold, yellow, pure black (dark only, OLED-friendly)
-- #133 Fluff: brown, cream, warm beige
-- #384 Skyward: emerald, yellow, black (dark only)
+Fun themes, shown in the picker as number + name + colour swatches, in National Dex order (`ThemeCatalogTest`
+checks it). Each one's colours were picked from official artwork of the creature with that number (the owner's
+pictures, sampled outside the repo: no artwork or names are stored), made a little more vivid, with the
+background, cards and borders tinted in the theme's colour (Nov 2026 retune: the old ones looked dull):
+- #001 Sprout: teal green, deep green
+- #006 Ember: flame orange, wing teal, cream
+- #007 Ripple: aqua blue, shell brown
+- #025 Spark: electric yellow, cheek red, warm cream; amber-brown warning
+- #094 Phantom: purple, pink-red (dark only); amber warning
+- #133 Fluff: brown, dark brown, beige
+- #150 Psyche: purple, muted violet, lavender grey
+- #197 Moonlight: gold, red, pure black (dark only, OLED-friendly; only cards and lines tinted); orange warning
+- #252 Canopy: lime green, pink-red; amber warning
+- #257 Wildfire: red, gold, cream; violet warning (red is the main colour)
+- #258 Tidepool: light blue, orange, navy; crimson warning
+- #382 Abyss: deep indigo, pale yellow (dark only)
+- #384 Skyward: emerald, orange, black (dark only)
+- #448 Aura: blue, cream gold, charcoal
 
 ## Card data API
 TCGdex (`https://api.tcgdex.net/v2/en/...`): free, open source, no API key.

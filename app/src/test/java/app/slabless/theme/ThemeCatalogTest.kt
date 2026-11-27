@@ -20,19 +20,21 @@ class ThemeCatalogTest {
         ThemeCatalogParser.parse(File("src/main/assets/themes.json").readText())
 
     @Test
-    fun `ships the base theme and all eight fun themes`() {
+    fun `ships the base theme first, then the fourteen fun themes in National Dex order`() {
         assertThat(catalog.themes.map { it.id }).containsExactly(
-            "classic", "tidepool", "spark", "ember", "phantom", "sprout", "moonlight", "fluff", "skyward",
+            "classic", "sprout", "ember", "ripple", "spark", "phantom", "fluff", "psyche", "moonlight",
+            "canopy", "wildfire", "tidepool", "abyss", "skyward", "aura",
         ).inOrder()
         assertThat(catalog.default.tier).isEqualTo(ThemeTier.BASE)
-        assertThat(catalog.themes.filter { it.tier == ThemeTier.FUN }.map { it.number })
-            .containsExactly("258", "025", "006", "094", "001", "197", "133", "384")
+        val numbers = catalog.themes.filter { it.tier == ThemeTier.FUN }.map { it.number!!.toInt() }
+        assertThat(numbers).isInStrictOrder()
+        assertThat(numbers).containsExactly(1, 6, 7, 25, 94, 133, 150, 197, 252, 257, 258, 382, 384, 448).inOrder()
     }
 
     @Test
     fun `dark-only themes have no light variant and the rest have both`() {
         val darkOnly = catalog.themes.filter { it.isDarkOnly }.map { it.id }
-        assertThat(darkOnly).containsExactly("phantom", "moonlight", "skyward")
+        assertThat(darkOnly).containsExactly("phantom", "moonlight", "abyss", "skyward")
         catalog.themes.filterNot { it.isDarkOnly }.forEach {
             assertWithMessage(it.id).that(it.light).isNotNull()
             assertWithMessage(it.id).that(it.dark).isNotNull()
@@ -85,13 +87,6 @@ class ThemeCatalogTest {
             val bgIsDark = ColorMath.relativeLuminance(p.background) < 0.18
             assertWithMessage(label).that(p.isDark).isEqualTo(bgIsDark)
         }
-    }
-
-    @Test
-    fun `tidepool light uses its hand-picked accent text shade`() {
-        val light = catalog.byId("tidepool")!!.light!!
-        assertThat(toHex(light.accent)).isEqualTo("#C2560F")
-        assertThat(toHex(light.accentText)).isEqualTo("#A8490B")
     }
 
     @Test
