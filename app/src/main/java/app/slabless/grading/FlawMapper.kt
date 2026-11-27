@@ -67,6 +67,31 @@ data class FlawMap(val marks: List<FlawMark>, val uncheckedFraction: Double)
  *   scratch-shaped (long and thin): short ones are the card stock's texture.
  */
 object FlawMapper {
+    /** Tests only: called with every candidate mark, what became of it, and its [Shape]. */
+    @Volatile internal var onComponent: ((FlawMark, String, Shape) -> Unit)? = null
+
+    /** A candidate mark's line shape: angle of its long axis (0° = along the top edge), length and thickness, mm. */
+    internal data class Shape(val angleDeg: Double, val lengthMm: Double, val thicknessMm: Double)
+
+    internal fun shapeOf(labels: IntArray, c: Int, left: Int, top: Int, bw: Int, bh: Int, w: Int, s: Double): Shape {
+        var n = 0.0; var mx = 0.0; var my = 0.0
+        for (y in top until top + bh) for (x in left until left + bw) if (labels[y * w + x] == c) { n++; mx += x; my += y }
+        if (n == 0.0) return Shape(0.0, 0.0, 0.0)
+        mx /= n; my /= n
+        var sxx = 0.0; var syy = 0.0; var sxy = 0.0
+        for (y in top until top + bh) for (x in left until left + bw) if (labels[y * w + x] == c) {
+            sxx += (x - mx) * (x - mx); syy += (y - my) * (y - my); sxy += (x - mx) * (y - my)
+        }
+        sxx /= n; syy /= n; sxy /= n
+        val tr = sxx + syy
+        val det = sxx * syy - sxy * sxy
+        val l1 = tr / 2 + kotlin.math.sqrt(max(0.0, tr * tr / 4 - det))
+        val l2 = max(0.0, tr / 2 - kotlin.math.sqrt(max(0.0, tr * tr / 4 - det)))
+        val angle = Math.toDegrees(0.5 * kotlin.math.atan2(2 * sxy, sxx - syy))
+        // a uniform bar of length L has variance L²/12 along it
+        return Shape(angle, kotlin.math.sqrt(12 * l1) / s, kotlin.math.sqrt(12 * l2) / s)
+    }
+
     /**
      * The border band checked: from just inside the cut edge to just short of the border's inner
      * end (the measured width less [BAND_INNER_GAP_MM], at most [BAND_TO_MM]).
@@ -263,6 +288,7 @@ object FlawMapper {
                     cnt++
                 }
                 val mark = FlawMark(kind, left / s - cornerMm, top / s - cornerMm, bw / s, bh / s, area, if (cnt == 0) 0.0 else sum / cnt / mad)
+                fun note(verdict: String) = onComponent?.invoke(mark, verdict, shapeOf(labelData, c, left.toInt(), top.toInt(), bw.toInt(), bh.toInt(), w, s))
                 // depth across the border and length along it, for the side edge and the top edge
                 val sideDeep = mark.xMm < 0.6 && mark.widthMm >= GRAIN_DEPTH_SHARE * (depthX - BAND_FROM_MM)
                 val topDeep = mark.yMm < 0.6 && mark.heightMm >= GRAIN_DEPTH_SHARE * (depthY - BAND_FROM_MM)
@@ -276,7 +302,7 @@ object FlawMapper {
                 // Damage is shallow (edge whitening), narrow (a scratch across the border) or compact
                 // (a chip): a patch as deep as the border and long along it is the stock's grain.
                 val patch = (sideDeep && mark.heightMm >= GRAIN_LENGTH_MM) || (topDeep && mark.widthMm >= GRAIN_LENGTH_MM)
-                if (!atCorner && patch) continue
+                if (!atCorner && patch) { note("!atCorner && patch"); continue }
                 if (atCorner && area < RIM_MAX_AREA_MM2) {
                     var on = 0
                     var all = 0
@@ -285,30 +311,31 @@ object FlawMapper {
                         all++
                         if (onRim(xx, yy)) on++
                     }
-                    if (all > 0 && on >= RIM_SHARE * all) continue
+                    if (all > 0 && on >= RIM_SHARE * all) { note("all > 0 && on >= RIM_SHARE * all"); continue }
                 }
                 val nearGlare = glareNear(glare, left, top, bw, bh, w, h, s, ::inBand) >= GLARE_GRAIN_SHARE
-                if (!atCorner && fillsDepth && nearGlare) continue
+                if (!atCorner && fillsDepth && nearGlare) { note("!atCorner && fillsDepth && nearGlare"); continue }
                 // beside glare the stock's grain lights up in small specks: only clear marks count there
-                if (!atCorner && nearGlare && area < GLARE_MIN_AREA_MM2) continue
+                if (!atCorner && nearGlare && area < GLARE_MIN_AREA_MM2) { note("!atCorner && nearGlare && area < GLARE_MIN_AREA_MM2"); continue }
                 // Printing (the copyright line, frame lines) looks the same at every tilt; a scratch
                 // catches the light only at some. A mark seen in every frame, away from the cut edge
                 // and running along it like a line of text, is print.
                 val printAlongSide = mark.xMm >= EDGE_TOUCH_MM && mark.heightMm >= PRINT_MIN_MM && mark.heightMm >= LINE_ASPECT * mark.widthMm
                 val printAlongTop = mark.yMm >= EDGE_TOUCH_MM && mark.widthMm >= PRINT_MIN_MM && mark.widthMm >= LINE_ASPECT * mark.heightMm
-                if (kind == MarkKind.PERSISTENT && !atCorner && (printAlongSide || printAlongTop)) continue
+                if (kind == MarkKind.PERSISTENT && !atCorner && (printAlongSide || printAlongTop)) { note("kind == MarkKind.PERSISTENT && !atCorner && (printAlongSide "); continue }
                 // A long, faint strip along an edge is the cut edge or grain along that side (seen on
                 // several clean cards); real edge damage that long stands out more.
                 val alongEdge = (mark.xMm < EDGE_TOUCH_MM && mark.heightMm >= STRIP_MIN_MM) || (mark.yMm < EDGE_TOUCH_MM && mark.widthMm >= STRIP_MIN_MM)
-                if (!atCorner && alongEdge && mark.contrast < STRIP_MAX_CONTRAST) continue
+                if (!atCorner && alongEdge && mark.contrast < STRIP_MAX_CONTRAST) { note("!atCorner && alongEdge && mark.contrast < STRIP_MAX_CONTRAST"); continue }
                 if (kind == MarkKind.ANGLE) {
                     val line = mark.lengthMm >= LINE_MIN_MM && mark.lengthMm >= LINE_ASPECT * min(mark.widthMm, mark.heightMm)
-                    if (!line) continue
+                    if (!line) { note("!line"); continue }
                     // Holo foil splits the torch's light into colour as it turns toward it; a scratch
                     // catches it white. A mark whose light stays colourful is the foil's pattern (a holo
                     // confetti border, card-videos12), not damage.
-                    if (holoFlash(frames, labelData, c, left.toInt(), top.toInt(), bw.toInt(), bh.toInt(), w, valid, glare)) continue
+                    if (holoFlash(frames, labelData, c, left.toInt(), top.toInt(), bw.toInt(), bh.toInt(), w, valid, glare)) { note("holoFlash(frames, labelData, c, left.toInt(), top.toInt(), b"); continue }
                 }
+                note("kept")
                 marks += mark
             }
             listOf(mask, labels, stats, centroids).forEach { it.release() }

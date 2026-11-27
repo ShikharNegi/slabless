@@ -43,6 +43,18 @@ Everything still to do, in one place. Updated with every change that adds or fin
       outlines in that recording at the time). Next, if wanted: a "possible bend" finding in the app (a corner
       or area rising clearly above the card's smooth curl), then maybe the 3D view (mockup first). Porting the
       fit to Kotlin: ~1.5 min/side in Python on a PC today, so it needs work to run on a phone.
+- [ ] **Corner creases aren't flagged** (owner: the fold lines at the top-right corners of card-videos23's and
+      card-videos24's cards are clearly visible and should count on their own, bend or not). The close-ups see
+      them only as tiny pieces (0.45–0.6 mm², graded like specks): the creases are thin (0.1–0.2 mm), broken up,
+      cross the border at an angle and run on into the face where the close-up check doesn't look; the full-card
+      surface check subtracts what every frame shows (a white crease line looks like print) and skips the shiny
+      border. The bend also smears the close-up's line-up (print doubled in the combined picture). Plan: a crease
+      finder for the corner zone of the close-ups (thin line segments seen in most frames, joined when they line
+      up, crossing the border at an angle, ≥2 mm), graded as a crease; checked against all recorded close-ups for
+      false ones (holo confetti/sparkle borders). `FlawMapper.onComponent` (tests only) reports every candidate
+      mark, what became of it and its line shape, for this tuning.
+- [ ] **Tilt guidance from the motion sensor:** mockup waiting for the owner's approval:
+      https://claude.ai/artifact/TQBjNrRrbp4HhUpjmhdCrx
 - [ ] **Surface check misses scratches the tilt didn't light up.** On the knife-scratch card (B, C real; A not):
       card-videos19 scores A 5.5–6.9, B 1.3–2.1, C 4.0–5.4; card-videos24 A 0–1.1, B 4.2–6.3, C 1.7–4.6 (5, 6 and
       15 fps alike, so more frames isn't the fix). A scratch only shines when the torch's reflection crosses it at
