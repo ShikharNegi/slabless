@@ -14,7 +14,8 @@ Everything still to do, in one place. Updated with every change that adds or fin
 - [ ] **Card linking on the phone** (reading the number can only be checked on a real phone): a
       few pre-grades of cards with a clear number, a holo/glary one, and one offline. Does it link the
       right card? If the number isn't read, note the card (set, where the number is printed).
-      So far: card-videos22 (holo, 006/128) found and linked to the only copy.
+      So far: card-videos22 (holo, 006/128) found and linked to the only copy; card-videos25 (full-art holo)
+      linked, and its name shows right since the glued "ex" fix (owner confirmed). Still to try: one offline.
 - [ ] **A naturally damaged card** (a scratch, dent or crease you didn't make), detailed check on:
       does the surface check find real-world damage?
 - [x] **Timing on the S26:** each side 14–16 s (was 13.5 s; the surface check's part is 1–2.5 s). The
