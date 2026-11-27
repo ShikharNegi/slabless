@@ -7,13 +7,10 @@ Everything still to do, in one place. Updated with every change that adds or fin
 
 - [x] **Clean card with the new build** (card-videos20, plain mat): no possible marks on either side. Same
       card on wood (card-videos21): none either, and both sides got the "edges hard to find" warning.
-- [ ] **Record with the motion log, and both video settings** (new debug build): Settings → Debug →
-      "Pre-grade video for analysis" (stabilisation off, ~150 Mbit/s instead of ~60). Record each card twice,
-      once with the switch on and once off: the folded card (card-videos22's) and a flat card with known marks
-      (card-videos19's knife scratch and pressed dents), front only, detailed check on, same mat. Upload as
-      usual: the notes say which setting each used, and `_motion.csv` files come with the full-card videos.
-      Then compare: outline agreement, surface check (scratch score vs noise, dents), the card-shape bow and
-      the folded corner's height, close-up line-up.
+- [x] **Recorded with the motion log, both video settings** (card-videos23 folded card, card-videos24
+      knife-scratch card). Findings below (bend check, video settings, surface check frame rate).
+- [ ] **Where exactly is the knife scratch on card-videos19/24's card?** The surface check flags two
+      different spots on it (top-left of the artwork, and between the creature's eyes); which is the scratch?
 - [ ] **Card linking on the phone** (reading the number can only be checked on a real phone): a
       few pre-grades of cards with a clear number, a holo/glary one, and one offline. Does it link the
       right card? If the number isn't read, note the card (set, where the number is printed).
@@ -37,15 +34,24 @@ Everything still to do, in one place. Updated with every change that adds or fin
       side has only mat inside it; c22's 11 mm misreads are gone, c12 back / c17 back / c19 front agree
       more, nothing worse on c8–c19. Crops of a side whose edges were hard to find say they may be off.
       c22's front is still "edges hard to find" (views 1–4 mm apart), most likely because of the bend (below).
-- [ ] **Bends aren't detected at all** (card-videos22's front, folded at the top-right corner). Prototype
-      (scratchpad `bend/`: `shape.py`, `mesh.py`, viewer `card-shape.html`): the card's shape from the tilt
-      video. It finds the right place (c22's top-right corner rises; flat c16/c17/c19 stay level after taking
-      off a ~1 mm bow every card shows) but not the right size: 3.8 mm measured, about 1 mm real (owner's side
-      photos). The height scales with the assumed camera (focal 1150→5.3 mm, 1600→2.9, 2200→1.2) while the
-      fit barely changes: with ±20–30° of tilt, "higher" and "tilted more" look alike. Next idea: record the
-      phone's rotation from the motion sensor with each video, which fixes the tilt and so the height (and
-      likely the bow). Until then a bend can only be flagged as "this area isn't level with the rest".
-      Owner: more bent/warped and flat cards on the same mat.
+- [ ] **Bends aren't detected at all** (card-videos22's front, folded at the top-right corner). The shape
+      prototype (scratchpad `bend/`: `shape.py`, `mesh.py`, `motion_align.py`, viewer `card-shape.html`) now
+      measures it right on card-videos23: the corner rises ~1 mm above the card's own curl (owner's side photos:
+      ~1 mm). The ~1 mm "bow" every card showed is real curl: it turns over with the card (fronts: ends up;
+      backs c16/c18/c19: middle up). The motion log agrees with the video's tilts within 1–6% (0.2–0.9°), so
+      the video alone gets the heights; the log stays as a check. card-videos22's 3.8 mm is unexplained (bad
+      outlines in that recording at the time). Next, if wanted: a "possible bend" finding in the app (a corner
+      or area rising clearly above the card's smooth curl), then maybe the 3D view (mockup first). Porting the
+      fit to Kotlin: ~1.5 min/side in Python on a PC today, so it needs work to run on a phone.
+- [ ] **Surface check: use more frames.** The knife scratch catches the light in only a few frames; at ~6 fps
+      it was missed on the phone in both card-videos24 recordings (strongest 2.9/3.9 < 4). At 15 fps (offline)
+      it's seen in 10–16 frames instead of 3–6 (scores 4.2–6.3). Costs ~16 s instead of 6–11 for the final step
+      on a PC; try a middle ground (e.g. 10 fps) and time it on the phone.
+- [ ] **Video settings experiment: no clear gain.** Stabilisation off + 150 Mbit/s (3× the file) vs the usual
+      video: same curl and corner height, same outline agreement on the flat card (worse on the folded one: 11 vs
+      12 of 12 views; fine glare alignment 10 vs 30 of 46), scratch scores mixed (phone 3.9 vs 2.9, offline 4.9
+      vs 5.6), close-ups mixed (55 vs 43 frames lined up on one card, 49 vs 53 on the other), gyro agreement no
+      better. Proposed: switch the debug default back to the usual video (keep the switch).
 - [ ] **Surface check tuning**, once the recordings above exist: false marks per side (card backs flag a
       few printed spots), and the threshold (score 4).
 - [ ] **Shallow dents** aren't found (they score like noise). Idea: join the 2 mm line pieces into longer
