@@ -48,7 +48,7 @@ You need Android Studio (recent), or JDK 17+ with the Android SDK (compile SDK 3
 Android 8.0 (API 26) and newer.
 
 ```bash
-./gradlew assembleDebug        # debug APK
+./gradlew assembleDebug        # debug APK (add -PphoneOnly for a smaller one for 64-bit ARM phones)
 ./gradlew testDebugUnitTest    # unit tests (JVM + Robolectric, no emulator needed)
 ./gradlew lintDebug            # lint
 ./gradlew assembleRelease      # release build (checks the R8 rules)

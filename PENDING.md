@@ -71,6 +71,8 @@ Everything still to do, in one place. Updated with every change that adds or fin
       11–13° on both sides, nothing near "too far"; the card was found in only 14 of 55 front frames (busy art):
       fixed in the detector (27–29), see CLAUDE.md. Close-ups all lined up, no false creases. The surface check covers
       only ~2% of a full-art holo front (all of it "busy"), as before for holo.
+- [ ] **Friend's review**: overview page, test build (`assembleDebug -PphoneOnly`) and `docs/REVIEWING.md` shared;
+      waiting for feedback. Owner: give him access to the repository (see the note on read-only access below).
 - [ ] **Owner: feel the vibration** (Settings → Feedback → Vibration on): a short click for each tilt direction
       (diagonals too), a stronger one when the 8th fills, nothing extra when recording then stops; also scanning
       (card found / saved for later / not found). It now drives the motor directly, so it should work even with

@@ -27,6 +27,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // `-PphoneOnly`: a debug build to hand to a tester, with native code (OpenCV, ML Kit) for 64-bit ARM
+            // phones only: every recent Android phone, about a fifth of the size of the all-ABI build.
+            if (providers.gradleProperty("phoneOnly").isPresent) ndk { abiFilters += "arm64-v8a" }
+        }
         release {
             // Phones are ARM and Intel Chromebooks are x86_64; 32-bit x86 only exists in old
             // emulators. Dropping it saves ~55 MB of native code (OpenCV + ML Kit) in universal

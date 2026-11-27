@@ -598,7 +598,7 @@ today).
 - Camera/OCR can only be verified on a real device (no emulator in CI/cloud sessions).
 
 ## Commands
-- Build: `./gradlew assembleDebug`
+- Build: `./gradlew assembleDebug` (`-PphoneOnly`: arm64 phones only, ~60 MB instead of ~220 MB, for handing to testers)
 - Unit tests (JVM + Robolectric, no emulator needed): `./gradlew testDebugUnitTest`
 - Lint: `./gradlew lintDebug`
 - Release build (checks R8 rules): `./gradlew assembleRelease`
