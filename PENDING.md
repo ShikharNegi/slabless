@@ -63,6 +63,13 @@ Everything still to do, in one place. Updated with every change that adds or fin
       double buzz), moves on by itself when all 4 are done (3–8 s); the full-card dial warns past ~25°.
       **Owner: try it**: are 3° and 8° right (too easy, too fiddly)? Debug builds now log the tilt during close-ups
       too, so recordings tell me the angles you actually use.
+- [ ] **Zoomable result pictures** (owner asked): mockup waiting for approval:
+      https://claude.ai/artifact/L2ZLN16FQQcKrVmUhnd89c (tap a centering picture → full screen, pinch/double-tap up to
+      ~5×, lines on/off, corner chips). Open: also from the Corners/Edges crops and Surface pictures?
+- [x] **card-videos25** (full-art holo on the red mat, first recording with the tilt dial): every direction covered at
+      11–13° on both sides, nothing near "too far"; the card was found in only 14 of 55 front frames (busy art):
+      fixed in the detector (27–29), see CLAUDE.md. Close-ups all lined up, no false creases. The surface check covers
+      only ~2% of a full-art holo front (all of it "busy"), as before for holo.
 - [ ] **Owner: feel the vibration** (Settings → Feedback → Vibration on): a short click for each tilt direction
       (diagonals too), a stronger one when the 8th fills, nothing extra when recording then stops; also scanning
       (card found / saved for later / not found). It now drives the motor directly, so it should work even with

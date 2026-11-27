@@ -126,6 +126,27 @@ class GradingPipelineTest {
     }
 
     @Test
+    fun `finds a busy full-art card with streaky holo art all over its face`() {
+        // a full-art holo card: bright lines all over its face (the real failure, card-videos25, also needed the
+        // pebbled mat: checked on the recordings, see CardDetector.maskCandidates)
+        val flat = SyntheticCard.flat(offCentre)
+        val rng = java.util.Random(3)
+        repeat(1500) {
+            val p = Point(rng.nextDouble() * flat.width(), rng.nextDouble() * flat.height())
+            // holo streaks: mostly one slant, which then outweighs the card's own sides among the lines
+            val a = if (it % 4 == 0) rng.nextDouble() * Math.PI else Math.toRadians(35 + rng.nextGaussian() * 4)
+            val len = 80 + rng.nextDouble() * 400
+            val q = Point(p.x + kotlin.math.cos(a) * len, p.y + kotlin.math.sin(a) * len)
+            org.opencv.imgproc.Imgproc.line(flat, p, q, org.opencv.core.Scalar(rng.nextDouble() * 255, rng.nextDouble() * 255, rng.nextDouble() * 255), 3)
+        }
+        val corners = SyntheticCard.projected(10.0, -8.0, 3.0)
+        val quad = CardDetector.detect(SyntheticCard.photo(flat, corners = corners, blur = 0.8))!!
+        quad.corners.zip(corners).forEach { (found, truth) ->
+            assertThat(kotlin.math.hypot(found.x - truth.x, found.y - truth.y)).isLessThan(8.0)
+        }
+    }
+
+    @Test
     fun `no card, no detection`() {
         val empty = SyntheticCard.photo(SyntheticCard.flat(offCentre), corners = listOf(Point(0.0, 0.0), Point(1.0, 0.0), Point(1.0, 1.0), Point(0.0, 1.0)))
         assertThat(CardDetector.detect(empty)).isNull()

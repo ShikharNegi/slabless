@@ -78,6 +78,19 @@ object CardDetector {
     /** Colour difference (8-bit Lab units) that counts as "looks different". */
     private const val EXPAND_MIN_CONTRAST = 25.0
     private const val PROFILE_PARTS = 12
+    /** Colour-mask outlines ([maskCandidates]) are worked out on a copy at most this big... */
+    private const val MASK_MAX_SIDE = 640.0
+    /** ...the table's colours sampled in this share of the picture along its edges... */
+    private const val MASK_BORDER = 0.04
+    /** ...as up to this many colours, each kept if it covers at least this share of that band... */
+    private const val MASK_COLOURS = 3
+    private const val MASK_MIN_SHARE = 0.12
+    /** ...and a pixel is table within 1.3× the colour's 95th-percentile spread, at least this (Lab units). */
+    private const val MASK_MIN_DIST = 12.0
+    /** How far a rough colour-mask side may be moved onto an edge, as a share of the outline's diagonal. */
+    private const val SNAP_FRACTION = 0.04
+    /** ...after which each end may still move this many px on its own. */
+    private const val SNAP_TILT = 8
 
     fun detect(bgr: Mat): CardQuad? = detectScored(bgr)?.quad
 
@@ -104,7 +117,8 @@ object CardDetector {
                 return area >= imageArea * MIN_AREA_FRACTION && area <= imageArea * MAX_AREA_FRACTION &&
                     convex(q) && cardShaped(q, center, longSide)
             }
-            val candidates = (contourCandidates(edges) + lineCandidates(edges, bgr.width(), bgr.height(), map))
+            val all = (contourCandidates(edges) + lineCandidates(edges, bgr.width(), bgr.height(), map) + maskCandidates(lab).mapNotNull { snapSides(it, map) })
+            val candidates = all
                 .filter(::plausible)
                 .mapNotNull { q -> map.support(q)?.let { CardDetection(q, it) } }
                 .filter { it.support >= MIN_SUPPORT }
@@ -157,6 +171,92 @@ object CardDetector {
         }
     }
 
+    /**
+     * Outlines from colour instead of edges: the table is whatever looks like the main colours around the
+     * picture's edges (we ask for a plain surface), and the card is the largest patch that doesn't. On a
+     * busy full-art holo card the art makes over a thousand line segments and the card's own sides lose
+     * out among them (card-videos25: card found in 14 of 55 frames, though whole and sharp in most); its
+     * outline against the table stays simple. The result is rough (art the table's colour leaves holes,
+     * which the hull closes; a dark border can match a dark mat), so these only join the other candidates:
+     * the same shape and edge-support checks pick, and the expand/refine steps move sides onto the edges.
+     */
+    private fun maskCandidates(lab: Mat): List<CardQuad> {
+        val scale = min(1.0, MASK_MAX_SIDE / max(lab.width(), lab.height()).toDouble())
+        val small = Mat()
+        val samples = Mat()
+        val labels = Mat()
+        val centers = Mat()
+        val mask = Mat()
+        val ccLabels = Mat()
+        val stats = Mat()
+        val centroids = Mat()
+        val hierarchy = Mat()
+        val contours = mutableListOf<MatOfPoint>()
+        try {
+            Imgproc.resize(lab, small, Size(), scale, scale, Imgproc.INTER_AREA)
+            val w = small.width()
+            val h = small.height()
+            val px = ByteArray(w * h * 3).also { small.get(0, 0, it) }
+            fun v(i: Int, c: Int) = (px[i * 3 + c].toInt() and 0xff).toFloat()
+            val band = max(2, (MASK_BORDER * min(w, h)).toInt())
+            val border = ArrayList<Int>()
+            var n = 0
+            for (y in 0 until h) for (x in 0 until w) {
+                if (x < band || y < band || x >= w - band || y >= h - band) { if (n++ % 3 == 0) border += y * w + x }
+            }
+            if (border.size < 50) return emptyList()
+            samples.create(border.size, 3, CvType.CV_32F)
+            samples.put(0, 0, FloatArray(border.size * 3) { k -> v(border[k / 3], k % 3) })
+            val k = MASK_COLOURS
+            Core.kmeans(samples, k, labels, org.opencv.core.TermCriteria(org.opencv.core.TermCriteria.EPS + org.opencv.core.TermCriteria.MAX_ITER, 20, 1.0), 2, Core.KMEANS_PP_CENTERS, centers)
+            val lab3 = IntArray(border.size).also { labels.get(0, 0, it) }
+            val cen = FloatArray(k * 3).also { centers.get(0, 0, it) }
+            val table = BooleanArray(w * h)
+            for (c in 0 until k) {
+                val members = border.indices.filter { lab3[it] == c }
+                if (members.size < MASK_MIN_SHARE * border.size) continue
+                fun d(i: Int) = sqrt((0..2).sumOf { ch -> ((v(i, ch) - cen[c * 3 + ch]) * (v(i, ch) - cen[c * 3 + ch])).toDouble() })
+                val spread = members.map { d(border[it]) }.sorted()
+                val limit = max(MASK_MIN_DIST, spread[(spread.size * 0.95).toInt().coerceAtMost(spread.size - 1)] * 1.3)
+                for (i in 0 until w * h) if (!table[i] && d(i) < limit) table[i] = true
+            }
+            mask.create(h, w, CvType.CV_8UC1)
+            mask.put(0, 0, ByteArray(w * h) { if (table[it]) 0 else -1 })
+            Imgproc.morphologyEx(mask, mask, Imgproc.MORPH_OPEN, Imgproc.getStructuringElement(Imgproc.MORPH_RECT, Size(5.0, 5.0)))
+            Imgproc.morphologyEx(mask, mask, Imgproc.MORPH_CLOSE, Imgproc.getStructuringElement(Imgproc.MORPH_RECT, Size(15.0, 15.0)))
+            val count = Imgproc.connectedComponentsWithStats(mask, ccLabels, stats, centroids)
+            if (count < 2) return emptyList()
+            val biggest = (1 until count).maxBy { stats.get(it, Imgproc.CC_STAT_AREA)[0] }
+            Core.compare(ccLabels, org.opencv.core.Scalar(biggest.toDouble()), mask, Core.CMP_EQ)
+            Imgproc.findContours(mask, contours, hierarchy, Imgproc.RETR_EXTERNAL, Imgproc.CHAIN_APPROX_SIMPLE)
+            val outline = contours.maxByOrNull { Imgproc.contourArea(it) } ?: return emptyList()
+            val hullIdx = org.opencv.core.MatOfInt()
+            Imgproc.convexHull(outline, hullIdx)
+            val pts = outline.toArray()
+            val hull = MatOfPoint2f(*hullIdx.toArray().map { pts[it] }.toTypedArray())
+            hullIdx.release()
+            val out = ArrayList<CardQuad>()
+            val perimeter = Imgproc.arcLength(hull, true)
+            for (eps in listOf(0.01, 0.02, 0.03, 0.05)) {
+                val approx = MatOfPoint2f()
+                Imgproc.approxPolyDP(hull, approx, eps * perimeter, true)
+                val corners = approx.toArray()
+                approx.release()
+                if (corners.size == 4) { out += order(corners.map { Point(it.x / scale, it.y / scale) }); break }
+            }
+            val box = Imgproc.minAreaRect(hull)
+            val boxPts = arrayOfNulls<Point>(4).also { box.points(it) }
+            out += order(boxPts.map { Point(it!!.x / scale, it.y / scale) })
+            hull.release()
+            return out
+        } catch (e: Exception) {
+            return emptyList()
+        } finally {
+            small.release(); samples.release(); labels.release(); centers.release(); mask.release()
+            ccLabels.release(); stats.release(); centroids.release(); hierarchy.release(); contours.forEach { it.release() }
+        }
+    }
+
     /** Line in normal form: points p with p·(cos θ, sin θ) = rho; θ in [0, π). */
     private data class NLine(val theta: Double, val rho: Double, val weight: Double, val p1: Point, val p2: Point, val contrast: Double = 0.0)
 
@@ -175,8 +275,13 @@ object CardDetector {
             val bins = DoubleArray(90)
             lines.forEach { bins[((it.theta * 180 / PI) / 2).toInt().coerceIn(0, 89)] += it.weight }
             val quads = mutableListOf<CardQuad>()
-            // Try the strongest two directions as "A" in case the strongest is the background's.
-            bins.indices.sortedByDescending { bins[it] }.take(2).forEach { bin ->
+            // Try the strongest two directions as "A" in case the strongest is the background's, and the
+            // two strongest perpendicular PAIRS: a card's sides come in a pair at right angles, the lines
+            // in busy art (full-art holo cards) mostly don't, and they can outweigh the sides on their own.
+            val single = bins.indices.sortedByDescending { bins[it] }.take(2)
+            val paired = (0 until 45).sortedByDescending { bins[it] + bins[it + 45] }.take(2)
+                .map { if (bins[it] >= bins[it + 45]) it else it + 45 }
+            (single + paired).distinctBy { it % 45 }.forEach { bin ->
                 val a = (bin * 2 + 1) * PI / 180
                 val allA = clusterByRho(lines.filter { angleDiff(it.theta, a) < 8 * PI / 180 }, map)
                 val allB = clusterByRho(lines.filter { angleDiff(it.theta, a + PI / 2) < 8 * PI / 180 }, map)
@@ -588,6 +693,52 @@ object CardDetector {
         }
         val corners = (0 until 4).map { i -> intersectFitted(lines[(i + 3) % 4], lines[i]) ?: return null }
         return CardQuad(corners[0], corners[1], corners[2], corners[3])
+    }
+
+    /**
+     * Moves each side of a rough outline ([maskCandidates]) onto the best-supported edge near it: each end
+     * shifted along the side's normal by up to [SNAP_FRACTION] of the picture's long side, coarse then fine,
+     * then the sides intersected.
+     */
+    private fun snapSides(q: CardQuad, map: EdgeMap): CardQuad? {
+        val c = q.corners
+        val reach = (SNAP_FRACTION * max(dist(c[0], c[2]), dist(c[1], c[3]))).roundToInt().coerceAtLeast(6)
+        val sides = (0 until 4).map { i ->
+            val a = c[i]
+            val b = c[(i + 1) % 4]
+            val len = dist(a, b)
+            if (len < 1) return null
+            val nx = -(b.y - a.y) / len
+            val ny = (b.x - a.x) / len
+            fun at(d1: Int, d2: Int) = Point(a.x + nx * d1, a.y + ny * d1) to Point(b.x + nx * d2, b.y + ny * d2)
+            var best = 0 to 0
+            var bestScore = -1.0
+            fun tryAt(d1: Int, d2: Int) {
+                val (p, r) = at(d1, d2)
+                val score = map.segmentSupport(p, r)
+                if (score > bestScore) { bestScore = score; best = d1 to d2 }
+            }
+            // the whole side moved first, then each end on its own (the outline's sides are near the right angle)
+            for (d in -reach..reach step 2) tryAt(d, d)
+            val (c1, c2) = best
+            for (d1 in c1 - SNAP_TILT..c1 + SNAP_TILT step 2) for (d2 in c2 - SNAP_TILT..c2 + SNAP_TILT step 2) tryAt(d1, d2)
+            val (f1, f2) = best
+            for (d1 in f1 - 1..f1 + 1) for (d2 in f2 - 1..f2 + 1) tryAt(d1, d2)
+            at(best.first, best.second)
+        }
+        val corners = (0 until 4).map { i ->
+            val (p1, p2) = sides[(i + 3) % 4]
+            val (p3, p4) = sides[i]
+            lineIntersection(p1, p2, p3, p4) ?: return null
+        }
+        return CardQuad(corners[0], corners[1], corners[2], corners[3])
+    }
+
+    private fun lineIntersection(p1: Point, p2: Point, p3: Point, p4: Point): Point? {
+        val d = (p1.x - p2.x) * (p3.y - p4.y) - (p1.y - p2.y) * (p3.x - p4.x)
+        if (abs(d) < 1e-9) return null
+        val t = ((p1.x - p3.x) * (p3.y - p4.y) - (p1.y - p3.y) * (p3.x - p4.x)) / d
+        return Point(p1.x + t * (p2.x - p1.x), p1.y + t * (p2.y - p1.y))
     }
 
     /** Re-fits each side to the matching edge pixels within a few px of it, then intersects the sides. */

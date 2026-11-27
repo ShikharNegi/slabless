@@ -204,7 +204,15 @@ today).
   (merging only lines of the same angle), joins the ends of the clearest parallel pairs to
   recover broken foil sides, always keeps the outermost clear lines (text rows can be stronger), and pushes sides out from the inner frame / art window / face edge to the card's
   edge (`isCardEdge`: calm band, or table colour beyond and card inside (Lab), compared along the side so
-  glare spoils only part; pattern lines that run past the corners are rejected). Centering is
+  glare spoils only part; pattern lines that run past the corners are rejected). Busy full-art holo cards
+  (card-videos25: card found in 14 of 55 frames, though whole and sharp in most; the art plus a pebbled mat gave
+  1,500 Hough segments and the sides lost out) get two more candidate sources: the two strongest perpendicular
+  direction PAIRS besides the two strongest directions, and colour-mask outlines (`maskCandidates`: table = the
+  up-to-3 main colours in the picture's outer 4% (k-means, each ≥12% of it, within 1.3× its 95th-percentile
+  spread), card = the largest other patch's hull, at ≤640 px) snapped onto edges (`snapSides`: each side moved up
+  to 4% of the diagonal, then each end ±8 px) before the usual checks. card-videos25 front 12 → 27–29 frames with
+  the card, outlines agreeing 8 → 12 of 12; c16–c24 and wooden-table c8/c12/c14 equal or more frames, agreement
+  equal or better (c22 front 5 → 4, flagged either way); ~15% more time per side. Centering is
   per side the consensus of all 12 kept frames (`CenteringMeasurer.consensus`: largest group of
   readings within ±0.2 mm, its mean; a faint border/art boundary missed in half the frames — silver
   holo border next to a light name bar — no longer drags it off as a median did) (border end = first colour change above a threshold set by
