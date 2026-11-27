@@ -141,6 +141,23 @@ class GradeEstimatorTest {
     }
 
     @Test
+    fun `a crease line across the border near the corner grades that corner as a light crease`() {
+        val front = clean().toMutableMap()
+        front[CardCorner.TOP_RIGHT] = FlawMap(listOf(mark(9.7, 0.3, 0.4, MarkKind.CREASE, w = 0.6, h = 2.2, contrast = 63.0)), 0.0)
+        val e = GradeEstimator.estimate(SideInput(perfect, front), SideInput(perfect, clean()))
+        assertThat(e.corners.single { it.face == CardFace.FRONT && it.corner == CardCorner.TOP_RIGHT }.grade).isEqualTo(6)
+        assertThat(e.categories[GradeCategory.EDGES]).isEqualTo(10)
+        assertThat(e.likely).isEqualTo(7) // everything else clearly better: one above the weakest
+        assertThat(e.reasons.first().text).isEqualTo("Front top right corner: a crease line across the border (10 mm from the corner)")
+        // further along the edge, a crease counts for the edge
+        val far = clean().toMutableMap()
+        far[CardCorner.TOP_RIGHT] = FlawMap(listOf(mark(0.3, 22.0, 0.4, MarkKind.CREASE, w = 2.2, h = 0.6)), 0.0)
+        val e2 = GradeEstimator.estimate(SideInput(perfect, far), SideInput(perfect, clean()))
+        assertThat(e2.categories[GradeCategory.EDGES]).isEqualTo(6)
+        assertThat(e2.categories[GradeCategory.CORNERS]).isEqualTo(10)
+    }
+
+    @Test
     fun `reasons say which spot they are about`() {
         val back = clean().toMutableMap()
         back[CardCorner.TOP_RIGHT] = FlawMap(listOf(mark(0.3, 0.3, 1.7)), 0.0)

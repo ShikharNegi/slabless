@@ -211,6 +211,16 @@ today).
   how calm the border is: 12–22 ΔE, found on profiles averaged over 3 mm pieces of each side, so
   ~1 mm holo sparkle specks don't end the border early: card-videos15 60/40 front read as 50/50); the picture is the sharpest frame that agrees. Video is 4K
   where available, frames ≤1920 px (card found on a ≤1280 px copy, warped from full size).
+  Tilt guidance (mockup approved): `TiltSensor` (gravity sensor, else a smoothed accelerometer, ~50 Hz, no
+  permission) feeds `TiltGuide` (pure): lean = how far the screen's normal has swung from where it was at Record,
+  toward the screen's right/top (remapped for screen rotation); 8 `TiltDirection`s (diagonals too, because a scratch
+  only shines when the light crosses it at the right angle), each filled at ≥10° within 22.5° of it for 3 readings in
+  a row. The recording screen shows `TiltDialPanel` (8 segments, next one dashed, a dot for the lean, inner ring =
+  10°), the prompt names the nearest missing direction ("Last one: …", "Got every direction"), a tick per direction,
+  and recording stops when all 8 are done (plus card/edges where the camera live check also runs), never before
+  `MIN_GUIDED_MS` (6 s), at most 30 s. Works at 4K (no camera stream). Phones without the sensor keep the live
+  check's own tilts or the fixed 10 s. Owner's recordings with the 4-side prompts leaned 12–24° toward the sides
+  and 0–12° toward the diagonals.
   Recording stops by itself when enough is captured: `LiveCoverageAnalyzer` (CameraX
   ImageAnalysis, ~640×480 RGBA, latest frame only; at 1280×720 CameraX lowered the video to 720p on
   the owner's S24/S26 Ultra. After binding, `TiltCameraPreview` checks the video resolution CameraX
@@ -347,6 +357,18 @@ today).
   the chip, fold whitening, both corner scratches and right-edge marks, with no left-edge false marks.
   `FlawMark.contrast` = mean of the mark above the band's median in MADs (threshold 8); long (≥5 mm)
   faint (<18) strips along an edge are dropped as grain.
+  Crease lines (`CreaseFinder`, called at the end of `FlawMapper.map`, mark kind CREASE): a folded corner leaves a
+  thin line from the cut edge across the border into the face; FlawMapper only saw it in broken specks. Per border
+  band (top, then the side one transposed; table beyond the cut edge replaced by the card's first row so wood grain
+  doesn't run in), each frame gets a 1.5 mm line filter at 12 angles; every straight crossing (0.3 mm in to the
+  border's end ≤2.5 mm, 25°–155°, from 5.5 mm along, past the rounded corner) is a hit in a frame when ≥80% of it
+  and ≥70% of its outer 1 mm are ≥6 typical spreads above the band's usual line strength (print rarely reaches the
+  cut edge); a crease is a crossing seen in most frames (±0.5 mm, ±10°), ≥0.5 above what chance gives at that
+  frame's hit rate (sparkle and glary pebbled backs hit everywhere). Graded as a light crease (6, like a hand-added
+  one; depth can't be told), for the corner when it crosses within 15 mm of it, else for the edge; reasons say
+  "a crease line across the border (N mm from the corner)". On all 80 close-ups of card-videos8–17, 23, 24: found
+  on the folded corner of card-videos23's card and of card-videos24's (also in that card's card-videos8 and 14
+  close-ups, so it was there then), nothing else. ~3 s per close-up on a PC.
   Scoring: `GradeEstimator` (pure Kotlin, tested) turns centering + close-up marks into 1–10
   corner/edge grades (marks starting within 4 mm of both edges = corner, else the nearer edge;
   by worst mark's severity = area × min(contrast, 40)/20 (stored marks without contrast count as
@@ -525,10 +547,10 @@ today).
   no VIBRATE permission, follows the phone's touch-vibration setting) when Settings → Feedback →
   Vibration (DataStore `vibration`, default on) is on. Rules are pure functions: `scanBuzz` (card
   recognised = confirm, saved for later = double, not found/error = reject), `preGradeBuzz` (recording
-  or close-up ended = confirm, card not found/failed = reject), `tiltBuzz` (tick per side tilted toward,
+  or close-up ended = confirm, card not found/failed = reject), `tiltBuzz` (tick per tilt direction done,
   not the last). Can only be felt on a real phone.
 - Scan tutorial (`ui/grades/ScanTutorial.kt`, mockup approved): 4 steps (plain surface, torch does
-  the lighting, fill the outline at 20–25 cm, tilt slowly toward each side) + a 5th when Detailed check
+  the lighting, fill the outline at 20–25 cm, tilt slowly in a circle) + a 5th when Detailed check
   is on (close-ups: rock gently, NOT hold still: light catching a scratch is what they look for).
   Shown automatically the first time a pre-grade starts (DataStore `pregrade_tutorial_seen`), skippable,
   reopened from "How to scan" under Record on the Ready screen. Pictures are drawn with Canvas (no

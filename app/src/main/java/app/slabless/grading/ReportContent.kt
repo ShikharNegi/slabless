@@ -16,7 +16,11 @@ data class ReportFinding(
     val title: String get() = "${face.label} · " + (edge?.let { "${it.label.lowercase()} edge" } ?: "${corner.label.lowercase()} corner")
 
     val description: String
-        get() = if (mark.kind == MarkKind.ANGLE) "Scratch-like, seen at some angles" else "Bright mark: whitening, a chip or a scratch"
+        get() = when (mark.kind) {
+            MarkKind.ANGLE -> "Scratch-like, seen at some angles"
+            MarkKind.CREASE -> "Crease: a fold line across the border"
+            MarkKind.PERSISTENT -> "Bright mark: whitening, a chip or a scratch"
+        }
 
     val measurements: String
         get() = "%.1f × %.1f mm · %.1f mm² · %s %d".format(mark.widthMm, mark.heightMm, mark.areaMm2, category.label, grade)

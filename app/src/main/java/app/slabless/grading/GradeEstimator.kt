@@ -53,7 +53,7 @@ data class GradeEstimate(
  *   the back is allowed more (≤75/25 → 10, ≤90/10 → 9). The category is the worse side.
  * - Each corner and edge: by its worst mark's severity (area × how strongly it stands out;
  *   marks seen only at some angles count at [ANGLE_WEIGHT]: a light scratch is less than
- *   whitening); specks below [MIN_SEVERITY] cost nothing; an edge with several real marks loses
+ *   whitening; a crease line counts as a light crease, 6); specks below [MIN_SEVERITY] cost nothing; an edge with several real marks loses
  *   a point. Thresholds checked on four clean cards and one deliberately damaged card. Corners and Edges are each their worst spot.
  * - Surface: once the surface check ran, 9 (a phone video can't rule out shallow dents, so never a
  *   10), lowered by any flaw the user added there or confirmed among its possible marks; without
@@ -69,6 +69,16 @@ object GradeEstimator {
     private const val MAX_CONTRAST = 40.0
     /** Marks starting within this distance of both edges belong to the corner. */
     private const val CORNER_MM = 4.0
+    /**
+     * A crease crossing the border this close to the corner is the corner folded over (the fold cuts the
+     * corner off), so it counts for the corner rather than the edge.
+     */
+    private const val CREASE_CORNER_MM = 15.0
+    /**
+     * A crease line found in the close-ups: severity that grades its spot 6, as a light crease added by
+     * hand does ([UserFlaws]). How deep the fold is can't be told from the video, so never lower.
+     */
+    private const val CREASE_SEVERITY = 5.0
     private const val MAX_UNCHECKED = 0.3
     const val SURFACE_NOTHING_FOUND = "Surface: nothing found, but a phone video can't rule out shallow dents, so it counts as 9"
 
@@ -112,7 +122,12 @@ object GradeEstimator {
             val cornerMarks = ArrayList<FlawMark>()
             for (mark in map.marks) {
                 if (dismissed.any { it.matches(face, quarter, mark) }) continue
-                if (mark.xMm < CORNER_MM && mark.yMm < CORNER_MM) {
+                val atCorner = if (mark.kind == MarkKind.CREASE) {
+                    maxOf(mark.xMm, mark.yMm) < CREASE_CORNER_MM
+                } else {
+                    mark.xMm < CORNER_MM && mark.yMm < CORNER_MM
+                }
+                if (atCorner) {
                     cornerMarks += mark
                 } else {
                     val edge = if (mark.xMm < mark.yMm) sideEdge(quarter) else topEdge(quarter)
@@ -252,6 +267,7 @@ object GradeEstimator {
      * and less for marks seen only at some angles.
      */
     fun severity(m: FlawMark): Double {
+        if (m.kind == MarkKind.CREASE) return CREASE_SEVERITY
         val stands = if (m.contrast <= 0.0) 1.0 else min(m.contrast, MAX_CONTRAST) / REFERENCE_CONTRAST
         return m.areaMm2 * stands * if (m.kind == MarkKind.ANGLE) ANGLE_WEIGHT else 1.0
     }
@@ -316,7 +332,7 @@ object GradeEstimator {
             if (c.grade >= 10) continue
             out += GradeReason(
                 GradeCategory.CORNERS, c.grade,
-                "${c.face.label} ${c.corner.label.lowercase()} corner: %s (%.1f mm²)".format(describe(m), m.areaMm2),
+                "${c.face.label} ${c.corner.label.lowercase()} corner: %s (%s)".format(describe(m), size(m)),
                 face = c.face, corner = c.corner,
             )
         }
@@ -327,7 +343,7 @@ object GradeEstimator {
             val more = if (e.marks > 1) ", ${e.marks} marks in all" else ""
             out += GradeReason(
                 GradeCategory.EDGES, e.grade,
-                "${e.face.label} ${e.edge.label.lowercase()} edge: %s (%.1f mm²%s)".format(describe(m), m.areaMm2, more),
+                "${e.face.label} ${e.edge.label.lowercase()} edge: %s (%s%s)".format(describe(m), size(m), more),
                 face = e.face, edge = e.edge,
             )
         }
@@ -336,7 +352,15 @@ object GradeEstimator {
         return out
     }
 
-    private fun describe(m: FlawMark) = if (m.kind == MarkKind.ANGLE) "a scratch-like mark seen at some angles" else "a bright mark (whitening, a chip or a scratch)"
+    /** How big a mark is, for reasons: area, or for a crease where it crosses the border. */
+    private fun size(m: FlawMark) =
+        if (m.kind == MarkKind.CREASE) "%.0f mm from the corner".format(maxOf(m.xMm, m.yMm)) else "%.1f mm²".format(m.areaMm2)
+
+    private fun describe(m: FlawMark) = when (m.kind) {
+        MarkKind.ANGLE -> "a scratch-like mark seen at some angles"
+        MarkKind.CREASE -> "a crease line across the border"
+        MarkKind.PERSISTENT -> "a bright mark (whitening, a chip or a scratch)"
+    }
 
     private fun ratio(leftPercent: Double): String {
         val a = Math.round(leftPercent).toInt()

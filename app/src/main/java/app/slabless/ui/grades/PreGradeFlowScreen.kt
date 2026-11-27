@@ -77,6 +77,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.slabless.grading.CardCorner
 import app.slabless.grading.Coverage
 import app.slabless.grading.Tilt
+import app.slabless.grading.TiltProgress
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.components.SlablessIcons
 
@@ -92,8 +93,17 @@ val TILT_PROMPTS = listOf("Slowly tilt left", "Now tilt right", "Tilt forward", 
 /** Length of each quarter close-up in a detailed check. */
 const val CLOSEUP_MS = 5_000L
 
-/** What the recording screen shows while recording. */
-data class RecordingProgress(val live: Boolean, val coverage: Coverage, val msLeft: Long)
+/**
+ * With tilt guidance, recording never stops before this even when every direction is done: the analysis
+ * needs enough frames (it reads ~6 a second).
+ */
+const val MIN_GUIDED_MS = 6_000L
+
+/**
+ * What the recording screen shows while recording. [tilt]: the motion sensor's tilt guidance (the dial),
+ * null on phones without one.
+ */
+data class RecordingProgress(val live: Boolean, val coverage: Coverage, val msLeft: Long, val tilt: TiltProgress? = null)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -118,6 +128,10 @@ fun PreGradeFlowScreen(
     var msLeft by remember { mutableLongStateOf(RECORD_MS) }
     var stopRequested by remember { mutableStateOf(false) }
     val coverage by recorder.analyzer.coverage.collectAsStateWithLifecycle()
+    // Tilt guidance from the motion sensor (approved mockup): which of 8 directions the phone has leaned.
+    val tiltSensor = remember { TiltSensor(context) }
+    val tilt by tiltSensor.progress.collectAsStateWithLifecycle()
+    val guided = tiltSensor.available
     val detailed by viewModel.detailed.collectAsStateWithLifecycle()
 
     var hasCamera by remember {
@@ -133,10 +147,11 @@ fun PreGradeFlowScreen(
         preGradeBuzz(last[0], state)?.let(haptics::play)
         last[0] = state
     }
-    val tiltsDone = coverage.tiltsDone.size
+    val tiltsDone = if (guided) tilt.count else coverage.tiltsDone.size
     val tiltsBefore = remember { intArrayOf(0) }
     LaunchedEffect(tiltsDone, state is PreGradeFlowState.Recording) {
-        if (state is PreGradeFlowState.Recording) tiltBuzz(tiltsBefore[0], tiltsDone, coverage.done)?.let(haptics::play)
+        val allDone = if (guided) tilt.allDone else coverage.done
+        if (state is PreGradeFlowState.Recording) tiltBuzz(tiltsBefore[0], tiltsDone, allDone)?.let(haptics::play)
         tiltsBefore[0] = if (state is PreGradeFlowState.Recording) tiltsDone else 0
     }
 
@@ -147,16 +162,30 @@ fun PreGradeFlowScreen(
             val live = recorder.liveCoverage
             stopRequested = false
             if (live) recorder.analyzer.start()
+            if (guided) tiltSensor.start()
+            val started = System.currentTimeMillis()
+            // With the motion sensor, every tilt direction (plus, where the camera's live check runs too,
+            // the card and its edges seen); else the live check's own tilts; else a fixed length.
+            fun enough(): Boolean {
+                val c = recorder.analyzer.coverage.value
+                return when {
+                    guided -> tiltSensor.progress.value.allDone && (!live || (c.framesDone && c.edgesDone == 4)) &&
+                        System.currentTimeMillis() - started >= MIN_GUIDED_MS
+                    live -> c.done
+                    else -> false
+                }
+            }
             val ok = try {
                 recorder.record(
                     context, current.file,
-                    durationMs = if (live) MAX_RECORD_MS else RECORD_MS,
+                    durationMs = if (live || guided) MAX_RECORD_MS else RECORD_MS,
                     // debug builds: the phone's rotation too, for working out the card's shape (bends)
                     logMotion = app.slabless.BuildConfig.DEBUG,
-                    shouldStop = { stopRequested || (live && recorder.analyzer.coverage.value.done) },
+                    shouldStop = { stopRequested || enough() },
                 ) { msLeft = it }
             } finally {
                 recorder.analyzer.stop()
+                tiltSensor.stop()
             }
             viewModel.onRecorded(ok)
         }
@@ -216,7 +245,7 @@ fun PreGradeFlowScreen(
             PreGradeFlowContent(
                 state = state,
                 hasCamera = hasCamera,
-                progress = RecordingProgress(recorder.liveCoverage, coverage, msLeft),
+                progress = RecordingProgress(recorder.liveCoverage, coverage, msLeft, tilt.takeIf { guided }),
                 torch = torch,
                 onTorch = { torch = it },
                 onRequestCamera = { permission.launch(Manifest.permission.CAMERA) },
@@ -290,9 +319,14 @@ fun PreGradeFlowContent(
                             "The camera zooms in 2×: keep the phone at the usual distance and move it so this corner and half of its two edges " +
                             "fill the frame, as shown. Then press Record and tilt gently."
                         quarter != null -> "Tilt gently, keeping the ${quarter.label.lowercase()} corner in the frame"
+                        !recording && progress.tilt != null -> "${side.label.replaceFirstChar { it.uppercase() }}: lay the card " +
+                            "${if (side == CardSide.FRONT) "face up" else "face down"} on a plain, dark surface and fill the outline. Press Record, " +
+                            "then tilt the phone slowly in a circle, so the light passes over the card from every side. " +
+                            "Recording stops by itself once every direction is done."
                         !recording -> "${side.label.replaceFirstChar { it.uppercase() }}: lay the card ${if (side == CardSide.FRONT) "face up" else "face down"} on a plain, " +
                             "dark surface and fit it in the frame. Then press Record and slowly tilt the phone toward each side. " +
                             if (live) "Recording stops by itself once it has everything, usually within 10 seconds." else "Recording takes 10 seconds."
+                        progress.tilt != null -> (if (live && progress.coverage.cardLost) progress.coverage.hint else null) ?: progress.tilt.prompt
                         live -> progress.coverage.hint ?: "Got everything"
                         else -> TILT_PROMPTS[((RECORD_MS - progress.msLeft) * TILT_PROMPTS.size / RECORD_MS).toInt().coerceIn(0, TILT_PROMPTS.lastIndex)]
                     },
@@ -327,6 +361,15 @@ fun PreGradeFlowContent(
                             ) { Text("Record close-up ${quarter.ordinal + 1} of 4") }
                             TextButton(onClick = onSkipCloseUps, modifier = Modifier.background(scrim, RoundedCornerShape(50))) {
                                 Text("Skip close-ups", color = Color.White)
+                            }
+                        }
+                        recording && progress.tilt != null -> {
+                            TiltDialPanel(progress.tilt, progress.coverage.takeIf { live })
+                            if (!progress.tilt.allDone) {
+                                OutlinedButton(
+                                    onClick = onStop,
+                                    modifier = Modifier.heightIn(min = 48.dp).background(scrim, RoundedCornerShape(50)),
+                                ) { Text("Stop", color = Color.White) }
                             }
                         }
                         recording && live -> {
@@ -371,7 +414,8 @@ fun PreGradeFlowContent(
                         }
                     }
                 }
-                IconToggleButton(
+                // The torch can't be switched while recording; with the tilt dial the button would sit on it.
+                if (!(recording && progress.tilt != null)) IconToggleButton(
                     checked = torch,
                     onCheckedChange = onTorch,
                     enabled = !recording,

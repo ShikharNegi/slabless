@@ -41,6 +41,8 @@ import app.slabless.grading.CardCorner
 import app.slabless.grading.CardFace
 import app.slabless.grading.Centering
 import app.slabless.grading.Coverage
+import app.slabless.grading.TiltDirection
+import app.slabless.grading.TiltProgress
 import app.slabless.grading.OpenCvTestSupport
 import app.slabless.grading.SideAnalysis
 import app.slabless.grading.SyntheticCard
@@ -352,6 +354,35 @@ class PreGradeScreensTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_recording_dark.png")
         compose.onNodeWithText("Stop").performClick()
         assertThat(events).containsExactly("stop")
+    }
+
+    @Test
+    fun `tilt guidance shows the dial, the next direction and stops by itself when all are done`() {
+        val events = mutableListOf<String>()
+        val tilt = TiltProgress(setOf(TiltDirection.BOTTOM, TiltDirection.BOTTOM_LEFT, TiltDirection.LEFT), leanX = -0.8, leanY = 0.7)
+        flow(PreGradeFlowState.Recording(CardSide.FRONT, File("x")), events, RecordingProgress(live = false, coverage = Coverage.EMPTY, msLeft = 20_000, tilt = tilt))
+        compose.onNodeWithText("Now tilt toward the top left").assertIsDisplayed()
+        compose.onNodeWithText("3 of 8").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Tilt directions: bottom, bottom left, left done", substring = true).assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_tilt_dial_dark.png")
+        compose.onNodeWithText("Stop").performClick()
+        assertThat(events).containsExactly("stop")
+    }
+
+    @Test
+    fun `every tilt direction done`() {
+        val tilt = TiltProgress(TiltDirection.entries.toSet())
+        flow(PreGradeFlowState.Recording(CardSide.FRONT, File("x")), progress = RecordingProgress(live = false, coverage = Coverage.EMPTY, msLeft = 20_000, tilt = tilt))
+        compose.onNodeWithText("Got every direction").assertIsDisplayed()
+        compose.onNodeWithText("Stopping…").assertIsDisplayed()
+        compose.onNodeWithText("Stop").assertDoesNotExist()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_tilt_done_dark.png")
+    }
+
+    @Test
+    fun `ready screen with tilt guidance asks for a slow circle`() {
+        flow(PreGradeFlowState.Ready(CardSide.FRONT), progress = RecordingProgress(live = false, coverage = Coverage.EMPTY, msLeft = RECORD_MS, tilt = TiltProgress.EMPTY))
+        compose.onNodeWithText("tilt the phone slowly in a circle", substring = true).assertIsDisplayed()
     }
 
     @Test

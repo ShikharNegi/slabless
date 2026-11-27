@@ -44,7 +44,7 @@ class ScanTutorialTest {
         compose.onNodeWithText("Fill the outline").assertIsDisplayed()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/tutorial_3_dark.png")
         compose.onNodeWithText("Next").performClick()
-        compose.onNodeWithText("Tilt slowly toward each side").assertIsDisplayed()
+        compose.onNodeWithText("Tilt slowly in a circle").assertIsDisplayed()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/tutorial_4_dark.png")
         compose.onNodeWithText("Start scanning").performClick()
         assertThat(done).isEqualTo(1)

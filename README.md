@@ -20,11 +20,12 @@ price lookups works offline.
   paid, and named, coloured **binders**.
 - **Prices** from Cardmarket (EUR) as the main price and TCGplayer (USD) as the second, refreshed
   at most once a day per card, with a 30/90-day price chart.
-- **Pre-grade (estimate).** Record a short tilt video of each side; the app finds the card, measures
+- **Pre-grade (estimate).** Record a short tilt video of each side (a dial shows which ways you've
+  tilted the phone, and recording stops by itself once it has all of them); the app finds the card, measures
   centering, builds a glare-free picture, checks corners and edges, and looks for lines on the card's
   face that catch the light as it tilts (possible scratches, dents or creases, which you confirm or
   dismiss; shallow dents can be missed, so you can add them by hand). An optional detailed check
-  adds close-ups of each corner, analysed in the background (with a notification when it's ready, if
+  adds close-ups of each corner (whitening, chips, scratches and crease lines across the border), analysed in the background (with a notification when it's ready, if
   you allow it), so you don't have to wait on the screen. The result is an estimated range on the 1–10 scale ("8–9") with
   the reasons behind it; you can add or dismiss flaws by hand and share a summary image or a PDF
   report. It is an estimate only, never an official grade. The card's number is read from the video

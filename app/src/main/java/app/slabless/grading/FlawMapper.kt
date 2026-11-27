@@ -15,6 +15,8 @@ enum class MarkKind {
     PERSISTENT,
     /** Bright only at some tilts: a scratch catching the light. */
     ANGLE,
+    /** A fold line crossing the border ([CreaseFinder]). */
+    CREASE,
 }
 
 /**
@@ -340,6 +342,7 @@ object FlawMapper {
             }
             listOf(mask, labels, stats, centroids).forEach { it.release() }
         }
+        marks += CreaseFinder.find(frames, depthX, depthY, s, cornerMm)
         return FlawMap(marks, if (bandPx == 0) 1.0 else uncheckedPx.toDouble() / bandPx)
     }
 

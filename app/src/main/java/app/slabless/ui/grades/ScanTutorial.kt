@@ -94,13 +94,13 @@ enum class TutorialStep(val title: String, val body: String, val good: String, v
         "The phone held level about 20 to 25 centimetres above the card, and the card filling the outline on screen",
     ),
     TILT(
-        "Tilt slowly toward each side",
-        "Tip the phone about 15–20° toward the top, right, bottom and left, like drawing a slow circle. The marks around the outline fill in " +
-            "as each side is done (with a short buzz), and recording stops by itself. Let the bright spot of the torch pass over the " +
-            "whole card: scratches and dents show up right next to it.",
-        "slow and even, the same amount toward every side",
+        "Tilt slowly in a circle",
+        "Tip the phone about 15° each way, like drawing a slow circle, the corners' directions too. The dial at the bottom fills in " +
+            "as each of its 8 directions is done (with a short buzz), and recording stops by itself. Let the bright spot of the torch " +
+            "pass over the whole card: scratches and dents show up right next to it.",
+        "slow and even, the same amount every way",
         "quick jerks, tilting mostly one way, the card leaving the outline",
-        "The card with arrows toward its top, right, bottom and left: tilt toward each side in turn",
+        "The card with arrows toward its sides and corners: tilt the phone in a slow circle",
     ),
     CLOSE_UPS(
         "Rock gently for the close-ups",
@@ -315,7 +315,11 @@ private class Pen(val d: DrawScope, val k: Float, val colors: SlablessColors, va
         arrow(198f, 120f, 238f, 120f, accent)
         arrow(150f, 182f, 150f, 218f, colors.mutedText)
         arrow(102f, 120f, 62f, 120f, colors.mutedText)
-        label("2 of 4 done", 54f, 24f)
+        arrow(192f, 66f, 212f, 46f, accent)
+        arrow(192f, 174f, 212f, 194f, colors.mutedText)
+        arrow(108f, 174f, 88f, 194f, colors.mutedText)
+        arrow(108f, 66f, 88f, 46f, colors.mutedText)
+        label("3 of 8 done", 254f, 18f)
     }
 
     fun closeUps() {

@@ -43,27 +43,30 @@ Everything still to do, in one place. Updated with every change that adds or fin
       outlines in that recording at the time). Next, if wanted: a "possible bend" finding in the app (a corner
       or area rising clearly above the card's smooth curl), then maybe the 3D view (mockup first). Porting the
       fit to Kotlin: ~1.5 min/side in Python on a PC today, so it needs work to run on a phone.
-- [ ] **Corner creases aren't flagged** (owner: the fold lines at the top-right corners of card-videos23's and
-      card-videos24's cards are clearly visible and should count on their own, bend or not). The close-ups see
-      them only as tiny pieces (0.45–0.6 mm², graded like specks): the creases are thin (0.1–0.2 mm), broken up,
-      cross the border at an angle and run on into the face where the close-up check doesn't look; the full-card
-      surface check subtracts what every frame shows (a white crease line looks like print) and skips the shiny
-      border. The bend also smears the close-up's line-up (print doubled in the combined picture). Plan: a crease
-      finder for the corner zone of the close-ups (thin line segments seen in most frames, joined when they line
-      up, crossing the border at an angle, ≥2 mm), graded as a crease; checked against all recorded close-ups for
-      false ones (holo confetti/sparkle borders). `FlawMapper.onComponent` (tests only) reports every candidate
-      mark, what became of it and its line shape, for this tuning.
-- [ ] **Tilt guidance from the motion sensor:** mockup waiting for the owner's approval:
-      https://claude.ai/artifact/TQBjNrRrbp4HhUpjmhdCrx
+- [x] **Corner creases are flagged** (owner: the fold lines at the folded corners should count on their own).
+      `CreaseFinder` finds a fold line crossing the border in most close-up frames and grades the corner as a
+      light crease (6). Found on card-videos23's and card-videos24's folded corners (and on card-videos24's card in
+      card-videos8/14), nothing on the other 76 close-ups. **Owner: check** that a folded corner shows "a crease
+      line across the border" on the result page, and tell me about any crease it reports that isn't there.
+- [ ] **A very sharp, straight fold line** lights up many nearby test lines in each frame, which raises the
+      "chance" level it's judged against (a clean drawn line scored 0.5 above chance where real folds score
+      0.6–0.8). Leaving the line's own neighbourhood out of that level let two non-folds through on the
+      recordings (a glossy pebbled back, a frame's edge), so it stays as is until there's a recording of such a
+      fold. **Owner:** if a clearly visible fold isn't flagged, keep that recording.
+- [ ] **Creases that don't cross a border** (a fold across the middle of the card, or one that stops inside
+      the border) aren't looked for: only crossings of the border band in corner close-ups are.
+- [x] **Tilt guidance from the motion sensor** (approved mockup): a dial with 8 directions fills as the phone
+      leans ~10° each way, stops by itself when all are done (at least 6 s, at most 30 s), works at 4K.
+      **Owner: try it** (front and back): does the dot move the way you lean, is ~10° easy to reach without the
+      card leaving the outline, and does it stop by itself? Can only be checked on a real phone.
 - [ ] **Surface check misses scratches the tilt didn't light up.** On the knife-scratch card (B, C real; A not):
       card-videos19 scores A 5.5–6.9, B 1.3–2.1, C 4.0–5.4; card-videos24 A 0–1.1, B 4.2–6.3, C 1.7–4.6 (5, 6 and
       15 fps alike, so more frames isn't the fix). A scratch only shines when the torch's reflection crosses it at
       the right angle for its direction, and each recording covered only some tilt directions (c19 right/top/left/
       bottom; c24 bottom-right/bottom/bottom-left/left; none toward top-left or top-right), because the live
       check that asks for each side is off at 4K on the S26 (fixed 10 s, no guidance). A (c19 only) was probably
-      dust or a hair at the time. Proposed fix (mockup first): tilt guidance from the motion sensor instead of a
-      second camera stream (so it works at 4K): 8 directions incl. the diagonals, each filling when tilted ~10°+
-      that way, stop when all are done. Also solves "Live check at 4K" below for the tilt part.
+      dust or a hair at the time. Fix built: tilt guidance from the motion sensor (above). **Owner:** re-record
+      the knife-scratch card with it so the scores of B and C can be compared.
 - [ ] **Video settings experiment: no clear gain.** Stabilisation off + 150 Mbit/s (3× the file) vs the usual
       video: same curl and corner height, same outline agreement on the flat card (worse on the folded one: 11 vs
       12 of 12 views; fine glare alignment 10 vs 30 of 46), scratch scores mixed (phone 3.9 vs 2.9, offline 4.9
@@ -76,9 +79,9 @@ Everything still to do, in one place. Updated with every change that adds or fin
 - [ ] **"Record again" right after a failed close-up**, instead of finding out at the end.
 - [ ] **Holo confetti and glare speckle** still read as small persistent marks in the close-ups
       (a colour rule there risks missing whitening on blue backs).
-- [ ] **Live check at 4K:** the S26 falls back to a fixed 10 s recording without auto-stop or tilt ticks,
-      because CameraX lowers the video to 720p with the live check's extra stream. Idea: run the live check
-      on preview snapshots instead.
+- [ ] **Live check at 4K:** the S26 records 4K without the camera live check (CameraX lowers the video to
+      720p with its extra stream). Tilt, auto-stop and ticks now come from the motion sensor; what's still
+      missing there is the "card in the frame / edges seen" check. Idea: run it on preview snapshots instead.
 - [x] **Link a pre-grade to a card:** the front's number is read while recording, looked up once online,
       linked straight away when one card fits (several: you pick; not read: you search), and to your copy
       (picked by itself when you own one). The card page lists all its pre-grades with a chip on each copy.
