@@ -34,4 +34,21 @@ class CardNameGuesserTest {
         assertThat(CardNameGuesser.guess(emptyList())).isNull()
         assertThat(CardNameGuesser.guess(listOf(TextLine("120", 0, 40)))).isNull()
     }
+
+    @Test
+    fun `a card-type mark the reader joined onto the name is split off again`() {
+        val lines = listOf(
+            TextLine("STAGE 2", top = 20, height = 14),
+            TextLine("Mega Sparkmouseex HP 350", top = 22, height = 34),
+            TextLine("100/086", top = 980, height = 12),
+        )
+        assertThat(CardNameGuesser.guess(lines)).isEqualTo("Mega Sparkmouse ex")
+        assertThat(CardNameGuesser.tidy("SparkmouseVMAX")).isEqualTo("Sparkmouse VMAX")
+        assertThat(CardNameGuesser.tidy("SparkmouseGX")).isEqualTo("Sparkmouse GX")
+        assertThat(CardNameGuesser.tidy("Sparkmouse ex")).isEqualTo("Sparkmouse ex")
+        assertThat(CardNameGuesser.tidy("Professor's Research")).isEqualTo("Professor's Research")
+        // the joined spelling, for names that really end that way
+        assertThat(CardNameGuesser.joined("Mega Sparkmouse ex")).isEqualTo("Mega Sparkmouseex")
+        assertThat(CardNameGuesser.joined("Sparkmouse")).isNull()
+    }
 }

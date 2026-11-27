@@ -581,7 +581,7 @@ fun PreGradeResultContent(
 
 /** What to search for when finding the card by hand: the linked card, else what was read on it. */
 fun CardLink.searchQuery(): String = card?.let { "${it.name} ${it.number}" }
-    ?: listOfNotNull(reading?.name, reading?.collectorNumber?.toString()).joinToString(" ")
+    ?: listOfNotNull(reading?.name?.let(app.slabless.scan.CardNameGuesser::tidy), reading?.collectorNumber?.toString()).joinToString(" ")
 
 /** Under the crops of a side whose outline the views didn't agree on: they're cut from that outline. */
 @Composable

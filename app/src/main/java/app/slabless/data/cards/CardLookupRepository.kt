@@ -6,6 +6,7 @@ import app.slabless.data.db.entity.CardVariantEntity
 import app.slabless.data.db.entity.PriceSource
 import app.slabless.data.remote.TcgdexApi
 import app.slabless.data.remote.TcgdexCard
+import app.slabless.scan.CardNameGuesser
 import app.slabless.scan.CollectorNumber
 import app.slabless.scan.NameSimilarity
 import app.slabless.scan.ScanReading
@@ -89,8 +90,9 @@ class CardLookupRepository @Inject constructor(
             else -> byExactNumber(number, reading.name)
         }
         if (byNumber.isNotEmpty()) return byNumber
-        val name = reading.name?.takeIf { it.isNotBlank() } ?: return emptyList()
-        return byName(name)
+        // readings stored before names were tidied may still have the mark glued on
+        val name = reading.name?.takeIf { it.isNotBlank() }?.let(CardNameGuesser::tidy) ?: return emptyList()
+        return byName(name).ifEmpty { CardNameGuesser.joined(name)?.let { byName(it) }.orEmpty() }
     }
 
     private suspend fun bySetTotal(number: CollectorNumber, total: Int): List<TcgdexCard> {

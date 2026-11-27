@@ -109,6 +109,10 @@ app/src/main/java/app/slabless/
   ui/home|collection|cardpage|search|grades|settings|scan|pending/   screens + ViewModels
 ```
 
+Card names: the stylised card-type mark after a name ("ex", "GX", "V", "VMAX", "VSTAR") is often read glued
+on ("…ex"): `CardNameGuesser.tidy` splits it off (readings, the link text, search query), and the name lookup
+tries the joined spelling when the split one finds nothing (`joined`), for names that really end that way. No
+list of creature names is kept in the app (the naming rule): names only ever come from TCGdex.
 Scan flow: camera frames → ML Kit OCR → `CollectorNumberParser`/`CardNameGuesser` →
 `ScanStabilizer` (3 identical frames) → `CardLookupRepository`:
 - "125/197": sets with printed total 197 (local `sets` table) → `sets/{id}/{number}`

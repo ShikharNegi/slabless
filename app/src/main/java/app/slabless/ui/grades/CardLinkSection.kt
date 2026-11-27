@@ -123,7 +123,8 @@ fun CardLinkSection(
 }
 
 /** "7/100", or the name read when no number was. */
-private fun CardLink.readingText(): String = reading?.collectorNumber?.toString() ?: reading?.name?.let { "\"$it\"" } ?: "something"
+private fun CardLink.readingText(): String =
+    reading?.collectorNumber?.toString() ?: reading?.name?.let { "\"${app.slabless.scan.CardNameGuesser.tidy(it)}\"" } ?: "something"
 
 /** "Set One · 7/100". */
 fun CardEntity.setAndNumber(): String =

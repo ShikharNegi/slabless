@@ -137,6 +137,21 @@ class CardLookupRepositoryTest {
     }
 
     @Test
+    fun `a name with the card-type mark glued on is looked up split, and joined if that finds nothing`() = runTest {
+        tcgdex.routes["cards?name=like%3AMega%20Sparkmouse%20ex&pagination%3AitemsPerPage=30"] = 200 to "[" + brief("me01-100", "100", "Mega Sparkmouse ex") + "]"
+        tcgdex.routes["cards/me01-100"] = 200 to card("me01-100", "100", "Mega Sparkmouse ex", "me01", "Mega", 86)
+        val result = repo.lookup(ScanReading(null, "Mega Sparkmouseex"))
+        assertThat((result as LookupResult.Found).matches.map { it.card.id }).containsExactly("me01-100")
+
+        // a name that really ends in "ex": the split spelling finds nothing, the joined one does
+        tcgdex.routes["cards?name=like%3AVort%20ex&pagination%3AitemsPerPage=30"] = 200 to "[]"
+        tcgdex.routes["cards?name=like%3AVortex&pagination%3AitemsPerPage=30"] = 200 to "[" + brief("sv02-010", "010", "Vortex") + "]"
+        tcgdex.routes["cards/sv02-010"] = 200 to card("sv02-010", "010", "Vortex", "sv02", "Base", 198)
+        val joined = repo.lookup(ScanReading(null, "Vortex"))
+        assertThat((joined as LookupResult.Found).matches.map { it.card.id }).containsExactly("sv02-010")
+    }
+
+    @Test
     fun `no match anywhere is NotFound`() = runTest {
         assertThat(repo.lookup(ScanReading(CollectorNumber("999", "197"), null))).isEqualTo(LookupResult.NotFound)
         assertThat(repo.lookup(ScanReading(null, null))).isEqualTo(LookupResult.NotFound)

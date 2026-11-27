@@ -28,5 +28,20 @@ object CardNameGuesser {
             }
             .maxByOrNull { it.height }
             ?.text
+            ?.let(::tidy)
     }
+
+    /**
+     * The card-type mark after a name is printed as a stylised logo that the text reader often joins onto the
+     * name ("Greninjaex" for "Greninja ex"): split it off again. These are the game's card-type terms, never
+     * part of a creature's name in capitals ("GX", "V", ...); lower-case "ex" could end a name, so the lookup
+     * also tries the joined spelling when the split one finds nothing ([joined]).
+     */
+    fun tidy(name: String): String = name.trim().replace(GLUED_SUFFIX, "$1 $2")
+
+    /** The name as read before [tidy] split a card-type mark off it, or null if it didn't. */
+    fun joined(name: String): String? = SPLIT_SUFFIX.find(name)?.let { name.removeRange(it.range.first, it.range.first + 1) }
+
+    private val GLUED_SUFFIX = Regex("([a-z])(ex|EX|GX|VMAX|VSTAR|V)$")
+    private val SPLIT_SUFFIX = Regex(" (ex|EX|GX|VMAX|VSTAR|V)$")
 }
