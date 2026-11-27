@@ -9,8 +9,8 @@ Everything still to do, in one place. Updated with every change that adds or fin
       card on wood (card-videos21): none either, and both sides got the "edges hard to find" warning.
 - [x] **Recorded with the motion log, both video settings** (card-videos23 folded card, card-videos24
       knife-scratch card). Findings below (bend check, video settings, surface check frame rate).
-- [ ] **Where exactly is the knife scratch on card-videos19/24's card?** The surface check flags two
-      different spots on it (top-left of the artwork, and between the creature's eyes); which is the scratch?
+- [x] **Which spots on the knife-scratch card are real:** between the eyes (B) and just above "Scratch" (C)
+      are both knife lines; the top-left of the artwork (A) is not.
 - [ ] **Card linking on the phone** (reading the number can only be checked on a real phone): a
       few pre-grades of cards with a clear number, a holo/glary one, and one offline. Does it link the
       right card? If the number isn't read, note the card (set, where the number is printed).
@@ -43,10 +43,15 @@ Everything still to do, in one place. Updated with every change that adds or fin
       outlines in that recording at the time). Next, if wanted: a "possible bend" finding in the app (a corner
       or area rising clearly above the card's smooth curl), then maybe the 3D view (mockup first). Porting the
       fit to Kotlin: ~1.5 min/side in Python on a PC today, so it needs work to run on a phone.
-- [ ] **Surface check: use more frames.** The knife scratch catches the light in only a few frames; at ~6 fps
-      it was missed on the phone in both card-videos24 recordings (strongest 2.9/3.9 < 4). At 15 fps (offline)
-      it's seen in 10–16 frames instead of 3–6 (scores 4.2–6.3). Costs ~16 s instead of 6–11 for the final step
-      on a PC; try a middle ground (e.g. 10 fps) and time it on the phone.
+- [ ] **Surface check misses scratches the tilt didn't light up.** On the knife-scratch card (B, C real; A not):
+      card-videos19 scores A 5.5–6.9, B 1.3–2.1, C 4.0–5.4; card-videos24 A 0–1.1, B 4.2–6.3, C 1.7–4.6 (5, 6 and
+      15 fps alike, so more frames isn't the fix). A scratch only shines when the torch's reflection crosses it at
+      the right angle for its direction, and each recording covered only some tilt directions (c19 right/top/left/
+      bottom; c24 bottom-right/bottom/bottom-left/left; none toward top-left or top-right), because the live
+      check that asks for each side is off at 4K on the S26 (fixed 10 s, no guidance). A (c19 only) was probably
+      dust or a hair at the time. Proposed fix (mockup first): tilt guidance from the motion sensor instead of a
+      second camera stream (so it works at 4K): 8 directions incl. the diagonals, each filling when tilted ~10°+
+      that way, stop when all are done. Also solves "Live check at 4K" below for the tilt part.
 - [ ] **Video settings experiment: no clear gain.** Stabilisation off + 150 Mbit/s (3× the file) vs the usual
       video: same curl and corner height, same outline agreement on the flat card (worse on the folded one: 11 vs
       12 of 12 views; fine glare alignment 10 vs 30 of 46), scratch scores mixed (phone 3.9 vs 2.9, offline 4.9
