@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -58,6 +59,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -149,7 +151,15 @@ fun SurfaceSection(ui: PreGradeResultUi, grade: Int?, actions: ResultActions, mo
                         SurfacePicture(
                             side.bitmap!!, side.image!!.margin, surface.unchecked.getValue(face),
                             surface.marks.filter { it.face == face && it.answer?.verdict != SurfaceVerdict.NOT_A_FLAW },
-                            Modifier.width(104.dp),
+                            Modifier.width(104.dp).clickable(onClickLabel = "Zoom in", role = Role.Button) {
+                                val m = side.image!!.margin
+                                val r = CardGeometry.PX_PER_MM * 1.5
+                                // the marks, ringed in the full-screen picture too (their centres, mm on the card)
+                                val rings = surface.marks.filter { it.face == face && it.answer?.verdict != SurfaceVerdict.NOT_A_FLAW }.map {
+                                    UnitRect(m + it.mark.xMm * CardGeometry.PX_PER_MM - r, m + it.mark.yMm * CardGeometry.PX_PER_MM - r, 2 * r, 2 * r)
+                                }
+                                actions.onZoom(ZoomTarget(face, rings = rings))
+                            },
                         )
                         Text(face.label, style = MaterialTheme.typography.labelMedium, color = colors.mutedText)
                     }

@@ -2,12 +2,17 @@ package app.slabless.ui.grades
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -36,10 +41,18 @@ fun ratioText(percent: Double): String {
  * the stored millimetres, so no extra image is stored for the overlay.
  */
 @Composable
-fun CenteringView(image: SideImage?, centering: Centering?, modifier: Modifier = Modifier) {
+fun CenteringView(image: SideImage?, centering: Centering?, modifier: Modifier = Modifier, onZoom: (() -> Unit)? = null) {
     val margin = image?.margin ?: 0
     val lines = centering?.let { EdgeLines.of(it, margin) }
-    EdgeLinesView(image, lines, selected = null, modifier = modifier, margin = margin)
+    if (onZoom == null || image == null) {
+        EdgeLinesView(image, lines, selected = null, modifier = modifier, margin = margin)
+        return
+    }
+    // tap to open it full screen ([PictureViewer])
+    Box(modifier.clickable(onClickLabel = "Zoom in", role = Role.Button, onClick = onZoom)) {
+        EdgeLinesView(image, lines, selected = null, modifier = Modifier.fillMaxWidth(), margin = margin)
+        ZoomBadge(Modifier.align(Alignment.BottomEnd).padding(8.dp))
+    }
 }
 
 /** Shared by the result and the editor: picture plus the eight lines, [selected] highlighted. */

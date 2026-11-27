@@ -515,6 +515,11 @@ class PreGradeScreensTest {
         compose.onNodeWithText("only 4 of 12 views agreed", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Front").assertIsDisplayed() // no grade next to the front's title
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_edges_unclear_dark.png")
+        // tapping the front's picture opens it full screen
+        compose.onNodeWithText("Tap to zoom").performScrollTo().performClick()
+        compose.onNodeWithText("Pinch or double-tap to zoom, drag to look around.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.onNodeWithText("Pinch or double-tap to zoom, drag to look around.").assertDoesNotExist()
         // the front's corner crops are cut from that doubtful outline, and say so
         compose.onAllNodesWithText("Show close-ups")[0].performScrollTo().performClick()
         compose.onAllNodesWithText(app.slabless.grading.ReportContent.CROPS_MAY_BE_OFF)[0].performScrollTo().assertIsDisplayed()

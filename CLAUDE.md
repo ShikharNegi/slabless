@@ -396,6 +396,12 @@ today).
   are about). The estimate is recomputed from stored centering + marks whenever shown
   (`estimateOf`), and `grade_low/high/likely` are refreshed on save, "Adjust lines" and restore
   (`withEstimate`) for lists/Home. Backup format v4 carries the marks.
+  Zoomable pictures (mockup approved): tapping a centering picture ("Tap to zoom" badge), a Corners/Edges crop or
+  a Surface picture opens `PictureViewer` in a full-screen `Dialog` (`ZoomTarget`: side, focus rect, zoom, rings):
+  the saved side picture on black, pinch/double-tap up to `MAX_ZOOM` 5× (the picture is ~10 px/mm), drag; the
+  measured lines drawn thin at any zoom (switchable), corner chips (`CORNER_ZOOM` 3.5×; edge strips open at 2×),
+  surface marks ringed. Pan/zoom maths is pure (`ViewerTransform`: pinch keeps the point under the fingers, the
+  picture stays within the area between the top bar and bottom panel). Back/Close returns to the page.
   Result page (`PreGradeResultContent`, scrolling Column so anchors work): warning → name/date →
   estimate card (range, most likely, confidence, tappable "what's holding it back") → 4 sub-grade
   tiles (tap = jump) → Centering (per side, grade, Adjust lines) → Corners/Edges (crops with grades;

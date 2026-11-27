@@ -79,6 +79,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import app.slabless.grading.EdgeLines
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.heading
@@ -147,6 +150,8 @@ class ResultActions(
     /** An answer about one of the surface check's possible marks, or taking one back. */
     val onAnswer: (SurfaceAnswer) -> Unit = {},
     val onClearAnswer: (CardFace, Int) -> Unit = { _, _ -> },
+    /** Open a side's picture full screen ([PictureViewer]); the page shows it itself unless a test listens. */
+    val onZoom: (ZoomTarget) -> Unit = {},
 )
 
 sealed interface PreGradeResultState {
@@ -406,6 +411,32 @@ fun PreGradeResultContent(
     val colors = SlablessTheme.colors
     val p = ui.row.preGrade
     val e = ui.estimate
+    // a side's picture full screen (approved mockup), from the centering pictures, the corner/edge crops and Surface
+    var zoom by remember { mutableStateOf<ZoomTarget?>(null) }
+    val actions = remember(actions) {
+        ResultActions(
+            actions.onAddFlaw, actions.onNotAFlaw, actions.onRestore, actions.onRemoveFlaw, actions.onAnswer, actions.onClearAnswer,
+            onZoom = { zoom = it; actions.onZoom(it) },
+        )
+    }
+    zoom?.let { target ->
+        val side = if (target.face == CardFace.BACK) ui.back else ui.front
+        val bitmap = side?.bitmap
+        val image = side?.image
+        if (side != null && bitmap != null && image != null) {
+            Dialog(
+                onDismissRequest = { zoom = null },
+                properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+            ) {
+                PictureViewer(
+                    bitmap, image.margin, target.face.label,
+                    side.centering?.let { c -> "Border L %.1f · R %.1f · T %.1f · B %.1f mm".format(c.leftMm, c.rightMm, c.topMm, c.bottomMm) },
+                    side.centering?.let { EdgeLines.of(it, image.margin) },
+                    target, onClose = { zoom = null }, rings = target.rings,
+                )
+            }
+        }
+    }
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     val anchors = remember { mutableStateMapOf<String, Int>() }
@@ -454,7 +485,7 @@ fun PreGradeResultContent(
         SectionTitle("Centering", e?.categories?.get(GradeCategory.CENTERING), Modifier.anchor(Anchor.CENTERING))
         sides.forEach { (face, side) ->
             val grade = e?.takeIf { side.edgesUnclear == null }?.let { GradeEstimator.centeringGrade(side.centering ?: return@let null, face) }
-            SideSection(face.label, side, grade) { onAdjust(face == CardFace.BACK) }
+            SideSection(face.label, side, grade, onZoom = { actions.onZoom(ZoomTarget(face)) }) { onAdjust(face == CardFace.BACK) }
         }
 
         val withPictures = sides.filter { it.second.bitmap != null }
@@ -475,7 +506,7 @@ fun PreGradeResultContent(
                         Text("${face.label} corners", style = MaterialTheme.typography.labelLarge, color = colors.mutedText)
                         // after a detailed check, corners whose close-up couldn't be lined up show "–"
                         val labels = ReportContent.cornerGrades(face, cornerGrades, measured)
-                        CornerCrops(side.bitmap!!, side.image!!.margin, face.label, grades = labels.grades)
+                        CornerCrops(side.bitmap!!, side.image!!.margin, face.label, grades = labels.grades) { actions.onZoom(ZoomTarget(face, it, CORNER_ZOOM)) }
                         if (side.edgesUnclear != null) CropsMayBeOff()
                         val missing = labels.missing
                         if (missing.isNotEmpty()) {
@@ -505,7 +536,9 @@ fun PreGradeResultContent(
                 SlablessCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("${face.label} edges", style = MaterialTheme.typography.labelLarge, color = colors.mutedText)
-                        EdgeStrips(side.bitmap!!, side.image!!.margin, face.label, grades = edgeGrades.filter { it.face == face }.associate { it.edge to it.grade })
+                        EdgeStrips(side.bitmap!!, side.image!!.margin, face.label, grades = edgeGrades.filter { it.face == face }.associate { it.edge to it.grade }) {
+                            actions.onZoom(ZoomTarget(face, it, EDGE_ZOOM))
+                        }
                         if (side.edgesUnclear != null) CropsMayBeOff()
                     }
                 }
@@ -735,7 +768,7 @@ fun EstimateWarning() {
 }
 
 @Composable
-private fun SideSection(title: String, side: SideUi, grade: Int?, onAdjust: () -> Unit) {
+private fun SideSection(title: String, side: SideUi, grade: Int?, onZoom: () -> Unit, onAdjust: () -> Unit) {
     val colors = SlablessTheme.colors
     SlablessCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -749,7 +782,10 @@ private fun SideSection(title: String, side: SideUi, grade: Int?, onAdjust: () -
                     }
                 }
             }
-            CenteringView(side.image, side.centering, Modifier.fillMaxWidth(0.8f).align(Alignment.CenterHorizontally))
+            CenteringView(
+                side.image, side.centering, Modifier.fillMaxWidth(0.8f).align(Alignment.CenterHorizontally),
+                onZoom = onZoom.takeIf { side.bitmap != null },
+            )
             val c = side.centering
             if (c == null) {
                 Text("Centering couldn't be measured.", style = MaterialTheme.typography.bodyMedium, color = colors.mutedText)

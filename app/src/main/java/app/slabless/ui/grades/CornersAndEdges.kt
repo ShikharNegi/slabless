@@ -1,6 +1,7 @@
 package app.slabless.ui.grades
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
@@ -33,14 +35,23 @@ import kotlin.math.roundToInt
 
 /** The four corners of a side, close up, like a grading report's corner section; with [grades] once scored. */
 @Composable
-fun CornerCrops(image: ImageBitmap, margin: Int, side: String, modifier: Modifier = Modifier, grades: Map<CardCorner, Int?> = emptyMap()) {
+fun CornerCrops(
+    image: ImageBitmap,
+    margin: Int,
+    side: String,
+    modifier: Modifier = Modifier,
+    grades: Map<CardCorner, Int?> = emptyMap(),
+    /** Tapping a crop opens the side's picture full screen, zoomed to that spot. */
+    onZoom: ((UnitRect) -> Unit)? = null,
+) {
     val colors = SlablessTheme.colors
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         CardCorner.entries.forEach { corner ->
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                val rect = ReportCrops.corner(corner, margin)
                 Crop(
-                    image, ReportCrops.corner(corner, margin), margin, rotation = 0,
-                    Modifier.fillMaxWidth().semantics { contentDescription = "$side ${corner.label.lowercase()} corner" },
+                    image, rect, margin, rotation = 0,
+                    Modifier.fillMaxWidth().zoomable(onZoom, rect).semantics { contentDescription = "$side ${corner.label.lowercase()} corner" },
                 )
                 Text(corner.label, style = MaterialTheme.typography.labelSmall, color = colors.mutedText)
                 // a key with no grade: that corner's close-up couldn't be lined up
@@ -62,7 +73,14 @@ fun CornerCrops(image: ImageBitmap, margin: Int, side: String, modifier: Modifie
  * same way: the card's edge along the top (the bottom edge along the bottom).
  */
 @Composable
-fun EdgeStrips(image: ImageBitmap, margin: Int, side: String, modifier: Modifier = Modifier, grades: Map<CardEdge, Int> = emptyMap()) {
+fun EdgeStrips(
+    image: ImageBitmap,
+    margin: Int,
+    side: String,
+    modifier: Modifier = Modifier,
+    grades: Map<CardEdge, Int> = emptyMap(),
+    onZoom: ((UnitRect) -> Unit)? = null,
+) {
     val colors = SlablessTheme.colors
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         CardEdge.entries.forEach { edge ->
@@ -71,9 +89,10 @@ fun EdgeStrips(image: ImageBitmap, margin: Int, side: String, modifier: Modifier
                 CardEdge.RIGHT -> -90
                 else -> 0
             }
+            val rect = ReportCrops.edge(edge, margin)
             Crop(
-                image, ReportCrops.edge(edge, margin), margin, rotation,
-                Modifier.fillMaxWidth().semantics { contentDescription = "$side ${edge.label.lowercase()} edge" },
+                image, rect, margin, rotation,
+                Modifier.fillMaxWidth().zoomable(onZoom, rect).semantics { contentDescription = "$side ${edge.label.lowercase()} edge" },
             )
             Text(
                 grades[edge]?.let { "${edge.label} · $it" } ?: edge.label,
@@ -82,6 +101,10 @@ fun EdgeStrips(image: ImageBitmap, margin: Int, side: String, modifier: Modifier
         }
     }
 }
+
+/** Tappable when [onZoom] is set: opens the viewer on [rect]. */
+private fun Modifier.zoomable(onZoom: ((UnitRect) -> Unit)?, rect: UnitRect): Modifier =
+    if (onZoom == null) this else clickable(onClickLabel = "Zoom in", role = Role.Button) { onZoom(rect) }
 
 /** A square crop of the saved picture around a finding, with the spot outlined. */
 @Composable
