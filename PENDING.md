@@ -59,6 +59,10 @@ Everything still to do, in one place. Updated with every change that adds or fin
       leans ~10° each way, stops by itself when all are done (at least 6 s, at most 30 s), works at 4K.
       **Owner: try it** (front and back): does the dot move the way you lean, is ~10° easy to reach without the
       card leaving the outline, and does it stop by itself? Can only be checked on a real phone.
+- [ ] **Tilt dial for the corner close-ups** (owner asked): mockup waiting for approval:
+      https://claude.ai/artifact/Mc8vxpDFS63BnxC83hFNCg (4 directions at ~3°, an orange "too far" ring at ~8° with
+      a double buzz, moves on by itself when all 4 are done; the full-card dial gets the same ring at ~25°).
+      Open questions: 4 or 8 directions for close-ups; the angles (debug builds would log close-up tilt to tune them).
 - [ ] **Owner: feel the vibration** (Settings → Feedback → Vibration on): a short click for each tilt direction
       (diagonals too), a stronger one when the 8th fills, nothing extra when recording then stops; also scanning
       (card found / saved for later / not found). It now drives the motor directly, so it should work even with
