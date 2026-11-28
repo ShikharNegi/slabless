@@ -1,4 +1,4 @@
-<!-- Launch animation (Android 12+ splash screen): the card starts inside the grading case, then pops out to where
+<!-- Launch animation (Android 12+ splash screen): the case starts centred with the card inside, then the card pops out to where
      it sits in the logo. Same drawing as ic_launcher_foreground; only the card's group moves. -->
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt">
@@ -6,6 +6,8 @@
         <vector android:width="108dp" android:height="108dp"
             android:viewportWidth="108" android:viewportHeight="108">
             <group android:translateX="30" android:translateY="30" android:scaleX="0.75" android:scaleY="0.75">
+              <!-- the case starts centred (its middle is 4 left of the logo's), then slides over as the card comes out -->
+              <group android:name="slab" android:translateX="4">
                 <path android:strokeColor="@color/brand_white" android:strokeWidth="3.5" android:fillColor="#00000000"
                     android:pathData="M10,54V10a6,6 0,0 1,6 -6h24a6,6 0,0 1,6 6v44a6,6 0,0 1,-6 6H16a6,6 0,0 1,-6 -6z" />
                 <path android:fillColor="@color/brand_orange"
@@ -16,9 +18,17 @@
                     <path android:fillColor="@color/brand_blue" android:strokeColor="@color/brand_white" android:strokeWidth="3.5"
                         android:pathData="M28,22h18a4,4 0,0 1,4 4v28a4,4 0,0 1,-4 4h-18a4,4 0,0 1,-4 -4v-28a4,4 0,0 1,4 -4z" />
                 </group>
+              </group>
             </group>
         </vector>
     </aapt:attr>
+    <target android:name="slab">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="450" android:startOffset="400"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="translateX" android:valueFrom="4" android:valueTo="0" android:valueType="floatType" />
+        </aapt:attr>
+    </target>
     <target android:name="card">
         <aapt:attr name="android:animation">
             <objectAnimator android:duration="450" android:startOffset="400"

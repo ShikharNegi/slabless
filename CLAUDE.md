@@ -204,8 +204,9 @@ Logo "Open slab" (owner's pick from the logo canvas): a card stepping out of a g
 (blue tile, white lines, orange label strip: `ic_launcher_*`, `brand_*` colours; the splash shows it on its blue tile);
 the monochrome layer feeds Android 13+ themed icons. In the app `SlablessLogo` draws it in the theme's colours (text
 lines, accent strip). Icons that swap with the theme were ruled out (launchers restart the app / drop shortcuts).
-Launch animation (Android 12+): the splash plays `splash_logo_animated.xml` (an animated vector: the card sits in the
-case 400 ms, then pops out to the logo's 14° with an overshoot in 450 ms; `values-v31/themes.xml`). `MainActivity` keeps
+Launch animation (Android 12+): the splash plays `splash_logo_animated.xml` (an animated vector: the case starts centred
+with the card in it for 400 ms, then the card pops out to the logo's 14° with an overshoot while the case slides 4
+units left to its logo place, both in 450 ms; `values-v31/themes.xml`). `MainActivity` keeps
 the splash up until the theme is loaded and, on a fresh start on 12+, `SPLASH_POP_MS` (850 ms) has passed, so the move
 isn't cut off. Older phones get the backported splash, which can't animate: they show the still logo.
 
