@@ -61,7 +61,7 @@ class ScreensTest {
         setThemed(catalog.default.light!!) { HomeContent(PlaceholderHomeData.state) }
         compose.onNodeWithText("Collection value").assertIsDisplayed()
         compose.onNodeWithText("€1,284.50").assertIsDisplayed()
-        compose.onNodeWithText("+€32.15 this week").assertIsDisplayed()
+        compose.onNodeWithText("+€32.15 vs last week").assertIsDisplayed()
         compose.onNodeWithText("214 cards · 9 sets").assertIsDisplayed()
         compose.onNodeWithText("Prices from Cardmarket").assertIsDisplayed()
         compose.onNodeWithText("Scan a card").assertIsDisplayed()

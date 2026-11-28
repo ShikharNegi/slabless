@@ -7,6 +7,7 @@ Android-specific decisions when making them.
 
 ## Stack
 - Kotlin, Jetpack Compose, Material 3, single activity, MVVM
+- Inter (text) and JetBrains Mono (figures) bundled in `res/font` (SIL OFL, licences in `assets/licenses`)
 - Room (SQLite) for the collection, DataStore for settings
 - CameraX, Google ML Kit text recognition (on-device)
 - OpenCV for image processing (later phases)
@@ -189,6 +190,16 @@ Data model (Room, schema JSON exported to `app/schemas/`):
 - Schema changes: bump the version, add a migration, extend `MigrationTest`. Exported
   schemas are also added to debug assets so Robolectric migration tests can read them.
 - Money is stored as `Long` cents plus a currency code; never floating point.
+
+Look (whole-app refresh, mockup approved Nov 2026): quiet chrome, one accent. Inter everywhere (weights 400–600,
+no extra letter spacing; Inter's "tnum" widens hyphens, so it's off), `TextStyle.mono()` for prices, collector numbers, grades and measurements.
+Shapes: `ControlShape` (10 dp) for buttons, search box, chips and segmented controls; `CardShape` 12; Material
+shapes 8/10/12/16. Prices and links are text/muted colours, not the accent; the accent is for the primary button,
+the active tab and the slab label. Signature: `GradeSlab` (a framed strip with "Est." and the range in figures, accent
+frame for the latest/chosen result) wherever a grade range shows; the result page's estimate card is a large slab.
+Lists are flat rows with hairlines (Collection, Your data), selection = a step lighter surface. "New" results get
+`NewMark` (dot + "New"). Settings themes are a 3-column grid of `ThemeTile`s (a small card in the theme's colours;
+a moon icon = dark only); the mockup's separate live preview was left out because the whole app repaints on a pick.
 
 Fun-theme gating goes through `ThemeEntitlements` (everything unlocked
 today).

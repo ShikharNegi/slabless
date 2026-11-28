@@ -62,6 +62,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import app.slabless.ui.components.ControlShape
 
 data class BinderRow(val binder: BinderEntity, val copies: Int, val valueEurCents: Long)
 
@@ -193,6 +194,7 @@ fun ManageBindersContent(
         }
         item {
             Button(
+                shape = ControlShape,
                 onClick = onNew,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),

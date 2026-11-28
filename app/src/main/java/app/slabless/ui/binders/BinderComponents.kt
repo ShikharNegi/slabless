@@ -55,6 +55,7 @@ import app.slabless.data.db.entity.BinderColors
 import app.slabless.data.db.entity.BinderEntity
 import app.slabless.theme.SlablessTheme
 import app.slabless.theme.toColor
+import app.slabless.ui.components.ControlShape
 
 const val UNSORTED_LABEL = "Unsorted"
 
@@ -85,6 +86,7 @@ fun BinderDropdown(
     val selected = binders.firstOrNull { it.id == selectedId }
     Box(modifier) {
         OutlinedButton(
+            shape = ControlShape,
             onClick = { open = true },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             border = BorderStroke(1.dp, colors.mutedText),
@@ -186,6 +188,7 @@ fun BinderEditForm(
             }
         }
         Button(
+            shape = ControlShape,
             onClick = { onSave(name, color) },
             enabled = name.isNotBlank(),
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),

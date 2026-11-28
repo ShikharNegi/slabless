@@ -42,6 +42,7 @@ import app.slabless.ui.components.SlablessIcons
 import app.slabless.ui.components.parseMoneyInput
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import app.slabless.ui.components.ControlShape
 
 val CardCondition.label: String
     get() = when (this) {
@@ -125,6 +126,7 @@ fun AddDetailsForm(state: AddDetailsState, modifier: Modifier = Modifier, binder
 
         Box {
             OutlinedButton(
+                shape = ControlShape,
                 onClick = { conditionMenuOpen = true },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 border = BorderStroke(1.dp, colors.mutedText),

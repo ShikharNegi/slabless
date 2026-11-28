@@ -69,6 +69,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import app.slabless.ui.components.ControlShape
 
 /** One page of "How to scan": what to do, and one good and one bad habit (from real test recordings). */
 enum class TutorialStep(val title: String, val body: String, val good: String, val avoid: String, val picture: String) {
@@ -189,6 +190,7 @@ fun ScanTutorial(includeCloseUps: Boolean, onDone: () -> Unit, modifier: Modifie
                 TextButton(onClick = { index-- }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Back", color = colors.accentText) }
             }
             Button(
+                shape = ControlShape,
                 onClick = { if (last) onDone() else index++ },
                 modifier = Modifier.heightIn(min = 52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),

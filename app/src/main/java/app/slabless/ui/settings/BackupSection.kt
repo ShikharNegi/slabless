@@ -2,7 +2,6 @@ package app.slabless.ui.settings
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,10 +9,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.slabless.theme.SlablessTheme
@@ -74,9 +80,11 @@ fun BackupSectionContent(
             style = MaterialTheme.typography.bodyMedium, color = colors.text,
         )
         if (state.busy) LinearProgressIndicator(color = colors.accent, trackColor = colors.border, modifier = Modifier.fillMaxWidth())
+        Column {
         DataButton("Export backup", enabled = !state.busy, onClick = onExport)
         DataButton("Restore from backup", enabled = !state.busy, onClick = onRestore)
         DataButton("Export as spreadsheet (CSV)", enabled = !state.busy, onClick = onExportCsv)
+        }
         Text(
             "Android can also back Slabless up to your Google account automatically if backup is turned on in your phone's settings.",
             style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
@@ -106,13 +114,18 @@ fun BackupSectionContent(
     }
 }
 
+/** A plain row with an arrow, not a boxed button: three in a row read as a list, not a wall of buttons. */
 @Composable
 private fun DataButton(text: String, enabled: Boolean, onClick: () -> Unit) {
     val colors = SlablessTheme.colors
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        border = BorderStroke(1.dp, colors.mutedText),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-    ) { Text(text, color = colors.text) }
+    Column {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text, style = MaterialTheme.typography.bodyLarge, color = if (enabled) colors.text else colors.mutedText, modifier = Modifier.weight(1f))
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.mutedText)
+        }
+        HorizontalDivider(color = colors.border)
+    }
 }

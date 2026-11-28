@@ -21,10 +21,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
+import app.slabless.ui.components.SlablessIcons
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
+import app.slabless.theme.mono
+import app.slabless.ui.components.ControlShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
@@ -57,7 +61,6 @@ import app.slabless.theme.Appearance
 import app.slabless.theme.SlablessTheme
 import app.slabless.theme.ThemePalette
 import app.slabless.theme.toColor
-import app.slabless.ui.components.CardShape
 import androidx.compose.runtime.getValue
 
 @Composable
@@ -129,19 +132,34 @@ fun SettingsContent(
             AppearanceSelector(state, onAppearance)
         }
         item { SectionTitle("Theme") }
-        items(state.themes, key = { it.theme.id }) { option ->
-            // Show swatches for the variant the user would actually see right now.
-            val dark = when (state.appearance) {
-                Appearance.SYSTEM -> systemDark
-                Appearance.LIGHT -> false
-                Appearance.DARK -> true
+        // Three tiles a row, so all themes fit on about one screen. Each tile shows the variant you'd see now.
+        val dark = when (state.appearance) {
+            Appearance.SYSTEM -> systemDark
+            Appearance.LIGHT -> false
+            Appearance.DARK -> true
+        }
+        items(state.themes.chunked(3), key = { row -> row.first().theme.id }) { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { option ->
+                    ThemeTile(
+                        option = option,
+                        palette = option.theme.palette(dark),
+                        selected = option.theme.id == state.selectedThemeId,
+                        onClick = { onSelectTheme(option.theme.id) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
-            ThemeRow(
-                option = option,
-                palette = option.theme.palette(dark),
-                selected = option.theme.id == state.selectedThemeId,
-                onClick = { onSelectTheme(option.theme.id) },
-            )
+        }
+        if (state.themes.any { it.theme.isDarkOnly }) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(SlablessIcons.DarkOnly, contentDescription = null, tint = colors.mutedText, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Dark only", style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
+                }
+            }
         }
         item { SectionTitle("Feedback") }
         item {
@@ -171,6 +189,10 @@ fun SettingsContent(
                     "Card data and prices from TCGdex (tcgdex.dev). Prices come from Cardmarket (EUR) and " +
                         "TCGplayer (USD) and are a guide only.",
                     style = MaterialTheme.typography.bodyMedium, color = colors.text,
+                )
+                Text(
+                    "Text set in Inter and JetBrains Mono (SIL Open Font License).",
+                    style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
                 )
                 Text(
                     "Slabless is an independent, free app. It is not affiliated with or endorsed by any " +
@@ -224,13 +246,14 @@ private fun AppearanceSelector(state: SettingsUiState, onAppearance: (Appearance
                 SegmentedButton(
                     selected = state.appearance == value,
                     onClick = { onAppearance(value) },
-                    shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                    shape = SegmentedButtonDefaults.itemShape(index, options.size, ControlShape),
                     colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = colors.primary,
-                        activeContentColor = colors.onPrimary,
+                        // the chosen one is a step lighter, not a button-coloured fill
+                        activeContainerColor = colors.surface,
+                        activeContentColor = colors.text,
                         activeBorderColor = colors.border,
-                        inactiveContainerColor = colors.surface,
-                        inactiveContentColor = colors.text,
+                        inactiveContainerColor = Color.Transparent,
+                        inactiveContentColor = colors.mutedText,
                         inactiveBorderColor = colors.border,
                     ),
                 ) { Text(label) }
@@ -247,8 +270,9 @@ private fun AppearanceSelector(state: SettingsUiState, onAppearance: (Appearance
     }
 }
 
+/** A small card in the theme's colours (ground, a card, the accent, a button), with its number and name. */
 @Composable
-private fun ThemeRow(option: ThemeOption, palette: ThemePalette, selected: Boolean, onClick: () -> Unit) {
+private fun ThemeTile(option: ThemeOption, palette: ThemePalette, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = SlablessTheme.colors
     val theme = option.theme
     val label = buildString {
@@ -258,11 +282,10 @@ private fun ThemeRow(option: ThemeOption, palette: ThemePalette, selected: Boole
         if (!option.unlocked) append(", locked")
     }
     Surface(
-        shape = CardShape,
-        color = colors.surface,
-        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) colors.accent else colors.border),
-        modifier = Modifier
-            .fillMaxWidth()
+        shape = ControlShape,
+        color = if (selected) colors.surface else Color.Transparent,
+        border = if (selected) BorderStroke(1.5.dp, colors.accent) else null,
+        modifier = modifier
             .selectable(selected = selected, enabled = option.unlocked, role = Role.RadioButton, onClick = onClick)
             .clearAndSetSemantics {
                 contentDescription = label
@@ -270,51 +293,34 @@ private fun ThemeRow(option: ThemeOption, palette: ThemePalette, selected: Boole
                 role = Role.RadioButton
             },
     ) {
-        Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 40.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    theme.number?.let {
-                        Text("#$it", style = MaterialTheme.typography.labelLarge, color = colors.mutedText)
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Text(theme.name, style = MaterialTheme.typography.titleMedium, color = colors.text)
+        Box {
+            Column(Modifier.fillMaxWidth().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    Modifier.size(36.dp, 50.dp)
+                        .background(palette.background.toColor(), RoundedCornerShape(4.dp))
+                        .border(1.dp, palette.border.toColor(), RoundedCornerShape(4.dp))
+                        .padding(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Box(Modifier.fillMaxWidth().height(14.dp).background(palette.surface.toColor(), RoundedCornerShape(2.dp)))
+                    Box(Modifier.fillMaxWidth(0.7f).height(4.dp).background(palette.accent.toColor(), RoundedCornerShape(2.dp)))
+                    Spacer(Modifier.weight(1f))
+                    Box(Modifier.fillMaxWidth().height(8.dp).background(palette.primary.toColor(), RoundedCornerShape(2.dp)))
                 }
-                if (theme.isDarkOnly) {
-                    Text("Dark only", style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
-                }
+                Spacer(Modifier.height(8.dp))
+                Text(theme.number?.let { "#$it" } ?: " ", style = MaterialTheme.typography.labelMedium.mono(), color = colors.mutedText)
+                Text(theme.name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = colors.text, maxLines = 1)
             }
-            Swatches(palette)
-            Spacer(Modifier.width(12.dp))
-            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                when {
-                    !option.unlocked -> Icon(Icons.Filled.Lock, contentDescription = null, tint = colors.mutedText)
-                    selected -> Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = colors.accent)
-                }
+            when {
+                !option.unlocked -> Icon(
+                    Icons.Filled.Lock, contentDescription = null, tint = colors.mutedText,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(14.dp),
+                )
+                theme.isDarkOnly -> Icon(
+                    SlablessIcons.DarkOnly, contentDescription = null, tint = colors.mutedText,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(14.dp),
+                )
             }
         }
     }
-}
-
-/** Background, surface, primary and accent of a palette, as overlapping-free dots. */
-@Composable
-private fun Swatches(palette: ThemePalette) {
-    val outline = SlablessTheme.colors.border
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        listOf(palette.background, palette.primary, palette.accent, palette.warning).forEach {
-            Swatch(it.toColor(), outline)
-        }
-    }
-}
-
-@Composable
-private fun Swatch(color: Color, outline: Color) {
-    Box(
-        Modifier
-            .size(20.dp)
-            .background(color, CircleShape)
-            .border(1.dp, outline, CircleShape),
-    )
 }

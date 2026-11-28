@@ -22,7 +22,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -31,7 +30,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.slabless.theme.SlablessTheme
 
-val CardShape = RoundedCornerShape(16.dp)
+val CardShape = RoundedCornerShape(12.dp)
+
+/** Buttons, search boxes, chips and segmented controls all share this corner. */
+val ControlShape = RoundedCornerShape(10.dp)
 
 /** Rounded surface with the theme border, used for every card-like block. */
 @Composable
@@ -94,23 +96,3 @@ fun EmptyState(icon: ImageVector, title: String, message: String, modifier: Modi
         Text(message, style = MaterialTheme.typography.bodyMedium, color = colors.mutedText, textAlign = TextAlign.Center)
     }
 }
-
-/** Circular progress ring with a label in the middle, e.g. a grade range. */
-@Composable
-fun GradeRing(label: String, fraction: Float, modifier: Modifier = Modifier, size: Dp = 72.dp) {
-    val colors = SlablessTheme.colors
-    androidx.compose.foundation.layout.Box(modifier.size(size), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val stroke = this.size.width * 0.1f
-            val inset = stroke / 2
-            val arcSize = Size(this.size.width - stroke, this.size.height - stroke)
-            drawArc(colors.border, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
-            drawArc(
-                colors.accent, -90f, 360f * fraction.coerceIn(0f, 1f), false, Offset(inset, inset), arcSize,
-                style = Stroke(stroke, cap = StrokeCap.Round),
-            )
-        }
-        Text(label, style = MaterialTheme.typography.titleMedium, color = colors.text)
-    }
-}
-

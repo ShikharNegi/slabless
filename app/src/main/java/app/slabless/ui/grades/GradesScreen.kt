@@ -57,6 +57,9 @@ import app.slabless.data.grading.edgesUnclear
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.components.EmptyState
 import app.slabless.ui.components.SlablessCard
+import androidx.compose.ui.text.font.FontWeight
+import app.slabless.ui.components.NewMark
+import app.slabless.ui.components.GradeSlab
 import app.slabless.ui.components.SlablessIcons
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
@@ -69,6 +72,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import app.slabless.ui.components.ControlShape
 
 data class PreGradeListItem(
     val id: Long,
@@ -165,6 +169,7 @@ fun GradesContent(
         }
         item {
             Button(
+                shape = ControlShape,
                 onClick = onNew,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
@@ -201,31 +206,26 @@ private fun GradeRow(item: PreGradeListItem, onClick: () -> Unit) {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(item.title, style = MaterialTheme.typography.titleMedium, color = colors.text)
+                    Text(item.title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = colors.text)
                     if (item.isNew) NewBadge()
                 }
                 Text(
                     Instant.ofEpochMilli(item.createdAt).atZone(ZoneId.systemDefault()).toLocalDate().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
                     style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
                 )
-                Text(item.summary, style = MaterialTheme.typography.bodySmall, color = colors.text)
+                Text(item.summary, style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
             }
-            item.gradeRange?.let { Text(it, style = MaterialTheme.typography.headlineSmall, color = colors.accentText) }
+            item.gradeRange?.let {
+                Spacer(Modifier.width(12.dp))
+                GradeSlab(it)
+            }
         }
     }
 }
 
-/** "NEW": a result that finished in the background and hasn't been opened yet. */
+/** "New": a result that finished in the background and hasn't been opened yet. */
 @Composable
-private fun NewBadge() {
-    val colors = SlablessTheme.colors
-    Box(
-        Modifier.clip(RoundedCornerShape(6.dp)).background(colors.primary).padding(horizontal = 6.dp, vertical = 2.dp)
-            .semantics { contentDescription = "New result" },
-    ) {
-        Text("NEW", style = MaterialTheme.typography.labelSmall, color = colors.onPrimary)
-    }
-}
+private fun NewBadge() = NewMark(Modifier.semantics { contentDescription = "New result" })
 
 @Composable
 private fun AnalysingRow(item: PreGradeListItem, onClick: () -> Unit) {

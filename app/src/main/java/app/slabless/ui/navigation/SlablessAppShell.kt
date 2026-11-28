@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -213,8 +214,9 @@ private fun SlablessBottomBar(navController: NavHostController) {
                 label = { Text(destination.label) },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = colors.accentText,
-                    selectedTextColor = colors.accentText,
-                    indicatorColor = colors.border,
+                    selectedTextColor = colors.text,
+                    // no pill behind the active tab: the accent icon is enough
+                    indicatorColor = Color.Transparent,
                     unselectedIconColor = colors.mutedText,
                     unselectedTextColor = colors.mutedText,
                 ),

@@ -91,6 +91,7 @@ import app.slabless.ui.components.LocalHaptics
 import app.slabless.ui.components.SlablessIcons
 import app.slabless.ui.components.formatMoney
 import kotlinx.coroutines.delay
+import app.slabless.ui.components.ControlShape
 
 @Composable
 fun ScanScreen(
@@ -472,6 +473,7 @@ private fun BatchBar(state: ScanUiState, onReview: () -> Unit) {
             worthText(summary.eurCents)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.mutedText) }
         }
         Button(
+            shape = ControlShape,
             onClick = onReview,
             enabled = summary.cards > 0,
             modifier = Modifier.heightIn(min = 52.dp),
@@ -524,6 +526,7 @@ private fun PermissionNeeded(asked: Boolean, onRequest: () -> Unit, onOpenSettin
             style = MaterialTheme.typography.bodyMedium, color = colors.mutedText, textAlign = TextAlign.Center,
         )
         Button(
+            shape = ControlShape,
             onClick = onRequest,
             colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
         ) { Text("Allow camera") }

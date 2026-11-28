@@ -60,6 +60,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import app.slabless.theme.mono
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -90,6 +93,7 @@ import app.slabless.ui.components.SlablessIcons
 import app.slabless.ui.components.formatMoney
 import app.slabless.ui.components.formatUpdated
 import app.slabless.ui.scan.label
+import app.slabless.ui.components.ControlShape
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -169,6 +173,7 @@ fun CollectionContent(
                 modifier = Modifier.heightIn(min = 400.dp),
             )
             Button(
+                shape = ControlShape,
                 onClick = onScan,
                 modifier = Modifier.padding(bottom = 32.dp).heightIn(min = 52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
@@ -180,7 +185,7 @@ fun CollectionContent(
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (state.selecting) {
             item { SelectionBar(state, onSelectAll, onClearSelection, onMove = { moving = true }) }
@@ -244,13 +249,14 @@ private fun BinderChips(state: CollectionUiState, onFilter: (BinderFilter) -> Un
                         null
                     },
                     colors = FilterChipDefaults.filterChipColors(
-                        containerColor = colors.surface,
-                        labelColor = colors.text,
-                        selectedContainerColor = colors.primary,
-                        selectedLabelColor = colors.onPrimary,
+                        // the chosen binder is a step lighter, not a coloured fill
+                        containerColor = Color.Transparent,
+                        labelColor = colors.mutedText,
+                        selectedContainerColor = colors.surface,
+                        selectedLabelColor = colors.text,
                     ),
                     border = FilterChipDefaults.filterChipBorder(
-                        enabled = true, selected = selected, borderColor = colors.mutedText, selectedBorderColor = colors.primary,
+                        enabled = true, selected = selected, borderColor = colors.border, selectedBorderColor = colors.mutedText,
                     ),
                 )
             }
@@ -262,9 +268,9 @@ private fun BinderChips(state: CollectionUiState, onFilter: (BinderFilter) -> Un
             label = { Text("Binders") },
             leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null, modifier = Modifier.size(18.dp)) },
             colors = AssistChipDefaults.assistChipColors(
-                containerColor = colors.surface, labelColor = colors.accentText, leadingIconContentColor = colors.accentText,
+                containerColor = Color.Transparent, labelColor = colors.text, leadingIconContentColor = colors.mutedText,
             ),
-            border = AssistChipDefaults.assistChipBorder(enabled = true, borderColor = colors.mutedText),
+            border = AssistChipDefaults.assistChipBorder(enabled = true, borderColor = colors.border),
         )
     }
 }
@@ -313,6 +319,7 @@ private fun SelectionBar(state: CollectionUiState, onSelectAll: () -> Unit, onCl
                 TextButton(onClick = onSelectAll) { Text("All", color = colors.accentText) }
             }
             Button(
+                shape = ControlShape,
                 onClick = onMove,
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
             ) { Text("Move to binder") }
@@ -331,7 +338,7 @@ private fun MoveSelectedForm(
     var target by rememberSaveable { mutableStateOf<Long?>(null) }
     Column(
         Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
             "Move $count ${if (count == 1) "card" else "cards"}", style = MaterialTheme.typography.titleLarge, color = colors.text,
@@ -339,6 +346,7 @@ private fun MoveSelectedForm(
         Text("All copies of the selected cards shown in this view will move.", style = MaterialTheme.typography.bodyMedium, color = colors.mutedText)
         if (binderSlot != null) binderSlot(target) { target = it } else BinderDropdown(binders, target, { target = it }, onNewBinder = {}, label = "Move to")
         Button(
+            shape = ControlShape,
             onClick = { onMove(target) },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
@@ -352,8 +360,8 @@ private fun SortMenu(sort: CollectionSort, onSort: (CollectionSort) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     Box {
         TextButton(onClick = { open = true }) {
-            Text("Sort: ${sort.label}", color = colors.accentText)
-            Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = colors.accentText)
+            Text("Sort: ${sort.label}", color = colors.text)
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = colors.mutedText)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = colors.surface) {
             CollectionSort.entries.forEach { option ->
@@ -390,12 +398,9 @@ private fun CardGroupRow(
 ) {
     val colors = SlablessTheme.colors
     Surface(
-        shape = CardShape,
-        color = colors.surface,
-        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) colors.accent else colors.border),
+        color = if (selected) colors.surface else Color.Transparent,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(CardShape)
             .combinedClickable(
                 role = if (selecting) Role.Checkbox else Role.Button,
                 onClickLabel = if (selecting) "Select" else "Open",
@@ -406,23 +411,27 @@ private fun CardGroupRow(
             .semantics { if (selecting) this.selected = selected },
     ) {
         Column {
-            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 CardPicture(group.imageUrl, RoundedCornerShape(5.dp), Modifier.width(48.dp).aspectRatio(63f / 88f))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(group.name, style = MaterialTheme.typography.titleMedium, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        group.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = colors.text,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
                     Text(
                         listOfNotNull(group.setCode ?: group.setName, group.displayNumber).joinToString(" "),
-                        style = MaterialTheme.typography.bodySmall, color = colors.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodySmall.mono(), color = colors.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         if (group.hasAnyEurPrice) formatMoney(group.valueEurCents, "EUR") else "No price",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (group.hasAnyEurPrice) colors.accentText else colors.mutedText,
+                        style = if (group.hasAnyEurPrice) MaterialTheme.typography.bodyLarge.mono().copy(fontWeight = FontWeight.Medium)
+                        else MaterialTheme.typography.bodyMedium,
+                        color = if (group.hasAnyEurPrice) colors.text else colors.mutedText,
                     )
-                    Text("×${group.totalQuantity}", style = MaterialTheme.typography.bodySmall, color = colors.text)
+                    Text("×${group.totalQuantity}", style = MaterialTheme.typography.bodySmall.mono(), color = colors.mutedText)
                 }
                 if (selecting) {
                     Spacer(Modifier.width(8.dp))
@@ -433,10 +442,8 @@ private fun CardGroupRow(
                     }
                 }
             }
-            group.entries.forEach { entry ->
-                HorizontalDivider(color = colors.border)
-                CopyLine(entry, showBinder)
-            }
+            group.entries.forEach { entry -> CopyLine(entry, showBinder) }
+            HorizontalDivider(color = colors.border)
         }
     }
 }
@@ -445,7 +452,7 @@ private fun CardGroupRow(
 private fun CopyLine(entry: OwnedCard, showBinder: Boolean) {
     val colors = SlablessTheme.colors
     Row(
-        Modifier.fillMaxWidth().padding(start = 72.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().padding(start = 60.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

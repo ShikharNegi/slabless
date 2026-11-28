@@ -80,6 +80,9 @@ import app.slabless.ui.components.PriceChart
 import app.slabless.ui.components.SlablessCard
 import app.slabless.ui.components.SlablessIcons
 import app.slabless.ui.components.formatMoney
+import androidx.compose.ui.text.font.FontWeight
+import app.slabless.theme.mono
+import app.slabless.ui.components.GradeSlab
 import app.slabless.ui.components.formatUpdated
 import app.slabless.ui.scan.AddDetailsForm
 import app.slabless.ui.scan.AddDetailsState
@@ -97,6 +100,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import app.slabless.ui.grades.PreGradePhoto
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import app.slabless.ui.components.ControlShape
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -231,7 +235,7 @@ fun CardPageContent(
             PreGradeListRow(g) { onOpenPreGrade(g.summary.id, g.summary.inProgress) }
         }
         item {
-            OutlinedButton(onClick = onPreGrade, modifier = Modifier.heightIn(min = 48.dp)) {
+            OutlinedButton(shape = ControlShape, onClick = onPreGrade, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(if (preGrades.isEmpty()) "Pre-grade it" else "Pre-grade it again", color = colors.text)
             }
         }
@@ -313,7 +317,7 @@ private fun TotalCard(data: CardPageData) {
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text("Total", style = MaterialTheme.typography.labelLarge, color = colors.mutedText)
-                Text(formatMoney(data.totalEurCents, "EUR"), style = MaterialTheme.typography.headlineSmall, color = colors.accentText)
+                Text(formatMoney(data.totalEurCents, "EUR"), style = MaterialTheme.typography.headlineSmall.mono().copy(fontWeight = FontWeight.Medium), color = colors.text)
             }
         }
     }
@@ -398,8 +402,8 @@ private fun CopyRowItem(row: CopyRow, onPlus: () -> Unit, onMinus: () -> Unit, o
                         row.usdCents != null -> "${formatMoney(row.usdCents, "USD")} · TCGplayer"
                         else -> "No price"
                     },
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (row.eurCents != null || row.usdCents != null) colors.accentText else colors.mutedText,
+                    style = MaterialTheme.typography.bodyMedium.mono(),
+                    color = if (row.eurCents != null || row.usdCents != null) colors.text else colors.mutedText,
                 )
             }
             val stepperColors = IconButtonDefaults.outlinedIconButtonColors(contentColor = colors.text)
@@ -483,6 +487,7 @@ private fun EditCopyForm(
         item { AddDetailsForm(details) }
         item {
             Button(
+                shape = ControlShape,
                 onClick = { onSave(variantId, details.quantity, details.condition, details.purchasePriceCents) },
                 enabled = changed && !details.priceError,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
@@ -549,6 +554,7 @@ private fun MoveCopiesForm(
             }
         }
         Button(
+            shape = ControlShape,
             onClick = { onMove(count, target) },
             enabled = target != copy.binderId,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
@@ -578,11 +584,8 @@ private fun PreGradeListRow(g: CardPreGrade, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             g.photo?.let { PreGradePhoto(it, Modifier.width(44.dp)) }
-            Text(
-                g.summary.gradeRange, style = MaterialTheme.typography.titleLarge,
-                color = if (g.earlier) colors.mutedText else colors.text,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.widthIn(min = 52.dp),
-            )
+            // the latest check gets the accent frame, earlier ones a quiet one
+            GradeSlab(g.summary.gradeRange, highlighted = !g.earlier && !g.summary.inProgress)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     "$date · ${if (g.summary.inProgress) g.summary.label else if (g.detailed) "Detailed" else "Quick"}",
@@ -590,10 +593,10 @@ private fun PreGradeListRow(g: CardPreGrade, onClick: () -> Unit) {
                 )
                 g.copy?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.mutedText) }
                 if (!g.earlier) {
-                    g.summary.flaggedIssue?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.warningText) }
+                    g.summary.flaggedIssue?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.mutedText) }
                 }
             }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.accentText)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.mutedText)
         }
     }
 }

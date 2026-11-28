@@ -73,6 +73,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import app.slabless.ui.components.ControlShape
 
 /** What the progress screen shows for a pre-grade analysed in the background. */
 data class AnalysingUi(
@@ -241,12 +242,14 @@ fun PreGradeAnalysingContent(
         }
         if (failed) {
             Button(
+                shape = ControlShape,
                 onClick = onRetry, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
             ) { Text("Try again", style = MaterialTheme.typography.titleMedium) }
-            OutlinedButton(onClick = onDelete, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Delete", color = colors.accentText) }
+            OutlinedButton(shape = ControlShape, onClick = onDelete, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Delete", color = colors.accentText) }
         } else if (!watching) {
             Button(
+                shape = ControlShape,
                 onClick = onDone, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
             ) { Text("Done", style = MaterialTheme.typography.titleMedium) }

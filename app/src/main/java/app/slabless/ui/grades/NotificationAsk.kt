@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import app.slabless.ui.components.ControlShape
 
 /** Whether the app has asked (once) about notifications for background analyses. */
 @HiltViewModel
@@ -80,6 +81,7 @@ fun NotificationAskContent(onAllow: () -> Unit, onNotNow: () -> Unit) {
         )
         Text("Only about your own pre-grades. Nothing else, no marketing.", style = MaterialTheme.typography.bodyMedium, color = colors.mutedText)
         Button(
+            shape = ControlShape,
             onClick = onAllow,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(top = 6.dp),
             colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
@@ -29,7 +28,7 @@ fun SearchBox(onClick: () -> Unit, modifier: Modifier = Modifier, text: String =
     val colors = SlablessTheme.colors
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(28.dp),
+        shape = ControlShape,
         color = colors.surface,
         border = BorderStroke(1.dp, colors.mutedText),
         modifier = modifier.fillMaxWidth().heightIn(min = 52.dp).semantics { role = Role.Button },

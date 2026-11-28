@@ -48,6 +48,7 @@ import app.slabless.data.batch.BatchEntry
 import app.slabless.data.cards.CardMatch
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.components.formatMoney
+import app.slabless.ui.components.ControlShape
 
 /** A tray row's sheet: pick its version, or remove it. Shared by the scan and review screens. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -102,6 +103,7 @@ fun PickVersionContent(
             }
         }
         Button(
+            shape = ControlShape,
             onClick = { selected?.let(onPick) },
             enabled = selected != null,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
@@ -171,12 +173,14 @@ fun TrayItemContent(entry: BatchEntry, onRemove: () -> Unit, onRemoveOne: () -> 
         )
         if (entry.quantity > 1) {
             OutlinedButton(
+                shape = ControlShape,
                 onClick = onRemoveOne,
                 border = BorderStroke(1.dp, colors.mutedText),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) { Text("Remove one copy", color = colors.text) }
         }
         OutlinedButton(
+            shape = ControlShape,
             onClick = onRemove,
             border = BorderStroke(1.dp, colors.mutedText),
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),

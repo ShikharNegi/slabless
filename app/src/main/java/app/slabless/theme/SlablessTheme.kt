@@ -2,16 +2,23 @@ package app.slabless.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.slabless.R
 
 /**
  * The full Slabless token set as Compose colours. Material's ColorScheme can't express
@@ -106,14 +113,55 @@ fun ThemePalette.toColorScheme(): ColorScheme {
     }
 }
 
+/** Text face: bundled (OFL, licences in assets/licenses) so the app looks the same offline on every phone. */
+val InterFamily = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
+)
+
+/** Figures: prices, collector numbers, grades and measurements, so they line up in columns. */
+val MonoFamily = FontFamily(
+    Font(R.font.jetbrains_mono_regular, FontWeight.Normal),
+    Font(R.font.jetbrains_mono_medium, FontWeight.Medium),
+    Font(R.font.jetbrains_mono_semibold, FontWeight.SemiBold),
+)
+
+/** The same style in the figures face. */
+fun TextStyle.mono() = copy(fontFamily = MonoFamily)
+
+// Inter everywhere, no extra letter spacing, nothing heavier than semibold. (Inter's "tnum" also widens hyphens, so
+// figures that must line up use [mono] instead.)
+private fun TextStyle.inter(weight: FontWeight) =
+    copy(fontFamily = InterFamily, fontWeight = weight, letterSpacing = 0.sp)
+
 private val SlablessTypography = Typography().run {
     copy(
-        headlineSmall = headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-        titleLarge = titleLarge.copy(fontWeight = FontWeight.SemiBold),
-        titleMedium = titleMedium.copy(fontWeight = FontWeight.SemiBold),
-        labelLarge = labelLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 15.sp),
+        displayLarge = displayLarge.inter(FontWeight.Normal),
+        displayMedium = displayMedium.inter(FontWeight.Normal),
+        displaySmall = displaySmall.inter(FontWeight.Normal),
+        headlineLarge = headlineLarge.inter(FontWeight.SemiBold),
+        headlineMedium = headlineMedium.inter(FontWeight.SemiBold),
+        headlineSmall = headlineSmall.inter(FontWeight.SemiBold),
+        titleLarge = titleLarge.inter(FontWeight.SemiBold),
+        titleMedium = titleMedium.inter(FontWeight.SemiBold),
+        titleSmall = titleSmall.inter(FontWeight.Medium),
+        bodyLarge = bodyLarge.inter(FontWeight.Normal),
+        bodyMedium = bodyMedium.inter(FontWeight.Normal),
+        bodySmall = bodySmall.inter(FontWeight.Normal),
+        labelLarge = labelLarge.inter(FontWeight.SemiBold).copy(fontSize = 15.sp),
+        labelMedium = labelMedium.inter(FontWeight.Medium),
+        labelSmall = labelSmall.inter(FontWeight.Medium),
     )
 }
+
+// Text fields 8, chips and menus 10, cards 12, sheets 16.
+private val SlablessShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+)
 
 /** Fallback so previews and tests that forget to wrap in SlablessTheme fail loudly. */
 private val LocalSlablessColors = staticCompositionLocalOf<SlablessColors> {
@@ -123,7 +171,7 @@ private val LocalSlablessColors = staticCompositionLocalOf<SlablessColors> {
 @Composable
 fun SlablessTheme(palette: ThemePalette, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalSlablessColors provides palette.toSlablessColors()) {
-        MaterialTheme(colorScheme = palette.toColorScheme(), typography = SlablessTypography, content = content)
+        MaterialTheme(colorScheme = palette.toColorScheme(), typography = SlablessTypography, shapes = SlablessShapes, content = content)
     }
 }
 

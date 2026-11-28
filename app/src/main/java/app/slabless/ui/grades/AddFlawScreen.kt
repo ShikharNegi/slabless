@@ -70,6 +70,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import app.slabless.ui.components.ControlShape
 
 /** A side's saved picture and its margin (picture units of table around the card). */
 class FlawPicture(val bitmap: ImageBitmap, val margin: Int)
@@ -218,6 +219,7 @@ fun AddFlawContent(
             Text("This holds it to ${UserFlaws.grade(f.type, f.severity)}.", style = MaterialTheme.typography.bodyMedium, color = colors.text)
         }
         Button(
+            shape = ControlShape,
             onClick = onSave,
             enabled = ui.flaw != null && !ui.saving,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),

@@ -53,6 +53,7 @@ import app.slabless.ui.components.CardShape
 import app.slabless.ui.components.formatMoney
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import app.slabless.ui.components.ControlShape
 
 /**
  * Pick the right card and enter its details on one screen. The best match is selected up
@@ -118,6 +119,7 @@ fun MatchPicker(
         HorizontalDivider(color = colors.border)
         Surface(color = colors.surface) {
             Button(
+                shape = ControlShape,
                 onClick = { selected?.let { onAdd(it, variantId, details.quantity, details.condition, details.purchasePriceCents, details.binderId) } },
                 enabled = selected != null && !details.priceError,
                 modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 52.dp),

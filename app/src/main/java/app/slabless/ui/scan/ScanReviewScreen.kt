@@ -83,6 +83,7 @@ import app.slabless.ui.components.SlablessIcons
 import app.slabless.ui.components.formatMoney
 import app.slabless.ui.components.parseMoneyInput
 import java.util.Locale
+import app.slabless.ui.components.ControlShape
 
 @Composable
 fun ScanReviewScreen(
@@ -228,6 +229,7 @@ private fun EmptyBatch(onScan: () -> Unit, modifier: Modifier) {
         Text("The batch is empty", style = MaterialTheme.typography.titleLarge, color = colors.text)
         Text("Scanned cards show up here before they're added.", style = MaterialTheme.typography.bodyMedium, color = colors.mutedText, textAlign = TextAlign.Center)
         Button(
+            shape = ControlShape,
             onClick = onScan,
             colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
         ) { Text("Scan cards") }
@@ -323,6 +325,7 @@ private fun PickRow(entry: BatchEntry, actions: ReviewActions) {
             }
         }
         OutlinedButton(
+            shape = ControlShape,
             onClick = { actions.onPick(entry) },
             border = BorderStroke(1.dp, colors.accent),
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -387,6 +390,7 @@ private fun Dropdown(
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         OutlinedButton(
+            shape = ControlShape,
             onClick = { open = true },
             border = BorderStroke(1.dp, colors.mutedText),
             contentPadding = PaddingValues(start = 12.dp, end = 6.dp),
@@ -486,6 +490,7 @@ private fun AddBar(summary: BatchSummary, entries: List<BatchEntry>, enabled: Bo
                 style = MaterialTheme.typography.bodyMedium, color = colors.mutedText, modifier = Modifier.weight(1f),
             )
             Button(
+                shape = ControlShape,
                 onClick = onAddAll,
                 enabled = enabled,
                 modifier = Modifier.heightIn(min = 52.dp),

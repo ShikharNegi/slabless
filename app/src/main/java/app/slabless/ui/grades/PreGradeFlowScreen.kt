@@ -83,6 +83,7 @@ import app.slabless.grading.TiltPlan
 import app.slabless.grading.TiltProgress
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.components.SlablessIcons
+import app.slabless.ui.components.ControlShape
 
 /** Fixed length, used only on phones that can't run the live check next to recording. */
 const val RECORD_MS = 10_000L
@@ -406,6 +407,7 @@ fun PreGradeFlowContent(
                             )
                             if (!progress.tilt.allDone) {
                                 OutlinedButton(
+                                    shape = ControlShape,
                                     onClick = onStop,
                                     modifier = Modifier.heightIn(min = 48.dp).background(scrim, RoundedCornerShape(50)),
                                 ) { Text("Stop", color = Color.White) }
@@ -414,12 +416,14 @@ fun PreGradeFlowContent(
                         quarter != null && recording -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             ProgressRing(progress.msLeft.toFloat() / CLOSEUP_MS, "${((progress.msLeft + 999) / 1000).toInt()}")
                             OutlinedButton(
+                                shape = ControlShape,
                                 onClick = onStop,
                                 modifier = Modifier.heightIn(min = 48.dp).background(scrim, RoundedCornerShape(50)),
                             ) { Text("Stop", color = Color.White) }
                         }
                         quarter != null -> {
                             Button(
+                                shape = ControlShape,
                                 onClick = onStartCloseUp,
                                 modifier = Modifier.heightIn(min = 56.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
@@ -432,6 +436,7 @@ fun PreGradeFlowContent(
                             TiltDialPanel(progress.tilt, progress.coverage.takeIf { live })
                             if (!progress.tilt.allDone) {
                                 OutlinedButton(
+                                    shape = ControlShape,
                                     onClick = onStop,
                                     modifier = Modifier.heightIn(min = 48.dp).background(scrim, RoundedCornerShape(50)),
                                 ) { Text("Stop", color = Color.White) }
@@ -442,6 +447,7 @@ fun PreGradeFlowContent(
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                 ProgressRing(progress.coverage.progress, "${(progress.coverage.progress * 100).toInt()}%")
                                 OutlinedButton(
+                                    shape = ControlShape,
                                     onClick = onStop,
                                     modifier = Modifier.heightIn(min = 48.dp).background(scrim, RoundedCornerShape(50)),
                                 ) { Text("Stop", color = Color.White) }
@@ -469,6 +475,7 @@ fun PreGradeFlowContent(
                                 }
                             }
                             Button(
+                                shape = ControlShape,
                                 onClick = onStart,
                                 modifier = Modifier.heightIn(min = 56.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
@@ -523,11 +530,12 @@ fun PreGradeFlowContent(
                 style = MaterialTheme.typography.bodyMedium, color = colors.mutedText, textAlign = TextAlign.Center,
             )
             Button(
+                shape = ControlShape,
                 onClick = onRecordBack,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
             ) { Text("Record the back") }
-            OutlinedButton(onClick = onSkipBack, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            OutlinedButton(shape = ControlShape, onClick = onSkipBack, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                 Text("Skip, front only", color = colors.text)
             }
         }
@@ -549,6 +557,7 @@ private fun Message(title: String, body: String, action: String, onAction: () ->
         Text(body, style = MaterialTheme.typography.bodyMedium, color = colors.mutedText, textAlign = TextAlign.Center)
         Spacer(Modifier.size(4.dp))
         Button(
+            shape = ControlShape,
             onClick = onAction,
             colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
         ) { Text(action) }

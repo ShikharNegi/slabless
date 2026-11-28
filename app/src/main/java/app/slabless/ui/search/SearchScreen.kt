@@ -57,6 +57,7 @@ import app.slabless.theme.SlablessTheme
 import app.slabless.ui.components.SlablessCard
 import app.slabless.ui.components.formatMoney
 import androidx.compose.runtime.getValue
+import app.slabless.ui.components.ControlShape
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -142,6 +143,7 @@ fun SearchContent(
             if (!state.showingOnline) {
                 item {
                     Button(
+                        shape = ControlShape,
                         onClick = onSubmit,
                         enabled = !loading,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),

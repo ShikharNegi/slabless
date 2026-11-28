@@ -61,6 +61,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import app.slabless.ui.components.ControlShape
 
 data class AdjustUi(
     val image: SideImage?,
@@ -202,6 +203,7 @@ fun AdjustContent(
             style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
         )
         Button(
+            shape = ControlShape,
             onClick = onSave,
             enabled = !ui.saving,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),

@@ -4,6 +4,7 @@ import app.slabless.data.db.entity.PreGradeEntity
 import app.slabless.data.grading.CardLink
 import app.slabless.data.grading.PreGradeCardLinker
 import java.io.File
+import app.slabless.ui.components.ControlShape
 
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
@@ -73,6 +74,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.background
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import app.slabless.theme.mono
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -597,7 +604,7 @@ private fun SectionTitle(title: String, grade: Int?, modifier: Modifier = Modifi
     val colors = SlablessTheme.colors
     Row(modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = MaterialTheme.typography.titleLarge, color = colors.text, modifier = Modifier.weight(1f).semantics { heading() })
-        grade?.let { Text("$it", style = MaterialTheme.typography.titleLarge, color = colors.accentText) }
+        grade?.let { Text("$it", style = MaterialTheme.typography.titleLarge.mono(), color = colors.text) }
     }
 }
 
@@ -620,20 +627,22 @@ private fun FoldableSection(summary: String?, startOpen: Boolean, enabled: Boole
 private fun EstimateCard(e: GradeEstimate, doubtful: List<CardFace>, toCheck: Int, onSurface: () -> Unit, onReason: (GradeReason) -> Unit) {
     val colors = SlablessTheme.colors
     val range = ReportContent.range(e)
-    SlablessCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("ESTIMATED GRADE", style = MaterialTheme.typography.labelLarge, color = colors.mutedText)
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    range, style = MaterialTheme.typography.displayMedium, color = colors.text,
-                    modifier = Modifier.semantics { contentDescription = "Estimated grade ${e.low} to ${e.high}" },
-                )
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.padding(bottom = 6.dp)) {
-                    Text("Most likely ${e.likely}", style = MaterialTheme.typography.titleMedium, color = colors.text)
-                    Text("On a 1–10 scale · confidence ${e.confidence.label.lowercase()}", style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
-                }
-            }
+    // A big slab label: the accent frame and a filled strip, like the label on a graded card's case.
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = colors.surface, border = BorderStroke(2.dp, colors.accent)) {
+      Column {
+        Row(Modifier.fillMaxWidth().background(colors.primary).padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Text("Estimated grade", style = MaterialTheme.typography.labelLarge, color = colors.onPrimary, modifier = Modifier.weight(1f))
+            Text("1–10 scale", style = MaterialTheme.typography.bodySmall, color = colors.onPrimary)
+        }
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                range,
+                style = MaterialTheme.typography.displayMedium.mono().copy(fontWeight = FontWeight.SemiBold, fontSize = 56.sp, lineHeight = 64.sp),
+                color = colors.text,
+                modifier = Modifier.semantics { contentDescription = "Estimated grade ${e.low} to ${e.high}" },
+            )
+            Text("Most likely ${e.likely}", style = MaterialTheme.typography.titleMedium, color = colors.text)
+            Text("Confidence ${e.confidence.label.lowercase()}", style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
             ReportContent.centeringLeftOut(doubtful, e)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.text) }
             if (toCheck > 0) {
                 Row(
@@ -643,14 +652,14 @@ private fun EstimateCard(e: GradeEstimate, doubtful: List<CardFace>, toCheck: In
                     Column(Modifier.weight(1f)) {
                         Text(
                             "Surface: $toCheck possible ${if (toCheck == 1) "mark" else "marks"} to check",
-                            style = MaterialTheme.typography.titleSmall, color = colors.accentText,
+                            style = MaterialTheme.typography.titleSmall, color = colors.text,
                         )
                         Text(
                             "Surface counts as ${GradeEstimator.SURFACE_CHECKED} until you check ${if (toCheck == 1) "it" else "them"}.",
                             style = MaterialTheme.typography.bodySmall, color = colors.text,
                         )
                     }
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.accentText)
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.mutedText)
                 }
             }
             ReportContent.scopeNote(e)?.let { note ->
@@ -660,20 +669,24 @@ private fun EstimateCard(e: GradeEstimate, doubtful: List<CardFace>, toCheck: In
                 )
             }
             if (e.reasons.isNotEmpty()) {
-                Text("What's holding it back", style = MaterialTheme.typography.titleSmall, color = colors.text, modifier = Modifier.padding(top = 6.dp))
+                HorizontalDivider(Modifier.padding(top = 8.dp), color = colors.border)
+                Text("What's holding it back", style = MaterialTheme.typography.bodyMedium, color = colors.mutedText, modifier = Modifier.padding(top = 4.dp))
                 e.reasons.take(4).forEach { r ->
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Show") { onReason(r) },
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        Text("${r.grade}", style = MaterialTheme.typography.bodyMedium.mono().copy(fontWeight = FontWeight.Medium), color = colors.text)
                         Text(r.text, style = MaterialTheme.typography.bodyMedium, color = colors.text, modifier = Modifier.weight(1f))
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.accentText)
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.mutedText)
                     }
                 }
             } else {
                 Text("Nothing flagged.", style = MaterialTheme.typography.bodyMedium, color = colors.mutedText)
             }
         }
+      }
     }
 }
 
@@ -686,13 +699,13 @@ private fun SubGradeTiles(e: GradeEstimate, onTile: (GradeCategory) -> Unit) {
             val grade = e.categories[c]
             Surface(
                 onClick = { onTile(c) },
-                shape = RoundedCornerShape(12.dp), color = colors.surface, border = BorderStroke(1.dp, colors.border),
+                shape = RoundedCornerShape(10.dp), color = Color.Transparent, border = BorderStroke(1.dp, colors.border),
                 modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 72.dp)
                     .semantics { contentDescription = "${c.label}: ${grade?.toString() ?: "not checked"}" },
             ) {
                 Column(Modifier.padding(10.dp)) {
                     Text(c.label, style = MaterialTheme.typography.labelSmall, color = colors.mutedText, maxLines = 1)
-                    Text(grade?.toString() ?: "–", style = MaterialTheme.typography.headlineSmall, color = colors.text)
+                    Text(grade?.toString() ?: "–", style = MaterialTheme.typography.headlineSmall.mono().copy(fontWeight = FontWeight.Medium), color = colors.text)
                     if (grade == null) Text("Not checked", style = MaterialTheme.typography.labelSmall, color = colors.mutedText, maxLines = 1)
                 }
             }
@@ -805,7 +818,7 @@ private fun SideSection(title: String, side: SideUi, grade: Int?, onZoom: () -> 
                 )
             }
             if (side.image != null && c != null) {
-                OutlinedButton(onClick = onAdjust, modifier = Modifier.heightIn(min = 48.dp)) {
+                OutlinedButton(shape = ControlShape, onClick = onAdjust, modifier = Modifier.heightIn(min = 48.dp)) {
                     Icon(Icons.Filled.Edit, contentDescription = null, tint = colors.accentText)
                     Spacer(Modifier.width(8.dp))
                     Text("Adjust lines", color = colors.accentText)

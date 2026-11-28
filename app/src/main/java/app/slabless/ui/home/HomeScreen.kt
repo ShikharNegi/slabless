@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -16,14 +17,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,7 +38,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.slabless.theme.PreviewPalettes
 import app.slabless.theme.SlablessTheme
-import app.slabless.ui.components.GradeRing
 import app.slabless.ui.components.SlablessCard
 import app.slabless.ui.components.SlablessIcons
 import app.slabless.ui.components.SearchBox
@@ -49,6 +46,14 @@ import app.slabless.ui.components.formatMoney
 import app.slabless.ui.components.formatMoneyChange
 import app.slabless.ui.components.formatUpdated
 import androidx.compose.runtime.getValue
+import app.slabless.ui.components.NewMark
+import app.slabless.ui.components.GradeSlab
+import app.slabless.theme.mono
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import app.slabless.ui.components.ControlShape
 
 /** Stateful entry point: gets its ViewModel from Hilt and passes plain state down. */
 @Composable
@@ -82,8 +87,8 @@ fun HomeContent(
     Column(
         Modifier
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         SlablessLogo()
         SearchBox(onClick = onSearch)
@@ -98,34 +103,27 @@ fun HomeContent(
 @Composable
 private fun ValueCard(summary: SummaryUi) {
     val colors = SlablessTheme.colors
-    SlablessCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Collection value", style = MaterialTheme.typography.labelLarge, color = colors.mutedText)
+    // No box around it: the figure itself is the block.
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Collection value", style = MaterialTheme.typography.bodyMedium, color = colors.mutedText)
+        Text(
+            formatMoney(summary.totalValueCents, summary.currency),
+            style = MaterialTheme.typography.headlineLarge.mono().copy(fontWeight = FontWeight.Medium, fontSize = 36.sp, lineHeight = 44.sp),
+            color = colors.text,
+        )
+        summary.weeklyChangeCents?.let { change ->
             Text(
-                formatMoney(summary.totalValueCents, summary.currency),
-                style = MaterialTheme.typography.headlineLarge,
-                color = colors.text,
-            )
-            summary.weeklyChangeCents?.let { change ->
-                val up = change >= 0
-                Text(
-                    "${formatMoneyChange(change, summary.currency)} this week",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (up) colors.successText else colors.warningText,
-                )
-            }
-            Spacer(Modifier.padding(4.dp))
-            Text(
-                "${summary.cardCount} cards · ${summary.setCount} sets",
+                "${formatMoneyChange(change, summary.currency)} vs last week",
                 style = MaterialTheme.typography.bodyMedium,
-                color = colors.text,
-            )
-            Text(
-                "Prices from Cardmarket" + (summary.pricesUpdatedAt?.let { " · updated ${formatUpdated(it)}" } ?: ""),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.mutedText,
+                color = if (change >= 0) colors.successText else colors.warningText,
             )
         }
+        Text("${summary.cardCount} cards · ${summary.setCount} sets", style = MaterialTheme.typography.bodyMedium, color = colors.mutedText)
+        Text(
+            "Prices from Cardmarket" + (summary.pricesUpdatedAt?.let { " · updated ${formatUpdated(it)}" } ?: ""),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.mutedText,
+        )
     }
 }
 
@@ -134,24 +132,24 @@ private fun ActionButtons(onScan: () -> Unit, onPreGrade: () -> Unit) {
     val colors = SlablessTheme.colors
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Button(
+            shape = ControlShape,
             onClick = onScan,
-            modifier = Modifier.weight(1f).heightIn(min = 72.dp),
-            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
             colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
         ) { ButtonLabel(SlablessIcons.Camera, "Scan a card") }
         OutlinedButton(
+            shape = ControlShape,
             onClick = onPreGrade,
-            modifier = Modifier.weight(1f).heightIn(min = 72.dp),
-            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
             border = androidx.compose.foundation.BorderStroke(1.dp, colors.border),
-            colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.surface, contentColor = colors.text),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.text),
         ) { ButtonLabel(SlablessIcons.Tilt, "Pre-grade") }
     }
 }
 
 @Composable
 private fun ButtonLabel(icon: ImageVector, text: String) {
-    Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
+    Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
     Spacer(Modifier.width(8.dp))
     Text(text, style = MaterialTheme.typography.labelLarge)
 }
@@ -166,7 +164,7 @@ private fun SectionHeader(title: String, action: String?, onAction: () -> Unit) 
             modifier = Modifier.weight(1f).semantics { heading() },
         )
         if (action != null) {
-            TextButton(onClick = onAction) { Text(action, color = SlablessTheme.colors.accentText) }
+            TextButton(onClick = onAction) { Text(action, color = SlablessTheme.colors.mutedText) }
         }
     }
 }
@@ -187,25 +185,24 @@ private fun RecentlyAdded(cards: List<RecentCardUi>, onSeeAll: () -> Unit, onOpe
 @Composable
 private fun RecentCard(card: RecentCardUi, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     val colors = SlablessTheme.colors
-    SlablessCard(modifier, onClick = onClick) {
-        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            // standard trading card proportions
-            CardPicture(card.imageUrl, RoundedCornerShape(8.dp), Modifier.fillMaxWidth().aspectRatio(63f / 88f))
-            Spacer(Modifier.padding(2.dp))
-            Text(
-                card.name, style = MaterialTheme.typography.bodyMedium, color = colors.text,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                "${card.setCode} ${card.number}".trim(), style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                card.priceCents?.let { formatMoney(it, card.currency) } ?: "No price",
-                style = MaterialTheme.typography.labelLarge,
-                color = colors.accentText,
-            )
-        }
+    val figures = MaterialTheme.typography.bodySmall.mono()
+    // The card picture is the box; no frame around it.
+    Column(
+        modifier.clip(RoundedCornerShape(8.dp)).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        // standard trading card proportions
+        CardPicture(card.imageUrl, RoundedCornerShape(6.dp), Modifier.fillMaxWidth().aspectRatio(63f / 88f))
+        Spacer(Modifier.height(4.dp))
+        Text(
+            card.name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = colors.text,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            "${card.setCode} ${card.number}".trim(), style = figures, color = colors.mutedText,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        Text(card.priceCents?.let { formatMoney(it, card.currency) } ?: "No price", style = figures, color = colors.text)
     }
 }
 
@@ -230,37 +227,27 @@ private fun LastPreGrade(grade: PreGradeUi, onSeeAll: () -> Unit, onOpen: () -> 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeader("Last pre-grade", "See all", onSeeAll)
         SlablessCard(Modifier.fillMaxWidth(), onClick = onOpen) {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                GradeRing(
-                    grade.gradeRange, grade.ringFraction,
-                    Modifier.semantics {
-                        contentDescription = if (grade.ringFraction > 0f) "Estimated grade ${grade.gradeRange}" else grade.label
-                    },
-                )
-                Spacer(Modifier.width(16.dp))
+            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(grade.label, style = MaterialTheme.typography.labelLarge, color = colors.mutedText)
+                        Text(grade.label, style = MaterialTheme.typography.bodyMedium, color = colors.mutedText)
                         if (grade.isNew) {
                             Spacer(Modifier.width(8.dp))
-                            Surface(shape = RoundedCornerShape(8.dp), color = colors.primary) {
-                                Text(
-                                    "NEW", style = MaterialTheme.typography.labelSmall, color = colors.onPrimary,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                )
-                            }
+                            NewMark()
                         }
                     }
                     grade.centering?.let { Text("Centering $it", style = MaterialTheme.typography.bodyMedium, color = colors.text) }
-                    grade.flaggedIssue?.let {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Warning, contentDescription = "Issue", tint = colors.warning, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(it, style = MaterialTheme.typography.bodySmall, color = colors.warningText)
-                        }
-                    }
+                    grade.flaggedIssue?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.mutedText) }
                     grade.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.mutedText) }
                 }
+                Spacer(Modifier.width(12.dp))
+                GradeSlab(
+                    grade.gradeRange,
+                    Modifier.semantics {
+                        contentDescription = if (grade.ringFraction > 0f) "Estimated grade ${grade.gradeRange}" else grade.label
+                    },
+                    highlighted = !grade.inProgress,
+                )
             }
         }
     }

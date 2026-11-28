@@ -57,6 +57,7 @@ import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import app.slabless.ui.components.ControlShape
 
 /** What the Card section can ask for (kept apart so it can be shown in tests without a ViewModel). */
 class LinkActions(
@@ -164,10 +165,11 @@ private fun LinkedCard(link: CardLink, card: CardEntity, actions: LinkActions, o
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
+                    shape = ControlShape,
                     onClick = { actions.onOpenCard(card.id) }, modifier = Modifier.heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
                 ) { Text("Open card page") }
-                OutlinedButton(onClick = actions.onFind, modifier = Modifier.heightIn(min = 48.dp)) {
+                OutlinedButton(shape = ControlShape, onClick = actions.onFind, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text("Not this card? Change", color = colors.text)
                 }
             }
@@ -176,7 +178,7 @@ private fun LinkedCard(link: CardLink, card: CardEntity, actions: LinkActions, o
                     HorizontalDivider(color = colors.border)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Not in your collection", style = MaterialTheme.typography.bodyMedium, color = colors.text, modifier = Modifier.weight(1f))
-                        OutlinedButton(onClick = actions.onAddToCollection, modifier = Modifier.heightIn(min = 48.dp)) {
+                        OutlinedButton(shape = ControlShape, onClick = actions.onAddToCollection, modifier = Modifier.heightIn(min = 48.dp)) {
                             Text("Add to collection", color = colors.text)
                         }
                     }
@@ -196,7 +198,7 @@ private fun LinkedCard(link: CardLink, card: CardEntity, actions: LinkActions, o
                                 style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
                             )
                         }
-                        OutlinedButton(onClick = onChooseCopy, modifier = Modifier.heightIn(min = 48.dp)) {
+                        OutlinedButton(shape = ControlShape, onClick = onChooseCopy, modifier = Modifier.heightIn(min = 48.dp)) {
                             Text(if (link.copy == null) "Choose" else "Change", color = colors.text)
                         }
                     }
@@ -249,6 +251,7 @@ private fun NotLinked(title: String, detail: String, button: String, primary: Bo
             Text(detail, style = MaterialTheme.typography.bodyMedium, color = colors.mutedText)
             if (primary) {
                 Button(
+                    shape = ControlShape,
                     onClick = onFind, modifier = Modifier.heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
                 ) {
@@ -257,7 +260,7 @@ private fun NotLinked(title: String, detail: String, button: String, primary: Bo
                     Text(button)
                 }
             } else {
-                OutlinedButton(onClick = onFind, modifier = Modifier.heightIn(min = 48.dp)) { Text(button, color = colors.text) }
+                OutlinedButton(shape = ControlShape, onClick = onFind, modifier = Modifier.heightIn(min = 48.dp)) { Text(button, color = colors.text) }
             }
         }
     }

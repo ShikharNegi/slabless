@@ -86,6 +86,7 @@ import app.slabless.ui.components.SlablessCard
 import app.slabless.ui.components.SlablessIcons
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import app.slabless.ui.components.ControlShape
 
 /** One of the surface check's possible marks: where, the frames it showed best in, and the user's answer. */
 data class SurfaceMarkUi(
@@ -249,7 +250,7 @@ private fun SurfaceMarkUi.confirmedFlaw() = answer?.takeIf { it.verdict == Surfa
 @Composable
 private fun AddFlawButton(onClick: () -> Unit) {
     val colors = SlablessTheme.colors
-    OutlinedButton(onClick = onClick, modifier = Modifier.heightIn(min = 48.dp)) {
+    OutlinedButton(shape = ControlShape, onClick = onClick, modifier = Modifier.heightIn(min = 48.dp)) {
         Icon(Icons.Filled.Add, contentDescription = null, tint = colors.accentText)
         Spacer(Modifier.width(8.dp))
         Text("Add a flaw", color = colors.accentText)
@@ -339,10 +340,11 @@ private fun MarkRow(m: SurfaceMarkUi, onCheck: () -> Unit, onNotAFlaw: () -> Uni
                         Text("Not counted until you check it", style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic, color = colors.mutedText)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
+                                shape = ControlShape,
                                 onClick = onCheck, modifier = Modifier.heightIn(min = 48.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
                             ) { Text("Check it") }
-                            OutlinedButton(onClick = onNotAFlaw, modifier = Modifier.heightIn(min = 48.dp)) { Text("Not a flaw", color = colors.accentText) }
+                            OutlinedButton(shape = ControlShape, onClick = onNotAFlaw, modifier = Modifier.heightIn(min = 48.dp)) { Text("Not a flaw", color = colors.accentText) }
                         }
                     }
                     SurfaceVerdict.FLAW -> {
@@ -352,8 +354,8 @@ private fun MarkRow(m: SurfaceMarkUi, onCheck: () -> Unit, onNotAFlaw: () -> Uni
                         Text("$where · you confirmed it", style = MaterialTheme.typography.bodySmall, color = colors.text)
                         Text("Lowers Surface to ${UserFlaws.grade(type, severity)}", style = MaterialTheme.typography.bodySmall, color = colors.warningText)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = onCheck, modifier = Modifier.heightIn(min = 48.dp)) { Text("Change", color = colors.accentText) }
-                            OutlinedButton(onClick = onUndo, modifier = Modifier.heightIn(min = 48.dp)) { Text("Undo", color = colors.accentText) }
+                            OutlinedButton(shape = ControlShape, onClick = onCheck, modifier = Modifier.heightIn(min = 48.dp)) { Text("Change", color = colors.accentText) }
+                            OutlinedButton(shape = ControlShape, onClick = onUndo, modifier = Modifier.heightIn(min = 48.dp)) { Text("Undo", color = colors.accentText) }
                         }
                     }
                     SurfaceVerdict.NOT_A_FLAW, SurfaceVerdict.UNSURE -> {
@@ -361,8 +363,8 @@ private fun MarkRow(m: SurfaceMarkUi, onCheck: () -> Unit, onNotAFlaw: () -> Uni
                         Text("${m.number} · ${if (unsure) "Not sure" else "Not a flaw"}", style = MaterialTheme.typography.titleSmall, color = colors.text)
                         Text("$where · left out of the estimate", style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (unsure) OutlinedButton(onClick = onCheck, modifier = Modifier.heightIn(min = 48.dp)) { Text("Check again", color = colors.accentText) }
-                            OutlinedButton(onClick = onUndo, modifier = Modifier.heightIn(min = 48.dp)) { Text("Undo", color = colors.accentText) }
+                            if (unsure) OutlinedButton(shape = ControlShape, onClick = onCheck, modifier = Modifier.heightIn(min = 48.dp)) { Text("Check again", color = colors.accentText) }
+                            OutlinedButton(shape = ControlShape, onClick = onUndo, modifier = Modifier.heightIn(min = 48.dp)) { Text("Undo", color = colors.accentText) }
                         }
                     }
                 }
@@ -441,7 +443,7 @@ fun CheckMarkContent(m: SurfaceMarkUi, side: SideUi?, onAnswer: (SurfaceAnswer) 
             }
         }
         if (m.crops.size > 1) {
-            OutlinedButton(onClick = { playing = !playing; frame = 0 }, modifier = Modifier.heightIn(min = 48.dp)) {
+            OutlinedButton(shape = ControlShape, onClick = { playing = !playing; frame = 0 }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Icon(if (playing) SlablessIcons.Stop else Icons.Filled.PlayArrow, contentDescription = null, tint = colors.accentText)
                 Spacer(Modifier.width(8.dp))
                 Text(if (playing) "Stop" else "Play the ${m.crops.size} frames", color = colors.accentText)
@@ -465,13 +467,14 @@ fun CheckMarkContent(m: SurfaceMarkUi, side: SideUi?, onAnswer: (SurfaceAnswer) 
             }
         }
         Button(
+            shape = ControlShape,
             onClick = { type?.let { onAnswer(SurfaceAnswer(m.face, m.index, SurfaceVerdict.FLAW, it, severity)) } },
             enabled = type != null,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
         ) { Text(type?.let { "Save as a flaw (holds it to ${UserFlaws.grade(it, severity)})" } ?: "Save as a flaw") }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
-            OutlinedButton(onClick = { onAnswer(SurfaceAnswer(m.face, m.index, SurfaceVerdict.NOT_A_FLAW)) }, modifier = Modifier.heightIn(min = 48.dp)) {
+            OutlinedButton(shape = ControlShape, onClick = { onAnswer(SurfaceAnswer(m.face, m.index, SurfaceVerdict.NOT_A_FLAW)) }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("Not a flaw", color = colors.accentText)
             }
             TextButton(onClick = { onAnswer(SurfaceAnswer(m.face, m.index, SurfaceVerdict.UNSURE)) }, modifier = Modifier.heightIn(min = 48.dp)) {
