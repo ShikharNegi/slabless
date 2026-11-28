@@ -89,10 +89,27 @@ class CardLookupRepository @Inject constructor(
             number.numericTotal != null -> bySetTotal(number, number.numericTotal!!)
             else -> byExactNumber(number, reading.name)
         }
-        if (byNumber.isNotEmpty()) return byNumber
         // readings stored before names were tidied may still have the mark glued on
-        val name = reading.name?.takeIf { it.isNotBlank() }?.let(CardNameGuesser::tidy) ?: return emptyList()
+        val name = reading.name?.takeIf { it.isNotBlank() }?.let(CardNameGuesser::tidy)
+        if (byNumber.isNotEmpty()) {
+            if (name == null || byNumber.any { NameSimilarity.score(name, it.name) >= NAME_AGREES }) return byNumber
+            // The name says it's another card: the total was probably misread ("086" as "088" found a
+            // different set's card 100). A card with the read name and the same number wins; otherwise keep
+            // what the number found (the name may be what was misread).
+            return byNameAndNumber(name, number!!).ifEmpty { byNumber }
+        }
+        name ?: return emptyList()
         return byName(name).ifEmpty { CardNameGuesser.joined(name)?.let { byName(it) }.orEmpty() }
+    }
+
+    private suspend fun byNameAndNumber(name: String, number: CollectorNumber): List<TcgdexCard> {
+        val n = number.number.filter(Char::isDigit).toIntOrNull() ?: return emptyList()
+        return api.searchByName("like:$name", localId = "like:$n")
+            .filterNot { TcgdexFilters.isPocketCard(it.id, it.image) }
+            .filter { it.localId.filter(Char::isDigit).toIntOrNull() == n }
+            .sortedByDescending { NameSimilarity.score(name, it.name) }
+            .take(MAX_DETAILS)
+            .mapNotNull { notFoundAsNull { api.card(it.id) } }
     }
 
     private suspend fun bySetTotal(number: CollectorNumber, total: Int): List<TcgdexCard> {
@@ -139,6 +156,9 @@ class CardLookupRepository @Inject constructor(
     private companion object {
         const val MAX_SETS = 6
         const val MAX_DETAILS = 8
+        /** A number match whose name scores below this disagrees with what was read (a clean "Sparkmouse" read
+         *  scores ~0.6 against "Mega Sparkmouse ex"; a different card's name ~0.3). */
+        const val NAME_AGREES = 0.5
         val DIGIT_ONLY_PROMO_SETS = mapOf("SVP" to "svp", "MEP" to "mep")
     }
 }

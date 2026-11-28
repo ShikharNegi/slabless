@@ -126,6 +126,9 @@ Scan flow: camera frames → ML Kit OCR → `CollectorNumberParser`/`CardNameGue
 - "125/197": sets with printed total 197 (local `sets` table) → `sets/{id}/{number}`
 - subset/promo ("TG12", "SWSH123"): `cards?localId=eq:…`; "SVP049"/"MEP…": promo set by bare number
 - otherwise / no hit: `cards?name=like:…`
+- number found a card but the read name clearly disagrees (`NameSimilarity` < 0.5; a total misread on holo print,
+  "100/086" as "100/088" found another set's card 100): `cards?name=like:…&localId=like:N`; a card with that name
+  and number wins, otherwise the number's card stays (the name may be the misread part)
 Cards from the separate mobile game (TCGdex "tcgp" series) are always filtered out.
 Candidates are cached in `cards`; ranking is name similarity, then newest set.
 Batch scanning (mockup approved): every lookup result goes into the tray (`scan_batch`) instead of
@@ -457,7 +460,8 @@ today).
   through the scanner's `CardTextAnalyzer.toReading`. After saving, `PreGradeCardLinker.attachReading` stores it
   (nothing read = UNREAD) and `LinkPreGradeCardsWorker` (WorkManager, network required, APPEND_OR_REPLACE; also
   queued at app start while any is WAITING) looks it up with the scan's `CardLookup`: one card, or one whose
-  name matches what was read (≥0.85 and 0.15 ahead of the next, `pickOne`) → FOUND; several → PICK; none →
+  name matches what was read (≥0.85 and 0.15 ahead of the next, `pickOne`) → FOUND (a lone card the read name
+  contradicts, < 0.5, goes to PICK instead); several → PICK; none →
   NOT_FOUND. Linking picks the copy when you own exactly one. Started from a card page ("Pre-grade it again",
   `PreGradeFlowRoute(cardId)`) the card is linked as CHOSEN and nothing is read. Result page: Card section at the
   end (`CardLinkSection`: linked card with Open card page / Change, Add to collection when not owned, "Which copy?"

@@ -107,6 +107,9 @@ class PreGradeCardLinkerTest {
         // two cards with the same name (a reprint): the user picks
         assertThat(PreGradeCardLinker.pickOne(listOf("a", "a2"), "Leafling") { "Leafling" }).isNull()
         assertThat(PreGradeCardLinker.pickOne(listOf("b"), null, names::getValue)).isEqualTo("b")
+        // a lone candidate the read name contradicts (misread number) is left for the user to confirm
+        assertThat(PreGradeCardLinker.pickOne(listOf("x"), "Mega Sparkmouse ex") { "Owlfeather ex" }).isNull()
+        assertThat(PreGradeCardLinker.pickOne(listOf("x"), "Sparkmouse") { "Mega Sparkmouse ex" }).isEqualTo("x")
     }
 
     @Test

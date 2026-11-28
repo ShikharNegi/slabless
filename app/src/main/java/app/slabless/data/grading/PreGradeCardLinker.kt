@@ -224,13 +224,18 @@ class PreGradeCardLinker @Inject constructor(
         /** A name read this well, and clearly better than the rest, settles which of several cards it is. */
         const val NAME_SURE = 0.85
         const val NAME_MARGIN = 0.15
+        /** Below this, a read name and a card's name are different cards ("Sparkmouse" vs "Mega Sparkmouse ex" ~0.6). */
+        const val NAME_AGREES = 0.5
 
         /**
-         * The one card a reading fits: the only candidate, or the only one whose name matches what was read
+         * The one card a reading fits: the only candidate (if the read name doesn't contradict it), or the only one whose name matches what was read
          * well ([NAME_SURE]) and clearly better than the next ([NAME_MARGIN]). Null: the user picks.
          */
         fun pickOne(ids: List<String>, readName: String?, nameOf: (String) -> String): String? {
-            ids.singleOrNull()?.let { return it }
+            // the only candidate, unless the name read clearly says it's another card (then the number was misread)
+            ids.singleOrNull()?.let { id ->
+                return id.takeIf { readName.isNullOrBlank() || NameSimilarity.score(readName, nameOf(id)) >= NAME_AGREES }
+            }
             if (readName.isNullOrBlank() || ids.isEmpty()) return null
             val scored = ids.map { it to NameSimilarity.score(readName, nameOf(it)) }.sortedByDescending { it.second }
             val (best, score) = scored.first()

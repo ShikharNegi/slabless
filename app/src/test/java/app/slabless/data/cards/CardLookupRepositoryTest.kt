@@ -152,6 +152,26 @@ class CardLookupRepositoryTest {
     }
 
     @Test
+    fun `a misread total that finds another card is overruled by a card with the read name and number`() = runTest {
+        // "125/197" read for a card really numbered 125 in another set: set 197's card 125 has a different name
+        tcgdex.routes["cards?name=like%3AMega%20Sparkmouse%20ex&pagination%3AitemsPerPage=30&localId=like%3A125"] = 200 to "[" +
+            brief("me01-125", "125", "Mega Sparkmouse ex") + "," + brief("me01-12", "12", "Mega Sparkmouse ex") + "]"
+        tcgdex.routes["cards/me01-125"] = 200 to card("me01-125", "125", "Mega Sparkmouse ex", "me01", "Mega", 86)
+        val result = repo.lookup(ScanReading(CollectorNumber("125", "197"), "Mega Sparkmouseex"))
+        assertThat((result as LookupResult.Found).matches.map { it.card.id }).containsExactly("me01-125")
+
+        // no card with that name and number: keep what the number found (the name may be the misread part)
+        tcgdex.routes["cards?name=like%3ABasic%20Energy&pagination%3AitemsPerPage=30&localId=like%3A125"] = 200 to "[]"
+        val kept = repo.lookup(ScanReading(CollectorNumber("125", "197"), "Basic Energy"))
+        assertThat((kept as LookupResult.Found).matches.map { it.card.id }).containsExactly("sv03-125")
+
+        // a name that agrees with the number's card needs no extra search
+        val before = tcgdex.server.requestCount
+        repo.lookup(ScanReading(CollectorNumber("125", "197"), "Flarebeast"))
+        assertThat(tcgdex.server.requestCount - before).isAtMost(1)
+    }
+
+    @Test
     fun `no match anywhere is NotFound`() = runTest {
         assertThat(repo.lookup(ScanReading(CollectorNumber("999", "197"), null))).isEqualTo(LookupResult.NotFound)
         assertThat(repo.lookup(ScanReading(null, null))).isEqualTo(LookupResult.NotFound)

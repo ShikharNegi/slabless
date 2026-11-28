@@ -16,6 +16,9 @@ Everything still to do, in one place. Updated with every change that adds or fin
       right card? If the number isn't read, note the card (set, where the number is printed).
       So far: card-videos22 (holo, 006/128) found and linked to the only copy; card-videos25 (full-art holo)
       linked, and its name shows right since the glued "ex" fix (owner confirmed). Still to try: one offline.
+      Nov 28: a full-art holo (card 100 of 86) was linked to another set's card 100 (number misread as "of 88");
+      fixed: a clearly read name now overrules a number whose card has a different name. **Owner:** pre-grade
+      it again with the next build (or tap Change on that result to fix the old link).
 - [ ] **A naturally damaged card** (a scratch, dent or crease you didn't make), detailed check on:
       does the surface check find real-world damage?
 - [x] **Timing on the S26:** each side 14–16 s (was 13.5 s; the surface check's part is 1–2.5 s). The
