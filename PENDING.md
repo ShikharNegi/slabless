@@ -24,6 +24,10 @@ Everything still to do, in one place. Updated with every change that adds or fin
 - [x] **Timing on the S26:** each side 14–16 s (was 13.5 s; the surface check's part is 1–2.5 s). The
       ~1.5 minutes is the detailed check's 8 close-ups in the background, 8–12 s each: fine as it is
       (owner), since it runs in the background.
+- [ ] **A professionally graded card in its slab** (a friend's ACE-graded card, Saturday): quick check (Detailed off),
+      front and back, then upload the debug videos (`scan_*.mp4`, `.txt`, `_motion.csv`) as `card-videos26-slab`
+      with a screenshot of the ACE report's grades. First test of centering against a professional grade, and of
+      finding the card inside a slab (corners/edges/surface can't be trusted through the case).
 - [ ] **4K test set on different surfaces** (plain mat, wood, patterned mat), to re-check card finding and
       centering on 4K footage.
 - [ ] **Pre-grade against real grades:** before the next grading submission, pre-grade each card (detailed
