@@ -21,7 +21,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -51,24 +54,30 @@ fun SlablessCard(
     }
 }
 
-/** App mark: a gold card with a check, drawn in code (no bitmap assets). */
+/**
+ * App mark, "Open slab": a card stepping out of a grading case, drawn in code (no bitmap assets). In the app it takes
+ * the theme's colours (lines in the text colour, the case's label strip in the accent); the home-screen icon is the
+ * fixed blue/orange/white version in `res/drawable/ic_launcher_*`. Drawn on a 64-unit grid like that icon.
+ */
 @Composable
 fun SlablessLogo(modifier: Modifier = Modifier, size: Dp = 32.dp) {
     val colors = SlablessTheme.colors
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Canvas(Modifier.size(size)) {
-            val w = this.size.width
-            val cardW = w * 0.62f
-            val left = (w - cardW) / 2
-            drawRoundRect(colors.primary, Offset(left, w * 0.06f), Size(cardW, w * 0.88f), CornerRadius(w * 0.1f))
-            drawLine(
-                colors.onPrimary, Offset(left + cardW * 0.22f, w * 0.52f), Offset(left + cardW * 0.44f, w * 0.68f),
-                strokeWidth = w * 0.09f, cap = StrokeCap.Round,
+            val u = this.size.width / 64f
+            val line = Stroke(3.5f * u)
+            drawRoundRect(colors.text, Offset(10 * u, 4 * u), Size(36 * u, 56 * u), CornerRadius(6 * u), style = line)
+            drawPath(
+                Path().apply {
+                    addRoundRect(RoundRect(10 * u, 4 * u, 46 * u, 16 * u, CornerRadius(6 * u), CornerRadius(6 * u), CornerRadius.Zero, CornerRadius.Zero))
+                },
+                colors.accent,
             )
-            drawLine(
-                colors.onPrimary, Offset(left + cardW * 0.44f, w * 0.68f), Offset(left + cardW * 0.8f, w * 0.32f),
-                strokeWidth = w * 0.09f, cap = StrokeCap.Round,
-            )
+            rotate(14f, pivot = Offset(37 * u, 40 * u)) {
+                // filled with the page colour so the case's lines don't show through the card
+                drawRoundRect(colors.background, Offset(24 * u, 22 * u), Size(26 * u, 36 * u), CornerRadius(4 * u))
+                drawRoundRect(colors.text, Offset(24 * u, 22 * u), Size(26 * u, 36 * u), CornerRadius(4 * u), style = line)
+            }
         }
         Spacer(Modifier.width(8.dp))
         Text(

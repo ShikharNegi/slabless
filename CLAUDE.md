@@ -200,6 +200,10 @@ frame for the latest/chosen result) wherever a grade range shows; the result pag
 Lists are flat rows with hairlines (Collection, Your data), selection = a step lighter surface. "New" results get
 `NewMark` (dot + "New"). Settings themes are a 3-column grid of `ThemeTile`s (a small card in the theme's colours;
 a moon icon = dark only); the mockup's separate live preview was left out because the whole app repaints on a pick.
+Logo "Open slab" (owner's pick from the logo canvas): a card stepping out of a grading case. Home-screen icon is fixed
+(blue tile, white lines, orange label strip: `ic_launcher_*`, `brand_*` colours; the splash shows it on its blue tile);
+the monochrome layer feeds Android 13+ themed icons. In the app `SlablessLogo` draws it in the theme's colours (text
+lines, accent strip). Icons that swap with the theme were ruled out (launchers restart the app / drop shortcuts).
 
 Fun-theme gating goes through `ThemeEntitlements` (everything unlocked
 today).

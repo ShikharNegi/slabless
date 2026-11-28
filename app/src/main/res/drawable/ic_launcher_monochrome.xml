@@ -1,0 +1,15 @@
+<!-- Android 13+ themed icons use only this layer's shape, tinted to the wallpaper: case outline, strip, solid card. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="30" android:translateY="30" android:scaleX="0.75" android:scaleY="0.75">
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3.5" android:fillColor="#00000000"
+            android:pathData="M10,54V10a6,6 0,0 1,6 -6h24a6,6 0,0 1,6 6v44a6,6 0,0 1,-6 6H16a6,6 0,0 1,-6 -6z" />
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M10,16V10a6,6 0,0 1,6 -6h24a6,6 0,0 1,6 6v6z" />
+        <group android:rotation="14" android:pivotX="37" android:pivotY="40">
+            <path android:fillColor="#FFFFFFFF"
+                android:pathData="M28,22h18a4,4 0,0 1,4 4v28a4,4 0,0 1,-4 4h-18a4,4 0,0 1,-4 -4v-28a4,4 0,0 1,4 -4z" />
+        </group>
+    </group>
+</vector>

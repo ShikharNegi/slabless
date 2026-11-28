@@ -1,5 +1,7 @@
 <resources>
     <color name="splash_background">#0F1115</color>
-    <color name="brand_gold">#F2C14E</color>
-    <color name="brand_ink">#15130D</color>
+    <!-- Launcher icon (fixed, whatever the theme): white mark, orange label strip, on blue. -->
+    <color name="brand_blue">#2B8FD6</color>
+    <color name="brand_orange">#F28A2E</color>
+    <color name="brand_white">#FFFFFF</color>
 </resources>

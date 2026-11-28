@@ -1,11 +1,16 @@
+<!-- "Open slab": a card stepping out of a grading case. Drawn on a 64-unit grid, scaled to 48 dp and centred
+     in the 108 dp adaptive-icon canvas so it stays inside the 66 dp safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="@color/brand_gold"
-        android:pathData="M40,30h28a4,4 0,0 1,4 4v40a4,4 0,0 1,-4 4h-28a4,4 0,0 1,-4 -4v-40a4,4 0,0 1,4 -4z" />
-    <path android:fillColor="@color/brand_ink"
-        android:pathData="M42,36h24v36h-24z" />
-    <path android:strokeColor="@color/brand_gold" android:strokeWidth="4"
-        android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"
-        android:pathData="M46,55l6,6l11,-13" />
+    <group android:translateX="30" android:translateY="30" android:scaleX="0.75" android:scaleY="0.75">
+        <path android:strokeColor="@color/brand_white" android:strokeWidth="3.5" android:fillColor="#00000000"
+            android:pathData="M10,54V10a6,6 0,0 1,6 -6h24a6,6 0,0 1,6 6v44a6,6 0,0 1,-6 6H16a6,6 0,0 1,-6 -6z" />
+        <path android:fillColor="@color/brand_orange"
+            android:pathData="M10,16V10a6,6 0,0 1,6 -6h24a6,6 0,0 1,6 6v6z" />
+        <group android:rotation="14" android:pivotX="37" android:pivotY="40">
+            <path android:fillColor="@color/brand_blue" android:strokeColor="@color/brand_white" android:strokeWidth="3.5"
+                android:pathData="M28,22h18a4,4 0,0 1,4 4v28a4,4 0,0 1,-4 4h-18a4,4 0,0 1,-4 -4v-28a4,4 0,0 1,4 -4z" />
+        </group>
+    </group>
 </vector>

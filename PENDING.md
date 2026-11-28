@@ -123,6 +123,9 @@ Everything still to do, in one place. Updated with every change that adds or fin
 - [ ] **Owner: try it on the phone** (text size, the theme grid, the slab labels on Home, Grades, the card page and the
       result page). Screens the mockup didn't cover (scan, search, pre-grade recording, sheets) only picked up the new
       fonts, buttons and corners; say if any looks out of place.
+- [ ] **Owner: check the new app icon** (Open slab, blue/orange/white) on the home screen, in the app drawer, on
+      the splash screen and with Android's themed icons on (wallpaper colours). Different launchers cut the icon to
+      different shapes (circle, squircle): say if the card gets clipped anywhere.
 
 ### Small
 

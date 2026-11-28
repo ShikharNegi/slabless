@@ -6,6 +6,8 @@
     <style name="Theme.Slabless.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <!-- the icon sits on its own blue tile, as on the home screen -->
+        <item name="windowSplashScreenIconBackgroundColor">@color/brand_blue</item>
         <item name="postSplashScreenTheme">@style/Theme.Slabless</item>
     </style>
 </resources>
