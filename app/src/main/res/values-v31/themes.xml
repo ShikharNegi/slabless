@@ -4,7 +4,7 @@
     <style name="Theme.Slabless.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo_animated</item>
-        <item name="windowSplashScreenAnimationDuration">650</item>
+        <item name="windowSplashScreenAnimationDuration">850</item>
         <item name="windowSplashScreenIconBackgroundColor">@color/brand_blue</item>
         <item name="postSplashScreenTheme">@style/Theme.Slabless</item>
     </style>

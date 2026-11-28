@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) readOpenRequest(intent)
         // Keep the system splash up until the saved theme is known, so the first frame
         // is already in the right colours (no flash of the default theme). On Android 12+ also until the logo's
-        // launch animation (card pops out of the case, ~650 ms) has played, so it isn't cut off mid-move.
+        // launch animation (card pops out of the case, ~850 ms) has played, so it isn't cut off mid-move.
         val shown = SystemClock.uptimeMillis()
         val animated = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && savedInstanceState == null
         splash.setKeepOnScreenCondition {
@@ -79,5 +79,5 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** How long the launch animation runs: 200 ms in the case, then a 450 ms pop (`splash_logo_animated.xml`). */
-private const val SPLASH_POP_MS = 650L
+/** How long the launch animation runs: 400 ms in the case, then a 450 ms pop (`splash_logo_animated.xml`). */
+private const val SPLASH_POP_MS = 850L

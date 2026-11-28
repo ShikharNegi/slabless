@@ -127,7 +127,7 @@ Everything still to do, in one place. Updated with every change that adds or fin
       the splash screen and with Android's themed icons on (wallpaper colours). Different launchers cut the icon to
       different shapes (circle, squircle): say if the card gets clipped anywhere.
 - [ ] **Owner: watch the launch animation** (close the app fully, then open it; Android 12+): the card should sit in
-      the case for a moment, then pop out. It keeps the launch screen up ~0.65 s; say if that feels slow, too fast or
+      the case for a moment, then pop out. It keeps the launch screen up ~0.85 s (0.4 s in the case, owner asked for a longer hold); say if that feels slow, too fast or
       gets cut off.
 
 ### Small
