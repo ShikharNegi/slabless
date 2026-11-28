@@ -118,8 +118,8 @@ Everything still to do, in one place. Updated with every change that adds or fin
 ### Look
 
 - [x] **Whole-app refresh** (approved mockup): Inter + JetBrains Mono, quieter colours, the slab label for grades, flat
-      lists, a 3-column theme grid. Committed on this machine only, **not pushed** (owner is waiting on the friend's
-      review first). **Owner:** say when to push.
+      lists, a 3-column theme grid. On the `ui-refresh` branch, not merged into `main` (owner is waiting on the
+      friend's review first). **Owner:** say when to merge.
 - [ ] **Owner: try it on the phone** (text size, the theme grid, the slab labels on Home, Grades, the card page and the
       result page). Screens the mockup didn't cover (scan, search, pre-grade recording, sheets) only picked up the new
       fonts, buttons and corners; say if any looks out of place.
