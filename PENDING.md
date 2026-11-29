@@ -1,7 +1,7 @@
 # Pending
 
 Everything still to do, in one place. Updated with every change that adds or finishes an item
-(see the rule in `CLAUDE.md`). Last updated: 28 Nov 2026.
+(see the rule in `CLAUDE.md`). Last updated: 29 Nov 2026.
 
 ## Waiting on the owner (recordings and checks)
 
@@ -78,8 +78,8 @@ Everything still to do, in one place. Updated with every change that adds or fin
       11–13° on both sides, nothing near "too far"; the card was found in only 14 of 55 front frames (busy art):
       fixed in the detector (27–29), see CLAUDE.md. Close-ups all lined up, no false creases. The surface check covers
       only ~2% of a full-art holo front (all of it "busy"), as before for holo.
-- [ ] **Friend's review**: overview page, test build (`assembleDebug -PphoneOnly`) and `docs/REVIEWING.md` shared;
-      waiting for feedback. Owner: give him access to the repository (see the note on read-only access below).
+- [x] **Friend's review**: overview page, test build (`assembleDebug -PphoneOnly`) and `docs/REVIEWING.md` shared;
+      feedback received (Nov 29): go ahead and merge the new look.
 - [ ] **Owner: feel the vibration** (Settings → Feedback → Vibration on): a short click for each tilt direction
       (diagonals too), a stronger one when the 8th fills, nothing extra when recording then stops; also scanning
       (card found / saved for later / not found). It now drives the motor directly, so it should work even with
@@ -125,8 +125,7 @@ Everything still to do, in one place. Updated with every change that adds or fin
 ### Look
 
 - [x] **Whole-app refresh** (approved mockup): Inter + JetBrains Mono, quieter colours, the slab label for grades, flat
-      lists, a 3-column theme grid. On the `ui-refresh` branch, not merged into `main` (owner is waiting on the
-      friend's review first). **Owner:** say when to merge.
+      lists, a 3-column theme grid. Merged into `main` after the friend's review (Nov 29).
 - [ ] **Owner: try it on the phone** (text size, the theme grid, the slab labels on Home, Grades, the card page and the
       result page). Screens the mockup didn't cover (scan, search, pre-grade recording, sheets) only picked up the new
       fonts, buttons and corners; say if any looks out of place.
