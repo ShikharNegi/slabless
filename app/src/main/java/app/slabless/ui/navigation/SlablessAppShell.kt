@@ -32,6 +32,7 @@ import androidx.navigation.toRoute
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.collection.CollectionScreen
 import app.slabless.ui.grades.GradesScreen
+import app.slabless.ui.grades.PhotoCheckScreen
 import app.slabless.ui.grades.LinkCardScreen
 import app.slabless.ui.grades.PreGradeAnalysingScreen
 import app.slabless.ui.grades.PreGradeFlowScreen
@@ -121,6 +122,14 @@ fun SlablessAppShell(
                     onNew = { navController.navigate(PreGradeFlowRoute()) },
                     onOpen = { id -> navController.navigate(PreGradeResultRoute(id)) },
                     onOpenAnalysis = { id -> navController.navigate(PreGradeAnalysingRoute(id)) },
+                    onPhotoCheck = { navController.navigate(PhotoCheckRoute) },
+                )
+            }
+            composable<PhotoCheckRoute> {
+                PhotoCheckScreen(
+                    onClose = { navController.popBackStack() },
+                    // like the video flow: Back from the result goes to Grades, not to the photo picker
+                    onDone = { id -> navController.navigate(PreGradeResultRoute(id)) { popUpTo<PhotoCheckRoute> { inclusive = true } } },
                 )
             }
             composable<PreGradeFlowRoute> {
@@ -154,6 +163,7 @@ fun SlablessAppShell(
                     onAddFlaw = { navController.navigate(PreGradeAddFlawRoute(id)) },
                     onFindCard = { query -> navController.navigate(LinkCardRoute(id, query)) },
                     onOpenCard = { cardId -> navController.navigate(CardPageRoute(cardId)) },
+                    onVideoCheck = { cardId -> navController.navigate(PreGradeFlowRoute(cardId)) },
                 )
             }
             composable<LinkCardRoute> { LinkCardScreen(onClose = { navController.popBackStack() }) }

@@ -588,7 +588,7 @@ private fun PreGradeListRow(g: CardPreGrade, onClick: () -> Unit) {
             GradeSlab(g.summary.gradeRange, highlighted = !g.earlier && !g.summary.inProgress)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    "$date · ${if (g.summary.inProgress) g.summary.label else if (g.detailed) "Detailed" else "Quick"}",
+                    "$date · ${if (g.summary.inProgress) g.summary.label else if (g.fromPhoto) "Photo" else if (g.detailed) "Detailed" else "Quick"}",
                     style = MaterialTheme.typography.titleSmall, color = colors.text,
                 )
                 g.copy?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.mutedText) }

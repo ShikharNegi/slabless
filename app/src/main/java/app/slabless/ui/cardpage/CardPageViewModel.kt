@@ -64,6 +64,8 @@ data class CardPreGrade(
     val earlier: Boolean,
     /** Your own photo of the card from this pre-grade. */
     val photo: File?,
+    /** Measured from a gallery photo ("Check a photo"), centering only. */
+    val fromPhoto: Boolean = false,
 )
 
 sealed interface CardPageUiState {
@@ -165,6 +167,7 @@ class CardPageViewModel @Inject constructor(
                 }
                 item?.id to CardPreGrade(
                     PreGradeWithCard(p, data.card).toHomeUi(estimate(p)), p.createdAt, p.closeUps != null, copy, earlier, photo(p),
+                    fromPhoto = p.fromPhoto,
                 )
             }
         }

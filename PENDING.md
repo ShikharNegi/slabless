@@ -143,6 +143,16 @@ Everything still to do, in one place. Updated with every change that adds or fin
 - [ ] **Owner: try a backup with pictures** on the phone: export with pictures, then restore it, and check a
       pre-grade still has its pictures. (Pictures lost in the Nov 28 reinstall can't come back: that backup had none.)
 
+### Check a photo
+
+- [x] **Check a photo** (approved mockup): gallery photo(s) → centering, card link, corner/edge crops to look at.
+- [ ] **Owner: try it** with a few photos (straight above, plain surface; also one at an angle and one in a sleeve) and
+      say how the centering compares with a video check of the same card.
+- [ ] **Sharing a photo check** uses the video report's pages (sub-grades, method); it should say "from a photo" and
+      leave out what wasn't graded.
+- [ ] **Cards in a slab** (friend's ACE slab): the card finder takes the case's inner holder for the card. After
+      Saturday's video: look for the card inside the holder (centering only through the case).
+
 ### Small
 
 - [ ] Lint: 6 "use the KTX function" suggestions in `ui/grades/share/PreGradeReport.kt`.

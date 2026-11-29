@@ -1,6 +1,8 @@
 package app.slabless.di
 
+import app.slabless.data.grading.AndroidPhotoLoader
 import app.slabless.data.grading.CardTextReader
+import app.slabless.data.grading.PhotoLoader
 import app.slabless.data.grading.CloseUpVideos
 import app.slabless.data.grading.MlKitCardTextReader
 import app.slabless.data.grading.CloseUpAnalyzer
@@ -20,6 +22,9 @@ import dagger.hilt.components.SingletonComponent
 abstract class GradingModule {
     @Binds
     abstract fun bindSideAnalyzer(impl: PreGradeAnalyzer): SideVideoAnalyzer
+
+    @Binds
+    abstract fun bindPhotoLoader(impl: AndroidPhotoLoader): PhotoLoader
 
     @Binds
     abstract fun bindCloseUps(impl: CloseUpAnalyzer): CloseUpVideos

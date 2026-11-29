@@ -36,6 +36,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -119,7 +120,7 @@ class GradesViewModel @Inject constructor(
                 summary = listOfNotNull(
                     front?.let { "Front ${ratioText(it.leftRightPercent)} · ${ratioText(it.topBottomPercent)}" + unclear(p, CardFace.FRONT) },
                     back?.let { "Back ${ratioText(it.leftRightPercent)} · ${ratioText(it.topBottomPercent)}" + unclear(p, CardFace.BACK) },
-                ).joinToString("\n").ifBlank { "Centering not measured" },
+                ).joinToString("\n").ifBlank { "Centering not measured" } + if (p.fromPhoto) "\nPhoto check: centering only" else "",
                 gradeRange = if (p.gradeLow != null && p.gradeHigh != null) {
                     if (p.gradeLow == p.gradeHigh) "${p.gradeLow}" else "${p.gradeLow}–${p.gradeHigh}"
                 } else {
@@ -143,10 +144,11 @@ fun GradesScreen(
     onOpen: (Long) -> Unit,
     /** A pre-grade still analysing (or failed): its progress screen. */
     onOpenAnalysis: (Long) -> Unit = {},
+    onPhotoCheck: () -> Unit = {},
     viewModel: GradesViewModel = hiltViewModel(),
 ) {
     val items by viewModel.items.collectAsStateWithLifecycle()
-    items?.let { GradesContent(it, onNew, onOpen, onOpenAnalysis, viewModel::retry, viewModel::delete) }
+    items?.let { GradesContent(it, onNew, onOpen, onOpenAnalysis, viewModel::retry, viewModel::delete, onPhotoCheck) }
 }
 
 @Composable
@@ -157,6 +159,7 @@ fun GradesContent(
     onOpenAnalysis: (Long) -> Unit = {},
     onRetry: (Long) -> Unit = {},
     onDelete: (Long) -> Unit = {},
+    onPhotoCheck: () -> Unit = {},
 ) {
     val colors = SlablessTheme.colors
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -178,6 +181,15 @@ fun GradesContent(
                 Spacer(Modifier.width(8.dp))
                 Text("New pre-grade")
             }
+        }
+        item {
+            OutlinedButton(
+                shape = ControlShape,
+                onClick = onPhotoCheck,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                border = BorderStroke(1.dp, colors.border),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.text),
+            ) { Text("Check a photo instead") }
         }
         if (items.isEmpty()) {
             item { EmptyState(SlablessIcons.Grade, "No pre-grades yet", "Your results will appear here.", Modifier.heightIn(max = 320.dp)) }

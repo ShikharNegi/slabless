@@ -556,6 +556,18 @@ today).
 - OpenCV: Android 4.x AAR in the app; `org.openpnp:opencv` (desktop) in unit tests, with
   the Android AAR excluded from unit-test runtime classpaths. Load natives in tests with
   `OpenCvTestSupport.load()`. Release builds ship ARM ABIs only (x86 is emulator-only).
+- Check a photo (mockup approved; Grades → "Check a photo instead", `PhotoCheckRoute`/`PhotoCheckScreen`): front photo
+  (+ optional back) from Android's photo picker (`PickVisualMedia`, no permission). `PhotoChecker`: `AndroidPhotoLoader`
+  (BitmapFactory with a power-of-two reduction, EXIF turn applied, ≤1920 px like video frames; `PhotoLoader` faked in
+  tests) → one-frame `SideAnalyzer` per side → `repository.save(..., fromPhoto = true)` → the front's view read with
+  `CardTextReader` → `attachReading` (linked once online, as after a video). `pre_grades.from_photo` (v14, backup v9);
+  `estimateOf` gives a photo check `centeringOnly()` (the centering grade alone as low = high = likely, LOW confidence,
+  no overall grade). Result page: `PhotoEstimateCard` instead of the estimate card and tiles, corner/edge crops ungraded
+  ("to look at yourself"), no Surface/Findings, "Pre-grade it with a video" (`PreGradeFlowRoute(cardId)`); the warning
+  says "photo". Lists say "Photo check" / "Centering from a photo". One frame vs the video consensus on card-videos16/17
+  (single frames): backs within 1–2 points, holo fronts 2–5 with an occasional bad frame (hence low confidence + Adjust
+  lines). Slabbed cards: the card finder takes the case's inner holder for the card (friend's ACE slab); a slab mode is
+  pending Saturday's video.
 - Home "Last pre-grade" card: `PreGradeDao.observeLatest()` → `HomeViewModel` (combined with the collection
   flows) → `PreGradeWithCard.toHomeUi(estimate)` (pure: READY range/centering/top reason below 10/NEW,
   ANALYSING "…" + "N of M close-ups done", FAILED "Couldn't finish") → `LastPreGrade`; tap opens the result

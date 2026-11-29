@@ -65,6 +65,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -272,6 +274,8 @@ fun PreGradeResultScreen(
     /** Find the card by name or number, starting from [query] (what was read on it). */
     onFindCard: (query: String) -> Unit = {},
     onOpenCard: (cardId: String) -> Unit = {},
+    /** A photo check's "Pre-grade it with a video" (of the linked card, if any). */
+    onVideoCheck: (cardId: String?) -> Unit = {},
     viewModel: PreGradeResultViewModel = hiltViewModel(),
 ) {
     val colors = SlablessTheme.colors
@@ -320,6 +324,7 @@ fun PreGradeResultScreen(
                     onChooseCopy = viewModel.linkActions.onChooseCopy,
                 ),
                 photoOf = viewModel::photoOf,
+                onVideoCheck = { onVideoCheck(s.ui.row.card?.id) },
             )
         }
     }
@@ -414,10 +419,13 @@ fun PreGradeResultContent(
     link: CardLink? = null,
     linkActions: LinkActions = LinkActions(),
     photoOf: (PreGradeEntity) -> File? = { null },
+    onVideoCheck: () -> Unit = {},
 ) {
     val colors = SlablessTheme.colors
     val p = ui.row.preGrade
     val e = ui.estimate
+    // a photo check (approved mockup): centering only; corners and edges to look at, not graded; no surface
+    val photo = p.fromPhoto
     // a side's picture full screen (approved mockup), from the centering pictures, the corner/edge crops and Surface
     var zoom by remember { mutableStateOf<ZoomTarget?>(null) }
     val actions = remember(actions) {
@@ -459,7 +467,7 @@ fun PreGradeResultContent(
         modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        EstimateWarning()
+        EstimateWarning(fromPhoto = photo)
         Column {
             Text(
                 ui.row.card?.name ?: "Pre-grade",
@@ -480,6 +488,8 @@ fun PreGradeResultContent(
                 else "No estimate: the front's centering couldn't be measured.",
                 style = MaterialTheme.typography.bodyMedium, color = colors.text,
             )
+        } else if (photo) {
+            PhotoEstimateCard(e, ui.front.centering, ui.back?.centering)
         } else {
             EstimateCard(e, sides.filter { it.second.edgesUnclear != null }.map { it.first }, ui.surface?.toCheck ?: 0, { jump(Anchor.SURFACE) }) { reason ->
                 val spot = reason.corner?.name ?: reason.edge?.name
@@ -500,6 +510,7 @@ fun PreGradeResultContent(
         val cornerGrades = e?.corners.orEmpty()
         FoldableSection(
             summary = when {
+                photo -> PHOTO_NOT_GRADED
                 cornerGrades.isEmpty() -> "Not checked up close (use the detailed check). Close-ups from the video:"
                 cornerGrades.all { it.grade >= 10 } -> "Nothing flagged on any corner."
                 else -> null
@@ -532,6 +543,7 @@ fun PreGradeResultContent(
         val edgeGrades = e?.edges.orEmpty()
         FoldableSection(
             summary = when {
+                photo -> PHOTO_NOT_GRADED
                 edgeGrades.isEmpty() -> "Not checked up close (use the detailed check). Strips from the video:"
                 edgeGrades.all { it.grade >= 10 } -> "Nothing flagged on any edge."
                 else -> null
@@ -552,9 +564,34 @@ fun PreGradeResultContent(
             }
         }
 
-        SurfaceSection(ui, e?.categories?.get(GradeCategory.SURFACE), actions, Modifier.anchor(Anchor.SURFACE))
+        if (!photo) FullCheckSections(ui, e, findings, actions) { key -> Modifier.anchor(key) }
 
-        SectionTitle("Findings", null, Modifier.anchor(Anchor.FINDINGS))
+        link?.let { CardLinkSection(it, linkActions, photoOf = photoOf) }
+        if (photo) {
+            Button(
+                onClick = onVideoCheck,
+                shape = ControlShape,
+                colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(top = 8.dp),
+            ) { Text("Pre-grade it with a video") }
+        }
+    }
+}
+
+/** Surface and Findings: only a video check has them (a photo can't show what changes with the light). */
+@Composable
+private fun FullCheckSections(
+    ui: PreGradeResultUi,
+    e: GradeEstimate?,
+    findings: List<Finding>,
+    actions: ResultActions,
+    anchor: (String) -> Modifier,
+) {
+    val colors = SlablessTheme.colors
+    run {
+        SurfaceSection(ui, e?.categories?.get(GradeCategory.SURFACE), actions, anchor(Anchor.SURFACE))
+
+        SectionTitle("Findings", null, anchor(Anchor.FINDINGS))
         if (findings.isEmpty() && ui.userFlaws.isEmpty()) {
             Text(
                 if (e?.corners.isNullOrEmpty()) "Findings come from the detailed check's close-ups, and from flaws you add." else "No flaws found in the close-ups.",
@@ -567,7 +604,7 @@ fun PreGradeResultContent(
         }
         findings.forEach { f ->
             val side = if (f.r.face == CardFace.FRONT) ui.front else ui.back
-            FindingRow(f.r, side, Modifier.anchor(f.anchor)) { actions.onNotAFlaw(DismissedMark.of(f.r.face, f.r.corner, f.r.mark)) }
+            FindingRow(f.r, side, anchor(f.anchor)) { actions.onNotAFlaw(DismissedMark.of(f.r.face, f.r.corner, f.r.mark)) }
         }
         if (ui.dismissed.isNotEmpty()) {
             Text("Marked as not a flaw", style = MaterialTheme.typography.titleSmall, color = colors.text, modifier = Modifier.padding(top = 4.dp))
@@ -581,8 +618,48 @@ fun PreGradeResultContent(
                 }
             }
         }
+    }
+}
 
-        link?.let { CardLinkSection(it, linkActions, photoOf = photoOf) }
+private const val PHOTO_NOT_GRADED =
+    "To look at yourself: from one photo, whitening and glare look alike, so these aren't graded. A video check grades them."
+
+/** A photo check's estimate (approved mockup): the centering grade on a slab label, no overall grade. */
+@Composable
+private fun PhotoEstimateCard(e: GradeEstimate, front: Centering?, back: Centering?) {
+    val colors = SlablessTheme.colors
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = colors.surface, border = BorderStroke(2.dp, colors.accent)) {
+        Column {
+            Row(Modifier.fillMaxWidth().background(colors.primary).padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text("Centering from a photo", style = MaterialTheme.typography.labelLarge, color = colors.onPrimary, modifier = Modifier.weight(1f))
+                Text("1–10 scale", style = MaterialTheme.typography.bodySmall, color = colors.onPrimary)
+            }
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(
+                        "${e.likely}",
+                        style = MaterialTheme.typography.displayMedium.mono().copy(fontWeight = FontWeight.SemiBold, fontSize = 56.sp, lineHeight = 64.sp),
+                        color = colors.text,
+                        modifier = Modifier.semantics { contentDescription = "Centering grade ${e.likely}" },
+                    )
+                    Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            listOfNotNull(
+                                front?.let { "Front ${ratioText(it.leftRightPercent)}" },
+                                back?.let { "Back ${ratioText(it.leftRightPercent)}" },
+                            ).joinToString(" · "),
+                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = colors.text,
+                        )
+                        Text("Confidence low: one photo per side", style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
+                    }
+                }
+            }
+            HorizontalDivider(color = colors.border)
+            Text(
+                "No overall grade: corners, edges and surface can't be graded from a photo. A video check grades all four.",
+                style = MaterialTheme.typography.bodyMedium, color = colors.mutedText, modifier = Modifier.padding(16.dp),
+            )
+        }
     }
 }
 
@@ -766,7 +843,7 @@ private fun UserFlawRow(f: UserFlaw, side: SideUi?, onRemove: () -> Unit) {
 
 /** Shown on every pre-grade result. */
 @Composable
-fun EstimateWarning() {
+fun EstimateWarning(fromPhoto: Boolean = false) {
     val colors = SlablessTheme.colors
     Surface(shape = CardShape, color = colors.surface, border = BorderStroke(1.dp, colors.warning)) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
@@ -774,7 +851,7 @@ fun EstimateWarning() {
             Spacer(Modifier.width(10.dp))
             Column {
                 Text(ReportContent.WARNING_TITLE, style = MaterialTheme.typography.titleSmall, color = colors.warningText)
-                Text(ReportContent.WARNING_TEXT, style = MaterialTheme.typography.bodySmall, color = colors.text)
+                Text(if (fromPhoto) ReportContent.WARNING_TEXT_PHOTO else ReportContent.WARNING_TEXT, style = MaterialTheme.typography.bodySmall, color = colors.text)
             }
         }
     }

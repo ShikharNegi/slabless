@@ -74,7 +74,7 @@ fun PreGradeWithCard.toHomeUi(estimate: GradeEstimate?): PreGradeUi {
             PreGradeUi(p.id, "–", 0f, "No estimate", centering, note = "Open it to see why", isNew = !p.seen)
         } else {
             PreGradeUi(
-                p.id, ReportContent.range(estimate), estimate.high / 10f, "Estimated range", centering,
+                p.id, ReportContent.range(estimate), estimate.high / 10f, if (p.fromPhoto) "Centering from a photo" else "Estimated range", centering,
                 // the first reason below 10 is the one holding it back most (they're sorted worst first)
                 flaggedIssue = estimate.reasons.firstOrNull { it.grade < 10 }?.text,
                 isNew = !p.seen,

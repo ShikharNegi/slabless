@@ -37,6 +37,7 @@ object ReportContent {
 
     const val WARNING_TITLE = "Estimate only, not an official grade"
     const val WARNING_TEXT = "Measured from a phone video, so lighting and camera quality affect it. Professional grading can differ."
+    const val WARNING_TEXT_PHOTO = "Measured from a photo, so lighting, angle and camera quality affect it. Professional grading can differ."
 
     fun range(e: GradeEstimate): String = if (e.low == e.high) "${e.low}" else "${e.low}–${e.high}"
 
