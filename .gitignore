@@ -6,6 +6,8 @@ build/
 # Local configuration (SDK path, signing secrets)
 local.properties
 *.keystore
+# the shared test-build key (not secret: see app/build.gradle.kts); release keys stay out
+!app/debug.keystore
 *.jks
 keystore.properties
 

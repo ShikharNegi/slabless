@@ -26,6 +26,14 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        // Test builds are signed with a key kept in the repo, so a build made on any machine updates the copy on a
+        // phone: Android refuses an update signed with a different key (the only fix is uninstalling, which deletes
+        // the collection). It's the standard debug key, not a secret; release builds will need their own private key.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+        }
+    }
     buildTypes {
         debug {
             // `-PphoneOnly`: a debug build to hand to a tester, with native code (OpenCV, ML Kit) for 64-bit ARM

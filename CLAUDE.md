@@ -623,6 +623,8 @@ today).
 
 ## Commands
 - Build: `./gradlew assembleDebug` (`-PphoneOnly`: arm64 phones only, ~60 MB instead of ~220 MB, for handing to testers)
+  Debug builds are signed with `app/debug.keystore` (checked in on purpose: every machine's test build updates the
+  copy on a phone; Android refuses updates signed with another key). Release builds need their own private key.
 - Unit tests (JVM + Robolectric, no emulator needed): `./gradlew testDebugUnitTest`
 - Lint: `./gradlew lintDebug`
 - Release build (checks R8 rules): `./gradlew assembleRelease`
