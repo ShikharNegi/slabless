@@ -136,6 +136,13 @@ Everything still to do, in one place. Updated with every change that adds or fin
       the case for a moment, then pop out. It keeps the launch screen up ~0.85 s (0.4 s in the case, owner asked for a longer hold); say if that feels slow, too fast or
       gets cut off.
 
+### Your data
+
+- [x] **Backups with pictures** (approved mockup): Export asks "Collection and pictures" (a zip, the default) or
+      "Collection only" (the JSON), with the size of each. Restore takes either, and puts pre-grade pictures back.
+- [ ] **Owner: try a backup with pictures** on the phone: export with pictures, then restore it, and check a
+      pre-grade still has its pictures. (Pictures lost in the Nov 28 reinstall can't come back: that backup had none.)
+
 ### Small
 
 - [ ] Lint: 6 "use the KTX function" suggestions in `ui/grades/share/PreGradeReport.kt`.

@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
-import app.slabless.data.backup.BackupFile
+import app.slabless.data.backup.ExportSizes
 import app.slabless.data.backup.BackupRepository
 import app.slabless.data.backup.BackupSummary
 import app.slabless.data.cards.CardLookup
@@ -98,6 +98,33 @@ class BackupViewModelTest {
     }
 
     @Test
+    fun `the export choice opens with sizes, and a backup with pictures is a zip`() = runTest {
+        collection.addToCollection(card("a-1", name = "Kept"), quantity = 2)
+        vm.openExport()
+        val sizes = vm.state.first { it.exportChoice != null }.exportChoice!!
+        assertThat(sizes.dataBytes).isGreaterThan(0)
+        assertThat(sizes.preGradesWithPictures).isEqualTo(0)
+        vm.closeExport()
+        assertThat(vm.state.value.exportChoice).isNull()
+        assertThat(vm.backupFileName(withPictures = true)).endsWith(".zip")
+
+        val zip = File(tmp.root, "b.zip")
+        vm.messages.test {
+            vm.export(Uri.fromFile(zip), withPictures = true)
+            assertThat(awaitItem().text).isEqualTo("Backup saved: 1 card, 2 copies.")
+        }
+        assertThat(zip.readBytes().take(2)).containsExactly('P'.code.toByte(), 'K'.code.toByte()).inOrder()
+    }
+
+    @Test
+    fun `size labels`() {
+        assertThat(formatSize(300)).isEqualTo("≈ 1 KB")
+        assertThat(formatSize(240 * 1024)).isEqualTo("≈ 240 KB")
+        assertThat(formatSize(1_468_006)).isEqualTo("≈ 1.4 MB")
+        assertThat(formatSize(18L * 1024 * 1024 + 300_000)).isEqualTo("≈ 18 MB")
+    }
+
+    @Test
     fun `file names include the date`() {
         assertThat(vm.backupFileName()).matches("slabless-backup-\\d{4}-\\d{2}-\\d{2}\\.json")
         assertThat(vm.csvFileName()).endsWith(".csv")
@@ -115,8 +142,7 @@ class BackupSectionTest {
     @Before fun pinLocale() = Locale.setDefault(Locale.UK)
 
     private val preview = RestorePreview(
-        BackupSummary(exportedAt = 1_790_000_000_000, distinctCards = 12, totalCopies = 30, pendingScans = 1),
-        BackupFile(exportedAt = 0, appVersion = "x", cards = emptyList(), variants = emptyList(), copies = emptyList(), history = emptyList()),
+        BackupSummary(exportedAt = 1_790_000_000_000, distinctCards = 12, totalCopies = 30, pendingScans = 1, preGrades = 3, preGradesWithPictures = 2),
     )
 
     @Test
@@ -134,7 +160,7 @@ class BackupSectionTest {
             }
         }
         compose.onNodeWithText("Replace your collection?").assertIsDisplayed()
-        compose.onNodeWithText("12 cards (30 copies) and 1 waiting scan", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("12 cards (30 copies) and 1 waiting scan; 3 pre-grades, 2 with pictures", substring = true).assertIsDisplayed()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/restore_dialog_light.png")
         compose.onNodeWithText("Replace").performClick()
         assertThat(clicks).containsExactly("confirm")
@@ -152,4 +178,22 @@ class BackupSectionTest {
         compose.onNodeWithText("Export backup").assertIsDisplayed()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/backup_section_dark.png")
     }
+
+    @Test
+    fun `export choice has pictures by default, sizes on both, and a note only without pictures`() {
+        var exported: Boolean? = null
+        compose.setContent {
+            SlablessTheme(catalog.default.dark!!) {
+                ExportChoiceSheet(ExportSizes(240L * 1024, 18L * 1024 * 1024, 21), onExport = { exported = it }, onDismiss = {})
+            }
+        }
+        compose.onNodeWithText("Collection and pictures").assertIsDisplayed()
+        compose.onNodeWithText("Export (≈ 18 MB)").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/backup_export_choice_dark.png")
+        compose.onNodeWithText("Collection only").performClick()
+        compose.onNodeWithText("come back without their pictures", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Export (≈ 240 KB)").performClick()
+        assertThat(exported).isFalse()
+    }
+
 }

@@ -90,8 +90,10 @@ fun SettingsScreen(
             ) {
                 BackupSection(
                     state = backupState,
-                    backupFileName = backupViewModel.backupFileName(),
+                    backupFileName = backupViewModel::backupFileName,
                     csvFileName = backupViewModel.csvFileName(),
+                    onOpenExport = backupViewModel::openExport,
+                    onCloseExport = backupViewModel::closeExport,
                     onExport = backupViewModel::export,
                     onExportCsv = backupViewModel::exportCsv,
                     onPickRestore = backupViewModel::pickForRestore,

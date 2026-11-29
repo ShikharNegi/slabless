@@ -31,7 +31,7 @@ price lookups works offline.
   report. It is an estimate only, never an official grade. The card's number is read from the video
   to link the pre-grade to the card (and to your copy of it, if you own several), so each card's page
   lists its pre-grades.
-- **Themes** (light and dark, plus fun themes), **backup and restore** (JSON), CSV export for
+- **Themes** (light and dark, plus fun themes), **backup and restore** (one file, with or without pre-grade pictures), CSV export for
   spreadsheets, and optional vibration feedback while scanning.
 
 ## Privacy

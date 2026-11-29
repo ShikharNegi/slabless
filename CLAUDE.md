@@ -590,6 +590,10 @@ today).
   Room entities; bump `CURRENT_VERSION` and map old versions when the DB changes) with
   copies, their cards/variants, price history and waiting scans; CSV export for
   spreadsheets. Files go through the system file picker (SAF Uris, no permissions).
+  Export opens a choice (`ExportChoiceSheet`, mockup approved; sizes from `exportSizes()`): "Collection and pictures"
+  (default) = a zip with `backup.json` + `pictures/<imageKey>/<file>` for each pre-grade's picture folder, or
+  "Collection only" = the plain JSON. Reading sniffs the zip magic; zip pictures are staged in `cache/restore-pictures`
+  (only plain `pictures/<key>/<file>` names, size caps) and copied into `filesDir/pregrades/` after the restore.
   Restore replaces the collection after saving a safety copy in `filesDir/backups`
   (last 3); "Undo" restores it. Android Auto Backup (`allowBackup`) also covers the DB.
 - Binders UI: binder drop-down (default Unsorted, "New binder…") in the add form

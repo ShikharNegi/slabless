@@ -12,6 +12,30 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import kotlin.math.roundToInt
+import app.slabless.ui.components.ControlShape
+import app.slabless.ui.components.CardShape
+import app.slabless.theme.mono
+import app.slabless.data.backup.ExportSizes
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.Surface
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Button
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.HorizontalDivider
@@ -35,16 +59,22 @@ import java.time.format.FormatStyle
 @Composable
 fun BackupSection(
     state: BackupUiState,
-    backupFileName: String,
+    backupFileName: (withPictures: Boolean) -> String,
     csvFileName: String,
-    onExport: (android.net.Uri) -> Unit,
+    onOpenExport: () -> Unit,
+    onCloseExport: () -> Unit,
+    onExport: (android.net.Uri, withPictures: Boolean) -> Unit,
     onExportCsv: (android.net.Uri) -> Unit,
     onPickRestore: (android.net.Uri) -> Unit,
     onConfirmRestore: () -> Unit,
     onCancelRestore: () -> Unit,
 ) {
+    // one "Save as" per kind, so the file gets the right type (.json, or .zip with pictures)
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        uri?.let(onExport)
+        uri?.let { onExport(it, false) }
+    }
+    val zipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        uri?.let { onExport(it, true) }
     }
     val csvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         uri?.let(onExportCsv)
@@ -54,10 +84,16 @@ fun BackupSection(
     }
     BackupSectionContent(
         state = state,
-        onExport = { exportLauncher.launch(backupFileName) },
+        onExport = onOpenExport,
+        onExportChoice = { withPictures ->
+            if (withPictures) zipLauncher.launch(backupFileName(true)) else exportLauncher.launch(backupFileName(false))
+        },
+        onCloseExport = onCloseExport,
         onExportCsv = { csvLauncher.launch(csvFileName) },
         // Some file managers label .json files as text or binary, so accept those too.
-        onRestore = { restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+        onRestore = {
+            restoreLauncher.launch(arrayOf("application/json", "application/zip", "text/plain", "application/octet-stream"))
+        },
         onConfirmRestore = onConfirmRestore,
         onCancelRestore = onCancelRestore,
     )
@@ -71,8 +107,11 @@ fun BackupSectionContent(
     onRestore: () -> Unit,
     onConfirmRestore: () -> Unit,
     onCancelRestore: () -> Unit,
+    onExportChoice: (withPictures: Boolean) -> Unit = {},
+    onCloseExport: () -> Unit = {},
 ) {
     val colors = SlablessTheme.colors
+    state.exportChoice?.let { sizes -> ExportChoiceSheet(sizes, onExport = onExportChoice, onDismiss = onCloseExport) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             "Your collection is stored only on this phone. Save a backup file somewhere safe (Downloads, Google Drive…) " +
@@ -104,6 +143,8 @@ fun BackupSectionContent(
                     "This backup from $date has ${s.distinctCards} ${if (s.distinctCards == 1) "card" else "cards"} " +
                         "(${s.totalCopies} ${if (s.totalCopies == 1) "copy" else "copies"})" +
                         (if (s.pendingScans > 0) " and ${s.pendingScans} waiting ${if (s.pendingScans == 1) "scan" else "scans"}" else "") +
+                        (if (s.preGrades > 0) "; ${s.preGrades} ${if (s.preGrades == 1) "pre-grade" else "pre-grades"}" else "") +
+                        (if (s.preGradesWithPictures > 0) ", ${s.preGradesWithPictures} with pictures" else "") +
                         ". Your current collection will be replaced. You can undo this right after.",
                     color = colors.text,
                 )
@@ -127,5 +168,102 @@ private fun DataButton(text: String, enabled: Boolean, onClick: () -> Unit) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.mutedText)
         }
         HorizontalDivider(color = colors.border)
+    }
+}
+
+/**
+ * Export choice (mockup approved): the whole collection with the pre-grade pictures (a zip; the default, since only it
+ * restores everything after a reinstall), or the collection alone (the small JSON file). Sizes are what's on the
+ * phone now.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ExportChoiceSheet(sizes: ExportSizes, onExport: (withPictures: Boolean) -> Unit, onDismiss: () -> Unit) {
+    val colors = SlablessTheme.colors
+    var withPictures by rememberSaveable { mutableStateOf(true) }
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surface) {
+        Column(
+            // scrolls on short screens, so Export and Cancel can always be reached
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 24.dp).selectableGroup(),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Export backup", style = MaterialTheme.typography.titleLarge, color = colors.text)
+                Text("One file, saved wherever you choose next.", style = MaterialTheme.typography.bodyMedium, color = colors.mutedText)
+            }
+            val n = sizes.preGradesWithPictures
+            ExportOption(
+                title = "Collection and pictures",
+                size = formatSize(sizes.dataBytes + sizes.pictureBytes),
+                detail = if (n > 0) {
+                    "Cards, binders, prices, waiting scans and $n ${if (n == 1) "pre-grade" else "pre-grades"} with their pictures. " +
+                        "Restores everything, even on a new phone."
+                } else {
+                    "Cards, binders, prices and waiting scans. No pre-grade pictures on this phone yet."
+                },
+                selected = withPictures,
+                onClick = { withPictures = true },
+            )
+            ExportOption(
+                title = "Collection only",
+                size = formatSize(sizes.dataBytes),
+                detail = "Everything except the pre-grade pictures. A small file to send yourself or keep many copies of.",
+                selected = !withPictures,
+                onClick = { withPictures = false },
+            )
+            if (!withPictures && n > 0) {
+                Text(
+                    "After a reinstall or on a new phone, pre-grades from this file come back without their pictures.",
+                    style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Button(
+                    onClick = { onExport(withPictures) },
+                    shape = ControlShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text("Export (${formatSize(if (withPictures) sizes.dataBytes + sizes.pictureBytes else sizes.dataBytes)})") }
+                TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text("Cancel", color = colors.mutedText)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExportOption(title: String, size: String, detail: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = SlablessTheme.colors
+    Surface(
+        shape = CardShape,
+        color = if (selected) colors.background else Color.Transparent,
+        border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) colors.accent else colors.border),
+        modifier = Modifier.fillMaxWidth().selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+    ) {
+        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            RadioButton(
+                selected = selected, onClick = null,
+                colors = RadioButtonDefaults.colors(selectedColor = colors.accent, unselectedColor = colors.mutedText),
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = colors.text, modifier = Modifier.weight(1f))
+                    Text(size, style = MaterialTheme.typography.bodyMedium.mono(), color = colors.text)
+                }
+                Text(detail, style = MaterialTheme.typography.bodyMedium, color = colors.mutedText)
+            }
+        }
+    }
+}
+
+/** "≈ 240 KB", "≈ 1.4 MB", "≈ 18 MB": a rough size, as shown on the export choice. */
+fun formatSize(bytes: Long): String {
+    val kb = bytes / 1024.0
+    val mb = kb / 1024.0
+    return when {
+        mb >= 10 -> "≈ %d MB".format(mb.roundToInt())
+        mb >= 1 -> "≈ %.1f MB".format(java.util.Locale.ROOT, mb)
+        else -> "≈ %d KB".format(maxOf(1, kb.roundToInt()))
     }
 }

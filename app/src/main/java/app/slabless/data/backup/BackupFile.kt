@@ -148,6 +148,16 @@ data class BackupSummary(
     val totalCopies: Int,
     val pendingScans: Int,
     val preGrades: Int = 0,
+    /** Pre-grades whose pictures come with the file (zip backups only). */
+    val preGradesWithPictures: Int = 0,
 )
+
+/** A backup read from a file: the data, and the pictures that came with it (a zip), staged until the restore. */
+data class ReadBackup(val file: BackupFile, val pictures: java.io.File? = null) {
+    val preGradesWithPictures: Int get() = pictures?.list()?.size ?: 0
+}
+
+/** Sizes shown on the export choice, in bytes: the data alone, and the pre-grade pictures. */
+data class ExportSizes(val dataBytes: Long, val pictureBytes: Long, val preGradesWithPictures: Int)
 
 class InvalidBackupException(message: String, cause: Throwable? = null) : Exception(message, cause)

@@ -21,6 +21,10 @@ import org.junit.After
 import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
+import java.util.zip.ZipOutputStream
+import java.util.zip.ZipEntry
+import app.slabless.data.db.entity.PreGradeEntity
+import android.content.Context
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 
@@ -173,10 +177,62 @@ class BackupRepositoryTest {
         val uri = Uri.fromFile(file)
         assertThat(backups.exportTo(uri).totalCopies).isEqualTo(2)
         assertThat(file.readText()).contains("\"format\": \"slabless-backup\"")
-        assertThat(backups.read(uri).copies.single().quantity).isEqualTo(2)
+        assertThat(backups.read(uri).file.copies.single().quantity).isEqualTo(2)
 
         val csv = File(tmp.root, "collection.csv")
         assertThat(backups.exportCsvTo(Uri.fromFile(csv))).isEqualTo(1)
         assertThat(csv.readLines()).hasSize(2)
     }
+
+    @Test
+    fun `a backup with pictures brings them back after they were lost`() = runTest {
+        seedCollection()
+        db.preGradeDao().insert(
+            PreGradeEntity(imageKey = "pg1", createdAt = 1, frontLeft = 250, frontRight = 250, frontTop = 250, frontBottom = 250),
+        )
+        val pictures = File(ApplicationProvider.getApplicationContext<Context>().filesDir, "pregrades/pg1").apply { mkdirs() }
+        File(pictures, "front-m80.jpg").writeBytes(ByteArray(3000) { it.toByte() })
+        File(pictures, "surface-front-1-1.jpg").writeBytes(ByteArray(500) { 7 })
+
+        val sizes = backups.exportSizes()
+        assertThat(sizes.preGradesWithPictures).isEqualTo(1)
+        assertThat(sizes.pictureBytes).isEqualTo(3500)
+
+        val zip = File(tmp.root, "backup.zip")
+        assertThat(backups.exportTo(Uri.fromFile(zip), withPictures = true).preGradesWithPictures).isEqualTo(1)
+
+        pictures.deleteRecursively() // a reinstall
+        val read = backups.read(Uri.fromFile(zip))
+        assertThat(read.file.copies.single().quantity).isEqualTo(2)
+        assertThat(read.preGradesWithPictures).isEqualTo(1)
+        assertThat(backups.summarize(read.file, read.preGradesWithPictures).preGradesWithPictures).isEqualTo(1)
+
+        backups.restore(read.file, read.pictures)
+        assertThat(File(pictures, "front-m80.jpg").readBytes()).isEqualTo(ByteArray(3000) { it.toByte() })
+        assertThat(File(pictures, "surface-front-1-1.jpg").length()).isEqualTo(500)
+        assertThat(read.pictures!!.exists()).isFalse() // the staged copy is cleaned up
+    }
+
+    @Test
+    fun `a zip with no backup inside is refused, and files aimed outside the pictures are skipped`() = runTest {
+        val empty = File(tmp.root, "other.zip").also { f ->
+            ZipOutputStream(f.outputStream()).use { it.putNextEntry(ZipEntry("photo.jpg")); it.write(1); it.closeEntry() }
+        }
+        val error = runCatching { backups.read(Uri.fromFile(empty)) }.exceptionOrNull()
+        assertThat(error).isInstanceOf(InvalidBackupException::class.java)
+
+        seedCollection()
+        val json = backups.encode(backups.build())
+        val sneaky = File(tmp.root, "sneaky.zip").also { f ->
+            ZipOutputStream(f.outputStream()).use { zip ->
+                zip.putNextEntry(ZipEntry("backup.json")); zip.write(json.toByteArray()); zip.closeEntry()
+                zip.putNextEntry(ZipEntry("pictures/../../shared_prefs/x.xml")); zip.write(1); zip.closeEntry()
+                zip.putNextEntry(ZipEntry("pictures/../x.jpg")); zip.write(1); zip.closeEntry()
+            }
+        }
+        val read = backups.read(Uri.fromFile(sneaky))
+        assertThat(read.file.copies).isNotEmpty()
+        assertThat(read.pictures).isNull() // nothing usable was staged
+    }
+
 }

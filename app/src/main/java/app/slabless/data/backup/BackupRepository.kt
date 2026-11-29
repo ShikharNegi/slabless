@@ -27,6 +27,15 @@ import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
+import app.slabless.data.grading.PreGradeRepository
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -119,30 +128,99 @@ class BackupRepository @Inject constructor(
         return file.copy(copies = file.copies.map { if (it.binderId != null && it.binderId !in binderIds) it.copy(binderId = null) else it })
     }
 
-    fun summarize(file: BackupFile) = BackupSummary(
+    fun summarize(file: BackupFile, preGradesWithPictures: Int = 0) = BackupSummary(
         exportedAt = file.exportedAt,
         distinctCards = file.copies.map { it.cardId }.distinct().size,
         totalCopies = file.copies.sumOf { it.quantity },
         pendingScans = file.pending.size,
         preGrades = file.preGrades.size,
+        preGradesWithPictures = preGradesWithPictures,
     )
+
+    /** What each kind of export would weigh, worked out when the export choice opens. */
+    suspend fun exportSizes(): ExportSizes = withContext(io) {
+        val backup = build()
+        val withPictures = backup.preGrades.map { pictureFiles(it.imageKey) }.filter { it.isNotEmpty() }
+        ExportSizes(
+            dataBytes = encode(backup).toByteArray().size.toLong(),
+            pictureBytes = withPictures.sumOf { files -> files.sumOf { it.length() } },
+            preGradesWithPictures = withPictures.size,
+        )
+    }
 
     // ---- Files -------------------------------------------------------------------------
 
-    suspend fun exportTo(uri: Uri): BackupSummary {
+    /**
+     * [withPictures]: a zip holding the same JSON plus each pre-grade's picture folder, so a restore after a
+     * reinstall or on a new phone brings the pictures back. Without: the plain JSON file, as before.
+     */
+    suspend fun exportTo(uri: Uri, withPictures: Boolean = false): BackupSummary {
         val backup = build()
-        withContext(io) {
-            context.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter()?.use { it.write(encode(backup)) }
-                ?: error("Couldn't open the file for writing")
+        val pictures = withContext(io) {
+            val out = context.contentResolver.openOutputStream(uri, "wt") ?: error("Couldn't open the file for writing")
+            if (withPictures) {
+                writeZip(backup, out)
+            } else {
+                out.bufferedWriter().use { it.write(encode(backup)) }
+                0
+            }
         }
-        return summarize(backup)
+        return summarize(backup, pictures)
     }
 
-    suspend fun read(uri: Uri): BackupFile = withContext(io) {
-        val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-            ?: throw InvalidBackupException("Couldn't open the file.")
-        decode(text)
+    /** Reads a backup: the plain JSON file, or a zip with pictures (staged in the cache until the restore is confirmed). */
+    suspend fun read(uri: Uri): ReadBackup = withContext(io) {
+        val input = context.contentResolver.openInputStream(uri) ?: throw InvalidBackupException("Couldn't open the file.")
+        BufferedInputStream(input).use { stream ->
+            stream.mark(ZIP_MAGIC.size)
+            val head = ByteArray(ZIP_MAGIC.size).also { stream.read(it) }
+            stream.reset()
+            if (head.contentEquals(ZIP_MAGIC)) readZip(stream) else ReadBackup(decode(stream.bufferedReader().readText()))
+        }
     }
+
+    private fun writeZip(backup: BackupFile, out: OutputStream): Int = ZipOutputStream(BufferedOutputStream(out)).use { zip ->
+        zip.putNextEntry(ZipEntry(ZIP_JSON))
+        zip.write(encode(backup).toByteArray())
+        zip.closeEntry()
+        var count = 0
+        for (p in backup.preGrades) {
+            val files = pictureFiles(p.imageKey)
+            if (files.isEmpty()) continue
+            count++
+            for (f in files) {
+                zip.putNextEntry(ZipEntry("$ZIP_PICTURES/${p.imageKey}/${f.name}"))
+                f.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+        }
+        count
+    }
+
+    private fun readZip(stream: InputStream): ReadBackup {
+        val staged = File(context.cacheDir, STAGED_PICTURES).apply { deleteRecursively(); mkdirs() }
+        var text: String? = null
+        ZipInputStream(stream).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                val name = entry.name
+                val picture = PICTURE_ENTRY.matchEntire(name)
+                when {
+                    name == ZIP_JSON -> text = String(zip.readCapped(MAX_JSON_BYTES), Charsets.UTF_8)
+                    // only "pictures/<key>/<file>" with plain names: nothing can be written outside the staging folder
+                    picture != null && picture.groupValues.drop(1).none { it == "." || it == ".." } -> {
+                        val (key, fileName) = picture.destructured
+                        File(staged, key).apply { mkdirs() }.resolve(fileName).writeBytes(zip.readCapped(MAX_PICTURE_BYTES))
+                    }
+                }
+            }
+        }
+        val json = text ?: throw InvalidBackupException("This zip file isn't a Slabless backup.")
+        return ReadBackup(decode(json), staged.takeIf { it.list()?.isNotEmpty() == true })
+    }
+
+    private fun pictureFiles(key: String): List<File> =
+        File(File(context.filesDir, PreGradeRepository.DIR), key).listFiles()?.filter { it.isFile }.orEmpty()
 
     /** Spreadsheet export (one row per owned copy). Not restorable; use the JSON backup for that. */
     suspend fun exportCsvTo(uri: Uri): Int {
@@ -162,9 +240,19 @@ class BackupRepository @Inject constructor(
      * collection is saved first as a safety copy, so [undoLastRestore] can bring it back.
      * Cached cards, variants and price history from the file are merged in.
      */
-    suspend fun restore(backup: BackupFile) {
+    suspend fun restore(backup: BackupFile, pictures: File? = null) {
         saveSafetyCopy(build())
         apply(backup)
+        if (pictures != null) withContext(io) { putPicturesBack(backup, pictures) }
+    }
+
+    /** Pictures from a backup go back where pre-grades look for them (by image key), for the pre-grades it holds. */
+    private fun putPicturesBack(backup: BackupFile, staged: File) {
+        val keys = backup.preGrades.map { it.imageKey }.toSet()
+        staged.listFiles()?.filter { it.isDirectory && it.name in keys }?.forEach { dir ->
+            dir.copyRecursively(File(File(context.filesDir, PreGradeRepository.DIR), dir.name), overwrite = true)
+        }
+        staged.deleteRecursively()
     }
 
     fun hasSafetyCopy(): Boolean = latestSafetyCopy() != null
@@ -238,6 +326,29 @@ class BackupRepository @Inject constructor(
     }
 
     companion object {
+        private val ZIP_MAGIC = byteArrayOf(0x50, 0x4B, 0x03, 0x04)
+        private const val ZIP_JSON = "backup.json"
+        private const val ZIP_PICTURES = "pictures"
+        private val PICTURE_ENTRY = Regex("$ZIP_PICTURES/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)")
+        private const val STAGED_PICTURES = "restore-pictures"
+        // a pre-grade's pictures stay under 1 MB; these only stop a broken or hostile file filling the phone
+        private const val MAX_PICTURE_BYTES = 8L * 1024 * 1024
+        private const val MAX_JSON_BYTES = 64L * 1024 * 1024
+
+        private fun InputStream.readCapped(limit: Long): ByteArray {
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(64 * 1024)
+            var total = 0L
+            while (true) {
+                val n = read(buffer)
+                if (n < 0) break
+                total += n
+                if (total > limit) throw InvalidBackupException("This backup has a file that's too large.")
+                out.write(buffer, 0, n)
+            }
+            return out.toByteArray()
+        }
+
         private const val CHUNK = 500 // SQLite limits the number of query parameters
         private const val SAFETY_PREFIX = "before-restore-"
         private const val KEEP_SAFETY_COPIES = 3

@@ -3,9 +3,10 @@ package app.slabless.ui.settings
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.slabless.data.backup.BackupFile
 import app.slabless.data.backup.BackupRepository
 import app.slabless.data.backup.BackupSummary
+import app.slabless.data.backup.ReadBackup
+import app.slabless.data.backup.ExportSizes
 import app.slabless.data.backup.InvalidBackupException
 import app.slabless.data.pending.PendingScanRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,9 +24,14 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
 /** A backup the user picked, waiting for "Replace" to be confirmed. */
-data class RestorePreview(val summary: BackupSummary, internal val file: BackupFile)
+data class RestorePreview(val summary: BackupSummary, internal val read: ReadBackup? = null)
 
-data class BackupUiState(val busy: Boolean = false, val preview: RestorePreview? = null)
+data class BackupUiState(
+    val busy: Boolean = false,
+    val preview: RestorePreview? = null,
+    /** Non-null while the export choice (with or without pictures) is open. */
+    val exportChoice: ExportSizes? = null,
+)
 
 /** One-off message; [offerUndo] adds an "Undo" action that rolls a restore back. */
 data class BackupMessage(val text: String, val offerUndo: Boolean = false)
@@ -44,12 +50,27 @@ class BackupViewModel @Inject constructor(
     val messages: Flow<BackupMessage> = _messages.receiveAsFlow()
 
     /** Suggested file names for the system "Save as" dialog. */
-    fun backupFileName() = "slabless-backup-${LocalDate.now(clock.withZone(ZoneId.systemDefault()))}.json"
+    fun backupFileName(withPictures: Boolean = false) =
+        "slabless-backup-${LocalDate.now(clock.withZone(ZoneId.systemDefault()))}.${if (withPictures) "zip" else "json"}"
     fun csvFileName() = "slabless-collection-${LocalDate.now(clock.withZone(ZoneId.systemDefault()))}.csv"
 
-    fun export(uri: Uri) = work {
-        val summary = backups.exportTo(uri)
-        BackupMessage("Backup saved: ${summary.distinctCards} ${plural(summary.distinctCards, "card")}, ${summary.totalCopies} ${plural(summary.totalCopies, "copy", "copies")}.")
+    /** Opens the export choice, with the size of each kind worked out from what's on the phone. */
+    fun openExport() = work {
+        _state.value = _state.value.copy(exportChoice = backups.exportSizes())
+        null
+    }
+
+    fun closeExport() {
+        _state.value = _state.value.copy(exportChoice = null)
+    }
+
+    fun export(uri: Uri, withPictures: Boolean = false) = work {
+        _state.value = _state.value.copy(exportChoice = null)
+        val summary = backups.exportTo(uri, withPictures)
+        BackupMessage(
+            "Backup saved: ${summary.distinctCards} ${plural(summary.distinctCards, "card")}, ${summary.totalCopies} ${plural(summary.totalCopies, "copy", "copies")}" +
+                (if (withPictures && summary.preGradesWithPictures > 0) ", pictures of ${summary.preGradesWithPictures} ${plural(summary.preGradesWithPictures, "pre-grade")}" else "") + ".",
+        )
     }
 
     fun exportCsv(uri: Uri) = work {
@@ -59,12 +80,13 @@ class BackupViewModel @Inject constructor(
 
     /** The user picked a file to restore: validate it and ask for confirmation. */
     fun pickForRestore(uri: Uri) = work {
-        val file = backups.read(uri)
-        _state.value = _state.value.copy(preview = RestorePreview(backups.summarize(file), file))
+        val read = backups.read(uri)
+        _state.value = _state.value.copy(preview = RestorePreview(backups.summarize(read.file, read.preGradesWithPictures), read))
         null
     }
 
     fun cancelRestore() {
+        _state.value.preview?.read?.pictures?.deleteRecursively()
         _state.value = _state.value.copy(preview = null)
     }
 
@@ -72,7 +94,8 @@ class BackupViewModel @Inject constructor(
         val preview = _state.value.preview ?: return
         _state.value = _state.value.copy(preview = null)
         work {
-            backups.restore(preview.file)
+            val read = preview.read ?: return@work null
+            backups.restore(read.file, read.pictures)
             pendingScans.scheduleIfNeeded() // restored waiting scans get looked up when online
             BackupMessage("Collection restored.", offerUndo = true)
         }
