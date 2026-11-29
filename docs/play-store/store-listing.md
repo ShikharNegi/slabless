@@ -1,0 +1,80 @@
+# Store listing (draft)
+
+Character limits are the Play Console's. No creature names, logos or artwork anywhere in the listing, the
+screenshots or the feature graphic (the store would also reject unlicensed trademarks).
+
+## App name (max 30)
+
+**Slabless: Card Collection** (25)
+
+Alternatives: "Slabless – Card Tracker" (23), "Slabless: Cards & Pre-grade" (27).
+
+## Short description (max 80)
+
+**Track your trading cards and prices, and estimate their condition from a video.** (78)
+
+## Full description (max 4,000)
+
+> Slabless is a free app for trading card collectors. Scan your cards, see what your collection is worth, and get
+> an estimate of a card's condition from a short video, all on your phone, with no account and no ads.
+>
+> **Scan cards in seconds**
+> Point the camera at a card: Slabless reads its number and name and finds it in the TCGdex card database. Keep
+> scanning and add a whole stack at once, then set the condition, price paid and binder for all of them.
+> No connection? Scans wait and are matched when you're back online.
+>
+> **Your collection, organised**
+> Sort cards into your own coloured binders, track every version and condition you own, and search by name or
+> number. Each card has its own page with its versions and your copies.
+>
+> **Prices that stay up to date**
+> Cardmarket (EUR) prices with TCGplayer (USD) as a second source, refreshed once a day, with a 30- and 90-day
+> price chart for each card and your collection's total value.
+>
+> **Pre-grade: an estimate before you submit**
+> Record a short video of the card tilting under the phone's torch. Slabless measures centering, looks for
+> whitening and marks on the corners and edges, and checks the surface for scratches that catch the light. You get
+> an estimated grade range on a 1–10 scale, with sub-grades and what's holding it back, plus zoomable pictures of
+> every corner and edge. A guide shows which way to tilt, and a detailed check adds close-ups of each corner.
+> No time for a video? Check a photo from your gallery for centering.
+>
+> It's an estimate from a phone camera, not an official grade: professional grading can differ. Slabless shows
+> what it measured and why; you decide what to do with your card.
+>
+> **Private by design**
+> No accounts, no ads, no tracking. Your collection and pre-grades stay on your phone. Back up to a single file
+> (with your pre-grade pictures) whenever you like, or export a spreadsheet.
+>
+> **Make it yours**
+> A calm, readable design with a choice of colour themes, each in light and dark.
+>
+> Card data and prices come from TCGdex, a free, open card database. Prices are a guide only.
+> Slabless is an independent, free app. It is not affiliated with or endorsed by any trading card game publisher.
+> Card names and images belong to their owners.
+
+(about 2,000 characters; room to add release highlights later)
+
+## Category and tags
+
+- **Category:** Tools. (Alternatives: Lifestyle, Entertainment. Tools fits "scanner + estimate"; pick by where
+  similar collection apps sit in your country's store.)
+- **Tags** (pick up to 5 from Play's list when it's shown): collecting, scanner, price tracker, organiser.
+
+## Contact details
+
+- **Email (required, public):** [SUPPORT EMAIL]. A separate address from your personal one is a good idea, as it's shown on the store page.
+- **Website (optional):** the GitHub repository or its Pages site.
+- **Privacy policy URL:** where `privacy-policy.md` is hosted (see README).
+
+## Graphics needed
+
+| Asset | Size | Notes |
+|---|---|---|
+| App icon | 512 × 512 PNG | Export of the Open slab icon (blue tile, white lines, orange label strip). |
+| Feature graphic | 1024 × 500 PNG/JPG | Suggestion: the icon on the left, "Scan. Track. Pre-grade." on the right, blue/navy ground. No card art. |
+| Phone screenshots | 2–8, 16:9 or 9:16, 1080 px wide or more | Home, collection, card page with chart, scan tray, pre-grade result, tilt dial, check a photo, themes. Use cards whose pictures aren't shown, or blur the artwork: card art is copyrighted. |
+
+## Release notes for the first release (max 500)
+
+> First release: scan cards, organise them in binders, follow their prices, and get an estimated grade from a short
+> video (or centering from a photo). Everything stays on your phone.

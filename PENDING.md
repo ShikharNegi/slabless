@@ -173,11 +173,22 @@ Everything still to do, in one place. Updated with every change that adds or fin
 
 ## Before publishing
 
-- [ ] Play Console: declare the foreground-service types (dataSync, mediaProcessing) used by the
-      background analysis.
-- [ ] Privacy policy page (Play requires one; the app uses the camera and stores everything on the phone,
-      and only talks to TCGdex).
-- [ ] Store listing and screenshots without trademarked names or artwork (same rule as the app).
+Drafts for the Play Console are in `docs/play-store/` (privacy policy, store listing, Data safety answers, content
+rating, permissions and foreground-service declarations), with placeholders like `[YOUR NAME]` for the owner.
+
+- [ ] **Owner: review the drafts** in `docs/play-store/`, fill in the placeholders, and decide the one open Data
+      safety question (declare the card lookups sent to TCGdex as shared search history: recommended).
+- [ ] **Foreground service type:** drop `dataSync` (meant for data transfers; the close-up analysis doesn't transfer
+      anything, so review may reject it). Keep `mediaProcessing` on Android 15+, and on Android 14 and older run the
+      analysis as ordinary WorkManager work. Then record the short screen video Play asks for.
+- [ ] **Host the privacy policy** at a public URL (GitHub Pages from `/docs` is the simplest).
+
+- [ ] Play Console: fill in the foreground-service declaration from `docs/play-store/app-content.md` (after the
+      `dataSync` change above).
+- [x] Privacy policy drafted (`docs/play-store/privacy-policy.md`): on-device data, TCGdex requests, ML Kit usage
+      metrics, Android's own backup.
+- [ ] Store listing drafted (`docs/play-store/store-listing.md`); still to make: feature graphic and screenshots
+      without trademarked names or card artwork (same rule as the app).
 - [ ] Check what a new personal developer account needs before production (closed test with testers).
 - [ ] **"Support Slabless" option** (owner's decision: no paywall, nothing locked). Voluntary one-time tips
       through Google Play Billing (a few amounts, they unlock nothing, a thank-you note), e.g. under
