@@ -118,4 +118,9 @@ data class PreGradeEntity(
      * with a pre-grade keeps its own row: adding or moving copies never merges into it.
      */
     @ColumnInfo(name = "collection_item_id") val collectionItemId: Long? = null,
+    /**
+     * v14: measured from gallery photos ("Check a photo"), not a video: centering only, one view per side, so
+     * corners, edges and surface aren't graded and the estimate is the centering grade alone.
+     */
+    @ColumnInfo(name = "from_photo", defaultValue = "0") val fromPhoto: Boolean = false,
 )

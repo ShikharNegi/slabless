@@ -16,6 +16,8 @@ import app.slabless.grading.EdgeLines
 import app.slabless.grading.FlawMap
 import app.slabless.grading.GradeEstimate
 import app.slabless.grading.GradeEstimator
+import app.slabless.grading.Confidence
+import app.slabless.grading.GradeCategory
 import app.slabless.grading.OutlineCheck
 import app.slabless.grading.SideInput
 import app.slabless.grading.ResultImages
@@ -82,8 +84,12 @@ class PreGradeRepository internal constructor(
         cardId: String? = null,
         /** Null for a quick check; after a detailed check, the close-ups that could be lined up (maybe none). */
         closeUps: Map<Pair<CardFace, CardCorner>, FlawMap>? = null,
+        /** Measured from gallery photos ("Check a photo"): the estimate is centering only. */
+        fromPhoto: Boolean = false,
     ): Long = withContext(io) {
-        dao.insert(newRow(front, back, cardId).copy(closeUps = closeUps?.let { StoredCloseUps.of(it).encode() }).withEstimate())
+        dao.insert(
+            newRow(front, back, cardId).copy(closeUps = closeUps?.let { StoredCloseUps.of(it).encode() }, fromPhoto = fromPhoto).withEstimate(),
+        )
     }
 
     /**
@@ -335,12 +341,26 @@ fun estimateOf(row: PreGradeEntity): GradeEstimate? {
     val back = row.backCentering()?.takeIf { row.hasBack }
     val edits = StoredUserEdits.decode(row.userEdits)
     val surface = StoredSurface.decode(row.surface)
-    return GradeEstimator.estimateOrNull(
+    val estimate = GradeEstimator.estimateOrNull(
         SideInput(front, quarters(CardFace.FRONT), centeringDoubtful = row.edgesUnclear(CardFace.FRONT) != null),
         back?.let { SideInput(it, quarters(CardFace.BACK), centeringDoubtful = row.edgesUnclear(CardFace.BACK) != null) },
         userFlaws = edits.flaws() + confirmedFlaws(surface, edits.surfaceAnswers()),
         dismissed = edits.dismissedMarks(),
         surfaceChecked = surface?.checked == true,
+    )
+    return if (row.fromPhoto) estimate?.centeringOnly() else estimate
+}
+
+/**
+ * A photo check's estimate: the centering grade alone (no overall grade: corners, edges and surface can't be graded
+ * from a photo), low confidence. Lists and the slab label show that one number.
+ */
+fun GradeEstimate.centeringOnly(): GradeEstimate? {
+    val c = categories[GradeCategory.CENTERING] ?: return null
+    return copy(
+        low = c, high = c, likely = c, confidence = Confidence.LOW,
+        categories = mapOf(GradeCategory.CENTERING to c), corners = emptyList(), edges = emptyList(),
+        reasons = reasons.filter { it.category == GradeCategory.CENTERING },
     )
 }
 

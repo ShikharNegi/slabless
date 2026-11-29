@@ -238,4 +238,27 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun `v13 to v14 keeps pre-grades as video checks`() = runTest {
+        helper.createDatabase(dbName, 13).apply {
+            execSQL(
+                "INSERT INTO pre_grades (image_key, created_at, front_left, front_right, front_top, front_bottom, has_back, " +
+                    "grade_low, grade_high, grade_likely, status, seen, analysis_done, analysis_total) " +
+                    "VALUES ('k', 5, 240, 250, 300, 230, 0, 7, 9, 9, 'READY', 1, 0, 0)",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 14, true).close()
+        val db = Room.databaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext, SlablessDatabase::class.java, dbName,
+        ).allowMainThreadQueries().build()
+        try {
+            val row = db.preGradeDao().all().single()
+            assertThat(row.imageKey).isEqualTo("k")
+            assertThat(row.fromPhoto).isFalse()
+        } finally {
+            db.close()
+        }
+    }
 }

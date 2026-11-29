@@ -90,6 +90,7 @@ class BackupRepository @Inject constructor(
                         backOutline = outline(it.backOutlineViews, it.backOutlineAgree),
                         surface = it.surface,
                         copyId = it.collectionItemId,
+                        fromPhoto = it.fromPhoto,
                         link = it.linkStatus?.let { status ->
                             BackupCardLink(status.name, it.linkNumber, it.linkTotal, it.linkName, it.linkCandidates)
                         },
@@ -300,6 +301,7 @@ class BackupRepository @Inject constructor(
                         backOutlineViews = p.backOutline?.getOrNull(0), backOutlineAgree = p.backOutline?.getOrNull(1),
                         surface = p.surface,
                         collectionItemId = p.copyId?.takeIf { it in knownCopies },
+                        fromPhoto = p.fromPhoto,
                         linkStatus = p.link?.status?.let { s -> CardLinkStatus.entries.firstOrNull { it.name == s } },
                         linkNumber = p.link?.number, linkTotal = p.link?.total, linkName = p.link?.name,
                         linkCandidates = p.link?.candidates

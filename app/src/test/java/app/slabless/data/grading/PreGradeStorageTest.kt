@@ -2,6 +2,7 @@ package app.slabless.data.grading
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.slabless.data.backup.BackupFile
 import app.slabless.data.backup.BackupRepository
 import app.slabless.data.collection.CollectionRepository
 import app.slabless.grading.CardCorner
@@ -37,6 +38,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import app.slabless.grading.Confidence
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.opencv.core.Core
@@ -194,6 +196,24 @@ class PreGradeStorageTest {
         val restored = repo.observeAll().first().single()
         assertThat(restored.card!!.id).isEqualTo("s1-7")
         assertThat(restored.preGrade.frontCentering()!!.leftMm).isWithin(0.001).of(3.6)
+    }
+
+    @Test
+    fun `a photo check's estimate is its centering grade alone, and backups keep it a photo check`() = runTest {
+        val centred = Centering(2.5, 2.5, 2.5, 2.5, 0.9)
+        val id = repo.save(SideResult(centred, framed()), back = null, fromPhoto = true)
+        val row = repo.observe(id).first()!!.preGrade
+        assertThat(row.fromPhoto).isTrue()
+        val e = estimateOf(row)!!
+        assertThat(e.categories.keys).containsExactly(GradeCategory.CENTERING)
+        assertThat(e.low to e.high).isEqualTo(10 to 10)
+        assertThat(e.confidence).isEqualTo(Confidence.LOW)
+        assertThat(row.gradeLow to row.gradeHigh).isEqualTo(10 to 10)
+
+        val backups = BackupRepository(ApplicationProvider.getApplicationContext(), db, clock, Dispatchers.Unconfined)
+        val file = backups.decode(backups.encode(backups.build()))
+        backups.restore(file)
+        assertThat(repo.observeAll().first().single().preGrade.fromPhoto).isTrue()
     }
 
     @Test
@@ -357,6 +377,6 @@ class PreGradeStorageTest {
         val file = backups.build()
         val saved = file.preGrades.single { it.imageKey == repo.observe(id).first()!!.preGrade.imageKey }
         assertThat(StoredSurface.decode(saved.surface)!!.front!!.marks()).hasSize(2)
-        assertThat(file.version).isEqualTo(8)
+        assertThat(file.version).isEqualTo(BackupFile.CURRENT_VERSION)
     }
 }
