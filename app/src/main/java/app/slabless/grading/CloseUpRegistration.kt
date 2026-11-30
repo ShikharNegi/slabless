@@ -59,10 +59,22 @@ object CloseUpRegistration {
         val fromPrint: Boolean = false,
         /** With a print hint: how far the edge-found corner was from the print's (mm); NaN otherwise. */
         val hintGapMm: Double = Double.NaN,
-    )
+    ) {
+        /** Placed by the card's print: edges found next to the print's corner, or the print's own placement. */
+        val byPrint: Boolean get() = fromPrint || !hintGapMm.isNaN()
+    }
 
-    /** A frame's corner and its border width readings, as px per mm at 4K (NaN when not found). */
-    data class Measured(val located: Located, val pxPerMmAcross: Double, val pxPerMmDown: Double, val frameLongSide: Double = 3840.0)
+    /**
+     * A frame's corner and its border width readings, as px per mm at 4K (NaN when not found), plus the scale
+     * the print match gave ([printPxPerMm], NaN without one).
+     */
+    data class Measured(
+        val located: Located,
+        val pxPerMmAcross: Double,
+        val pxPerMmDown: Double,
+        val frameLongSide: Double = 3840.0,
+        val printPxPerMm: Double = Double.NaN,
+    )
 
     /**
      * Finds the corner and reads the scale from both borders. [borderAcrossMm]: width of the
@@ -83,18 +95,25 @@ object CloseUpRegistration {
         val across = borderPx(lab, loc.corner, loc.alongSide, loc.alongTop, k) / k / borderAcrossMm
         val down = borderPx(lab, loc.corner, loc.alongTop, loc.alongSide, k) / k / borderDownMm
         lab.release()
-        return Measured(loc, across, down, frame.longSide())
+        return Measured(loc, across, down, frame.longSide(), hint?.second?.div(k) ?: Double.NaN)
     }
 
     /**
-     * The phone barely moves during a close-up, so frames whose corner and angle agree are the ones
-     * lined up right: the largest group within [MAX_DRIFT] and [MAX_TURN_DEGREES] of one frame is
-     * kept, the rest become null (a scratch or crease taken for the edge, or the phone still moving
-     * at the start or end). A group, not the distance from the median: extra frames from those
-     * moments pulled the median off and good frames were dropped.
+     * Which frames are lined up right. Frames placed by the card's print ([Located.byPrint]) are checked
+     * already (edges next to where the print puts the corner), wherever the corner sits in the frame: the
+     * close-up tilt guide has the phone rock a few degrees each way, and at 2× zoom that moves the corner
+     * across up to a fifth of the frame (video1: all 4 corners of a side dropped when only frames close
+     * together counted). With at least 3 such frames, the others (no print match: edges alone) are left out.
+     *
+     * Without the print (no saved picture, or it didn't match), frames whose corner and angle agree are the
+     * ones lined up right: the largest group within [MAX_DRIFT] and [MAX_TURN_DEGREES] of one frame is kept,
+     * the rest become null (a scratch or crease taken for the edge, or the phone still moving at the start or
+     * end). A group, not the distance from the median: extra frames from those moments pulled the median off
+     * and good frames were dropped.
      */
     fun agreeing(measured: List<Measured?>): List<Measured?> {
         val found = measured.filterNotNull()
+        if (found.count { it.located.byPrint } >= 3) return measured.map { m -> m?.takeIf { it.located.byPrint } }
         if (found.size < 3) return measured
         fun close(a: Measured, b: Measured): Boolean {
             val dx = a.located.corner.x / a.frameLongSide - b.located.corner.x / b.frameLongSide
@@ -109,14 +128,15 @@ object CloseUpRegistration {
     private fun angleOf(p: Point) = Math.toDegrees(kotlin.math.atan2(p.y, p.x))
 
     /**
-     * One scale (px per mm at 4K) for a whole close-up: the median of all readings in the range
-     * 2× zoom from the usual distance can give. Null with too few readings.
+     * One scale (px per mm at 4K) for a whole close-up: the median of all border readings in the range
+     * 2× zoom from the usual distance can give. With too few of those (a silver border read in few frames),
+     * the median of the print match's scales (it agrees with the borders within ~5%). Null with neither.
      */
     fun scale(measured: List<Measured>): Double? {
-        val readings = measured.flatMap { listOf(it.pxPerMmAcross, it.pxPerMmDown) }
-            .filter { !it.isNaN() && it in MIN_SCALE..MAX_SCALE }
-            .sorted()
-        return if (readings.size < MIN_READINGS) null else readings[readings.size / 2]
+        fun median(values: List<Double>) = values.filter { !it.isNaN() && it in MIN_SCALE..MAX_SCALE }.sorted()
+            .takeIf { it.size >= MIN_READINGS }?.let { it[it.size / 2] }
+        return median(measured.flatMap { listOf(it.pxPerMmAcross, it.pxPerMmDown) })
+            ?: median(measured.map { it.printPxPerMm })
     }
 
     /** Flattens [frame] to the standard view, given its corner and the close-up's [scale] (px per mm at 4K). */
@@ -484,8 +504,12 @@ object CloseUpRegistration {
     }
 
     private const val SAMPLES = 60
-    /** Plausible close-up scales at 4K: a quarter of the card fills between ~60 and ~20 mm of the frame's width. */
-    private const val MIN_SCALE = 35.0
+    /**
+     * Plausible close-up scales at 4K: between ~85 and ~20 mm of card across the frame's short side. Was 35: the
+     * owner's video1 close-ups (S26, Nov 30) were filmed a little further away, at 29–38 by both borders and print,
+     * and the front's whole scale was thrown out. Below the flattened view's 30 px/mm it is enlarged a little.
+     */
+    private const val MIN_SCALE = 25.0
     private const val MAX_SCALE = 110.0
     private const val MIN_READINGS = 4
     /**
@@ -511,10 +535,10 @@ object CloseUpRegistration {
     private const val SAME_OUTSIDE = 65.0
     /** Width of the position bins (px at half 4K) when looking for the line most hits agree on. */
     private const val LINE_BAND = 4
-    /** How far a frame's corner may be from the close-up's median, as a share of the frame's long side. */
     /** An edge-found corner this close to the print's (and its edges within [HINT_DEGREES]) is the card's. */
     private const val HINT_MM = 1.5
     private const val HINT_DEGREES = 4.0
+    /** Without the print: how far a frame's corner may be from the group's, as a share of the frame's long side. */
     private const val MAX_DRIFT = 0.04
     private const val MAX_TURN_DEGREES = 2.0
     /** Smallest averaged colour step (Lab, 8-bit scale) that counts as the border's end. */

@@ -117,8 +117,12 @@ class CloseUpAnalyzer @Inject constructor(private val debugVideos: DebugVideos) 
     private fun decoder(video: File) = VideoDecoder(video, fps = FPS, maxSide = 3840, maxFrames = MAX_FRAMES)
 
     private companion object {
-        /** ~16 frames over a 5 s close-up: enough to stack, little enough memory at 4K. */
-        const val FPS = 3.2
+        /**
+         * Up to 10 a second, but never more than [MAX_FRAMES] (the decoder spreads them over the clip): ~16 frames
+         * whatever the close-up's length. Was 3.2 for 5 s close-ups; the tilt guide now ends them after ~3 s,
+         * which left 9–11 frames.
+         */
+        const val FPS = 10.0
         const val MAX_FRAMES = 16
         const val MIN_FRAMES = 5
     }

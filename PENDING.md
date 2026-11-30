@@ -101,6 +101,17 @@ Everything still to do, in one place. Updated with every change that adds or fin
       few printed spots), and the threshold (score 4).
 - [ ] **Shallow dents** aren't found (they score like noise). Idea: join the 2 mm line pieces into longer
       curves. Not promised to work.
+- [x] **Corners "–" after a detailed check** (video1, Nov 30: all 8 corners "couldn't be lined up" though the
+      pictures were clear). The close-up tilt dial rocks the phone, so the corner moves across the frame; the line-up
+      only kept frames close together (2–5 of 9–11), and the front's scale (29–36 px/mm, filmed a little further away)
+      was below the accepted range. Now print-placed frames are kept wherever they are, the range starts at 25, and
+      ~16 frames are taken from each ~3 s close-up. Offline on video1: 13–16 frames per corner, all corners graded.
+- [ ] **Owner: re-record a detailed check** with the next build (the same card is fine) and check every corner gets a
+      grade. Also check the front's **bottom edge**: on the shrunk copies I could test with, a long faint line in the
+      silver border ~1 mm from the edge (foil sheen, most likely) would cost that edge ~4 points. If the result
+      page flags it, keep the debug videos for me.
+- [ ] **Older recordings** (card-videos8–25) aren't on this PC, so the close-up change couldn't be re-checked on them;
+      if they're still somewhere, put them back in `D:\Slabless Videos` and I'll compare.
 - [ ] **"Record again" right after a failed close-up**, instead of finding out at the end.
 - [ ] **Holo confetti and glare speckle** still read as small persistent marks in the close-ups
       (a colour rule there risks missing whitening on blue backs).

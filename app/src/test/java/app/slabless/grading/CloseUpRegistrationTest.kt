@@ -129,6 +129,35 @@ class CloseUpRegistrationTest {
     }
 
     @Test
+    fun `filmed a little further away (about 30 px per mm) still gives a scale, and the print's scale stands in for missing borders`() {
+        val loc = CloseUpRegistration.Located(Point(0.0, 0.0), Point(1.0, 0.0), Point(0.0, 1.0))
+        fun m(a: Double, d: Double, print: Double = Double.NaN) = CloseUpRegistration.Measured(loc, a, d, printPxPerMm = print)
+        // video1 front: borders read 29–36 px/mm and all were thrown out below the old floor of 35
+        assertThat(CloseUpRegistration.scale(listOf(m(30.0, 30.4), m(31.2, 30.0), m(29.6, 30.4)))).isWithin(0.5).of(30.4)
+        // a silver border read in no frame: the print match's scales
+        val noBorders = listOf(m(Double.NaN, Double.NaN, 32.4), m(Double.NaN, 33.0, 32.8), m(Double.NaN, Double.NaN, 33.1), m(Double.NaN, Double.NaN, 33.3))
+        assertThat(CloseUpRegistration.scale(noBorders)).isWithin(0.5).of(33.1)
+        // border readings win when there are enough
+        assertThat(CloseUpRegistration.scale(listOf(m(36.0, 36.0, 30.0), m(36.0, 36.0, 30.0)))).isWithin(0.1).of(36.0)
+    }
+
+    @Test
+    fun `frames placed by the print are kept wherever the rocking phone put the corner`() {
+        fun at(x: Double, y: Double, byPrint: Boolean) = CloseUpRegistration.Measured(
+            CloseUpRegistration.Located(Point(x, y), Point(1.0, 0.0), Point(0.0, 1.0), hintGapMm = if (byPrint) 0.1 else Double.NaN),
+            36.0, 36.0,
+        )
+        // video1 back top-left: the corner moved ~15% of the frame while the close-up tilted each way
+        val frames = listOf(at(394.0, 1057.0, true), at(900.0, 1224.0, true), at(399.0, 1709.0, true), at(620.0, 1338.0, true), at(1500.0, 300.0, false), null)
+        val kept = CloseUpRegistration.agreeing(frames)
+        assertThat(kept.take(4).all { it != null }).isTrue()
+        assertThat(kept[4]).isNull() // no print match: edges alone can't be checked against a moving phone
+        // without the print, frames still have to agree with each other
+        val noPrint = listOf(at(394.0, 1057.0, false), at(400.0, 1060.0, false), at(398.0, 1050.0, false), at(900.0, 1700.0, false))
+        assertThat(CloseUpRegistration.agreeing(noPrint).count { it != null }).isEqualTo(3)
+    }
+
+    @Test
     fun `no card, no result`() {
         val table = Mat(1920, 1080, CvType.CV_8UC3, org.opencv.core.Scalar(70.0, 120.0, 160.0))
         assertThat(CloseUpRegistration.lineUp(listOf(table, table), CardCorner.TOP_LEFT, 3.0, 3.0)).isEmpty()

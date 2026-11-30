@@ -325,7 +325,7 @@ today).
   Ready screen) adds 4 guided 5 s quarter close-ups after each side (`CloseUpReady/Recording`
   states, `QuarterGuide`, 2× zoom from the usual distance because phones can't focus closer
   than ~10 cm, 4K without the live-check stream, files `scan_<time>_<side>_q<1-4>.mp4`); each is
-  analysed in the background by `CloseUpAnalyzer` (decoded at 4K, ≤16 frames, lined up with
+  analysed in the background by `CloseUpAnalyzer` (decoded at 4K, ~16 frames spread over the clip, lined up with
   `CloseUpRegistration` using the side's border widths, then `FlawMapper`; saving waits for these
   jobs). Marks are saved with the pre-grade (`pre_grades.close_ups`, v7, JSON `StoredCloseUps`) and
   written to the debug note. Agreed 4b plan: optional guided
@@ -368,11 +368,15 @@ today).
   just inside both edges, border widths behind them, or card just inside the corner all broke real
   close-ups (glare/holo/full-art borders, silver foil reflects the table, yellow cards on wood).
   Known gap: a table edge parallel to the card with a floor close to the table's colour. Frames kept
-  = the largest group within 4% of the frame and 2° of one frame (not distance from the median:
-  frames from the start/end, phone still moving, pulled it off). On card-videos8–15: 0 of 56
+  (`agreeing`): with ≥3 frames placed by the print (`Located.byPrint`), those, wherever the corner sits (the
+  close-up tilt dial rocks the phone: the corner moves up to ~20% of the frame; video1, Nov 30, S26: every corner
+  of both sides was "–" because only 2–5 of 9–11 frames sat within 4% of each other, though all were within 0.3 mm
+  of the print's corner; now 13–16 of ~16). Without the print: the largest group within 4% of the frame and 2° of
+  one frame (not distance from the median: frames from the start/end, phone still moving, pulled it off). On card-videos8–15: 0 of 56
   close-ups fail (was 2), 740 frames lined up (was 709), estimates within ±1 (damaged c8 6–7 → 7–8); scale = border width in px (colour profile averaged along the edge, first strong
   step, so holo sparkle averages out) ÷ the width measured on the full-card video, ONE scale per
-  close-up = median of all plausible readings (35–110 px/mm at 4K); frames flattened to 30 px/mm
+  close-up = median of all plausible readings (25–110 px/mm at 4K; was 35, video1 read 29–38 and the front lost
+  its scale), or with fewer than 4 the median of the print match's scales; frames flattened to 30 px/mm
   with the corner at 2 mm, other corners mirrored into the same view). Two passes over the video
   (measure, then flatten) so 4K frames are never all in memory.
   `FlawMapper` (in the app, JVM-tested) takes those flattened frames and finds marks in the border
