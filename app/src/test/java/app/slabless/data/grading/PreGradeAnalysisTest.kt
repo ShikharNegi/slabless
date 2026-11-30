@@ -4,8 +4,10 @@ import android.Manifest
 import android.app.Application
 import android.app.NotificationManager
 import android.content.Context
+import android.content.pm.ServiceInfo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.work.ForegroundInfo
 import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
@@ -25,6 +27,7 @@ import app.slabless.grading.ResultImages
 import app.slabless.testing.MutableClock
 import app.slabless.testing.inMemoryDatabase
 import com.google.common.truth.Truth.assertThat
+import com.google.common.util.concurrent.Futures
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -39,6 +42,7 @@ import org.opencv.core.CvType
 import org.opencv.core.Mat
 import org.opencv.core.Scalar
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
 class PreGradeAnalysisTest {
@@ -86,9 +90,16 @@ class PreGradeAnalysisTest {
         if (front) chip else null
     }
 
+    /** What the worker asked WorkManager to show as a foreground service. */
+    private val foregrounds = mutableListOf<ForegroundInfo>()
+
     private fun worker(id: Long, attempt: Int = 0) = TestListenableWorkerBuilder<PreGradeAnalysisWorker>(context)
         .setInputData(workDataOf(PreGradeAnalysisWorker.KEY_ID to id))
         .setRunAttemptCount(attempt)
+        .setForegroundUpdater { _, _, info ->
+            foregrounds += info
+            Futures.immediateFuture(null)
+        }
         .setWorkerFactory(object : WorkerFactory() {
             override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker =
                 PreGradeAnalysisWorker(appContext, workerParameters, repo, fakeCloseUps, notifications, clock)
@@ -136,6 +147,25 @@ class PreGradeAnalysisTest {
 
         repo.markSeen(id)
         assertThat(repo.get(id)!!.seen).isTrue()
+    }
+
+    @Test
+    fun `on Android 15+ it runs as a media-processing foreground service with a progress notification`() = runTest {
+        val id = handOver()
+        worker(id).doWork()
+        assertThat(foregrounds).isNotEmpty()
+        assertThat(foregrounds.map { it.foregroundServiceType }.toSet()).containsExactly(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
+        assertThat(foregrounds.last().notification.extras.getCharSequence("android.text").toString()).startsWith("Close-ups 2 of 2")
+    }
+
+    @Test
+    @Config(sdk = [33])
+    fun `on Android 14 and older it runs as plain background work, and still finishes and notifies`() = runTest {
+        val id = handOver()
+        assertThat(worker(id).doWork()).isEqualTo(ListenableWorker.Result.success())
+        assertThat(foregrounds).isEmpty()
+        assertThat(repo.get(id)!!.status).isEqualTo(PreGradeStatus.READY)
+        assertThat(posted().single().extras.getString("android.title")).isEqualTo("Pre-grade ready: estimated 8–9")
     }
 
     @Test

@@ -31,8 +31,10 @@ fun interface PreGradeAnalysisQueue {
 /**
  * Analyses a detailed check's close-ups after the user has left the recording screen ([PreGradeRepository.saveForAnalysis]
  * saved the sides and moved the videos aside). WorkManager keeps the job across the app being closed or
- * the phone restarting; while it runs it is a foreground service with an ongoing notification (Android
- * stops long background work otherwise). Close-ups are analysed one at a time: each holds 4K frames.
+ * the phone restarting. On Android 15+ it runs as a foreground service (type media processing) with an ongoing
+ * notification, so Android lets it finish after the user leaves the app; older versions have no fitting type, so
+ * there it is ordinary background work, which Android may stop and WorkManager runs again
+ * ([PreGradeNotifications.runsAsForegroundService]). Close-ups are analysed one at a time: each holds 4K frames.
  * When done: the findings and estimate are saved, the videos deleted and "ready" notified. A failure is
  * retried twice; then the pre-grade is marked failed and its videos kept for 2 days ("Try again").
  */
@@ -83,8 +85,9 @@ class PreGradeAnalysisWorker @AssistedInject constructor(
         }
     }
 
-    /** Shows (or updates) the ongoing notification; Android can refuse to start it from the background (a retry). */
+    /** Shows (or updates) the ongoing notification on Android 15+; Android can refuse to start it from the background (a retry). */
     private suspend fun foreground(id: Long, done: Int, total: Int, started: Long) {
+        if (!PreGradeNotifications.runsAsForegroundService()) return
         try {
             setForeground(notifications.progress(id, done, total, PreGradeAnalysisText.estimateMinutes(started, clock.millis(), done, total)))
         } catch (e: CancellationException) {

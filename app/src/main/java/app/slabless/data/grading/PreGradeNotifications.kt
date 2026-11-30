@@ -9,6 +9,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
+import androidx.annotation.ChecksSdkIntAtLeast
+import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -58,7 +60,11 @@ class PreGradeNotifications @Inject constructor(@ApplicationContext private val 
         return PendingIntent.getActivity(context, id.toInt(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
-    /** The ongoing notification, as the foreground-service info WorkManager needs. */
+    /**
+     * The ongoing notification, as the foreground-service info WorkManager needs. Only used where
+     * [runsAsForegroundService] (Android 15+): the service type is media processing.
+     */
+    @RequiresApi(35)
     fun progress(id: Long, done: Int, total: Int, minutesLeft: Int?): ForegroundInfo {
         channels()
         val text = buildString {
@@ -76,12 +82,7 @@ class PreGradeNotifications @Inject constructor(@ApplicationContext private val 
             .setContentIntent(open(id))
             .build()
         val notificationId = PROGRESS_ID_BASE + id.toInt()
-        return when {
-            // Android 15 has a type for exactly this (processing media); before it, data sync is the fit
-            Build.VERSION.SDK_INT >= 35 -> ForegroundInfo(notificationId, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> ForegroundInfo(notificationId, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-            else -> ForegroundInfo(notificationId, notification)
-        }
+        return ForegroundInfo(notificationId, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
     }
 
     /** "Pre-grade ready: estimated 8–9", with the most likely grade and what holds it back. */
@@ -129,6 +130,15 @@ class PreGradeNotifications @Inject constructor(@ApplicationContext private val 
     }
 
     companion object {
+        /**
+         * Whether the analysis runs as a foreground service (ongoing notification). Android 15 added a type for
+         * exactly this work (processing media the user recorded). Older versions have no fitting type (data sync
+         * is for transfers, and Play review checks the type fits), so there it runs as ordinary background work:
+         * Android may stop it, WorkManager then runs it again, and the result still arrives.
+         */
+        @ChecksSdkIntAtLeast(api = 35)
+        fun runsAsForegroundService(): Boolean = Build.VERSION.SDK_INT >= 35
+
         const val EXTRA_PRE_GRADE_ID = "app.slabless.extra.PRE_GRADE_ID"
         private const val CHANNEL_PROGRESS = "pregrade_progress"
         private const val CHANNEL_RESULTS = "pregrade_results"

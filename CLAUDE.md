@@ -287,8 +287,9 @@ today).
   videos moved from cacheDir to `filesDir/pregrade-videos/<imageKey>/`, keeping their `scan_<time>_<side>_q<n>.mp4`
   names (debug copies are named after them; the start-up clean-up only looks in cacheDir)) and `PreGradeAnalysisQueue.enqueue` → `PreGradeAnalysisWorker`
   (WorkManager, unique per id, KEEP): foreground service with an ongoing notification (type
-  mediaProcessing on Android 15+, dataSync before; may be refused when started from the background, then
-  it runs as plain work), close-ups one at a time (4K frames) via `CloseUpAnalyzer.analyze(video, quarter,
+  mediaProcessing, Android 15+ only (`PreGradeNotifications.runsAsForegroundService`; older versions have no
+  fitting type, dataSync was dropped for Play review, so there it is plain work with no ongoing notification);
+  may be refused when started from the background, then it runs as plain work), close-ups one at a time (4K frames) via `CloseUpAnalyzer.analyze(video, quarter,
   centering, picture file)` (the side's saved m80 picture for print matching; the analyzer no longer
   deletes the video), progress written to the row, then `finishAnalysis` (findings, estimate, seen=false,
   videos deleted) and a "ready" notification (estimate + top reason; not while `PreGradeNotifications.watching`
@@ -302,7 +303,7 @@ today).
   `MainActivity` (singleTop, extra `PRE_GRADE_ID`) → shell → analysing route (→ result if done).
   Notification permission (Android 13+): asked once with `NotificationAskSheet` when Detailed check is first
   switched on (DataStore `notifications_asked`), then Android's prompt; "Not now" → results under Grades.
-  Play Console will need the foreground-service type declarations (dataSync, mediaProcessing).
+  Play Console will need the foreground-service type declaration (mediaProcessing).
   Debug builds keep copies of the last 12 tilt videos (`DebugVideos`) in
   `Android/data/app.slabless/files/debug-videos/` (`scan_<time>_<side>.mp4`, plus a `.txt` note
   starting with the phone model, the video's real size/fps/length and the camera set-up

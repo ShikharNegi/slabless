@@ -11,11 +11,10 @@
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <!-- "Pre-grade ready" (Android 13+ asks the user; the app explains why first, once). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- A detailed check's close-ups are analysed after the user leaves the app: Android only keeps
-         such work running as a foreground service with an ongoing notification. Android 15 has a type
-         for processing media; before it, data sync is the closest. -->
+    <!-- A detailed check's close-ups are analysed after the user leaves the app. On Android 15+ that runs
+         as a foreground service of the "media processing" type (with an ongoing notification); older
+         versions have no fitting type, so there it is ordinary background work. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
 
     <application
@@ -48,10 +47,11 @@
                 android:resource="@xml/share_paths" />
         </provider>
 
-        <!-- WorkManager's own foreground service, told which kinds of work it does (Android 14+ requires it). -->
+        <!-- WorkManager's own foreground service, told which kind of work it does (Android 14+ requires it;
+             it is only started on Android 15+, see PreGradeNotifications.runsAsForegroundService). -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
-            android:foregroundServiceType="dataSync|mediaProcessing"
+            android:foregroundServiceType="mediaProcessing"
             tools:node="merge" />
 
         <!-- WorkManager is initialised by SlablessApp (so workers get Hilt injection),

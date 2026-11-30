@@ -1,7 +1,7 @@
 # Pending
 
 Everything still to do, in one place. Updated with every change that adds or finishes an item
-(see the rule in `CLAUDE.md`). Last updated: 29 Nov 2026.
+(see the rule in `CLAUDE.md`). Last updated: 30 Nov 2026.
 
 ## Waiting on the owner (recordings and checks)
 
@@ -178,13 +178,14 @@ rating, permissions and foreground-service declarations), with placeholders like
 
 - [ ] **Owner: review the drafts** in `docs/play-store/`, fill in the placeholders, and decide the one open Data
       safety question (declare the card lookups sent to TCGdex as shared search history: recommended).
-- [ ] **Foreground service type:** drop `dataSync` (meant for data transfers; the close-up analysis doesn't transfer
-      anything, so review may reject it). Keep `mediaProcessing` on Android 15+, and on Android 14 and older run the
-      analysis as ordinary WorkManager work. Then record the short screen video Play asks for.
+- [x] **Foreground service type:** `dataSync` dropped (meant for data transfers). `mediaProcessing` on Android 15+;
+      on Android 14 and older the analysis is ordinary WorkManager work (no ongoing notification, "ready" still comes).
+- [ ] **Owner: record the short screen video** Play asks for with the foreground-service declaration (an Android 15+
+      phone, a detailed check; steps in `docs/play-store/app-content.md`).
 - [ ] **Host the privacy policy** at a public URL (GitHub Pages from `/docs` is the simplest).
 
-- [ ] Play Console: fill in the foreground-service declaration from `docs/play-store/app-content.md` (after the
-      `dataSync` change above).
+- [ ] Play Console: fill in the foreground-service declaration (`mediaProcessing` only) from
+      `docs/play-store/app-content.md`.
 - [x] Privacy policy drafted (`docs/play-store/privacy-policy.md`): on-device data, TCGdex requests, ML Kit usage
       metrics, Android's own backup.
 - [ ] Store listing drafted (`docs/play-store/store-listing.md`); still to make: feature graphic and screenshots

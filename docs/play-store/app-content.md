@@ -36,7 +36,7 @@ Expected rating: **Everyone / PEGI 3 / USK 0**.
 | `POST_NOTIFICATIONS` (Android 13+) | One notification when a detailed pre-grade finishes analysing in the background, and the progress notification while it runs. Asked once, when the detailed check is first switched on. |
 | `INTERNET` | Card data, prices and card pictures from TCGdex. |
 | `VIBRATE` | A short vibration when a card is recognised and while tilting during a pre-grade (can be turned off in Settings). |
-| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `FOREGROUND_SERVICE_MEDIA_PROCESSING` | See below. |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PROCESSING` | See below. |
 | `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK` | Added by WorkManager (Android's background-job library): waiting for a connection before price refreshes and card lookups, and resuming them after a restart. |
 
 No storage permission: backups and photos go through Android's file and photo pickers. Checked in the merged
@@ -52,19 +52,14 @@ background, which takes one to two minutes. The user sees an ongoing "Analysing 
 can leave the app; when it's done they get a "ready" notification. Stopping it would lose the recording, which the
 user can't redo without the card in hand.
 
-**Declared types:**
+**Declared type:** `mediaProcessing` only: exactly this use, processing media files the user recorded. It exists
+from Android 15, so the foreground service is only started there. On Android 14 and older the same analysis runs as
+ordinary background work (WorkManager), with no ongoing notification: Android may stop it if the app stays in the
+background, WorkManager runs it again, and the "ready" notification still arrives. (`dataSync` was used on older
+versions before 30 Nov 2026 and was dropped: it is meant for transferring data, and this work transfers nothing.)
 
-- `mediaProcessing` (Android 15+): exactly this use: processing media files the user recorded.
-- `dataSync` (Android 14 and older, where `mediaProcessing` doesn't exist).
-
-> **Risk to fix before submitting:** `dataSync` is meant for transferring data (uploads, downloads, syncing), and
-> this work doesn't transfer anything. Play reviewers may reject it for that. The safer change: drop `dataSync`,
-> keep `mediaProcessing` on Android 15+, and on Android 14 and older run the analysis as ordinary WorkManager
-> background work (Android may pause it if the app stays in the background, but WorkManager resumes it and the
-> result still arrives). This is an engineering task, listed in PENDING.md.
-
-**Video for the declaration:** record the phone screen during a detailed check: the close-ups, then "Done",
-leaving the app, the ongoing notification, and the "ready" notification.
+**Video for the declaration:** record the phone screen on an Android 15+ phone during a detailed check: the
+close-ups, then "Done", leaving the app, the ongoing notification, and the "ready" notification.
 
 ## Other declarations
 
