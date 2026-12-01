@@ -5,6 +5,11 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,6 +81,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.slabless.data.collection.CardGroup
 import app.slabless.data.collection.CollectionSort
+import app.slabless.data.collection.CollectionView
 import app.slabless.data.collection.OwnedCard
 import app.slabless.data.db.entity.PendingScanEntity
 import app.slabless.data.db.entity.PendingScanStatus
@@ -124,6 +130,7 @@ fun CollectionScreen(
                 onOpenPending = onOpenPending,
                 onOpenCard = onOpenCard,
                 onSort = viewModel::setSort,
+                onView = viewModel::setView,
                 onRetry = viewModel::retryPending,
                 onDiscard = viewModel::discardPending,
                 onFilter = viewModel::setFilter,
@@ -157,6 +164,7 @@ fun CollectionContent(
     onClearSelection: () -> Unit = {},
     onMoveSelected: (Long?) -> Unit = {},
     binderSlot: BinderSlot? = null,
+    onView: (CollectionView) -> Unit = {},
 ) {
     val colors = SlablessTheme.colors
     var moving by rememberSaveable { mutableStateOf(false) }
@@ -192,7 +200,7 @@ fun CollectionContent(
         } else {
             item { SearchBox(onClick = onSearch) }
             item { BinderChips(state, onFilter, onManageBinders) }
-            item { Header(state, onSort) }
+            item { Header(state, onSort, onView) }
         }
         if (state.pending.isNotEmpty() && !state.selecting) {
             item { SectionTitle("Waiting (${state.pending.size})") }
@@ -207,15 +215,34 @@ fun CollectionContent(
                 )
             }
         }
-        items(state.groups, key = { "g${it.cardId}" }) { group ->
-            CardGroupRow(
-                group = group,
-                selecting = state.selecting,
-                selected = group.cardId in state.selected,
-                showBinder = state.filter == BinderFilter.All,
-                onClick = { if (state.selecting) onToggleSelected(group.cardId) else onOpenCard(group.cardId) },
-                onLongClick = { onToggleSelected(group.cardId) },
-            )
+        if (state.view == CollectionView.GRID) {
+            // rows of GRID_COLUMNS pictures, inside the same list so search, binders and waiting scans scroll with them
+            items(state.groups.chunked(GRID_COLUMNS), key = { row -> "r${row.first().cardId}" }) { row ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { group ->
+                        CardTile(
+                            group = group,
+                            selecting = state.selecting,
+                            selected = group.cardId in state.selected,
+                            onClick = { if (state.selecting) onToggleSelected(group.cardId) else onOpenCard(group.cardId) },
+                            onLongClick = { onToggleSelected(group.cardId) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    repeat(GRID_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        } else {
+            items(state.groups, key = { "g${it.cardId}" }) { group ->
+                CardGroupRow(
+                    group = group,
+                    selecting = state.selecting,
+                    selected = group.cardId in state.selected,
+                    showBinder = state.filter == BinderFilter.All,
+                    onClick = { if (state.selecting) onToggleSelected(group.cardId) else onOpenCard(group.cardId) },
+                    onLongClick = { onToggleSelected(group.cardId) },
+                )
+            }
         }
     }
 
@@ -276,7 +303,7 @@ private fun BinderChips(state: CollectionUiState, onFilter: (BinderFilter) -> Un
 }
 
 @Composable
-private fun Header(state: CollectionUiState, onSort: (CollectionSort) -> Unit) {
+private fun Header(state: CollectionUiState, onSort: (CollectionSort) -> Unit, onView: (CollectionView) -> Unit) {
     val colors = SlablessTheme.colors
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -300,9 +327,111 @@ private fun Header(state: CollectionUiState, onSort: (CollectionSort) -> Unit) {
                 style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
             )
         }
-        if (state.groups.size > 1) SortMenu(state.sort, onSort)
+        Column(horizontalAlignment = Alignment.End) {
+            ViewSwitch(state.view, onView)
+            if (state.groups.size > 1) SortMenu(state.sort, onSort)
+        }
     }
 }
+
+/** List / Grid (approved mockup): a two-button segmented control; the choice is remembered. */
+@Composable
+private fun ViewSwitch(view: CollectionView, onView: (CollectionView) -> Unit) {
+    val colors = SlablessTheme.colors
+    Row(
+        Modifier.border(1.dp, colors.border, ControlShape).padding(2.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        listOf(
+            Triple(CollectionView.LIST, SlablessIcons.ListView, "Show as a list"),
+            Triple(CollectionView.GRID, SlablessIcons.GridView, "Show as a grid"),
+        ).forEach { (option, icon, label) ->
+            val on = view == option
+            Box(
+                Modifier
+                    .size(width = 48.dp, height = 40.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (on) colors.surface else Color.Transparent)
+                    .selectable(selected = on, role = Role.RadioButton, onClick = { onView(option) })
+                    .semantics { contentDescription = label },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = if (on) colors.accent else colors.mutedText, modifier = Modifier.size(20.dp))
+            }
+        }
+    }
+}
+
+/**
+ * One card in the grid (approved mockup): its picture, name and value; ×N on the picture when you own more than one.
+ * Variant, condition and binder are on the card page. Tap opens it; long-press starts selecting, as in the list.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CardTile(
+    group: CardGroup,
+    selecting: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = SlablessTheme.colors
+    val value = if (group.hasAnyEurPrice) formatMoney(group.valueEurCents, "EUR") else "No price"
+    Column(
+        modifier
+            .clip(RoundedCornerShape(8.dp))
+            .combinedClickable(
+                role = if (selecting) Role.Checkbox else Role.Button,
+                onClickLabel = if (selecting) "Select" else "Open",
+                onLongClickLabel = "Select",
+                onClick = onClick,
+                onLongClick = onLongClick,
+            )
+            .semantics(mergeDescendants = true) {
+                if (selecting) this.selected = selected
+            },
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box {
+            CardPicture(
+                group.imageUrl, RoundedCornerShape(6.dp),
+                Modifier.fillMaxWidth().aspectRatio(63f / 88f)
+                    .then(if (selected) Modifier.border(2.dp, colors.accent, RoundedCornerShape(6.dp)) else Modifier),
+            )
+            if (group.totalQuantity > 1) {
+                Text(
+                    "\u00d7${group.totalQuantity}",
+                    style = MaterialTheme.typography.labelMedium.mono(), color = Color.White,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)
+                        .background(Color.Black.copy(alpha = 0.78f), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp)
+                        .semantics { contentDescription = "${group.totalQuantity} copies" },
+                )
+            }
+            if (selecting) {
+                Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) {
+                    if (selected) {
+                        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = colors.accent, modifier = Modifier.background(colors.background, CircleShape))
+                    } else {
+                        Box(Modifier.size(22.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).border(1.5.dp, Color.White, CircleShape))
+                    }
+                }
+            }
+        }
+        Text(
+            group.name, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium), color = colors.text,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            value,
+            style = if (group.hasAnyEurPrice) MaterialTheme.typography.bodySmall.mono().copy(fontWeight = FontWeight.Medium) else MaterialTheme.typography.bodySmall,
+            color = if (group.hasAnyEurPrice) colors.text else colors.mutedText,
+        )
+    }
+}
+
+/** Cards per row in the grid: 3 on a phone (picture, name and price; the mockup's 2-column option was not chosen). */
+private const val GRID_COLUMNS = 3
 
 @Composable
 private fun SelectionBar(state: CollectionUiState, onSelectAll: () -> Unit, onClear: () -> Unit, onMove: () -> Unit) {

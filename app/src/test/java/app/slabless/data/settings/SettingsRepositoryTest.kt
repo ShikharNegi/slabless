@@ -33,6 +33,16 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun `the collection shows as a list until the grid is chosen, and the choice is kept`() = runTest {
+        val repo = SettingsRepository(testPreferencesDataStore(tmp.root, backgroundScope))
+        repo.settings.test {
+            assertThat(awaitItem().collectionView).isEqualTo(app.slabless.data.collection.CollectionView.LIST)
+            repo.setCollectionView(app.slabless.data.collection.CollectionView.GRID)
+            assertThat(awaitItem().collectionView).isEqualTo(app.slabless.data.collection.CollectionView.GRID)
+        }
+    }
+
+    @Test
     fun `vibration is on by default and can be turned off`() = runTest {
         val repo = SettingsRepository(testPreferencesDataStore(tmp.root, backgroundScope))
         repo.settings.test {

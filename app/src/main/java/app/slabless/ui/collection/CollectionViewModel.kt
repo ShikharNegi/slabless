@@ -7,6 +7,7 @@ import app.slabless.data.collection.CardGroup
 import app.slabless.data.collection.CollectionGrouping
 import app.slabless.data.collection.CollectionRepository
 import app.slabless.data.collection.CollectionSort
+import app.slabless.data.collection.CollectionView
 import app.slabless.data.collection.OwnedCard
 import app.slabless.data.db.entity.BinderEntity
 import app.slabless.data.db.entity.PendingScanEntity
@@ -54,6 +55,7 @@ data class CollectionUiState(
     val groups: List<CardGroup>,
     val pending: List<PendingScanEntity>,
     val sort: CollectionSort = CollectionSort.RECENT,
+    val view: CollectionView = CollectionView.LIST,
     val pricesUpdatedAt: Long? = null,
     val chips: List<BinderChip> = emptyList(),
     val filter: BinderFilter = BinderFilter.All,
@@ -90,6 +92,7 @@ class CollectionViewModel @Inject constructor(
         val cards: List<OwnedCard>,
         val pending: List<PendingScanEntity>,
         val sort: CollectionSort,
+        val view: CollectionView,
         val updated: Long?,
         val binders: List<BinderEntity>,
     )
@@ -97,10 +100,10 @@ class CollectionViewModel @Inject constructor(
     private val inputs = combine(
         collection.observeCollection(),
         pendingScans.observe(),
-        settings.settings.map { it.collectionSort },
+        settings.settings.map { it.collectionSort to it.collectionView },
         collection.observeLastPriceUpdate(),
         binderRepository.observe(),
-    ) { cards, pending, sort, updated, binders -> Inputs(cards, pending, sort, updated, binders) }
+    ) { cards, pending, (sort, view), updated, binders -> Inputs(cards, pending, sort, view, updated, binders) }
 
     val state: StateFlow<CollectionUiState?> = combine(inputs, filter, selection) { input, rawFilter, selected ->
         // A deleted binder's filter falls back to All.
@@ -111,6 +114,7 @@ class CollectionViewModel @Inject constructor(
             groups = groups,
             pending = if (activeFilter == BinderFilter.All) input.pending else emptyList(),
             sort = input.sort,
+            view = input.view,
             pricesUpdatedAt = input.updated,
             chips = chips(input.cards, input.binders),
             filter = activeFilter,
@@ -129,6 +133,10 @@ class CollectionViewModel @Inject constructor(
     }
 
     // ---- Selection & bulk move ----------------------------------------------------------
+
+    fun setView(view: CollectionView) {
+        viewModelScope.launch { settings.setCollectionView(view) }
+    }
 
     fun toggleSelected(cardId: String) {
         selection.value = selection.value.let { if (cardId in it) it - cardId else it + cardId }

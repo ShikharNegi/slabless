@@ -188,6 +188,10 @@ Everything still to do, in one place. Updated with every change that adds or fin
 
 ### Small
 
+- [x] **Collection as a grid** (approved mockup): List / Grid switch on the Collection tab, remembered; 3 pictures per
+      row with name, value and ×N.
+- [ ] **Owner: try the grid** with your real collection (pictures, long names, cards without a picture yet, selecting
+      by long-press).
 - [ ] Lint: 6 "use the KTX function" suggestions in `ui/grades/share/PreGradeReport.kt`.
 
 ## Showcase (for the resume)

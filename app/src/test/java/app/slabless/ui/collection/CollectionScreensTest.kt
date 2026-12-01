@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -93,6 +94,32 @@ class CollectionScreensTest {
         assertThat(opened).containsExactly(10L)
         assertThat(retried).containsExactly(12L)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/collection_light.png")
+    }
+
+    @Test
+    fun `the grid shows each card's picture, name and value, with copies on the picture, and switches back to the list`() {
+        val opened = mutableListOf<String>()
+        val views = mutableListOf<app.slabless.data.collection.CollectionView>()
+        compose.setContent {
+            SlablessTheme(catalog.default.dark!!) {
+                Box(Modifier.background(SlablessTheme.colors.background)) {
+                    CollectionContent(
+                        CollectionUiState(CollectionGrouping.group(cards, CollectionSort.RECENT), emptyList(), view = app.slabless.data.collection.CollectionView.GRID),
+                        onScan = {}, onSearch = {}, onOpenPending = {}, onOpenCard = { opened += it },
+                        onSort = {}, onRetry = {}, onDiscard = {}, onView = { views += it },
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Flarebeast ex").assertIsDisplayed()
+        compose.onNodeWithText("×2").assertIsDisplayed() // the card owned twice
+        compose.onNodeWithText("No price").assertIsDisplayed()
+        compose.onNodeWithText("Reverse holo · Near mint").assertDoesNotExist() // copies are on the card page
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/collection_grid_dark.png")
+        compose.onNodeWithText("Flarebeast ex").performClick()
+        assertThat(opened).containsExactly("a-1")
+        compose.onNodeWithContentDescription("Show as a list").performClick()
+        assertThat(views).containsExactly(app.slabless.data.collection.CollectionView.LIST)
     }
 
     @Test

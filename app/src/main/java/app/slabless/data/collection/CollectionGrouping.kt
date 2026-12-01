@@ -8,6 +8,9 @@ enum class CollectionSort(val label: String) {
     SET("Set"),
 }
 
+/** How the Collection tab shows cards: rows with each copy listed, or a grid of pictures (approved mockup, Dec 2026). */
+enum class CollectionView { LIST, GRID }
+
 /** All owned copies of one card, e.g. 2× normal near mint + 1× reverse holo played. */
 data class CardGroup(
     val cardId: String,

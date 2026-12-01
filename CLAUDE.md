@@ -602,7 +602,10 @@ today).
   one, so "detailed but no close-up lined up" is known (`closeUpCorners()`); corner labels on the page
   and in the PDF come from `ReportContent.cornerGrades` (quick check: only hand-added grades, no "–").
 - Collection: grouped by card with one line per owned variant/condition; sort by recent,
-  value, name or set (saved in DataStore). Tapping a card opens `CardPageScreen`.
+  value, name or set (saved in DataStore). List / Grid switch in the header (mockup approved Dec 2026; DataStore
+  `collection_view`, `CollectionView`): the grid is 3 pictures per row (`CardTile`: picture, name, value, ×N on the
+  picture when owned more than once; variant/condition/binder on the card page), rows of the same LazyColumn so search,
+  binder chips and waiting scans stay above it; long-press selection works the same in both. Tapping a card opens `CardPageScreen`.
 - Card page (`ui/cardpage`): one page per card (not per copy). Total value of all copies,
   chart with a line per owned variant, and a row for every variant TCGdex lists with a
   −/+ stepper: + on an unowned variant adds Near mint, no price paid (merge rule applies);
