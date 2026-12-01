@@ -340,17 +340,16 @@ class PreGradeScreensTest {
     fun `the front's ready screen offers photos instead, centering only (not for the back)`() {
         val events = mutableListOf<String>()
         flow(PreGradeFlowState.Ready(CardSide.FRONT), events)
-        compose.onNodeWithText("Use photos instead").assertIsDisplayed()
-        compose.onNodeWithText(" · centering only").assertIsDisplayed()
+        compose.onNodeWithText("Use photos instead · centering only").assertIsDisplayed()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_ready_photos_dark.png")
-        compose.onNodeWithText("Use photos instead").performClick()
+        compose.onNodeWithText("Use photos instead · centering only").performClick()
         assertThat(events).containsExactly("photos")
     }
 
     @Test
     fun `the back's ready screen has no photo link`() {
         flow(PreGradeFlowState.Ready(CardSide.BACK))
-        compose.onNodeWithText("Use photos instead").assertDoesNotExist()
+        compose.onNodeWithText("Use photos instead", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -449,7 +448,7 @@ class PreGradeScreensTest {
     fun `ready screen with tilt guidance asks for a slow circle`() {
         flow(PreGradeFlowState.Ready(CardSide.FRONT), progress = RecordingProgress(live = false, coverage = Coverage.EMPTY, msLeft = RECORD_MS, tilt = TiltProgress.EMPTY))
         compose.onNodeWithText("tilt the phone slowly in a circle", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Use photos instead").assertIsDisplayed()
+        compose.onNodeWithText("Use photos instead · centering only").assertIsDisplayed()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_ready_tilt_dark.png")
     }
 

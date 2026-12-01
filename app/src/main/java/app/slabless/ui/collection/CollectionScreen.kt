@@ -305,8 +305,10 @@ private fun BinderChips(state: CollectionUiState, onFilter: (BinderFilter) -> Un
 @Composable
 private fun Header(state: CollectionUiState, onSort: (CollectionSort) -> Unit, onView: (CollectionView) -> Unit) {
     val colors = SlablessTheme.colors
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+    // Title and totals get the full width; Sort and List / Grid go on a row of their own under them (beside the
+    // title they squeezed it to two letters a line at Android's largest text size).
+    Column {
+        Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (state.filter is BinderFilter.Binder) {
                     BinderDot(state.currentChip?.colorKey, size = 14.dp)
@@ -327,9 +329,9 @@ private fun Header(state: CollectionUiState, onSort: (CollectionSort) -> Unit, o
                 style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
             )
         }
-        Column(horizontalAlignment = Alignment.End) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { if (state.groups.size > 1) SortMenu(state.sort, onSort) }
             ViewSwitch(state.view, onView)
-            if (state.groups.size > 1) SortMenu(state.sort, onSort)
         }
     }
 }
@@ -349,7 +351,7 @@ private fun ViewSwitch(view: CollectionView, onView: (CollectionView) -> Unit) {
             val on = view == option
             Box(
                 Modifier
-                    .size(width = 48.dp, height = 40.dp)
+                    .size(48.dp) // the touch target guideline's minimum
                     .clip(RoundedCornerShape(8.dp))
                     .background(if (on) colors.surface else Color.Transparent)
                     .selectable(selected = on, role = Role.RadioButton, onClick = { onView(option) })

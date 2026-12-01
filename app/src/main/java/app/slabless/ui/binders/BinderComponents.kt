@@ -42,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -172,11 +173,14 @@ fun BinderEditForm(
                 val selected = key == color
                 Box(
                     Modifier
-                        .size(40.dp)
-                        .background(rgb.toColor(), CircleShape)
-                        .border(if (selected) 3.dp else 1.dp, if (selected) colors.text else colors.mutedText, CircleShape)
+                        // a 48 dp touch target (the guideline's minimum) around a 40 dp swatch
+                        .size(48.dp)
+                        .clip(CircleShape)
                         .selectable(selected = selected, role = Role.RadioButton, onClick = { color = key })
-                        .semantics { contentDescription = "$key colour" },
+                        .semantics { contentDescription = "$key colour" }
+                        .padding(4.dp)
+                        .background(rgb.toColor(), CircleShape)
+                        .border(if (selected) 3.dp else 1.dp, if (selected) colors.text else colors.mutedText, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (selected) {

@@ -192,6 +192,17 @@ Everything still to do, in one place. Updated with every change that adds or fin
       row with name, value and ×N.
 - [ ] **Owner: try the grid** with your real collection (pictures, long names, cards without a picture yet, selecting
       by long-press).
+- [x] **Android design guidelines review** (Dec 1): mostly followed. Fixed: at Android's largest text size the
+      Collection header squeezed its title (Sort and List / Grid now have their own row) and the camera screen's
+      instructions and buttons covered the outline and cut off text (overlay text now grows only to 115%, the photo
+      pill wraps, the Detailed check switch keeps its room); List / Grid buttons and binder colour swatches are now
+      48 dp touch targets.
+- [ ] **Camera screen at larger text:** from 115% text the photo pill still covers the top ~25 dp of the outline.
+      Making room means moving How to scan and the torch into the top bar (a layout change: mockup first).
+- [ ] **Tablets and foldables:** pages stretch to full width; the guidelines want a capped content width and a side
+      navigation rail on wide screens. Needs a mockup.
+- [ ] Maybe: a **"Select" button** on Collection (multi-select is long-press only; TalkBack has the action), a
+      **Stop** action on the "Analysing" notification, **app shortcuts** (long-press the icon: Scan a card, Pre-grade).
 - [ ] Lint: 6 "use the KTX function" suggestions in `ui/grades/share/PreGradeReport.kt`.
 
 ## Showcase (for the resume)

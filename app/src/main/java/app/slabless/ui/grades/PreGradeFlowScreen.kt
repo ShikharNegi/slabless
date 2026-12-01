@@ -59,6 +59,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -374,6 +380,10 @@ fun PreGradeFlowContent(
                 )
                 return
             }
+            // Over the live camera the card outline must stay visible: text here grows with the phone's text size only
+            // up to OVERLAY_MAX_FONT_SCALE (at 200% the instructions and buttons covered the outline).
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, minOf(density.fontScale, OVERLAY_MAX_FONT_SCALE))) {
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 camera()
                 if (quarter == null) CardGuide(Modifier.fillMaxSize()) else QuarterGuide(quarter, Modifier.fillMaxSize())
@@ -421,8 +431,14 @@ fun PreGradeFlowContent(
                     TextButton(onClick = onPhotos, modifier = Modifier.heightIn(min = 48.dp).background(scrim, RoundedCornerShape(50))) {
                         Icon(SlablessIcons.Photo, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.size(8.dp))
-                        Text("Use photos instead", color = Color.White, maxLines = 1)
-                        Text(" · centering only", color = Color.White.copy(alpha = 0.85f), fontWeight = FontWeight.Normal, maxLines = 1)
+                        // one text, so it wraps as a whole on narrow screens or with large text
+                        Text(
+                            buildAnnotatedString {
+                                append("Use photos instead")
+                                withStyle(SpanStyle(color = Color.White.copy(alpha = 0.85f), fontWeight = FontWeight.Normal)) { append(" · centering only") }
+                            },
+                            color = Color.White, textAlign = TextAlign.Center,
+                        )
                     }
                 }
                 }
@@ -497,7 +513,7 @@ fun PreGradeFlowContent(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
-                                    Column {
+                                    Column(Modifier.weight(1f, fill = false)) { // leaves the switch its room
                                         Text("Detailed check", color = Color.White, style = MaterialTheme.typography.labelLarge)
                                         Text("Also close-ups of each quarter, ~30 s more per side", color = Color.White, style = MaterialTheme.typography.bodySmall)
                                     }
@@ -528,6 +544,7 @@ fun PreGradeFlowContent(
                 ) {
                     Icon(SlablessIcons.Flash, contentDescription = if (torch) "Turn light off" else "Turn light on", tint = if (torch) colors.primary else Color.White)
                 }
+            }
             }
         }
         is PreGradeFlowState.Analyzing -> Column(
@@ -597,6 +614,9 @@ private fun Message(title: String, body: String, action: String, onAction: () ->
         alternative()
     }
 }
+
+/** How far text over the live camera grows with the phone's text-size setting (see the camera Box). */
+private const val OVERLAY_MAX_FONT_SCALE = 1.15f
 
 @Composable
 private fun ProgressRing(fraction: Float, label: String) {
