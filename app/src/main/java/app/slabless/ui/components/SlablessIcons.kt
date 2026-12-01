@@ -51,6 +51,13 @@ object SlablessIcons {
             "M12,4a5,5 0 0 1 2.9,9.1l-0.9,0.6v2.3h-4v-2.3l-0.9,-0.6a5,5 0 0 1 2.9,-9.1z M9,19h6v2h-6z",
     )
     val Stop: ImageVector = icon("Stop", "M6,6h12v12h-12z")
+    /** A question mark in a circle: How to scan. */
+    val Help: ImageVector = icon(
+        "Help",
+        "M2,12a10,10 0 1,0 20,0a10,10 0 1,0 -20,0z M4,12a8,8 0 1,0 16,0a8,8 0 1,0 -16,0z " +
+            "M12,6a3.5,3.5 0 0 0 -3.5,3.5h2a1.5,1.5 0 1 1 2.2,1.3c-1,0.6 -1.7,1.3 -1.7,2.7v0.5h2v-0.4c0,-0.6 0.3,-0.9 0.9,-1.3a3.5,3.5 0 0 0 -1.9,-6.3z " +
+            "M11,16h2v2h-2z",
+    )
     /** List and grid views of the collection. */
     val ListView: ImageVector = icon("ListView", "M4,5h2v2h-2z M9,5h11v2h-11z M4,11h2v2h-2z M9,11h11v2h-11z M4,17h2v2h-2z M9,17h11v2h-11z")
     val GridView: ImageVector = icon(

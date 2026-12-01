@@ -286,5 +286,10 @@ fun recordingEndBuzz(previous: PreGradeFlowState?, current: PreGradeFlowState, t
 fun tooFarBuzz(was: Boolean, now: Boolean): Buzz? = if (now && !was) Buzz.DOUBLE else null
 
 /** A full-card or close-up recording is running. */
+/** The camera shows: recording a side or a close-up, or ready to. */
+val PreGradeFlowState.isCameraStep: Boolean
+    get() = this is PreGradeFlowState.Ready || this is PreGradeFlowState.Recording ||
+        this is PreGradeFlowState.CloseUpReady || this is PreGradeFlowState.CloseUpRecording
+
 val PreGradeFlowState.isRecording: Boolean
     get() = this is PreGradeFlowState.Recording || this is PreGradeFlowState.CloseUpRecording

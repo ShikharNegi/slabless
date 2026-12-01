@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -316,7 +317,7 @@ class PreGradeScreensTest {
             SlablessTheme(catalog.default.dark!!) {
                 Box(Modifier.background(SlablessTheme.colors.background)) {
                     PreGradeFlowContent(
-                        state = state, hasCamera = hasCamera, progress = progress, torch = true, onTorch = {},
+                        state = state, hasCamera = hasCamera, progress = progress,
                         onRequestCamera = { events += "camera" }, onStart = { events += "start" }, onStop = { events += "stop" }, onRecordBack = { events += "back" },
                         onSkipBack = { events += "skip" }, onRetry = { events += "retry" }, onPhotos = { events += "photos" },
                         camera = { Box(Modifier.fillMaxSize().background(Color(0xFF4A5260))) },
@@ -445,9 +446,41 @@ class PreGradeScreensTest {
     }
 
     @Test
+    fun `the top bar has How to scan and the torch while the camera shows, greyed out while recording`() {
+        val events = mutableListOf<String>()
+        var recording by mutableStateOf(false)
+        var camera by mutableStateOf(true)
+        compose.setContent {
+            SlablessTheme(catalog.default.dark!!) {
+                PreGradeTopBar(
+                    cameraShown = camera, recording = recording, torch = true,
+                    onTorch = { events += "torch $it" }, onHowTo = { events += "how" }, onClose = { events += "close" },
+                )
+            }
+        }
+        compose.onNodeWithContentDescription("How to scan").performClick()
+        compose.onNodeWithContentDescription("Turn light off").performClick()
+        assertThat(events).containsExactly("how", "torch false").inOrder()
+        recording = true
+        compose.onNodeWithContentDescription("How to scan").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Turn light off").assertIsNotEnabled()
+        camera = false // e.g. analysing, or asking about the back
+        compose.onNodeWithContentDescription("How to scan").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Turn light off").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the ready screen has no How to scan or torch below the outline any more`() {
+        flow(PreGradeFlowState.Ready(CardSide.FRONT), progress = RecordingProgress(live = false, coverage = Coverage.EMPTY, msLeft = RECORD_MS, tilt = TiltProgress.EMPTY))
+        compose.onNodeWithText("How to scan").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Turn light off").assertDoesNotExist()
+    }
+
+    @Test
     fun `ready screen with tilt guidance asks for a slow circle`() {
         flow(PreGradeFlowState.Ready(CardSide.FRONT), progress = RecordingProgress(live = false, coverage = Coverage.EMPTY, msLeft = RECORD_MS, tilt = TiltProgress.EMPTY))
-        compose.onNodeWithText("tilt the phone slowly in a circle", substring = true).assertIsDisplayed()
+        // the front's shorter wording (approved mockup); the full version is in How to scan
+        compose.onNodeWithText(FRONT_READY_TEXT).assertIsDisplayed()
         compose.onNodeWithText("Use photos instead · centering only").assertIsDisplayed()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_ready_tilt_dark.png")
     }
@@ -461,7 +494,7 @@ class PreGradeScreensTest {
             SlablessTheme(catalog.default.dark!!) {
                 Box(Modifier.background(SlablessTheme.colors.background)) {
                     PreGradeFlowContent(
-                        state = state, hasCamera = true, progress = RecordingProgress(true, Coverage.EMPTY, CLOSEUP_MS), torch = true, onTorch = {},
+                        state = state, hasCamera = true, progress = RecordingProgress(true, Coverage.EMPTY, CLOSEUP_MS),
                         onRequestCamera = {}, onStart = { state = PreGradeFlowState.CloseUpReady(CardSide.FRONT, CardCorner.TOP_RIGHT) },
                         onStop = {}, onRecordBack = {}, onSkipBack = {}, onRetry = {},
                         detailed = detailed, onDetailed = { detailed = it; events += "detailed $it" },

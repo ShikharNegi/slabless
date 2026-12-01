@@ -572,7 +572,7 @@ today).
   `OpenCvTestSupport.load()`. Release builds ship ARM ABIs only (x86 is emulator-only).
 - Check a photo (mockup approved; Grades → "Check a photo instead", `PhotoCheckRoute(cardId)`/`PhotoCheckScreen`; also
   "Use photos instead · centering only" on the pre-grade camera (mockup approved Dec 2026: a pill under the front's
-  instructions, above the outline, since below it the controls fill the space; and under "Allow camera" when camera
+  instructions, above the outline; and under "Allow camera" when camera
   access is refused), which replaces the flow with the photo check and passes the flow's card: started from a card page,
   `PhotoChecker.check(…, cardId)` links that card as CHOSEN instead of reading the photo): front photo
   (+ optional back) from Android's photo picker (`PickVisualMedia`, no permission). `PhotoChecker`: `AndroidPhotoLoader`
@@ -649,8 +649,13 @@ today).
   the lighting, fill the outline at 20–25 cm, tilt slowly in a circle) + a 5th when Detailed check
   is on (close-ups: rock gently, NOT hold still: light catching a scratch is what they look for).
   Shown automatically the first time a pre-grade starts (DataStore `pregrade_tutorial_seen`), skippable,
-  reopened from "How to scan" under Record on the Ready screen. Pictures are drawn with Canvas (no
+  reopened from the help icon ("How to scan") in the flow's top bar. Pictures are drawn with Canvas (no
   artwork). Screenshots: `ScanTutorialTest` with `-Pscreenshots`.
+- Pre-grade camera layout (mockup approved Dec 2026): the outline is fixed (68% of the camera area's height or 80% of
+  its width), leaving ~168 dp above and below it on an S26-size screen. `PreGradeTopBar` holds Close, How to scan (help
+  icon) and the torch (greyed out while recording); above the outline the instructions (the front's shorter
+  `FRONT_READY_TEXT`) and the photo pill; below it only Detailed check and Record. Text over the camera grows only to
+  115% (`OVERLAY_MAX_FONT_SCALE`); at the largest text size the pill and the Detailed check panel just touch the outline.
 - Which build is on the phone: debug builds carry `BuildConfig.GIT_COMMIT` (`git describe --always --dirty` at build
   time; empty in release). Settings → About ends with `versionLine` ("Version 0.1.0 · test build <commit>"), and every
   debug video note starts with "app: <version>, built from <commit>".

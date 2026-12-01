@@ -80,6 +80,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -284,15 +285,13 @@ fun PreGradeFlowScreen(
         containerColor = colors.background,
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            TopAppBar(
-                windowInsets = WindowInsets(0),
-                title = { Text("New pre-grade") },
-                navigationIcon = {
-                    IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = colors.background, titleContentColor = colors.text, navigationIconContentColor = colors.text,
-                ),
+            PreGradeTopBar(
+                cameraShown = hasCamera && state.isCameraStep,
+                recording = state.isRecording,
+                torch = torch,
+                onTorch = { torch = it },
+                onHowTo = { showTutorial = true },
+                onClose = onClose,
             )
         },
     ) { padding ->
@@ -301,8 +300,6 @@ fun PreGradeFlowScreen(
                 state = state,
                 hasCamera = hasCamera,
                 progress = RecordingProgress(recorder.liveCoverage, coverage, msLeft, tilt.takeIf { guided }),
-                torch = torch,
-                onTorch = { torch = it },
                 onRequestCamera = { permission.launch(Manifest.permission.CAMERA) },
                 onStart = { msLeft = RECORD_MS; viewModel.startRecording() },
                 onStop = { stopRequested = true },
@@ -313,7 +310,6 @@ fun PreGradeFlowScreen(
                 onDetailed = viewModel::setDetailed,
                 onStartCloseUp = { msLeft = CLOSEUP_MS; viewModel.startCloseUp() },
                 onSkipCloseUps = viewModel::skipCloseUps,
-                onHowTo = { showTutorial = true },
                 onPhotos = onPhotos,
                 camera = {
                     val closeUp = state is PreGradeFlowState.CloseUpReady || state is PreGradeFlowState.CloseUpRecording
@@ -330,8 +326,6 @@ fun PreGradeFlowContent(
     state: PreGradeFlowState,
     hasCamera: Boolean,
     progress: RecordingProgress,
-    torch: Boolean,
-    onTorch: (Boolean) -> Unit,
     onRequestCamera: () -> Unit,
     onStart: () -> Unit,
     onStop: () -> Unit,
@@ -342,7 +336,6 @@ fun PreGradeFlowContent(
     onDetailed: (Boolean) -> Unit = {},
     onStartCloseUp: () -> Unit = {},
     onSkipCloseUps: () -> Unit = {},
-    onHowTo: () -> Unit = {},
     /** "Use photos instead" (mockup approved): on the front's Ready screen and when camera access is refused. */
     onPhotos: () -> Unit = {},
     camera: @Composable () -> Unit,
@@ -401,6 +394,9 @@ fun PreGradeFlowContent(
                             else -> "Close-up ${quarter.ordinal + 1} of 4: " + progress.tilt.prompt.replaceFirstChar { it.lowercase() }
                         }
                         quarter != null -> "Tilt gently, keeping the ${quarter.label.lowercase()} corner in the frame"
+                        // shorter on the front (approved mockup, Dec 2026): the full version is in How to scan, and the
+                        // outline needs the room
+                        !recording && progress.tilt != null && side == CardSide.FRONT -> FRONT_READY_TEXT
                         !recording && progress.tilt != null -> "${side.label.replaceFirstChar { it.uppercase() }}: lay the card " +
                             "${if (side == CardSide.FRONT) "face up" else "face down"} on a plain, dark surface and fill the outline. Press Record, " +
                             "then tilt the phone slowly in a circle, so the light passes over the card from every side. " +
@@ -529,20 +525,8 @@ fun PreGradeFlowContent(
                                 modifier = Modifier.heightIn(min = 56.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
                             ) { Text("Record ${side.label}") }
-                            TextButton(onClick = onHowTo, modifier = Modifier.heightIn(min = 48.dp).background(scrim, RoundedCornerShape(50))) {
-                                Text("How to scan", color = Color.White)
-                            }
                         }
                     }
-                }
-                // The torch can't be switched while recording; with the tilt dial the button would sit on it.
-                if (!(recording && progress.tilt != null)) IconToggleButton(
-                    checked = torch,
-                    onCheckedChange = onTorch,
-                    enabled = !recording,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(24.dp).background(scrim, CircleShape),
-                ) {
-                    Icon(SlablessIcons.Flash, contentDescription = if (torch) "Turn light off" else "Turn light on", tint = if (torch) colors.primary else Color.White)
                 }
             }
             }
@@ -613,6 +597,54 @@ private fun Message(title: String, body: String, action: String, onAction: () ->
         ) { Text(action) }
         alternative()
     }
+}
+
+/** The front's Ready instructions with tilt guidance (approved mockup, Dec 2026). */
+const val FRONT_READY_TEXT = "Front: card face up on a plain, dark surface, filling the outline. Press Record and tilt slowly in a circle."
+
+/**
+ * The flow's top bar (approved mockup, Dec 2026): Close, the title and, while the camera shows, How to scan (help icon)
+ * and the torch, where camera apps keep the flash. They used to sit below the card outline, where with the Detailed check
+ * switch and Record they covered its bottom edge on an S26-size screen. Both are greyed out while recording.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PreGradeTopBar(
+    cameraShown: Boolean,
+    recording: Boolean,
+    torch: Boolean,
+    onTorch: (Boolean) -> Unit,
+    onHowTo: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val colors = SlablessTheme.colors
+    TopAppBar(
+        windowInsets = WindowInsets(0),
+        title = { Text("New pre-grade", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        navigationIcon = {
+            IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+        },
+        actions = {
+            if (cameraShown) {
+                IconButton(onClick = onHowTo, enabled = !recording) {
+                    Icon(SlablessIcons.Help, contentDescription = "How to scan", tint = if (recording) colors.mutedText else colors.text)
+                }
+                IconToggleButton(checked = torch, onCheckedChange = onTorch, enabled = !recording) {
+                    Icon(
+                        SlablessIcons.Flash, contentDescription = if (torch) "Turn light off" else "Turn light on",
+                        tint = when {
+                            recording -> colors.mutedText
+                            torch -> colors.accent
+                            else -> colors.text
+                        },
+                    )
+                }
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = colors.background, titleContentColor = colors.text, navigationIconContentColor = colors.text,
+        ),
+    )
 }
 
 /** How far text over the live camera grows with the phone's text-size setting (see the camera Box). */

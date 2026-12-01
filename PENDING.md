@@ -197,8 +197,11 @@ Everything still to do, in one place. Updated with every change that adds or fin
       instructions and buttons covered the outline and cut off text (overlay text now grows only to 115%, the photo
       pill wraps, the Detailed check switch keeps its room); List / Grid buttons and binder colour swatches are now
       48 dp touch targets.
-- [ ] **Camera screen at larger text:** from 115% text the photo pill still covers the top ~25 dp of the outline.
-      Making room means moving How to scan and the torch into the top bar (a layout change: mockup first).
+- [x] **Camera controls in the top bar** (approved mockup): How to scan and the torch moved to the top bar, the
+      front's instructions are shorter, and only Detailed check and Record sit under the outline. At normal text size
+      nothing covers the outline on an S26-size screen (before, the Detailed check panel covered its bottom edge); at
+      the largest text size the edges just touch.
+- [ ] **Owner: try the new camera screen**: is the help icon easy to find, and the torch where you'd expect it?
 - [ ] **Tablets and foldables:** pages stretch to full width; the guidelines want a capped content width and a side
       navigation rail on wide screens. Needs a mockup.
 - [ ] Maybe: a **"Select" button** on Collection (multi-select is long-press only; TalkBack has the action), a
