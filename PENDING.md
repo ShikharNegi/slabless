@@ -102,8 +102,8 @@ Everything still to do, in one place. Updated with every change that adds or fin
       misaligned print there looks like scratches; on a card with textured art and a mottled background that leaves
       ~10% (video1: 6–7% of a holo front and of a back). The result page hatches the rest and says "Nothing caught the
       light in the plain parts", which reads as not scanned. Owner's choice: say how much was checked. The section and
-      the PDF now say "Checked 10% of the front. The rest is busy print or close to the edge, …". **Owner: check** it
-      reads well on the phone. Checking busy print itself stays an open idea (research, not promised).
+      the PDF now say "Checked 10% of the front. The rest is busy print or close to the edge, …". Owner (Dec 1): the
+      surface check worked on a non-holo card. Checking busy print itself stays an open idea (research, not promised).
 - [ ] **Surface check tuning**, once the recordings above exist: false marks per side (card backs flag a
       few printed spots), and the threshold (score 4).
 - [ ] **Shallow dents** aren't found (they score like noise). Idea: join the 2 mm line pieces into longer
@@ -117,12 +117,15 @@ Everything still to do, in one place. Updated with every change that adds or fin
 - [x] **The copyright line read as a scratch** (video3, owner): the text in the front's silver bottom border shines
       at some tilts, so it looked like a light-catching scratch (17 × 1 mm, ~3–4 points off the bottom edge). An
       angle mark running along the edge over steady printed detail is now taken as print.
-- [ ] **Owner: pre-grade that card again** with the next build: the bottom edge should no longer list a scratch.
-      Tell me if a real scratch along printed text is ever missed (the rule can't tell those apart).
+- [x] **Corners and edges on the phone** (owner, Dec 1, build d2d2554): corner and edge detection worked. Tell me if a
+      real scratch along printed text is ever missed (the print rule can't tell those apart).
 - [ ] **Fewer frames in the bottom close-ups** (video3: 5 of 15 lined up for both bottom corners, and the bottom-right
       matched the print in none): enough to grade, but worth a look with the next recording.
 - [ ] **Older recordings** (card-videos8–25) aren't on this PC, so the close-up change couldn't be re-checked on them;
       if they're still somewhere, put them back in `D:\Slabless Videos` and I'll compare.
+- [x] **Done and Close did nothing on the analysing screen** (owner, Dec 1): started from the Grades tab, switching to
+      Grades saved that tab's screens (the analysing screen among them) and put them straight back. The screen is now
+      closed first (`leaveAnalysis`, tested with the app's routes: from Grades, from Home, from a notification).
 - [ ] **"Record again" right after a failed close-up**, instead of finding out at the end.
 - [ ] **Holo confetti and glare speckle** still read as small persistent marks in the close-ups
       (a colour rule there risks missing whitening on blue backs).
@@ -173,8 +176,7 @@ Everything still to do, in one place. Updated with every change that adds or fin
       HDR pixels converted to 8-bit, the old decoder kept as the fallback.
 - [ ] **Owner: try it** with a few photos (straight above, plain surface; also one at an angle and one in a sleeve) and
       say how the centering compares with a video check of the same card.
-      If a photo still can't be opened, say which (Samsung camera setting "High efficiency pictures"? edited? a
-      screenshot?): the phone's log now names its file type (tag `PhotoBitmaps`).
+      Owner (Dec 1): photos open now. If one ever doesn't, the phone's log names its file type (tag `PhotoBitmaps`).
 - [ ] **Sharing a photo check** uses the video report's pages (sub-grades, method); it should say "from a photo" and
       leave out what wasn't graded.
 - [ ] **Cards in a slab** (friend's ACE slab): the card finder takes the case's inner holder for the card. After

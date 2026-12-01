@@ -148,7 +148,7 @@ fun SlablessAppShell(
             }
             composable<PreGradeAnalysingRoute> {
                 PreGradeAnalysingScreen(
-                    onDone = { navController.navigateTopLevel(TopLevelDestination.GRADES) },
+                    onDone = { navController.leaveAnalysis() },
                     onResult = { id ->
                         navController.navigate(PreGradeResultRoute(id)) { popUpTo<PreGradeAnalysingRoute> { inclusive = true } }
                     },
@@ -239,6 +239,16 @@ private fun SlablessBottomBar(navController: NavHostController) {
  * Standard bottom-nav behaviour: one copy of each tab on the back stack, tab state saved
  * and restored, and Back from any tab returns to Home.
  */
+/**
+ * Done / Close on the analysing screen: on to Grades, where the analysis shows as a row. The screen is closed first.
+ * Switching tabs alone saves the tab's screens and puts them back: started from the Grades tab, the analysing screen
+ * was one of them, so Done saved it and brought it straight back and seemed to do nothing (owner, Dec 2026).
+ */
+internal fun NavHostController.leaveAnalysis() {
+    popBackStack<PreGradeAnalysingRoute>(inclusive = true)
+    navigateTopLevel(TopLevelDestination.GRADES)
+}
+
 fun NavHostController.navigateTopLevel(destination: TopLevelDestination) {
     navigate(destination.route) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
