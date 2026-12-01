@@ -570,7 +570,11 @@ today).
 - OpenCV: Android 4.x AAR in the app; `org.openpnp:opencv` (desktop) in unit tests, with
   the Android AAR excluded from unit-test runtime classpaths. Load natives in tests with
   `OpenCvTestSupport.load()`. Release builds ship ARM ABIs only (x86 is emulator-only).
-- Check a photo (mockup approved; Grades → "Check a photo instead", `PhotoCheckRoute`/`PhotoCheckScreen`): front photo
+- Check a photo (mockup approved; Grades → "Check a photo instead", `PhotoCheckRoute(cardId)`/`PhotoCheckScreen`; also
+  "Use photos instead · centering only" on the pre-grade camera (mockup approved Dec 2026: a pill under the front's
+  instructions, above the outline, since below it the controls fill the space; and under "Allow camera" when camera
+  access is refused), which replaces the flow with the photo check and passes the flow's card: started from a card page,
+  `PhotoChecker.check(…, cardId)` links that card as CHOSEN instead of reading the photo): front photo
   (+ optional back) from Android's photo picker (`PickVisualMedia`, no permission). `PhotoChecker`: `AndroidPhotoLoader`
   (BitmapFactory with a power-of-two reduction, EXIF turn applied, ≤1920 px like video frames; `PhotoLoader` faked in
   tests) → one-frame `SideAnalyzer` per side → `repository.save(..., fromPhoto = true)` → the front's view read with

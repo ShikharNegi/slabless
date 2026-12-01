@@ -20,7 +20,8 @@ import kotlinx.serialization.Serializable
 /** Record and analyse a card (front, optionally back); [cardId]: started from that card's page, so linked to it. */
 @Serializable data class PreGradeFlowRoute(val cardId: String? = null)
 /** Check a photo: centering from gallery photos (no video). */
-@Serializable data object PhotoCheckRoute
+/** Check a photo; [cardId]: started from that card (via the pre-grade camera opened from its card page), linked to it. */
+@Serializable data class PhotoCheckRoute(val cardId: String? = null)
 /** Find the card a pre-grade is of ([query]: what was read on it), or remove its link. */
 @Serializable data class LinkCardRoute(val preGradeId: Long, val query: String = "")
 /** One pre-grade's results. */

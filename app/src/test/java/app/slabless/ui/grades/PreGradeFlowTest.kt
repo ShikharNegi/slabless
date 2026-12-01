@@ -310,14 +310,15 @@ class PreGradeScreensTest {
         state: PreGradeFlowState,
         events: MutableList<String> = mutableListOf(),
         progress: RecordingProgress = RecordingProgress(live = true, coverage = Coverage.EMPTY, msLeft = MAX_RECORD_MS),
+        hasCamera: Boolean = true,
     ) {
         compose.setContent {
             SlablessTheme(catalog.default.dark!!) {
                 Box(Modifier.background(SlablessTheme.colors.background)) {
                     PreGradeFlowContent(
-                        state = state, hasCamera = true, progress = progress, torch = true, onTorch = {},
-                        onRequestCamera = {}, onStart = { events += "start" }, onStop = { events += "stop" }, onRecordBack = { events += "back" },
-                        onSkipBack = { events += "skip" }, onRetry = { events += "retry" },
+                        state = state, hasCamera = hasCamera, progress = progress, torch = true, onTorch = {},
+                        onRequestCamera = { events += "camera" }, onStart = { events += "start" }, onStop = { events += "stop" }, onRecordBack = { events += "back" },
+                        onSkipBack = { events += "skip" }, onRetry = { events += "retry" }, onPhotos = { events += "photos" },
                         camera = { Box(Modifier.fillMaxSize().background(Color(0xFF4A5260))) },
                     )
                 }
@@ -333,6 +334,35 @@ class PreGradeScreensTest {
         compose.onNodeWithText("Front: lay the card face up", substring = true).assertIsDisplayed()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_ready_dark.png")
         assertThat(events).containsExactly("start")
+    }
+
+    @Test
+    fun `the front's ready screen offers photos instead, centering only (not for the back)`() {
+        val events = mutableListOf<String>()
+        flow(PreGradeFlowState.Ready(CardSide.FRONT), events)
+        compose.onNodeWithText("Use photos instead").assertIsDisplayed()
+        compose.onNodeWithText(" · centering only").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_ready_photos_dark.png")
+        compose.onNodeWithText("Use photos instead").performClick()
+        assertThat(events).containsExactly("photos")
+    }
+
+    @Test
+    fun `the back's ready screen has no photo link`() {
+        flow(PreGradeFlowState.Ready(CardSide.BACK))
+        compose.onNodeWithText("Use photos instead").assertDoesNotExist()
+    }
+
+    @Test
+    fun `with camera access refused, photos are offered under Allow camera`() {
+        val events = mutableListOf<String>()
+        flow(PreGradeFlowState.Ready(CardSide.FRONT), events, hasCamera = false)
+        compose.onNodeWithText("Camera access needed").assertIsDisplayed()
+        compose.onNodeWithText("From a photo you get centering only", substring = true).assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_camera_refused_dark.png")
+        compose.onNodeWithText("Allow camera").performClick()
+        compose.onNodeWithText("Use photos instead").performClick()
+        assertThat(events).containsExactly("camera", "photos").inOrder()
     }
 
     @Test
@@ -419,6 +449,8 @@ class PreGradeScreensTest {
     fun `ready screen with tilt guidance asks for a slow circle`() {
         flow(PreGradeFlowState.Ready(CardSide.FRONT), progress = RecordingProgress(live = false, coverage = Coverage.EMPTY, msLeft = RECORD_MS, tilt = TiltProgress.EMPTY))
         compose.onNodeWithText("tilt the phone slowly in a circle", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Use photos instead").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_ready_tilt_dark.png")
     }
 
     @Test

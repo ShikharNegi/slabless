@@ -35,6 +35,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
@@ -71,6 +72,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -121,6 +123,8 @@ fun PreGradeFlowScreen(
     onClose: () -> Unit,
     /** Saved; `analysing`: a detailed check now analysed in the background. */
     onDone: (id: Long, analysing: Boolean) -> Unit,
+    /** "Use photos instead": the photo check, in place of this flow. */
+    onPhotos: () -> Unit = {},
     viewModel: PreGradeFlowViewModel = hiltViewModel(),
     tutorial: ScanTutorialViewModel = hiltViewModel(),
     notificationAsk: NotificationAskViewModel = hiltViewModel(),
@@ -304,6 +308,7 @@ fun PreGradeFlowScreen(
                 onStartCloseUp = { msLeft = CLOSEUP_MS; viewModel.startCloseUp() },
                 onSkipCloseUps = viewModel::skipCloseUps,
                 onHowTo = { showTutorial = true },
+                onPhotos = onPhotos,
                 camera = {
                     val closeUp = state is PreGradeFlowState.CloseUpReady || state is PreGradeFlowState.CloseUpRecording
                     TiltCameraPreview(recorder, torch, Modifier.fillMaxSize(), liveCheck = !closeUp, forAnalysis = analysisVideo)
@@ -332,6 +337,8 @@ fun PreGradeFlowContent(
     onStartCloseUp: () -> Unit = {},
     onSkipCloseUps: () -> Unit = {},
     onHowTo: () -> Unit = {},
+    /** "Use photos instead" (mockup approved): on the front's Ready screen and when camera access is refused. */
+    onPhotos: () -> Unit = {},
     camera: @Composable () -> Unit,
 ) {
     val colors = SlablessTheme.colors
@@ -350,6 +357,20 @@ fun PreGradeFlowContent(
                     "Camera access needed",
                     "Pre-grading records a short video of the card. It's analysed on your phone and deleted straight after.",
                     "Allow camera", onRequestCamera,
+                    alternative = {
+                        Spacer(Modifier.size(12.dp))
+                        HorizontalDivider(color = SlablessTheme.colors.border)
+                        Spacer(Modifier.size(4.dp))
+                        Text(
+                            "Or check a photo you already have. From a photo you get centering only: corners, edges and surface need the video.",
+                            style = MaterialTheme.typography.bodyMedium, color = SlablessTheme.colors.mutedText, textAlign = TextAlign.Center,
+                        )
+                        OutlinedButton(shape = ControlShape, onClick = onPhotos, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Icon(SlablessIcons.Photo, contentDescription = null, tint = SlablessTheme.colors.text)
+                            Spacer(Modifier.size(8.dp))
+                            Text("Use photos instead", color = SlablessTheme.colors.text)
+                        }
+                    },
                 )
                 return
             }
@@ -358,6 +379,7 @@ fun PreGradeFlowContent(
                 if (quarter == null) CardGuide(Modifier.fillMaxSize()) else QuarterGuide(quarter, Modifier.fillMaxSize())
                 val scrim = Color.Black.copy(alpha = 0.72f)
                 val live = progress.live
+                Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     when {
                         quarter != null && !recording -> "Close-up ${quarter.ordinal + 1} of 4 (${side.label}): the ${quarter.label.lowercase()} corner. " +
@@ -384,7 +406,6 @@ fun PreGradeFlowContent(
                     style = if (recording) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
-                        .align(Alignment.TopCenter)
                         .padding(16.dp)
                         .background(scrim, RoundedCornerShape(12.dp))
                         .then(
@@ -393,6 +414,18 @@ fun PreGradeFlowContent(
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                         .semantics { liveRegion = LiveRegionMode.Polite },
                 )
+                // "Use photos instead" (mockup approved; smaller than Record on purpose: a photo gives centering only).
+                // Up here, between the instructions and the outline: the space under the outline is taken by the
+                // controls, and a row more there covered the outline's bottom edge.
+                if (quarter == null && !recording && side == CardSide.FRONT) {
+                    TextButton(onClick = onPhotos, modifier = Modifier.heightIn(min = 48.dp).background(scrim, RoundedCornerShape(50))) {
+                        Icon(SlablessIcons.Photo, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.size(8.dp))
+                        Text("Use photos instead", color = Color.White, maxLines = 1)
+                        Text(" · centering only", color = Color.White.copy(alpha = 0.85f), fontWeight = FontWeight.Normal, maxLines = 1)
+                    }
+                }
+                }
                 Column(
                     Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -546,7 +579,7 @@ fun PreGradeFlowContent(
 }
 
 @Composable
-private fun Message(title: String, body: String, action: String, onAction: () -> Unit) {
+private fun Message(title: String, body: String, action: String, onAction: () -> Unit, alternative: @Composable () -> Unit = {}) {
     val colors = SlablessTheme.colors
     Column(
         Modifier.fillMaxSize().padding(32.dp),
@@ -561,6 +594,7 @@ private fun Message(title: String, body: String, action: String, onAction: () ->
             onClick = onAction,
             colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
         ) { Text(action) }
+        alternative()
     }
 }
 

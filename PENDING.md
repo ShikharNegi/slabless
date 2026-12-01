@@ -177,6 +177,10 @@ Everything still to do, in one place. Updated with every change that adds or fin
 - [ ] **Owner: try it** with a few photos (straight above, plain surface; also one at an angle and one in a sleeve) and
       say how the centering compares with a video check of the same card.
       Owner (Dec 1): photos open now. If one ever doesn't, the phone's log names its file type (tag `PhotoBitmaps`).
+- [x] **"Use photos instead" on the pre-grade camera** (approved mockup): a pill under the front's instructions, and a
+      button under "Allow camera" when camera access is refused; from a card page the photo check is linked to that card.
+- [ ] **Owner: try it**: the pill on the camera screen (does it sit clear of the outline on your phone?), and refusing
+      camera access once to see the other screen.
 - [ ] **Sharing a photo check** uses the video report's pages (sub-grades, method); it should say "from a photo" and
       leave out what wasn't graded.
 - [ ] **Cards in a slab** (friend's ACE slab): the card finder takes the case's inner holder for the card. After

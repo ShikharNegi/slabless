@@ -143,7 +143,8 @@ class PhotoChecker @Inject constructor(
     private val textReader: CardTextReader,
     private val linker: PreGradeCardLinker,
 ) {
-    suspend fun check(front: Uri, back: Uri?): PhotoCheckResult {
+    /** [cardId]: started from that card (its card page), so it's linked to it and nothing is read. */
+    suspend fun check(front: Uri, back: Uri?, cardId: String? = null): PhotoCheckResult {
         val frontSide = analyse(front) ?: return PhotoCheckResult.Unreadable(CardFace.FRONT)
         if (!frontSide.cardFound) return frontSide.release().let { PhotoCheckResult.CardNotFound(CardFace.FRONT) }
         val backSide = back?.let { uri ->
@@ -156,7 +157,8 @@ class PhotoChecker @Inject constructor(
         }
         try {
             val id = repository.save(frontSide.toResult(), backSide?.toResult(), fromPhoto = true)
-            linker.attachReading(id, textReader.read(frontSide.bestWarps.take(1)))
+            // a card that isn't stored on the phone any more: read the photo instead, as without one
+            if (cardId == null || !linker.link(id, cardId)) linker.attachReading(id, textReader.read(frontSide.bestWarps.take(1)))
             return PhotoCheckResult.Saved(id)
         } finally {
             frontSide.release()

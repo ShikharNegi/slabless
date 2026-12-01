@@ -51,6 +51,11 @@ object SlablessIcons {
             "M12,4a5,5 0 0 1 2.9,9.1l-0.9,0.6v2.3h-4v-2.3l-0.9,-0.6a5,5 0 0 1 2.9,-9.1z M9,19h6v2h-6z",
     )
     val Stop: ImageVector = icon("Stop", "M6,6h12v12h-12z")
+    /** A photo (frame, sun, hills): "Use photos instead". */
+    val Photo: ImageVector = icon(
+        "Photo",
+        "M3,5h18v14h-18z M5,7v10h14v-10z M7.5,9.5a1.5,1.5 0 1 0 3,0a1.5,1.5 0 1 0 -3,0z M6,16l4,-4.5l3,3l2,-2l3,3.5z",
+    )
     val Clock: ImageVector = icon(
         "Clock",
         "M2,12a10,10 0 1,0 20,0a10,10 0 1,0 -20,0z M4,12a8,8 0 1,0 16,0a8,8 0 1,0 -16,0z " +

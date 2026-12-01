@@ -84,6 +84,19 @@ class PhotoCheckerTest {
     }
 
     @Test
+    fun `started from a card page, the photo check is linked to that card and nothing is read`() = runTest {
+        db.cardDao().insertIfAbsent(app.slabless.testing.card(id = "me01-007", name = "Leafling"))
+        val result = checker().check(front, null, cardId = "me01-007") as PhotoCheckResult.Saved
+        val row = repo.observe(result.id).first()!!.preGrade
+        assertThat(row.linkStatus).isEqualTo(CardLinkStatus.CHOSEN)
+        assertThat(row.cardId).isEqualTo("me01-007")
+        assertThat(read).isNull()
+        // a card no longer stored on the phone: read the photo as usual
+        val other = checker().check(front, null, cardId = "gone-001") as PhotoCheckResult.Saved
+        assertThat(repo.observe(other.id).first()!!.preGrade.linkStatus).isEqualTo(CardLinkStatus.WAITING)
+    }
+
+    @Test
     fun `no card in a photo, or a photo that can't be opened, saves nothing and says which side`() = runTest {
         assertThat(checker().check(empty, null)).isEqualTo(PhotoCheckResult.CardNotFound(CardFace.FRONT))
         assertThat(checker().check(front, empty)).isEqualTo(PhotoCheckResult.CardNotFound(CardFace.BACK))

@@ -122,7 +122,7 @@ fun SlablessAppShell(
                     onNew = { navController.navigate(PreGradeFlowRoute()) },
                     onOpen = { id -> navController.navigate(PreGradeResultRoute(id)) },
                     onOpenAnalysis = { id -> navController.navigate(PreGradeAnalysingRoute(id)) },
-                    onPhotoCheck = { navController.navigate(PhotoCheckRoute) },
+                    onPhotoCheck = { navController.navigate(PhotoCheckRoute()) },
                 )
             }
             composable<PhotoCheckRoute> {
@@ -132,9 +132,12 @@ fun SlablessAppShell(
                     onDone = { id -> navController.navigate(PreGradeResultRoute(id)) { popUpTo<PhotoCheckRoute> { inclusive = true } } },
                 )
             }
-            composable<PreGradeFlowRoute> {
+            composable<PreGradeFlowRoute> { entry ->
+                val cardId = entry.toRoute<PreGradeFlowRoute>().cardId
                 PreGradeFlowScreen(
                     onClose = { navController.popBackStack() },
+                    // the camera is swapped for the photo check (Back from it returns to where the pre-grade started)
+                    onPhotos = { navController.navigate(PhotoCheckRoute(cardId)) { popUpTo<PreGradeFlowRoute> { inclusive = true } } },
                     // Replace the recording flow with its result (or its background analysis), so Back
                     // doesn't return to the camera.
                     onDone = { id, analysing ->

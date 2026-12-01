@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -73,7 +74,9 @@ data class PhotoCheckUi(
 )
 
 @HiltViewModel
-class PhotoCheckViewModel @Inject constructor(private val checker: PhotoChecker) : ViewModel() {
+class PhotoCheckViewModel @Inject constructor(private val checker: PhotoChecker, savedState: SavedStateHandle) : ViewModel() {
+    /** Started from a card page (via the pre-grade camera): the photo check is of that card. */
+    private val cardId: String? = savedState.get<String>(CARD_ID)
     private val _state = MutableStateFlow(PhotoCheckUi())
     val state: StateFlow<PhotoCheckUi> = _state.asStateFlow()
 
@@ -87,7 +90,7 @@ class PhotoCheckViewModel @Inject constructor(private val checker: PhotoChecker)
         _state.value = s.copy(checking = true, problem = null)
         viewModelScope.launch {
             val result = try {
-                checker.check(front, s.back)
+                checker.check(front, s.back, cardId)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
