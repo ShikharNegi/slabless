@@ -1,9 +1,16 @@
 package app.slabless.data.grading
 
+import android.content.ContentResolver
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
+import android.os.Build
+import android.util.Log
+import androidx.annotation.RequiresApi
 import app.slabless.grading.CardFace
 import app.slabless.grading.SideAnalysis
 import app.slabless.grading.SideAnalyzer
@@ -13,7 +20,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.opencv.android.OpenCVLoader
 import org.opencv.android.Utils
-import org.opencv.core.Core
 import org.opencv.core.Mat
 import org.opencv.core.Size
 import org.opencv.imgproc.Imgproc
@@ -31,31 +37,82 @@ fun interface PhotoLoader {
 class AndroidPhotoLoader @Inject constructor(@ApplicationContext private val context: Context) : PhotoLoader {
     override suspend fun load(uri: Uri): Mat? = withContext(Dispatchers.IO) {
         check(OpenCVLoader.initLocal()) { "Couldn't load OpenCV" }
-        val resolver = context.contentResolver
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return@withContext null
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
-        // decode at a power-of-two reduction close to the target, so a huge photo never sits in memory at full size
-        var sample = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_SIDE) sample *= 2
-        val bitmap = resolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
-        } ?: return@withContext null
-        val turn = resolver.openInputStream(uri)?.use { exifTurn(ExifInterface(it)) } ?: 0
+        val bitmap = PhotoBitmaps.decode(context.contentResolver, uri, MAX_SIDE) ?: return@withContext null
         val rgba = Mat()
         Utils.bitmapToMat(bitmap, rgba)
         bitmap.recycle()
         val bgr = Mat()
         Imgproc.cvtColor(rgba, bgr, Imgproc.COLOR_RGBA2BGR)
         rgba.release()
-        when (turn) {
-            90 -> Core.rotate(bgr, bgr, Core.ROTATE_90_CLOCKWISE)
-            180 -> Core.rotate(bgr, bgr, Core.ROTATE_180)
-            270 -> Core.rotate(bgr, bgr, Core.ROTATE_90_COUNTERCLOCKWISE)
-        }
         val k = MAX_SIDE.toDouble() / maxOf(bgr.width(), bgr.height())
         if (k < 1) Imgproc.resize(bgr, bgr, Size(), k, k, Imgproc.INTER_AREA)
         bgr
+    }
+
+    companion object {
+        const val MAX_SIDE = 1920
+    }
+}
+
+/**
+ * Decodes a picked photo the right way up as an 8-bit ARGB bitmap, reduced by a power of two to about [maxSide] px on
+ * its long side (a 12–200 MP photo is never held at full size). Null if it can't be read.
+ *
+ * Android 9+ uses `ImageDecoder`, which reads JPEG, HEIF/HEIC (Samsung's "High efficiency pictures") and AVIF from a
+ * content URI and applies the EXIF turn itself. `BitmapFactory` (still the fallback, and all Android 8 has) returned
+ * nothing for some of the owner's S26 photos ("Couldn't open the front photo", Dec 2026). HDR photos can decode to
+ * 10- or 16-bit pixels, which OpenCV's bitmap converter refuses, so those are copied to 8-bit.
+ */
+object PhotoBitmaps {
+    fun decode(resolver: ContentResolver, uri: Uri, maxSide: Int): Bitmap? {
+        val decoded = (if (Build.VERSION.SDK_INT >= 28) withImageDecoder(resolver, uri, maxSide) else null)
+            ?: withBitmapFactory(resolver, uri, maxSide)
+            ?: return null
+        if (decoded.config == Bitmap.Config.ARGB_8888) return decoded
+        return decoded.copy(Bitmap.Config.ARGB_8888, false).also { decoded.recycle() }
+    }
+
+    /** The power-of-two reduction that keeps the long side at least [maxSide]. */
+    fun sampleSize(width: Int, height: Int, maxSide: Int): Int {
+        var sample = 1
+        while (maxOf(width, height) / (sample * 2) >= maxSide) sample *= 2
+        return sample
+    }
+
+    @RequiresApi(28)
+    private fun withImageDecoder(resolver: ContentResolver, uri: Uri, maxSide: Int): Bitmap? = try {
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE // readable pixels (a hardware bitmap isn't)
+            decoder.setTargetSampleSize(sampleSize(info.size.width, info.size.height, maxSide))
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "ImageDecoder couldn't read $uri (${resolver.getType(uri)})", e)
+        null
+    }
+
+    private fun withBitmapFactory(resolver: ContentResolver, uri: Uri, maxSide: Int): Bitmap? = try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            Log.w(TAG, "BitmapFactory couldn't read $uri (${resolver.getType(uri)})")
+            null
+        } else {
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, maxSide)
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }?.let { bitmap ->
+                val turn = resolver.openInputStream(uri)?.use { exifTurn(ExifInterface(it)) } ?: 0
+                if (turn == 0) bitmap else {
+                    val turned = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(turn.toFloat()) }, true)
+                    if (turned !== bitmap) bitmap.recycle()
+                    turned
+                }
+            }
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "BitmapFactory couldn't read $uri", e)
+        null
     }
 
     private fun exifTurn(exif: ExifInterface): Int = when (exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
@@ -65,9 +122,7 @@ class AndroidPhotoLoader @Inject constructor(@ApplicationContext private val con
         else -> 0
     }
 
-    companion object {
-        const val MAX_SIDE = 1920
-    }
+    private const val TAG = "PhotoBitmaps"
 }
 
 sealed interface PhotoCheckResult {

@@ -97,6 +97,12 @@ Everything still to do, in one place. Updated with every change that adds or fin
       12 of 12 views; fine glare alignment 10 vs 30 of 46), scratch scores mixed (phone 3.9 vs 2.9, offline 4.9
       vs 5.6), close-ups mixed (55 vs 43 frames lined up on one card, 49 vs 53 on the other), gyro agreement no
       better. Proposed: switch the debug default back to the usual video (keep the switch).
+- [ ] **The surface check covers ~10% of most cards** (owner, video4: a plain non-holo card, "it did not scan the surface
+      at all"). It ran, but it leaves out everything within 0.8 mm of printed detail and every "busy" area, because
+      misaligned print there looks like scratches; on a card with textured art and a mottled background that leaves
+      ~10% (video1: 6–7% of a holo front and of a back). The result page hatches the rest and says "Nothing caught the
+      light in the plain parts", which reads as not scanned. To decide: say plainly how much was checked (wording
+      change), and/or try to check busy print too (research, not promised).
 - [ ] **Surface check tuning**, once the recordings above exist: false marks per side (card backs flag a
       few printed spots), and the threshold (score 4).
 - [ ] **Shallow dents** aren't found (they score like noise). Idea: join the 2 mm line pieces into longer
@@ -161,8 +167,13 @@ Everything still to do, in one place. Updated with every change that adds or fin
 ### Check a photo
 
 - [x] **Check a photo** (approved mockup): gallery photo(s) → centering, card link, corner/edge crops to look at.
+- [x] **"Couldn't open the front photo"** (owner, Dec 1, S26): Android's older decoder returned nothing for the photo
+      (most likely a HEIF or HDR photo). Photos are now read with `ImageDecoder` (JPEG, HEIF, AVIF; the turn applied),
+      HDR pixels converted to 8-bit, the old decoder kept as the fallback.
 - [ ] **Owner: try it** with a few photos (straight above, plain surface; also one at an angle and one in a sleeve) and
       say how the centering compares with a video check of the same card.
+      If a photo still can't be opened, say which (Samsung camera setting "High efficiency pictures"? edited? a
+      screenshot?): the phone's log now names its file type (tag `PhotoBitmaps`).
 - [ ] **Sharing a photo check** uses the video report's pages (sub-grades, method); it should say "from a photo" and
       leave out what wasn't graded.
 - [ ] **Cards in a slab** (friend's ACE slab): the card finder takes the case's inner holder for the card. After
