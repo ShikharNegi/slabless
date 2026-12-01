@@ -181,6 +181,16 @@ Everything still to do, in one place. Updated with every change that adds or fin
       button under "Allow camera" when camera access is refused; from a card page the photo check is linked to that card.
 - [ ] **Owner: try it**: the pill on the camera screen (does it sit clear of the outline on your phone?), and refusing
       camera access once to see the other screen.
+- [ ] **Corners and edges from a photo?** Tested (Dec 1) on 243 single frames of the video1–4 close-ups (one frame =
+      one photo: one light, no tilt) against the app's multi-frame result for the same corner. All four cards are
+      clean. Corners: same grade in 96% (4 frames gave 9 instead of 10, 5 missed a small mark the video found).
+      Edges: 20% of single frames flagged a mark the video ruled out (glare, foil sparkle, the copyright line), which
+      would cost that edge 1–2 points; three photos together agreed only slightly more often (76% vs 74%). Creases
+      can't be judged from a photo. Limits: frames decoded at half detail on the PC, video frames have motion blur
+      a photo doesn't, and no damaged card, so missed damage is untested. Possible next step: grade corners from a
+      photo (low confidence) and keep edges as crops to look at. **Owner:** to test it properly, photos of a few
+      cards (straight above, full resolution, one damaged card if you have one) plus a detailed check of the same
+      cards.
 - [ ] **Sharing a photo check** uses the video report's pages (sub-grades, method); it should say "from a photo" and
       leave out what wasn't graded.
 - [ ] **Cards in a slab** (friend's ACE slab): the card finder takes the case's inner holder for the card. After
