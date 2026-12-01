@@ -635,6 +635,9 @@ today).
   Shown automatically the first time a pre-grade starts (DataStore `pregrade_tutorial_seen`), skippable,
   reopened from "How to scan" under Record on the Ready screen. Pictures are drawn with Canvas (no
   artwork). Screenshots: `ScanTutorialTest` with `-Pscreenshots`.
+- Which build is on the phone: debug builds carry `BuildConfig.GIT_COMMIT` (`git describe --always --dirty` at build
+  time; empty in release). Settings → About ends with `versionLine` ("Version 0.1.0 · test build <commit>"), and every
+  debug video note starts with "app: <version>, built from <commit>".
 - Card pictures go through `CardPicture` (ui/components): TCGdex has no pictures for some sets yet (all
   of MEP promos, Nov 2026), so a placeholder ("No picture yet" on the card page) shows, also when
   loading fails; `CardCache` re-reads details with every price refresh, so a picture added later appears.

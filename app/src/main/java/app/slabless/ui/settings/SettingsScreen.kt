@@ -201,10 +201,21 @@ fun SettingsContent(
                         "trading card game publisher. Card names and images belong to their owners.",
                     style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
                 )
+                Text(
+                    versionLine(app.slabless.BuildConfig.VERSION_NAME, app.slabless.BuildConfig.GIT_COMMIT),
+                    style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
+                )
             }
         }
     }
 }
+
+/**
+ * "Version 0.1.0", and in test builds "· test build <commit>" (the commit Gradle built it from), so the owner can
+ * tell which build is on the phone: the version number stays the same between test builds. Release builds have none.
+ */
+internal fun versionLine(version: String, commit: String): String =
+    "Version $version" + if (commit.isNotEmpty()) " · test build $commit" else ""
 
 /** The whole row toggles (a large touch target), and screen readers announce it as one switch. */
 @Composable
