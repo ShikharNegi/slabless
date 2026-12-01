@@ -137,6 +137,12 @@ object FlawMapper {
     private const val GLARE_GRAIN_SHARE = 0.2
     /** Share of the band's depth a mark must span to count as filling it. */
     private const val GRAIN_DEPTH_SHARE = 0.7
+    /**
+     * Steady detail ([printDetail]) under an ANGLE mark running along the edge that makes it print, not a scratch.
+     * The copyright line on a silver border read 4.5–10.4 (video1–3, frames shrunk by Windows' decoder, so the
+     * phone's are sharper); line-shaped ANGLE marks on plain border 1.3–1.6.
+     */
+    private const val PRINT_DETAIL_MADS = 3.0
     private const val LINE_MIN_MM = 3.0
     private const val LINE_ASPECT = 3.0
     /**
@@ -239,6 +245,34 @@ object FlawMapper {
         val minClear = max(3.0, n * MIN_CLEAR)
         fun checked(i: Int) = seen[i] > n * 0.6 && clear[i] >= minClear
 
+        // How much printed detail the border usually shows (the steady top-hat, before the long-run removal and
+        // local normalising that the mark search uses): its median and spread over the band, for [printDetail].
+        val (persistMedian, persistMad) = run {
+            val sample = ArrayList<Int>()
+            for (y in 0 until h step 2) for (x in 0 until w step 2) {
+                val i = y * w + x
+                if (inBand(x, y) && checked(i)) sample += persist[i].toInt() and 0xff
+            }
+            if (sample.isEmpty()) 0.0 to 1.0 else {
+                sample.sort()
+                val m = sample[sample.size / 2].toDouble()
+                m to max(1.0, sample.map { abs(it - m) }.sorted()[sample.size / 2])
+            }
+        }
+
+        /** Mean steady detail inside a box, in the band's spreads above its usual level: high over printed text. */
+        fun printDetail(left: Int, top: Int, bw: Int, bh: Int): Double {
+            var sum = 0.0
+            var cnt = 0
+            for (yy in top until top + bh) for (xx in left until left + bw) {
+                val i = yy * w + xx
+                if (!inBand(xx, yy) || !checked(i)) continue
+                sum += persist[i].toInt() and 0xff
+                cnt++
+            }
+            return if (cnt == 0) 0.0 else (sum / cnt - persistMedian) / persistMad
+        }
+
         var bandPx = 0
         var uncheckedPx = 0
         for (y in 0 until h step 2) for (x in 0 until w step 2) {
@@ -330,6 +364,13 @@ object FlawMapper {
                 val alongEdge = (mark.xMm < EDGE_TOUCH_MM && mark.heightMm >= STRIP_MIN_MM) || (mark.yMm < EDGE_TOUCH_MM && mark.widthMm >= STRIP_MIN_MM)
                 if (!atCorner && alongEdge && mark.contrast < STRIP_MAX_CONTRAST) { note("!atCorner && alongEdge && mark.contrast < STRIP_MAX_CONTRAST"); continue }
                 if (kind == MarkKind.ANGLE) {
+                    // Printed text in a foil border (the copyright line on a silver border, video3): the foil between
+                    // the letters shines at some tilts and the ink doesn't, so the line flashes like a scratch that
+                    // catches the light. A scratch on a plain border hardly shows in the steady picture; text does.
+                    if (printAlongSide || printAlongTop) {
+                        val detail = printDetail(left.toInt(), top.toInt(), bw.toInt(), bh.toInt())
+                        if (detail >= PRINT_DETAIL_MADS) { note("print along the edge, lit at some tilts (detail %.1f)".format(detail)); continue }
+                    }
                     val line = mark.lengthMm >= LINE_MIN_MM && mark.lengthMm >= LINE_ASPECT * min(mark.widthMm, mark.heightMm)
                     if (!line) { note("!line"); continue }
                     // Holo foil splits the torch's light into colour as it turns toward it; a scratch

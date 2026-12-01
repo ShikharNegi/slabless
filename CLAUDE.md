@@ -400,7 +400,11 @@ today).
   damaged c8 6–7 and c14 unchanged. Holo foil: an ANGLE mark whose light stays coloured when lit
   (chroma ≥25 in its brightest glare-free frame and ≥ its usual chroma −5) is foil or ink catching the
   light, not a scratch (a scratch reflects the torch white): removed card-videos12's 11 mm² "mark" on its
-  holo confetti border and card-videos13's sheen. With print matching + this rule: c8 7–8, c10/c13/c16/c17
+  holo confetti border and card-videos13's sheen. Printed text in a foil border (video1–3: the copyright line on a silver border, an ANGLE "scratch"
+  17–21 mm long ~1 mm in from the bottom edge, which would have cost that edge ~3–4 points): an ANGLE mark shaped like
+  a line along the edge, not touching it, with steady detail under it (`printDetail`: mean steady top-hat over its box,
+  ≥3 band spreads above the band's usual; text 4.5–10.4, plain-border marks 1.3–1.6) is print, since a scratch on plain
+  border hardly shows in the steady picture. A scratch running along printed text would be missed. With print matching + this rule: c8 7–8, c10/c13/c16/c17
   9–10, c14/c15 8–9 (unchanged); c12 9–10 → 8–9 (small persistent marks on the confetti border), c9 8–9 →
   7–8 (speckle marks on its glary back, now that more frames line up). Persistent holo/speckle marks are
   still task #29 (a colour rule there risks whitening on blue backs). Known: a sparkly holo border lit by the torch's hotspot in every

@@ -121,6 +121,17 @@ class FlawMapperTest {
     }
 
     @Test
+    fun `a line of text in a foil border that shines at some tilts is print, not a scratch`() {
+        // the copyright line on a silver border (video3): the print always shows, and gets much brighter when the
+        // torch catches the foil; the scratch in the test above (same place, same flash) doesn't show steadily
+        val text = FlawMapper.map(frames { m, i ->
+            val level = if (i % 3 == 0) 250.0 else 170.0
+            Imgproc.line(m, Point(mm(1.4), mm(8.0)), Point(mm(1.4), mm(14.0)), Scalar(level, level, level), 2)
+        })
+        assertThat(text.marks).isEmpty()
+    }
+
+    @Test
     fun `the rim of a clean rounded corner catching the light is not damage`() {
         val map = FlawMapper.map(frames { m, _ ->
             // rounded corner (3 mm): table outside the curve, a thin bright rim just inside it
