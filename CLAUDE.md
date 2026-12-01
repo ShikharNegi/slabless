@@ -669,7 +669,13 @@ today).
 ## Commands
 - Build: `./gradlew assembleDebug` (`-PphoneOnly`: arm64 phones only, ~60 MB instead of ~220 MB, for handing to testers)
   Debug builds are signed with `app/debug.keystore` (checked in on purpose: every machine's test build updates the
-  copy on a phone; Android refuses updates signed with another key). Release builds need their own private key.
+  copy on a phone; Android refuses updates signed with another key). Release builds are signed with the owner's Play
+  upload key when `slablessUpload{StoreFile,StorePassword,KeyAlias,KeyPassword}` are set in the user-level
+  `~/.gradle/gradle.properties` (never in the repo), else unsigned; `-PdebugSignedRelease` signs a release build with
+  the debug key to try it on a phone (`docs/play-store/release-signing.md`).
+- Play bundle: `./gradlew bundleRelease` → `app/build/outputs/bundle/release/app-release.aab`.
+- Privacy policy page: `python scripts/build_privacy_page.py` → `build/site/privacy/index.html` (refuses while
+  placeholders are left; `--draft` to preview).
 - Unit tests (JVM + Robolectric, no emulator needed): `./gradlew testDebugUnitTest`
 - Lint: `./gradlew lintDebug`
 - Release build (checks R8 rules): `./gradlew assembleRelease`

@@ -9,6 +9,7 @@ yet: the owner reviews each one before publishing. Placeholders look like `[YOUR
 | [store-listing.md](store-listing.md) | App name, short and full description, category, contact | Grow → Store presence → Main store listing |
 | [data-safety.md](data-safety.md) | Answers for the Data safety form | App content → Data safety |
 | [app-content.md](app-content.md) | Content rating questionnaire, target audience, ads, permissions and foreground-service declarations | App content |
+| [release-signing.md](release-signing.md) | Creating and keeping the upload key, testing the release build, building the bundle | Test and release; Setup → App signing |
 
 Rules that apply to everything here (same as the app):
 
@@ -16,9 +17,11 @@ Rules that apply to everything here (same as the app):
 - The pre-grade is always called an estimate, never an official grade, and the app never says whether a card is
   worth grading.
 
-Hosting the privacy policy: the simplest free option is GitHub Pages from this repository (Settings → Pages →
-deploy from the `main` branch, `/docs` folder); the policy is then at
-`https://<github user>.github.io/slabless/play-store/privacy-policy`. Any public page works, as long as it stays up.
+Hosting the privacy policy: this repository is private, and GitHub Pages is free only for public ones, so the page
+goes in a small separate public repository (e.g. `slabless-site`, Settings → Pages → deploy from `main`, root). Fill
+in the placeholders, then `python scripts/build_privacy_page.py` writes `build/site/privacy/index.html` (it refuses
+while placeholders are left); that folder's contents go into the site repository, and the policy is at
+`https://<github user>.github.io/slabless-site/privacy/`. Any public page works, as long as it stays up.
 
 These drafts aren't legal advice. Facts about third-party libraries (ML Kit) were checked against Google's pages
 on 29 Nov 2026; check them again before submitting, as they can change.

@@ -33,6 +33,19 @@ android {
         getByName("debug") {
             storeFile = file("debug.keystore")
         }
+        // The Play upload key: never in the repo. Its file and passwords come from the owner's own Gradle settings
+        // (%USERPROFILE%\.gradle\gradle.properties; see docs/play-store/release-signing.md). Without them, release
+        // builds come out unsigned (fine for checking that the build works, not for Play).
+        val upload = listOf("slablessUploadStoreFile", "slablessUploadStorePassword", "slablessUploadKeyAlias", "slablessUploadKeyPassword")
+            .map { providers.gradleProperty(it).orNull }
+        if (upload.all { !it.isNullOrBlank() }) {
+            create("upload") {
+                storeFile = file(upload[0]!!)
+                storePassword = upload[1]
+                keyAlias = upload[2]
+                keyPassword = upload[3]
+            }
+        }
     }
     buildTypes {
         debug {
@@ -58,6 +71,12 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // `-PdebugSignedRelease`: a release build signed with the test key, to try the shrunk release code on a
+            // phone before uploading (R8 problems show up at run time). Otherwise the upload key when it's set up.
+            signingConfig = when {
+                providers.gradleProperty("debugSignedRelease").isPresent -> signingConfigs.getByName("debug")
+                else -> signingConfigs.findByName("upload")
+            }
         }
     }
 

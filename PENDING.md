@@ -86,10 +86,16 @@ Drafts for the Play Console are in `docs/play-store/`, with placeholders like `[
       card lookups sent to TCGdex as shared search history: recommended).
 - [ ] **Owner: record the screen video** Play asks for with the foreground-service declaration (an Android 15+ phone,
       a detailed check; steps in `docs/play-store/app-content.md`), then fill in the declaration (`mediaProcessing`).
-- [ ] **Host the privacy policy** at a public URL (GitHub Pages from `/docs` is the simplest).
+- [ ] **Host the privacy policy:** the page is built from the Markdown by `scripts/build_privacy_page.py` (refuses
+      while `[DATE]`, `[YOUR NAME]`, `[CONTACT EMAIL]` are left). This repo is private and free GitHub Pages needs a
+      public one: **owner** creates a small public repo (e.g. `slabless-site`) with Pages on and fills in the three
+      placeholders; then the built page goes there (steps in `docs/play-store/README.md`).
 - [ ] **Store graphics:** feature graphic and screenshots without trademarked names or card artwork.
 - [ ] Check what a new personal developer account needs before production (closed test with testers).
-- [ ] **Release signing key**, kept safe (losing it means you can't update the app).
+- [ ] **Owner: create the upload key** and add it to your own Gradle settings (`docs/play-store/release-signing.md`;
+      the build signs with it when the four `slablessUpload*` settings are there). Back it up off this PC.
+- [ ] **Owner: try the release build on the phone** (`.\gradlew installRelease -PdebugSignedRelease`): R8 problems
+      only show at run time. The release build and the App Bundle (`bundleRelease`, ~67 MB) build cleanly (Dec 1).
 - [ ] **"Support Slabless" tips** (no paywall, nothing locked): voluntary one-time tips through Google Play Billing,
       e.g. under Settings. Needs a mockup, a Play payments profile and a Play test track. Before taking money: check
       the card pictures and names (IP) and TCGdex's and the price sources' terms.
