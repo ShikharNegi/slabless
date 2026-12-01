@@ -63,6 +63,8 @@ class PreGradeReport(
     /** The surface check ran; possible marks it found that weren't checked on the card. */
     val surfaceChecked: Boolean = false,
     val surfaceToCheck: Int = 0,
+    /** How much of each side the surface check covered, percent. */
+    val surfaceCoverage: Map<CardFace, Int> = emptyMap(),
 ) {
     /** A detailed check (close-ups) rather than a quick one. */
     val detailed: Boolean get() = measured != null
@@ -92,6 +94,7 @@ class PreGradeReport(
                 measured = p.closeUpCorners(),
                 surfaceChecked = ui.surface != null,
                 surfaceToCheck = ui.surface?.toCheck ?: 0,
+                surfaceCoverage = ui.surface?.unchecked?.mapValues { ReportContent.checkedPercent(it.value) }.orEmpty(),
             )
         }
     }
@@ -527,6 +530,8 @@ object ReportPages {
             ),
             M, y, CW, 9.5f, Ink.MUTED,
         ) + 14f
+        // just under the summary (4 pt below it), then the usual 14 pt before Findings
+        ReportContent.surfaceCoverage(r.surfaceCoverage, forOthers = true)?.let { y += p.text(it, M, y - 10f, CW, 9.5f, Ink.MUTED) + 4f }
 
         // Method and disclaimer sit at the bottom; findings fill the space above them.
         val method = ReportContent.method(r.detailed, r.surfaceChecked)

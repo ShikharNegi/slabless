@@ -183,6 +183,9 @@ fun SurfaceSection(ui: PreGradeResultUi, grade: Int?, actions: ResultActions, mo
                             style = MaterialTheme.typography.titleSmall, color = colors.text,
                         )
                     }
+                    ReportContent.surfaceCoverage(surface.unchecked.mapValues { ReportContent.checkedPercent(it.value) })?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = colors.text)
+                    }
                     Text(
                         if (surface.toCheck > 0) ReportContent.SURFACE_POSSIBLE
                         else ReportContent.surfaceSummary(checked = true, toCheck = 0, confirmed = surface.confirmed, grade = grade),

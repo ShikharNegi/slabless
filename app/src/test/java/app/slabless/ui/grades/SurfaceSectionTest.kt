@@ -172,6 +172,8 @@ class SurfaceSectionTest {
         show(ui(emptyList(), emptyList()), dark = true)
         compose.onNodeWithContentDescription("Surface: 9").assertIsDisplayed()
         compose.onNodeWithText("Front · 9, nothing found").performScrollTo().assertIsDisplayed()
+        // the test card's grid leaves the border and art window out: 37% of the front was checked
+        compose.onNodeWithText("Checked 37% of the front", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("That gives 9, not 10", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Check for dents yourself").performScrollTo().assertIsDisplayed()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/surface_nothing_found_dark.png")

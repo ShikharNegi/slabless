@@ -140,6 +140,22 @@ object ReportContent {
 
     fun surfaceFrames(m: SurfaceMark, framesChecked: Int) = "caught the light in ${m.frames} of $framesChecked frames"
 
+    /** The share of a side the surface check covered, in whole percent, from its 1 mm cells ([SurfaceResult.unchecked]). */
+    fun checkedPercent(unchecked: BooleanArray): Int =
+        if (unchecked.isEmpty()) 0 else kotlin.math.round(100.0 * unchecked.count { !it } / unchecked.size).toInt()
+
+    /**
+     * How much of each side the surface check covered (owner-approved wording, Dec 2026: on a card with busy print it can
+     * be ~10%, and a mostly hatched picture read as "not scanned at all"). [forOthers]: a shared file, which has no
+     * hatched picture to look over. Null with no side.
+     */
+    fun surfaceCoverage(percent: Map<CardFace, Int>, forOthers: Boolean = false): String? {
+        if (percent.isEmpty()) return null
+        val parts = CardFace.entries.mapNotNull { f -> percent[f]?.let { "$it% of the ${f.label.lowercase()}" } }
+        val rest = "The rest is busy print or close to the edge, where a scratch can't be told from the picture"
+        return "Checked ${parts.joinToString(" and ")}. $rest" + if (forOthers) "." else ": look over the hatched parts yourself."
+    }
+
     /**
      * What the Surface section says under its title: [checked] = the surface check ran; [toCheck]
      * possible marks still unanswered; [grade] the Surface grade (null: none). [forOthers]: worded for

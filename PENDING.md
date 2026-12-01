@@ -97,12 +97,13 @@ Everything still to do, in one place. Updated with every change that adds or fin
       12 of 12 views; fine glare alignment 10 vs 30 of 46), scratch scores mixed (phone 3.9 vs 2.9, offline 4.9
       vs 5.6), close-ups mixed (55 vs 43 frames lined up on one card, 49 vs 53 on the other), gyro agreement no
       better. Proposed: switch the debug default back to the usual video (keep the switch).
-- [ ] **The surface check covers ~10% of most cards** (owner, video4: a plain non-holo card, "it did not scan the surface
+- [x] **The surface check covers ~10% of most cards** (owner, video4: a plain non-holo card, "it did not scan the surface
       at all"). It ran, but it leaves out everything within 0.8 mm of printed detail and every "busy" area, because
       misaligned print there looks like scratches; on a card with textured art and a mottled background that leaves
       ~10% (video1: 6–7% of a holo front and of a back). The result page hatches the rest and says "Nothing caught the
-      light in the plain parts", which reads as not scanned. To decide: say plainly how much was checked (wording
-      change), and/or try to check busy print too (research, not promised).
+      light in the plain parts", which reads as not scanned. Owner's choice: say how much was checked. The section and
+      the PDF now say "Checked 10% of the front. The rest is busy print or close to the edge, …". **Owner: check** it
+      reads well on the phone. Checking busy print itself stays an open idea (research, not promised).
 - [ ] **Surface check tuning**, once the recordings above exist: false marks per side (card backs flag a
       few printed spots), and the threshold (score 4).
 - [ ] **Shallow dents** aren't found (they score like noise). Idea: join the 2 mm line pieces into longer

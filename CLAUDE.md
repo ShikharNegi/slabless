@@ -558,6 +558,11 @@ today).
   frame vs the glare-free picture of the spot, "Play the N frames", Scratch/Dent/Crease or bend + Light/Clear,
   Save as a flaw / Not a flaw / Not sure. Estimate card: "Surface: N possible marks to check". Shared files:
   `ReportContent.surfaceSummary`, method line, confirmed marks listed as "found in the video, confirmed by hand".
+  Coverage (owner-approved wording, Dec 2026): busy print leaves ~10% checkable on most cards (video4, a plain non-holo
+  card with textured art; video1 6–7%), and a mostly hatched picture read as "not scanned". The section and the PDF
+  say "Checked N% of the front (and M% of the back). The rest is busy print or close to the edge, where a scratch can't
+  be told from the picture" (+ ": look over the hatched parts yourself" on the page): `ReportContent.surfaceCoverage`,
+  `checkedPercent` from the 1 mm grid.
   The scan tutorial's tilt step says to let the bright spot pass over the whole card.
   Prototypes (scratchpad): `glare_edge.py`/`ge_score.py` (15 px/mm, same idea); earlier attempts on stacked
   pictures and optical flow didn't separate marks from print.

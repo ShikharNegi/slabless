@@ -16,6 +16,21 @@ class ReportContentTest {
     })
 
     @Test
+    fun `the surface check says how much of each side it covered`() {
+        val grid = BooleanArray(100) { it >= 10 } // 10 of 100 cells checked
+        assertThat(ReportContent.checkedPercent(grid)).isEqualTo(10)
+        assertThat(ReportContent.surfaceCoverage(mapOf(CardFace.FRONT to 10))).isEqualTo(
+            "Checked 10% of the front. The rest is busy print or close to the edge, where a scratch can't be told from the " +
+                "picture: look over the hatched parts yourself.",
+        )
+        assertThat(ReportContent.surfaceCoverage(mapOf(CardFace.BACK to 7, CardFace.FRONT to 10), forOthers = true)).isEqualTo(
+            "Checked 10% of the front and 7% of the back. The rest is busy print or close to the edge, where a scratch can't be " +
+                "told from the picture.",
+        )
+        assertThat(ReportContent.surfaceCoverage(emptyMap())).isNull()
+    }
+
+    @Test
     fun `findings are the flagged corners and edges, worst first`() {
         val e = GradeEstimator.estimate(front)
         val f = ReportContent.findings(e)
