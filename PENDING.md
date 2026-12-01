@@ -201,7 +201,7 @@ Everything still to do, in one place. Updated with every change that adds or fin
       front's instructions are shorter, and only Detailed check and Record sit under the outline. At normal text size
       nothing covers the outline on an S26-size screen (before, the Detailed check panel covered its bottom edge); at
       the largest text size the edges just touch.
-- [ ] **Owner: try the new camera screen**: is the help icon easy to find, and the torch where you'd expect it?
+- [x] **New camera screen tried** (owner, Dec 1): the help icon is easy to find and the torch is where expected.
 - [ ] **Tablets and foldables:** pages stretch to full width; the guidelines want a capped content width and a side
       navigation rail on wide screens. Needs a mockup.
 - [ ] Maybe: a **"Select" button** on Collection (multi-select is long-press only; TalkBack has the action), a
