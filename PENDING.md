@@ -1,7 +1,7 @@
 # Pending
 
 Everything still to do, in one place. Updated with every change that adds or finishes an item
-(see the rule in `CLAUDE.md`). Last updated: 30 Nov 2026.
+(see the rule in `CLAUDE.md`). Last updated: 1 Dec 2026.
 
 ## Waiting on the owner (recordings and checks)
 
@@ -11,7 +11,7 @@ Everything still to do, in one place. Updated with every change that adds or fin
       knife-scratch card). Findings below (bend check, video settings, surface check frame rate).
 - [x] **Which spots on the knife-scratch card are real:** between the eyes (B) and just above "Scratch" (C)
       are both knife lines; the top-left of the artwork (A) is not.
-- [ ] **Card linking on the phone** (reading the number can only be checked on a real phone): a
+- [x] **Card linking on the phone** (reading the number can only be checked on a real phone): a
       few pre-grades of cards with a clear number, a holo/glary one, and one offline. Does it link the
       right card? If the number isn't read, note the card (set, where the number is printed).
       So far: card-videos22 (holo, 006/128) found and linked to the only copy; card-videos25 (full-art holo)
@@ -19,8 +19,11 @@ Everything still to do, in one place. Updated with every change that adds or fin
       Nov 28: a full-art holo (card 100 of 86) was linked to another set's card 100 (number misread as "of 88");
       fixed: a clearly read name now overrules a number whose card has a different name. **Owner:** pre-grade
       it again with the next build (or tap Change on that result to fix the old link).
-- [ ] **A naturally damaged card** (a scratch, dent or crease you didn't make), detailed check on:
+      Owner (Dec 1): working online. Offline linking not tried yet (see the item below).
+- [ ] **Owner: card linking offline**: pre-grade a card with no connection; it should link once you are back online.
+- [x] **A naturally damaged card** (a scratch, dent or crease you didn't make), detailed check on:
       does the surface check find real-world damage?
+      Owner (Dec 1): checked with a non-holo card; it picked out the scratches.
 - [x] **Timing on the S26:** each side 14–16 s (was 13.5 s; the surface check's part is 1–2.5 s). The
       ~1.5 minutes is the detailed check's 8 close-ups in the background, 8–12 s each: fine as it is
       (owner), since it runs in the background.
@@ -28,11 +31,13 @@ Everything still to do, in one place. Updated with every change that adds or fin
       front and back, then upload the debug videos (`scan_*.mp4`, `.txt`, `_motion.csv`) as `card-videos26-slab`
       with a screenshot of the ACE report's grades. First test of centering against a professional grade, and of
       finding the card inside a slab (corners/edges/surface can't be trusted through the case).
-- [ ] **4K test set on different surfaces** (plain mat, wood, patterned mat), to re-check card finding and
+- [x] **4K test set on different surfaces** (plain mat, wood, patterned mat), to re-check card finding and
       centering on 4K footage.
+      Skipped (owner, Dec 1): the app already asks for a plain, untextured surface.
 - [ ] **Pre-grade against real grades:** before the next grading submission, pre-grade each card (detailed
       check), then compare with the grades that come back. Also pre-grade one card 5 times to see how much
       the estimate moves. Even 10–20 cards say more than further tuning.
+      Owner (Dec 1): a few cards meant for submission are pre-graded; the grades come back after a card show.
 
 ## App work
 
@@ -80,10 +85,11 @@ Everything still to do, in one place. Updated with every change that adds or fin
       only ~2% of a full-art holo front (all of it "busy"), as before for holo.
 - [x] **Friend's review**: overview page, test build (`assembleDebug -PphoneOnly`) and `docs/REVIEWING.md` shared;
       feedback received (Nov 29): go ahead and merge the new look.
-- [ ] **Owner: feel the vibration** (Settings → Feedback → Vibration on): a short click for each tilt direction
+- [x] **Owner: feel the vibration** (Settings → Feedback → Vibration on): a short click for each tilt direction
       (diagonals too), a stronger one when the 8th fills, nothing extra when recording then stops; also scanning
       (card found / saved for later / not found). It now drives the motor directly, so it should work even with
       the phone's touch vibration off. Say if any is too weak or too strong.
+      Owner (Dec 1): working as expected.
 - [ ] **Surface check misses scratches the tilt didn't light up.** On the knife-scratch card (B, C real; A not):
       card-videos19 scores A 5.5–6.9, B 1.3–2.1, C 4.0–5.4; card-videos24 A 0–1.1, B 4.2–6.3, C 1.7–4.6 (5, 6 and
       15 fps alike, so more frames isn't the fix). A scratch only shines when the torch's reflection crosses it at
@@ -151,15 +157,17 @@ Everything still to do, in one place. Updated with every change that adds or fin
 
 - [x] **Whole-app refresh** (approved mockup): Inter + JetBrains Mono, quieter colours, the slab label for grades, flat
       lists, a 3-column theme grid. Merged into `main` after the friend's review (Nov 29).
-- [ ] **Owner: try it on the phone** (text size, the theme grid, the slab labels on Home, Grades, the card page and the
+- [x] **Owner: try it on the phone** (text size, the theme grid, the slab labels on Home, Grades, the card page and the
       result page). Screens the mockup didn't cover (scan, search, pre-grade recording, sheets) only picked up the new
       fonts, buttons and corners; say if any looks out of place.
+      Owner (Dec 1): everything looks good.
 - [ ] **Owner: check the new app icon** (Open slab, blue/orange/white) on the home screen, in the app drawer, on
       the splash screen and with Android's themed icons on (wallpaper colours). Different launchers cut the icon to
       different shapes (circle, squircle): say if the card gets clipped anywhere.
-- [ ] **Owner: watch the launch animation** (close the app fully, then open it; Android 12+): the card should sit in
+- [x] **Owner: watch the launch animation** (close the app fully, then open it; Android 12+): the card should sit in
       the case for a moment, then pop out. It keeps the launch screen up ~0.85 s (0.4 s in the case, owner asked for a longer hold); say if that feels slow, too fast or
       gets cut off.
+      Owner (Dec 1): looks good.
 
 ### Your data
 
@@ -174,13 +182,15 @@ Everything still to do, in one place. Updated with every change that adds or fin
 - [x] **"Couldn't open the front photo"** (owner, Dec 1, S26): Android's older decoder returned nothing for the photo
       (most likely a HEIF or HDR photo). Photos are now read with `ImageDecoder` (JPEG, HEIF, AVIF; the turn applied),
       HDR pixels converted to 8-bit, the old decoder kept as the fallback.
-- [ ] **Owner: try it** with a few photos (straight above, plain surface; also one at an angle and one in a sleeve) and
+- [x] **Owner: try it** with a few photos (straight above, plain surface; also one at an angle and one in a sleeve) and
       say how the centering compares with a video check of the same card.
       Owner (Dec 1): photos open now. If one ever doesn't, the phone's log names its file type (tag `PhotoBitmaps`).
+      Owner (Dec 1): working so far.
 - [x] **"Use photos instead" on the pre-grade camera** (approved mockup): a pill under the front's instructions, and a
       button under "Allow camera" when camera access is refused; from a card page the photo check is linked to that card.
-- [ ] **Owner: try it**: the pill on the camera screen (does it sit clear of the outline on your phone?), and refusing
+- [x] **Owner: try it**: the pill on the camera screen (does it sit clear of the outline on your phone?), and refusing
       camera access once to see the other screen.
+      Owner (Dec 1): the camera screen looks good.
 - [ ] **Corners and edges from a photo?** Tested (Dec 1) on 243 single frames of the video1–4 close-ups (one frame =
       one photo: one light, no tilt) against the app's multi-frame result for the same corner. All four cards are
       clean. Corners: same grade in 96% (4 frames gave 9 instead of 10, 5 missed a small mark the video found).
@@ -191,8 +201,9 @@ Everything still to do, in one place. Updated with every change that adds or fin
       photo (low confidence) and keep edges as crops to look at. **Owner:** to test it properly, photos of a few
       cards (straight above, full resolution, one damaged card if you have one) plus a detailed check of the same
       cards.
-- [ ] **Sharing a photo check** uses the video report's pages (sub-grades, method); it should say "from a photo" and
+- [x] **Sharing a photo check** uses the video report's pages (sub-grades, method); it should say "from a photo" and
       leave out what wasn't graded.
+      Owner (Dec 1): looks good as it is.
 - [ ] **Cards in a slab** (friend's ACE slab): the card finder takes the case's inner holder for the card. After
       Saturday's video: look for the card inside the holder (centering only through the case).
 
@@ -200,8 +211,9 @@ Everything still to do, in one place. Updated with every change that adds or fin
 
 - [x] **Collection as a grid** (approved mockup): List / Grid switch on the Collection tab, remembered; 3 pictures per
       row with name, value and ×N.
-- [ ] **Owner: try the grid** with your real collection (pictures, long names, cards without a picture yet, selecting
+- [x] **Owner: try the grid** with your real collection (pictures, long names, cards without a picture yet, selecting
       by long-press).
+      Owner (Dec 1): looks good so far.
 - [x] **Android design guidelines review** (Dec 1): mostly followed. Fixed: at Android's largest text size the
       Collection header squeezed its title (Sort and List / Grid now have their own row) and the camera screen's
       instructions and buttons covered the outline and cut off text (overlay text now grows only to 115%, the photo
