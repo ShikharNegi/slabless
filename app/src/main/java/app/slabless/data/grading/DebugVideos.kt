@@ -77,6 +77,8 @@ class DebugVideos internal constructor(
         /** Which phone made [video], and its real size and frame rate as stored in the file. */
         fun recordingHeader(video: File): String = buildString {
             append("phone: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})\n")
+            // which code analysed it: a recording made on an older test build looks like a bug in the new one
+            append("app: ${BuildConfig.VERSION_NAME}, built from ${BuildConfig.GIT_COMMIT}\n")
             runCatching {
                 val r = MediaMetadataRetriever()
                 try {

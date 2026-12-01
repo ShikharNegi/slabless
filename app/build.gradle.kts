@@ -39,12 +39,22 @@ android {
             // `-PphoneOnly`: a debug build to hand to a tester, with native code (OpenCV, ML Kit) for 64-bit ARM
             // phones only: every recent Android phone, about a fifth of the size of the all-ABI build.
             if (providers.gradleProperty("phoneOnly").isPresent) ndk { abiFilters += "arm64-v8a" }
+            // The commit a test build was made from ("-dirty" with uncommitted changes), written at the top of each
+            // debug video note, so a recording says which analysis code it ran on.
+            val commit = runCatching {
+                providers.exec {
+                    commandLine("git", "describe", "--always", "--dirty")
+                    isIgnoreExitValue = true
+                }.standardOutput.asText.get().trim()
+            }.getOrNull().orEmpty().ifEmpty { "unknown" }
+            buildConfigField("String", "GIT_COMMIT", "\"$commit\"")
         }
         release {
             // Phones are ARM and Intel Chromebooks are x86_64; 32-bit x86 only exists in old
             // emulators. Dropping it saves ~55 MB of native code (OpenCV + ML Kit) in universal
             // APKs. Through Google Play each device only downloads its own ABI anyway.
             ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+            buildConfigField("String", "GIT_COMMIT", "\"\"") // release builds keep no debug notes
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

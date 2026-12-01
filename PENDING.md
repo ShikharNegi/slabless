@@ -107,8 +107,11 @@ Everything still to do, in one place. Updated with every change that adds or fin
       was below the accepted range. Now print-placed frames are kept wherever they are, the range starts at 25, and
       ~16 frames are taken from each ~3 s close-up. Offline on video1: 13–16 frames per corner, all corners graded.
 - [ ] **Owner: re-record a detailed check** with the next build (the same card is fine) and check every corner gets a
-      grade. Also check the front's **bottom edge**: on the shrunk copies I could test with, a long faint line in the
-      silver border ~1 mm from the edge (foil sheen, most likely) would cost that edge ~4 points. If the result
+      grade. video2 (Dec 1) was still recorded on a build from before the fix (~10 frames per close-up, the old line-up);
+      the fixed code lines up all 4 of its front corners offline (10–16 frames each). Debug notes now start with
+      "app: …, built from <commit>": it should say adfa666 or later. Also check the front's **bottom edge**: on the shrunk copies I could test with, a long faint line in the
+      silver border ~1 mm from the edge (foil sheen, most likely) would cost that edge ~4 points (video2 shows it
+      again: ~9–10 mm², so ~3 points). If the result
       page flags it, keep the debug videos for me.
 - [ ] **Older recordings** (card-videos8–25) aren't on this PC, so the close-up change couldn't be re-checked on them;
       if they're still somewhere, put them back in `D:\Slabless Videos` and I'll compare.

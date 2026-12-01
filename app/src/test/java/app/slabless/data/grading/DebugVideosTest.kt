@@ -102,6 +102,8 @@ class DebugVideosTest {
         try {
             val header = DebugVideos.recordingHeader(video("scan_9_front.mp4"))
             assertThat(header).startsWith("phone: ")
+            // the build's commit, so a recording from an older test build can be told apart
+            assertThat(header).containsMatch("app: \\S+, built from \\S+")
             assertThat(header).contains("camera: live check on, video 3840x2160")
         } finally {
             DebugVideos.cameraSetup = ""
