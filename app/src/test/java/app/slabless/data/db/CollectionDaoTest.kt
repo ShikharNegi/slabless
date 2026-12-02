@@ -69,7 +69,7 @@ class CollectionDaoTest {
     }
 
     @Test
-    fun `value on a past day uses the latest price on or before that day`() = runTest {
+    fun `value on a past day uses the latest price on or before that day, else the first one`() = runTest {
         cards.insertIfAbsent(card("a-1"))
         cards.insertIfAbsent(card("a-2"))
         own("a-1", quantity = 2)
@@ -77,11 +77,12 @@ class CollectionDaoTest {
         prices.record("a-1", PriceSource.CARDMARKET, 100, "EUR", day = 10)
         prices.record("a-1", PriceSource.CARDMARKET, 150, "EUR", day = 15)
         prices.record("a-1", PriceSource.TCGPLAYER, 9_000, "USD", day = 12) // ignored: other source
-        prices.record("a-2", PriceSource.CARDMARKET, 40, "EUR", day = 20)   // ignored: after the day
+        prices.record("a-2", PriceSource.CARDMARKET, 40, "EUR", day = 20)   // first priced after day 12: held at 40
 
-        assertThat(items.observeValueOnDay(12, PriceSource.CARDMARKET, "EUR").first()).isEqualTo(200)
+        assertThat(items.observeValueOnDay(12, PriceSource.CARDMARKET, "EUR").first()).isEqualTo(240)
         assertThat(items.observeValueOnDay(20, PriceSource.CARDMARKET, "EUR").first()).isEqualTo(340)
-        assertThat(items.observeValueOnDay(5, PriceSource.CARDMARKET, "EUR").first()).isEqualTo(0)
+        // before any price: each copy is held at its first price (2 × 100 + 40)
+        assertThat(items.observeValueOnDay(5, PriceSource.CARDMARKET, "EUR").first()).isEqualTo(240)
     }
 
     @Test

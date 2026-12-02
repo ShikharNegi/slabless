@@ -41,11 +41,13 @@ class CollectionRepository @Inject constructor(
         return combine(
             items.observeTotalsEur(),
             items.observeValueOnDay(weekAgo, PriceSource.CARDMARKET, currency),
-        ) { totals, valueWeekAgo ->
+            prices.observeFirstOwnedDay(PriceSource.CARDMARKET, currency),
+        ) { totals, valueWeekAgo, trackedSince ->
             CollectionSummary(
                 totalValueCents = totals.totalValueCents,
                 currency = currency,
-                weeklyChangeCents = if (valueWeekAgo > 0) totals.totalValueCents - valueWeekAgo else null,
+                // only once prices go back a week; cards priced later are held at their first price (see observeValueOnDay)
+                weeklyChangeCents = if (trackedSince != null && trackedSince <= weekAgo) totals.totalValueCents - valueWeekAgo else null,
                 cardCount = totals.cardCount,
                 setCount = totals.setCount,
             )

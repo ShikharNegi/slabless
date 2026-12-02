@@ -622,6 +622,15 @@ today).
   All / Have / Missing, a 4-column grid of every card by number (yours in colour, ×N; missing faded with a dashed
   outline; tap opens the card page, which fetches an unowned card). `SetProgressRepository.ensureCards` loads the list
   on first open (one request), weekly after; offline before that the page shows numbered slots 1..total.
+- Collection value over time (mockup approved Dec 2026; `data/value`, `ui/value`): Home's value card draws a 30-day
+  line (`ValueLine`, accent with a fading fill) and opens the Collection value page (`ValueRoute`): value, change over
+  30 days / 90 days / 1 year, high/low, a dashed line where tracking started ("Prices tracked since …"), the five
+  biggest moves per copy (rises first), and how it's worked out. Rule (owner's pick): the cards you own today at each
+  day's Cardmarket EUR price, each printing at its own price; before a printing's first price it's held at that price,
+  so adding cards never makes the line jump. `ValueHistory` (pure, tested) builds it from
+  `PriceHistoryDao.observeOwnedSince` (entries after the period's start plus the last one before it) and
+  `observeFirstOwnedDay`. Home's "vs last week" uses the same held-price rule (`CollectionDao.observeValueOnDay`) and
+  shows only once prices go back a week: a card added this week used to count as a gain.
 - Card page (`ui/cardpage`): one page per card (not per copy). Total value of all copies,
   chart with a line per owned variant, and a row for every variant TCGdex lists with a
   −/+ stepper: + on an unowned variant adds Near mint, no price paid (merge rule applies);

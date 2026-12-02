@@ -1,5 +1,6 @@
 package app.slabless.ui.navigation
 
+import app.slabless.ui.value.ValueScreen
 import app.slabless.ui.sets.SetPageScreen
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
@@ -103,6 +104,7 @@ fun SlablessAppShell(
                     onPreGrade = { navController.navigate(PreGradeFlowRoute()) },
                     onSeeAll = { navController.navigateTopLevel(TopLevelDestination.COLLECTION) },
                     onOpenGrades = { navController.navigateTopLevel(TopLevelDestination.GRADES) },
+                    onOpenValue = { navController.navigate(ValueRoute) },
                     onOpenCard = { id -> navController.navigate(CardPageRoute(id)) },
                     onOpenPreGrade = { id, inProgress ->
                         navController.navigate(if (inProgress) PreGradeAnalysingRoute(id) else PreGradeResultRoute(id))
@@ -208,6 +210,9 @@ fun SlablessAppShell(
                     onPreGrade = { navController.navigate(PreGradeFlowRoute(cardId)) },
                     onOpenSet = { setId -> navController.navigate(SetPageRoute(setId)) },
                 )
+            }
+            composable<ValueRoute> {
+                ValueScreen(onBack = { navController.popBackStack() }, onOpenCard = { id -> navController.navigate(CardPageRoute(id)) })
             }
             composable<SetPageRoute> {
                 SetPageScreen(onBack = { navController.popBackStack() }, onOpenCard = { id -> navController.navigate(CardPageRoute(id)) })

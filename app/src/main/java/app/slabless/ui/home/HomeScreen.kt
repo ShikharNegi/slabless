@@ -54,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import app.slabless.ui.components.ControlShape
+import app.slabless.ui.value.ValueLine
 
 /** Stateful entry point: gets its ViewModel from Hilt and passes plain state down. */
 @Composable
@@ -65,11 +66,12 @@ fun HomeScreen(
     onOpenGrades: () -> Unit,
     onOpenCard: (String) -> Unit,
     onOpenPreGrade: (id: Long, inProgress: Boolean) -> Unit,
+    onOpenValue: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     // collectAsStateWithLifecycle stops collecting while the app is in the background.
     val state by viewModel.state.collectAsStateWithLifecycle()
-    state?.let { HomeContent(it, onSearch, onScan, onPreGrade, onSeeAll, onOpenGrades, onOpenCard, onOpenPreGrade) }
+    state?.let { HomeContent(it, onSearch, onScan, onPreGrade, onSeeAll, onOpenGrades, onOpenCard, onOpenPreGrade, onOpenValue) }
 }
 
 /** Stateless UI: easy to preview and test because it only takes data and callbacks. */
@@ -83,6 +85,7 @@ fun HomeContent(
     onOpenGrades: () -> Unit = {},
     onOpenCard: (String) -> Unit = {},
     onOpenPreGrade: (id: Long, inProgress: Boolean) -> Unit = { _, _ -> },
+    onOpenValue: () -> Unit = {},
 ) {
     Column(
         Modifier
@@ -92,7 +95,7 @@ fun HomeContent(
     ) {
         SlablessLogo()
         SearchBox(onClick = onSearch)
-        ValueCard(state.summary)
+        ValueCard(state.summary, onOpenValue)
         ActionButtons(onScan, onPreGrade)
         if (state.recentlyAdded.isEmpty()) EmptyCollectionHint() else RecentlyAdded(state.recentlyAdded, onSeeAll, onOpenCard)
         state.lastPreGrade?.let { grade -> LastPreGrade(grade, onSeeAll = onOpenGrades, onOpen = { onOpenPreGrade(grade.id, grade.inProgress) }) }
@@ -101,10 +104,15 @@ fun HomeContent(
 }
 
 @Composable
-private fun ValueCard(summary: SummaryUi) {
+private fun ValueCard(summary: SummaryUi, onOpen: () -> Unit) {
     val colors = SlablessTheme.colors
-    // No box around it: the figure itself is the block.
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    // No box around it: the figure itself is the block. Tapping it opens the Collection value page.
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+            .clickable(onClickLabel = "Open the value chart", role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen)
+            .padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         Text("Collection value", style = MaterialTheme.typography.bodyMedium, color = colors.mutedText)
         Text(
             formatMoney(summary.totalValueCents, summary.currency),
@@ -117,6 +125,14 @@ private fun ValueCard(summary: SummaryUi) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (change >= 0) colors.successText else colors.warningText,
             )
+        }
+        if (summary.valueLine.size > 1) {
+            // a 30-day sparkline (decoration: the change above says it in words)
+            ValueLine(summary.valueLine, Modifier.fillMaxWidth().height(64.dp).padding(top = 6.dp), area = true)
+            Row(Modifier.fillMaxWidth()) {
+                Text("30 days ago", style = MaterialTheme.typography.bodySmall, color = colors.mutedText, modifier = Modifier.weight(1f))
+                Text("today", style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
+            }
         }
         Text("${summary.cardCount} cards · ${summary.setCount} sets", style = MaterialTheme.typography.bodyMedium, color = colors.mutedText)
         Text(

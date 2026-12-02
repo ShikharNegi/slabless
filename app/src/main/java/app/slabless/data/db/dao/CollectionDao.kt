@@ -156,17 +156,22 @@ interface CollectionDao {
     fun observeTotalsEur(): Flow<CollectionTotals>
 
     /**
-     * What the collection was worth on [day]: each copy is valued at the most recent
-     * [source] price recorded on or before that day. Copies with no price then count as 0.
+     * The cards you own today at [day]'s prices: each copy is valued at the most recent [source] price recorded on or
+     * before that day; a copy first priced later is held at its first price (so a card added this week doesn't show
+     * as a gain). Copies never priced count as 0.
      */
     @Query(
         """
-        SELECT COALESCE(SUM(ci.quantity * (
-            SELECT ph.price_cents FROM price_history ph
-            WHERE ph.card_id = ci.card_id AND ph.variant_id = ci.variant_id
-              AND ph.source = :source AND ph.currency = :currency
-              AND ph.recorded_day <= :day
-            ORDER BY ph.recorded_day DESC LIMIT 1
+        SELECT COALESCE(SUM(ci.quantity * COALESCE(
+            (SELECT ph.price_cents FROM price_history ph
+             WHERE ph.card_id = ci.card_id AND ph.variant_id = ci.variant_id
+               AND ph.source = :source AND ph.currency = :currency
+               AND ph.recorded_day <= :day
+             ORDER BY ph.recorded_day DESC LIMIT 1),
+            (SELECT ph.price_cents FROM price_history ph
+             WHERE ph.card_id = ci.card_id AND ph.variant_id = ci.variant_id
+               AND ph.source = :source AND ph.currency = :currency
+             ORDER BY ph.recorded_day ASC LIMIT 1)
         )), 0)
         FROM collection_items ci
         """,

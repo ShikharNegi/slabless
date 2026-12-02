@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.slabless.data.collection.CollectionRepository
 import app.slabless.data.grading.PreGradeRepository
+import app.slabless.data.value.ValueHistoryRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.stateIn
 class HomeViewModel @Inject constructor(
     collection: CollectionRepository,
     preGrades: PreGradeRepository,
+    valueHistory: ValueHistoryRepository,
 ) : ViewModel() {
 
     val state: StateFlow<HomeUiState?> = combine(
@@ -27,7 +29,8 @@ class HomeViewModel @Inject constructor(
         collection.observeRecentlyAdded(limit = 3),
         collection.observeLastPriceUpdate(),
         preGrades.observeLatest(),
-    ) { summary, recent, updated, latest ->
+        valueHistory.observe(days = 30),
+    ) { summary, recent, updated, latest, line ->
         HomeUiState(
             summary = SummaryUi(
                 totalValueCents = summary.totalValueCents,
@@ -36,6 +39,7 @@ class HomeViewModel @Inject constructor(
                 cardCount = summary.cardCount,
                 setCount = summary.setCount,
                 pricesUpdatedAt = updated,
+                valueLine = if (line.hasLine) line.values else emptyList(),
             ),
             recentlyAdded = recent.map {
                 RecentCardUi(

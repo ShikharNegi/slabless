@@ -21,6 +21,8 @@ data class SummaryUi(
     val setCount: Int,
     /** Most recent price refresh of an owned card. */
     val pricesUpdatedAt: Long? = null,
+    /** The last 30 days of the value line (one value per day); empty or flat until prices go back a day. */
+    val valueLine: List<Long> = emptyList(),
 )
 
 data class RecentCardUi(

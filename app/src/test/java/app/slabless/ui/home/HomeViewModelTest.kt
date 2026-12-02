@@ -2,6 +2,7 @@ package app.slabless.ui.home
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.slabless.data.collection.CollectionRepository
+import app.slabless.data.value.ValueHistoryRepository
 import app.slabless.data.db.dao.PreGradeWithCard
 import app.slabless.data.db.entity.PreGradeEntity
 import app.slabless.data.db.entity.PreGradeStatus
@@ -39,7 +40,7 @@ class HomeViewModelTest {
 
     @Test
     fun `shows real collection data and hides the pre-grade card`() = runTest {
-        val vm = HomeViewModel(repo, preGrades)
+        val vm = HomeViewModel(repo, preGrades, ValueHistoryRepository(db, repo, clock))
         val empty = vm.state.filterNotNull().first()
         assertThat(empty.summary.cardCount).isEqualTo(0)
         assertThat(empty.summary.totalValueCents).isEqualTo(0)
@@ -60,7 +61,7 @@ class HomeViewModelTest {
 
     @Test
     fun `the last pre-grade card shows the newest pre-grade`() = runTest {
-        val vm = HomeViewModel(repo, preGrades)
+        val vm = HomeViewModel(repo, preGrades, ValueHistoryRepository(db, repo, clock))
         assertThat(vm.state.filterNotNull().first().lastPreGrade).isNull()
 
         // a quick check of a slightly off-centre card: front 60/40 left/right

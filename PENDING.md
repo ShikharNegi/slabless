@@ -64,8 +64,8 @@ Last tidied: 2 Dec 2026.
 
 - [ ] **Owner: try set progress on the phone:** Collection → the third view button (By set), open a set, try All /
       Have / Missing and a missing card; also the set line on a card page.
-- [ ] **Collection value over time** (Home value card with a 30-day line, a Collection value page; fixes "vs last
-      week" counting a newly added card as a gain). In progress.
+- [ ] **Owner: try the value line on the phone:** Home's value card (30-day line), tap it for the Collection value
+      page; the line fills in as daily prices build up. "vs last week" no longer counts a newly added card as a gain.
 - [ ] **Trade sheet** (two lists, shared as a bright picture in story or post size). In progress.
 
 ### Card data

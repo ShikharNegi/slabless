@@ -37,6 +37,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object ManageBindersRoute
 /** Find a card by name or number to add it manually; [query] is searched for straight away. */
 @Serializable data class SearchRoute(val query: String = "")
+/** The collection's value over time. */
+@Serializable data object ValueRoute
 /** One set: how complete it is, every card by number (set progress). */
 @Serializable data class SetPageRoute(val setId: String)
 /** Check the scan batch, set details for all cards and add them. */
