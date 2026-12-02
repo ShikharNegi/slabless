@@ -66,10 +66,6 @@ Last tidied: 1 Dec 2026.
       the app shows its "No picture yet" placeholder (Drifloon mep-005, Mudkip mep-057 and the rest). Options: report
       it to TCGdex (open source, github.com/tcgdex), and/or show your own picture of the card where there's none (from
       a pre-grade of it, or a photo you add; needs a mockup). Pictures appear by themselves once TCGdex adds them.
-- [ ] **Owner: check on the phone** with the next build: MEP 055–057 (Treecko, Torchic, Mudkip) are found when scanned
-      ("MEP EN 057" is now read), and Delta Reign cards show a price after the next price refresh (pull down on
-      Collection). Fixed Dec 2: the number parser skipped promos with a language code, and TCGdex's price-less
-      placeholder printing for new sets hid the card's own price.
 
 ### Whole app
 
