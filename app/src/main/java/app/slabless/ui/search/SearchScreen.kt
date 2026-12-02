@@ -72,7 +72,7 @@ fun SearchScreen(onBack: () -> Unit, onOpenCard: (String) -> Unit, viewModel: Se
         topBar = {
             TopAppBar(
                 windowInsets = WindowInsets(0),
-                title = { Text("Add a card") },
+                title = { Text(if (viewModel.forTrade) "Looking for" else "Add a card") },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
                 },
@@ -87,7 +87,7 @@ fun SearchScreen(onBack: () -> Unit, onOpenCard: (String) -> Unit, viewModel: Se
             state = state,
             onQueryChange = viewModel::onQueryChange,
             onSubmit = viewModel::submit,
-            onOpenCard = onOpenCard,
+            onOpenCard = if (viewModel.forTrade) { id -> viewModel.wantCard(id, onBack) } else onOpenCard,
             modifier = Modifier.padding(padding),
         )
     }

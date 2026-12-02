@@ -48,6 +48,8 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHost
@@ -112,6 +114,7 @@ fun CollectionScreen(
     onOpenCard: (String) -> Unit,
     onManageBinders: () -> Unit,
     onOpenSet: (String) -> Unit = {},
+    onOpenTrade: () -> Unit = {},
     viewModel: CollectionViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -145,6 +148,8 @@ fun CollectionScreen(
                 binderSlot = { selected, onSelect -> BinderField(selected, onSelect, label = "Move to") },
                 onOpenSet = onOpenSet,
                 onSetSort = viewModel::setSetSort,
+                onOpenTrade = onOpenTrade,
+                onTradeSelected = viewModel::addSelectedToTrade,
             )
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
@@ -172,6 +177,8 @@ fun CollectionContent(
     onView: (CollectionView) -> Unit = {},
     onOpenSet: (String) -> Unit = {},
     onSetSort: (SetSort) -> Unit = {},
+    onOpenTrade: () -> Unit = {},
+    onTradeSelected: () -> Unit = {},
 ) {
     val colors = SlablessTheme.colors
     var moving by rememberSaveable { mutableStateOf(false) }
@@ -203,11 +210,11 @@ fun CollectionContent(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (state.selecting) {
-            item { SelectionBar(state, onSelectAll, onClearSelection, onMove = { moving = true }) }
+            item { SelectionBar(state, onSelectAll, onClearSelection, onMove = { moving = true }, onTrade = onTradeSelected) }
         } else {
             item { SearchBox(onClick = onSearch) }
             item { BinderChips(state, onFilter, onManageBinders) }
-            item { Header(state, onSort, onView, onSetSort) }
+            item { Header(state, onSort, onView, onSetSort, onOpenTrade) }
         }
         if (state.pending.isNotEmpty() && !state.selecting) {
             item { SectionTitle("Waiting (${state.pending.size})") }
@@ -312,7 +319,13 @@ private fun BinderChips(state: CollectionUiState, onFilter: (BinderFilter) -> Un
 }
 
 @Composable
-private fun Header(state: CollectionUiState, onSort: (CollectionSort) -> Unit, onView: (CollectionView) -> Unit, onSetSort: (SetSort) -> Unit) {
+private fun Header(
+    state: CollectionUiState,
+    onSort: (CollectionSort) -> Unit,
+    onView: (CollectionView) -> Unit,
+    onSetSort: (SetSort) -> Unit,
+    onOpenTrade: () -> Unit,
+) {
     val colors = SlablessTheme.colors
     // Title and totals get the full width; Sort and List / Grid go on a row of their own under them (beside the
     // title they squeezed it to two letters a line at Android's largest text size).
@@ -349,6 +362,11 @@ private fun Header(state: CollectionUiState, onSort: (CollectionSort) -> Unit, o
                     state.groups.size > 1 -> SortMenu(state.sort, onSort)
                 }
             }
+            // the trade sheet (approved mockup): cards for trade and cards looked for, shared as a picture
+            IconButton(onClick = onOpenTrade, modifier = Modifier.border(1.dp, colors.border, ControlShape).size(52.dp)) {
+                Icon(SlablessIcons.Trade, contentDescription = "Trade sheet", tint = colors.text)
+            }
+            Spacer(Modifier.width(8.dp))
             ViewSwitch(state.view, onView)
         }
     }
@@ -455,24 +473,36 @@ private fun CardTile(
 private const val GRID_COLUMNS = 3
 
 @Composable
-private fun SelectionBar(state: CollectionUiState, onSelectAll: () -> Unit, onClear: () -> Unit, onMove: () -> Unit) {
+private fun SelectionBar(state: CollectionUiState, onSelectAll: () -> Unit, onClear: () -> Unit, onMove: () -> Unit, onTrade: () -> Unit) {
     val colors = SlablessTheme.colors
     Surface(shape = CardShape, color = colors.surface, border = BorderStroke(1.dp, colors.accent)) {
-        Row(Modifier.padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClear) { Icon(Icons.Filled.Close, contentDescription = "Cancel selection", tint = colors.text) }
-            Text(
-                "${state.selected.size} selected",
-                style = MaterialTheme.typography.titleMedium, color = colors.text,
-                modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-            )
-            if (state.selected.size < state.groups.size) {
-                TextButton(onClick = onSelectAll) { Text("All", color = colors.accentText) }
+        Column {
+            Row(Modifier.padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onClear) { Icon(Icons.Filled.Close, contentDescription = "Cancel selection", tint = colors.text) }
+                Text(
+                    "${state.selected.size} selected",
+                    style = MaterialTheme.typography.titleMedium, color = colors.text,
+                    modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                )
+                if (state.selected.size < state.groups.size) {
+                    TextButton(onClick = onSelectAll) { Text("All", color = colors.accentText) }
+                }
             }
-            Button(
-                shape = ControlShape,
-                onClick = onMove,
-                colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
-            ) { Text("Move to binder") }
+            // two actions on a row of their own, so both fit at large text sizes
+            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    shape = ControlShape,
+                    onClick = onTrade,
+                    border = BorderStroke(1.dp, colors.border),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) { Text("Add to trade sheet", color = colors.text, textAlign = TextAlign.Center) }
+                Button(
+                    shape = ControlShape,
+                    onClick = onMove,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
+                ) { Text("Move to binder", textAlign = TextAlign.Center) }
+            }
         }
     }
 }

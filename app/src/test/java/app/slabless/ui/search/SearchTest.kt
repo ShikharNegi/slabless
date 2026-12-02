@@ -48,6 +48,7 @@ class SearchViewModelTest {
     private val api = tcgdex.api()
     private val sets = SetRepository(api, db.setDao(), clock)
     private val repo = CardSearchRepository(api, CardLookupRepository(api, sets, db, CardCache(db, sets, clock)), sets, db)
+    private val trades = app.slabless.data.trade.TradeRepository(db, app.slabless.data.collection.CollectionRepository(db, clock), clock)
 
     @Before
     fun routes() {
@@ -60,7 +61,7 @@ class SearchViewModelTest {
 
     @Test
     fun `typing searches the phone, submitting searches online`() = runTest {
-        val vm = SearchViewModel(repo, SavedStateHandle())
+        val vm = SearchViewModel(repo, SavedStateHandle(), trades)
         vm.onQueryChange("leaf")
         assertThat(vm.state.first { it.query == "leaf" }.showingOnline).isFalse()
         vm.submit()
@@ -75,7 +76,7 @@ class SearchViewModelTest {
 
     @Test
     fun `number search, then the card is found offline on the phone`() = runTest {
-        val vm = SearchViewModel(repo, SavedStateHandle())
+        val vm = SearchViewModel(repo, SavedStateHandle(), trades)
         vm.onQueryChange("7/100")
         vm.submit()
         vm.state.first { it.remote is RemoteSearch.Done }
@@ -88,15 +89,27 @@ class SearchViewModelTest {
 
     @Test
     fun `opened with a query, it searches for it straight away`() = runTest {
-        val vm = SearchViewModel(repo, SavedStateHandle(mapOf("query" to "leaf")))
+        val vm = SearchViewModel(repo, SavedStateHandle(mapOf("query" to "leaf")), trades)
         assertThat(vm.currentQuery.value).isEqualTo("leaf")
         val done = vm.state.first { it.remote is RemoteSearch.Done }
         assertThat((done.remote as RemoteSearch.Done).hits.single().cardId).isEqualTo("s1-7")
     }
 
     @Test
+    fun `from the trade sheet, a tapped result goes on Looking for`() = runTest {
+        val vm = SearchViewModel(repo, SavedStateHandle(mapOf("query" to "leaf", "forTrade" to true)), trades)
+        assertThat(vm.forTrade).isTrue()
+        vm.state.first { it.remote is RemoteSearch.Done }
+        var back = false
+        vm.wantCard("s1-7") { back = true }
+        val want = trades.observeSheet().first { it.wants.isNotEmpty() }.wants.single()
+        assertThat(want.name to want.number).isEqualTo("Leafling" to "7/100")
+        assertThat(back).isTrue()
+    }
+
+    @Test
     fun `blank submit does nothing`() = runTest {
-        val vm = SearchViewModel(repo, SavedStateHandle())
+        val vm = SearchViewModel(repo, SavedStateHandle(), trades)
         vm.submit()
         assertThat(vm.state.value.remote).isEqualTo(RemoteSearch.Idle)
     }

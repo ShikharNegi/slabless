@@ -304,4 +304,24 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun `v16 to v17 keeps copies and adds an empty trade sheet`() = runTest {
+        helper.createDatabase(dbName, 16).apply {
+            execSQL("INSERT INTO cards (id, name, set_id, set_name, number) VALUES ('c1', 'Sample', 's1', 'Sample Set', '1')")
+            execSQL("INSERT INTO collection_items (id, card_id, variant_id, quantity, condition, purchase_currency, date_added) VALUES (1, 'c1', '', 2, 'NEAR_MINT', 'EUR', 5)")
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 17, true).close()
+        val db = Room.databaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext, SlablessDatabase::class.java, dbName,
+        ).allowMainThreadQueries().build()
+        try {
+            assertThat(db.collectionDao().getById(1)?.quantity).isEqualTo(2)
+            assertThat(db.tradeDao().offers()).isEmpty()
+            assertThat(db.tradeDao().wants()).isEmpty()
+        } finally {
+            db.close()
+        }
+    }
 }

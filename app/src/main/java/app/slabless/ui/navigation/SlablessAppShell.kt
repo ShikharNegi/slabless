@@ -1,5 +1,6 @@
 package app.slabless.ui.navigation
 
+import app.slabless.ui.trade.TradeSheetScreen
 import app.slabless.ui.value.ValueScreen
 import app.slabless.ui.sets.SetPageScreen
 import androidx.compose.foundation.layout.padding
@@ -119,6 +120,7 @@ fun SlablessAppShell(
                     onOpenCard = { id -> navController.navigate(CardPageRoute(id)) },
                     onManageBinders = { navController.navigate(ManageBindersRoute) },
                     onOpenSet = { id -> navController.navigate(SetPageRoute(id)) },
+                    onOpenTrade = { navController.navigate(TradeSheetRoute) },
                 )
             }
             composable<GradesRoute> {
@@ -218,6 +220,12 @@ fun SlablessAppShell(
                 SetPageScreen(onBack = { navController.popBackStack() }, onOpenCard = { id -> navController.navigate(CardPageRoute(id)) })
             }
             composable<ManageBindersRoute> { ManageBindersScreen(onBack = { navController.popBackStack() }) }
+            composable<TradeSheetRoute> {
+                TradeSheetScreen(
+                    onBack = { navController.popBackStack() },
+                    onFindCard = { navController.navigate(SearchRoute(forTrade = true)) },
+                )
+            }
         }
     }
     }

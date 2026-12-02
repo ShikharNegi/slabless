@@ -22,13 +22,33 @@ data class BackupFile(
     val binders: List<BackupBinder> = emptyList(),
     /** Added in version 3: pre-grade results (not their images). */
     val preGrades: List<BackupPreGrade> = emptyList(),
+    /** Added in version 11: the trade sheet (copies offered, cards looked for). */
+    val tradeOffers: List<BackupTradeOffer> = emptyList(),
+    val tradeWants: List<BackupTradeWant> = emptyList(),
 ) {
     companion object {
         const val FORMAT = "slabless-backup"
-        /** 2: binders. 3: pre-grades. 4: pre-grade close-up marks. 5: hand edits. 6: outline checks. 7: surface check. 8: card link and copy. 9: photo checks. 10: own card pictures. Older versions still restore (missing fields default). */
-        const val CURRENT_VERSION = 10
+        /** 2: binders. 3: pre-grades. 4: pre-grade close-up marks. 5: hand edits. 6: outline checks. 7: surface check. 8: card link and copy. 9: photo checks. 10: own card pictures. 11: trade sheet. Older versions still restore (missing fields default). */
+        const val CURRENT_VERSION = 11
     }
 }
+
+/** A copy on the trade sheet (version 11): a [BackupCopy.id] and how many of it are offered. */
+@Serializable
+data class BackupTradeOffer(val copyId: Long, val quantity: Int, val addedAt: Long)
+
+/** A card on the trade sheet's "Looking for" list (version 11). */
+@Serializable
+data class BackupTradeWant(
+    val cardId: String,
+    val variantId: String = "",
+    val variantLabel: String? = null,
+    val name: String,
+    val setCode: String? = null,
+    val number: String,
+    val picture: String? = null,
+    val addedAt: Long,
+)
 
 /** Border widths in hundredths of a mm, as stored in the database. */
 @Serializable

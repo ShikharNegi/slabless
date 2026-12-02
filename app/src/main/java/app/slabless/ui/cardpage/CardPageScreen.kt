@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -116,6 +117,7 @@ fun CardPageScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val pictureStep by viewModel.pictureStep.collectAsStateWithLifecycle()
+    val wanted by viewModel.wanted.collectAsStateWithLifecycle()
     val colors = SlablessTheme.colors
     (state as? CardPageUiState.Loaded)?.let { loaded ->
         val newest = loaded.preGrades.firstOrNull { it.photo != null }
@@ -176,6 +178,8 @@ fun CardPageScreen(
                 onPreGrade = onPreGrade,
                 onAddPicture = viewModel::choosePicture,
                 onOpenSet = onOpenSet,
+                wanted = wanted,
+                onToggleWant = viewModel::toggleWant,
             )
         }
     }
@@ -204,6 +208,9 @@ fun CardPageContent(
     /** Opens "A picture for …" (adding or changing the user's own picture where TCGdex has none). */
     onAddPicture: (() -> Unit)? = null,
     onOpenSet: ((String) -> Unit)? = null,
+    /** On the trade sheet's "Looking for" list; [onToggleWant] adds or removes it (null: no button). */
+    wanted: Boolean = false,
+    onToggleWant: (() -> Unit)? = null,
 ) {
     val colors = SlablessTheme.colors
     val card = data.card
@@ -274,6 +281,20 @@ fun CardPageContent(
             }
         }
         item { TotalCard(data) }
+        if (onToggleWant != null) {
+            item {
+                OutlinedButton(
+                    shape = ControlShape,
+                    onClick = onToggleWant,
+                    border = BorderStroke(1.dp, if (wanted) colors.accent else colors.border),
+                    modifier = Modifier.heightIn(min = 48.dp).semantics { stateDescription = if (wanted) "On your trade sheet" else "Not on your trade sheet" },
+                ) {
+                    Icon(SlablessIcons.Trade, contentDescription = null, tint = if (wanted) colors.accent else colors.text, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (wanted) "Looking for it · on your trade sheet" else "Looking for", color = colors.text)
+                }
+            }
+        }
         item {
             Text(
                 "Pre-grades", style = MaterialTheme.typography.titleMedium, color = colors.text,

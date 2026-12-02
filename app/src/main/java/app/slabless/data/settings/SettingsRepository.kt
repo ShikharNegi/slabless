@@ -8,6 +8,9 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.slabless.data.collection.CollectionSort
 import app.slabless.data.collection.CollectionView
+import app.slabless.data.trade.TradeLook
+import app.slabless.data.trade.TradeSize
+import app.slabless.data.trade.TradeStyle
 import app.slabless.theme.Appearance
 import app.slabless.theme.ThemeCatalog
 import java.io.IOException
@@ -64,6 +67,32 @@ class SettingsRepository @Inject constructor(
         }
         .distinctUntilChanged()
 
+    /** The trade sheet's title, note and picture options (its own flow, so typing a title doesn't touch the theme). */
+    val tradeLook: Flow<TradeLook> = dataStore.data
+        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+        .map { prefs ->
+            TradeLook(
+                title = prefs[TRADE_TITLE] ?: TradeLook.DEFAULT_TITLE,
+                note = prefs[TRADE_NOTE] ?: "",
+                style = prefs[TRADE_STYLE]?.let { s -> TradeStyle.entries.firstOrNull { it.name == s } } ?: TradeStyle.SUNSET,
+                size = prefs[TRADE_SIZE]?.let { s -> TradeSize.entries.firstOrNull { it.name == s } } ?: TradeSize.STORY,
+                pictures = prefs[TRADE_PICTURES] ?: true,
+                prices = prefs[TRADE_PRICES] ?: false,
+            )
+        }
+        .distinctUntilChanged()
+
+    suspend fun setTradeLook(look: TradeLook) {
+        dataStore.edit {
+            it[TRADE_TITLE] = look.title
+            it[TRADE_NOTE] = look.note
+            it[TRADE_STYLE] = look.style.name
+            it[TRADE_SIZE] = look.size.name
+            it[TRADE_PICTURES] = look.pictures
+            it[TRADE_PRICES] = look.prices
+        }
+    }
+
     suspend fun setThemeId(themeId: String) {
         dataStore.edit { it[THEME_ID] = themeId }
     }
@@ -105,5 +134,11 @@ class SettingsRepository @Inject constructor(
         val PREGRADE_TUTORIAL_SEEN = booleanPreferencesKey("pregrade_tutorial_seen")
         val NOTIFICATIONS_ASKED = booleanPreferencesKey("notifications_asked")
         val ANALYSIS_VIDEO = booleanPreferencesKey("debug_analysis_video")
+        val TRADE_TITLE = stringPreferencesKey("trade_title")
+        val TRADE_NOTE = stringPreferencesKey("trade_note")
+        val TRADE_STYLE = stringPreferencesKey("trade_style")
+        val TRADE_SIZE = stringPreferencesKey("trade_size")
+        val TRADE_PICTURES = booleanPreferencesKey("trade_pictures")
+        val TRADE_PRICES = booleanPreferencesKey("trade_prices")
     }
 }

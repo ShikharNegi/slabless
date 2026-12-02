@@ -1,5 +1,6 @@
 package app.slabless.ui.cardpage
 
+import app.slabless.data.trade.TradeRepository
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -92,6 +93,7 @@ class CardPageViewModel @Inject constructor(
     private val recentlyRemoved: RecentlyRemoved,
     private val preGradeRepository: PreGradeRepository,
     private val pictures: OwnCardPictures,
+    private val trades: TradeRepository,
 ) : ViewModel() {
 
     private val cardId = savedStateHandle.toRoute<CardPageRoute>().cardId
@@ -113,6 +115,14 @@ class CardPageViewModel @Inject constructor(
     /** Adding the user's own picture of the card (null: nothing open). */
     private val _pictureStep = MutableStateFlow<PictureStep?>(null)
     val pictureStep: StateFlow<PictureStep?> = _pictureStep
+
+    /** On the trade sheet's "Looking for" list. */
+    val wanted: StateFlow<Boolean> = trades.observeWanted(cardId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun toggleWant() {
+        val card = (state.value as? CardPageUiState.Loaded)?.data?.card ?: return
+        viewModelScope.launch { trades.toggleWant(card) }
+    }
 
     fun choosePicture() { discardPrepared(); _pictureStep.value = PictureStep.Choosing }
 

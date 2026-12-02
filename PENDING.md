@@ -66,7 +66,11 @@ Last tidied: 2 Dec 2026.
       Have / Missing and a missing card; also the set line on a card page.
 - [ ] **Owner: try the value line on the phone:** Home's value card (30-day line), tap it for the Collection value
       page; the line fills in as daily prices build up. "vs last week" no longer counts a newly added card as a gain.
-- [ ] **Trade sheet** (two lists, shared as a bright picture in story or post size). In progress.
+- [ ] **Owner: try the trade sheet on the phone:** Collection → the two-arrows button (Trade sheet); add cards with
+      From collection (binder chips, Tick the whole binder) and by long-pressing cards in Collection → Add to trade
+      sheet; Find a card for Looking for, and "Looking for" on a card page; change colours, Story/Post, pictures and
+      prices; Share picture (and with many cards, several pictures) to a chat or story app. Check the card pictures
+      appear on the picture (they're loaded through the image cache; offline they're plain grey cards).
 
 ### Card data
 

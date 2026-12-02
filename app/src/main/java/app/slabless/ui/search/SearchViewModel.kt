@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import app.slabless.data.cards.CardSearchRepository
 import app.slabless.data.cards.SearchHit
 import app.slabless.data.cards.SearchOutcome
+import app.slabless.data.trade.TradeRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -46,7 +47,11 @@ data class SearchUiState(
 class SearchViewModel @Inject constructor(
     private val repo: CardSearchRepository,
     savedStateHandle: SavedStateHandle,
+    private val trades: TradeRepository,
 ) : ViewModel() {
+
+    /** Opened from the trade sheet's "Find a card": a tap puts the card on "Looking for" instead of opening it. */
+    val forTrade: Boolean = savedStateHandle.get<Boolean>("forTrade") ?: false
 
     private val query = MutableStateFlow("")
     private val remote = MutableStateFlow<RemoteSearch>(RemoteSearch.Idle)
@@ -66,6 +71,16 @@ class SearchViewModel @Inject constructor(
         savedStateHandle.get<String>("query")?.takeIf { it.isNotBlank() }?.let {
             query.value = it
             submit()
+        }
+    }
+
+    /** Trade sheet: adds a shown result to "Looking for" (local or online, whichever lists it). */
+    fun wantCard(cardId: String, then: () -> Unit) {
+        val s = state.value
+        val hit = ((s.remote as? RemoteSearch.Done)?.hits.orEmpty() + s.local).firstOrNull { it.cardId == cardId } ?: return
+        viewModelScope.launch {
+            trades.addWant(hit)
+            then()
         }
     }
 

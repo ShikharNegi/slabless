@@ -85,6 +85,7 @@ class CollectionBindersViewModelTest {
             PriceRefreshRepository(api, CardCache(db, SetRepository(api, db.setDao(), clock), clock), db, clock, 0),
             binders,
             SetProgressRepository(api, db, collection, clock),
+            app.slabless.data.trade.TradeRepository(db, collection, clock),
         )
     }
 

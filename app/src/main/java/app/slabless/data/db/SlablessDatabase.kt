@@ -14,6 +14,7 @@ import app.slabless.data.db.dao.PriceHistoryDao
 import app.slabless.data.db.dao.ScanBatchDao
 import app.slabless.data.db.dao.SetCardDao
 import app.slabless.data.db.dao.SetDao
+import app.slabless.data.db.dao.TradeDao
 import app.slabless.data.db.entity.BinderEntity
 import app.slabless.data.db.entity.CardEntity
 import app.slabless.data.db.entity.CardVariantEntity
@@ -24,6 +25,8 @@ import app.slabless.data.db.entity.PriceHistoryEntity
 import app.slabless.data.db.entity.ScanBatchItemEntity
 import app.slabless.data.db.entity.SetCardEntity
 import app.slabless.data.db.entity.SetEntity
+import app.slabless.data.db.entity.TradeOfferEntity
+import app.slabless.data.db.entity.TradeWantEntity
 
 /**
  * Bump [version] and add a migration whenever an entity changes; the exported schema in
@@ -46,6 +49,7 @@ import app.slabless.data.db.entity.SetEntity
  * (which copy; a new foreign key, so Room rebuilds the table during the auto-migration).
  * v14: `pre_grades.from_photo`. v15: `cards.own_picture` (the user's own picture where TCGdex has none).
  * v16: `set_cards` (each set's card list, for set progress) and `sets.cards_fetched_at`.
+ * v17: the trade sheet: `trade_offers` (copies offered, FK CASCADE) and `trade_wants` (cards looked for).
  */
 @Database(
     entities = [
@@ -59,8 +63,10 @@ import app.slabless.data.db.entity.SetEntity
         PreGradeEntity::class,
         ScanBatchItemEntity::class,
         SetCardEntity::class,
+        TradeOfferEntity::class,
+        TradeWantEntity::class,
     ],
-    version = 16,
+    version = 17,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -78,6 +84,7 @@ import app.slabless.data.db.entity.SetEntity
         AutoMigration(from = 13, to = 14),
         AutoMigration(from = 14, to = 15),
         AutoMigration(from = 15, to = 16),
+        AutoMigration(from = 16, to = 17),
     ],
 )
 abstract class SlablessDatabase : RoomDatabase() {
@@ -92,6 +99,7 @@ abstract class SlablessDatabase : RoomDatabase() {
     abstract fun pendingScanDao(): PendingScanDao
     abstract fun scanBatchDao(): ScanBatchDao
     abstract fun setCardDao(): SetCardDao
+    abstract fun tradeDao(): TradeDao
 
     companion object {
         const val NAME = "slabless.db"

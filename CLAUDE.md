@@ -107,6 +107,7 @@ app/src/main/java/app/slabless/
   data/cards/           SetRepository (weekly set list), CardLookupRepository (scan → matches)
   data/pending/         offline scan queue + WorkManager worker (resolves when online)
   data/batch/           ScanBatchRepository: the scan tray (scan → tray → review → add all)
+  data/sets|value|trade/ set progress, collection value over time, the trade sheet
   scan/                 pure-Kotlin OCR parsing (collector number, name), CameraX/ML Kit analyzer
   grading/              pre-grade image pipeline on OpenCV's Java API only (no Android), JVM-testable;
                         `Parallel` runs per-frame work on a few threads
@@ -114,7 +115,7 @@ app/src/main/java/app/slabless/
                         background close-up analysis (PreGradeAnalysisWorker) + notifications
   theme/                theme JSON model, loader, contrast math, M3 mapping, SlablessTheme
   ui/navigation/        NavHost + bottom bar (Home, Collection, Grades, Settings)
-  ui/home|collection|cardpage|search|grades|settings|scan|pending/   screens + ViewModels
+  ui/home|collection|cardpage|search|grades|settings|scan|pending|sets|value|trade/   screens + ViewModels
 ```
 
 Card names: the stylised card-type mark after a name ("ex", "GX", "V", "VMAX", "VSTAR") is often read glued
@@ -178,6 +179,10 @@ Data model (Room, schema JSON exported to `app/schemas/`):
 - `cards.own_picture` (v15): the user's own picture where TCGdex has none (see Card pictures under Status).
 - `set_cards` (v16): each set's card list from TCGdex (`sets/{id}` → `cards`: id, number, name, picture, order), for set
   progress; `sets.cards_fetched_at` says when it was loaded (refreshed weekly). Not in backups (reloaded on demand).
+- `trade_offers` / `trade_wants` (v17): the trade sheet. Offers = a copy row (`collection_item_id` PK, FK CASCADE) and
+  how many of it; wants keep their own name/set code/number/picture (from search or a card page; `variant_id` "" = any
+  version), so a card found online needn't be stored. Backup v11 carries both (offers by copy id); restoring a backup
+  from before v11 keeps the phone's wants.
 - `scan_batch` (v9): the scan tray, not in backups. Reading (number/total/name), `candidate_ids`
   (null = not looked up), `card_id` (null = version not picked), variant/quantity/condition/price
   paid/binder (FK SET NULL).
@@ -631,6 +636,18 @@ today).
   `PriceHistoryDao.observeOwnedSince` (entries after the period's start plus the last one before it) and
   `observeFirstOwnedDay`. Home's "vs last week" uses the same held-price rule (`CollectionDao.observeValueOnDay`) and
   shows only once prices go back a week: a card added this week used to count as a gain.
+- Trade sheet (mockups approved Dec 2026, "sticker look", with card pictures; `data/trade`, `ui/trade`): Collection's
+  header button (two arrows) opens `TradeSheetScreen` (`TradeSheetRoute`): a live preview of the picture, 5 styles
+  (`TradeStyle`: 160° gradient + HAVE/WANT sticker colours, white text ≥4.8:1, dark sticker text ≥9.29:1), Story 9:16 /
+  Post 4:5 (`TradeSize`), title and note, "For trade" (copy rows, −/+ "N of M", ✕; "From collection" sheet with binder
+  chips and Tick the whole binder; also Collection's selection bar → Add to trade sheet, one copy per row) and "Looking
+  for" (Find a card = `SearchRoute(forTrade = true)`, a tap adds the result; "Looking for" toggle on card pages), then
+  switches for card pictures (on) and prices (off; Cardmarket EUR only, "a guide only" with the date). Look settings in
+  DataStore (`SettingsRepository.tradeLook`). `TradePicture` draws 1080×1920 / 1080×1350 bitmaps on Android's Canvas
+  (pure `paginate`: more cards than fit → several pictures, "1 of 2", sections "continued"); `TradeFaces` maps the
+  sheet (condition as NM/EX… beside a version); `TradeSharer` loads card pictures through Coil (software bitmaps),
+  writes JPEGs to `cache/share/` and opens the share sheet (ACTION_SEND_MULTIPLE for several). "Made with Slabless"
+  and the logo at the bottom. Tested by drawing to PNGs (`TradePictureTest`, `build/outputs/roborazzi/trade_*`).
 - Card page (`ui/cardpage`): one page per card (not per copy). Total value of all copies,
   chart with a line per owned variant, and a row for every variant TCGdex lists with a
   −/+ stepper: + on an unowned variant adds Near mint, no price paid (merge rule applies);

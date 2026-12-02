@@ -1,5 +1,6 @@
 package app.slabless.ui.collection
 
+import app.slabless.data.trade.TradeRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.slabless.data.collection.BinderRepository
@@ -85,6 +86,7 @@ class CollectionViewModel @Inject constructor(
     private val priceRefresh: PriceRefreshRepository,
     binderRepository: BinderRepository,
     setProgress: SetProgressRepository,
+    private val trades: TradeRepository,
 ) : ViewModel() {
 
     private val filter = MutableStateFlow<BinderFilter>(BinderFilter.All)
@@ -169,6 +171,19 @@ class CollectionViewModel @Inject constructor(
     }
 
     /** Moves every copy of the selected cards that's visible in the current filter. */
+    /** Selection bar → "Add to trade sheet": every copy row of the selected cards, one copy each. */
+    fun addSelectedToTrade() {
+        val current = state.value ?: return
+        val groups = current.groups.filter { it.cardId in current.selected }
+        val itemIds = groups.flatMap { g -> g.entries.map { it.itemId } }
+        if (itemIds.isEmpty()) return
+        viewModelScope.launch {
+            trades.addOffers(itemIds)
+            selection.value = emptySet()
+            _messages.send("Added ${groups.size} ${if (groups.size == 1) "card" else "cards"} to the trade sheet.")
+        }
+    }
+
     fun moveSelected(toBinderId: Long?) {
         val current = state.value ?: return
         val groups = current.groups.filter { it.cardId in current.selected }

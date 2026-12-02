@@ -3,6 +3,8 @@ package app.slabless.data.backup
 import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
+import app.slabless.data.db.entity.TradeOfferEntity
+import app.slabless.data.db.entity.TradeWantEntity
 import app.slabless.BuildConfig
 import app.slabless.data.db.SlablessDatabase
 import app.slabless.data.db.entity.BinderColors
@@ -96,6 +98,10 @@ class BackupRepository @Inject constructor(
                             BackupCardLink(status.name, it.linkNumber, it.linkTotal, it.linkName, it.linkCandidates)
                         },
                     )
+                },
+                tradeOffers = db.tradeDao().offers().map { BackupTradeOffer(it.collectionItemId, it.quantity, it.addedAt) },
+                tradeWants = db.tradeDao().wants().map {
+                    BackupTradeWant(it.cardId, it.variantId, it.variantLabel, it.name, it.setCode, it.number, it.picture, it.addedAt)
                 },
             )
         }
@@ -338,6 +344,17 @@ class BackupRepository @Inject constructor(
                     ).withEstimate() // older backups have no stored range: work it out
                 },
             )
+            // the sheet's offers went with the copies (CASCADE); a backup from before the trade sheet keeps what's looked for
+            db.tradeDao().addOffers(
+                backup.tradeOffers.filter { it.copyId in knownCopies && it.quantity > 0 }
+                    .map { TradeOfferEntity(it.copyId, it.quantity, it.addedAt) },
+            )
+            if (backup.version >= 11) {
+                db.tradeDao().deleteAllWants()
+                db.tradeDao().insertWants(
+                    backup.tradeWants.map { TradeWantEntity(it.cardId, it.variantId, it.variantLabel, it.name, it.setCode, it.number, it.picture, it.addedAt) },
+                )
+            }
         }
     }
 

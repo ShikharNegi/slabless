@@ -66,6 +66,11 @@ object SlablessIcons {
     )
     /** Two cards stacked: Collection's "By set" view. */
     val Sets: ImageVector = icon("Sets", "M8,3h12v14h-2v-12h-10z M4,7h12v14h-12z M6,9v10h8v-10z")
+    /** Two arrows, one each way: the trade sheet. */
+    val Trade: ImageVector = icon(
+        "Trade",
+        "M3,6h14.2l-2.6,-2.6l1.4,-1.4l5,5l-5,5l-1.4,-1.4l2.6,-2.6h-14.2z M21,16h-14.2l2.6,-2.6l-1.4,-1.4l-5,5l5,5l1.4,-1.4l-2.6,-2.6h14.2z",
+    )
     /** A photo (frame, sun, hills): "Use photos instead". */
     val Photo: ImageVector = icon(
         "Photo",

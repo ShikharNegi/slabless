@@ -35,8 +35,13 @@ import kotlinx.serialization.Serializable
 @Serializable data class PreGradeAddFlawRoute(val id: Long)
 /** Create, rename, recolour, reorder and delete binders. */
 @Serializable data object ManageBindersRoute
-/** Find a card by name or number to add it manually; [query] is searched for straight away. */
-@Serializable data class SearchRoute(val query: String = "")
+/**
+ * Find a card by name or number to add it manually; [query] is searched for straight away. [forTrade]: from the trade
+ * sheet, a tap puts the card on its "Looking for" list.
+ */
+@Serializable data class SearchRoute(val query: String = "", val forTrade: Boolean = false)
+/** The trade sheet: cards for trade and cards looked for, shared as a picture. */
+@Serializable data object TradeSheetRoute
 /** The collection's value over time. */
 @Serializable data object ValueRoute
 /** One set: how complete it is, every card by number (set progress). */

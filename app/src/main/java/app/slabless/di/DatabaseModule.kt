@@ -11,6 +11,7 @@ import app.slabless.data.db.dao.ScanBatchDao
 import app.slabless.data.db.dao.PriceHistoryDao
 import app.slabless.data.db.dao.SetCardDao
 import app.slabless.data.db.dao.SetDao
+import app.slabless.data.db.dao.TradeDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -35,6 +36,7 @@ object DatabaseModule {
     @Provides fun providePendingScanDao(db: SlablessDatabase): PendingScanDao = db.pendingScanDao()
     @Provides fun provideScanBatchDao(db: SlablessDatabase): ScanBatchDao = db.scanBatchDao()
     @Provides fun provideSetCardDao(db: SlablessDatabase): SetCardDao = db.setCardDao()
+    @Provides fun provideTradeDao(db: SlablessDatabase): TradeDao = db.tradeDao()
 
     /** Injected so tests can pin "now"; java.time works on minSdk 26 without desugaring. */
     @Provides fun provideClock(): Clock = Clock.systemDefaultZone()

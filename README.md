@@ -19,7 +19,10 @@ price lookups works offline.
 - **Collection** grouped by card, with variants (holo, reverse holo, stamps…), condition, price
   paid, and named, coloured **binders**.
 - **Prices** from Cardmarket (EUR) as the main price and TCGplayer (USD) as the second, refreshed
-  at most once a day per card, with a 30/90-day price chart.
+  at most once a day per card, with a 30/90-day price chart, and your **collection's value over time**.
+- **Set progress:** how complete each set is, and which numbers you're missing.
+- **Trade sheet:** pick the cards you'd trade and the ones you're looking for, and share them as a bright
+  picture sized for a story or a post.
 - **Pre-grade (estimate).** Record a short tilt video of each side (a dial shows which ways you've
   tilted the phone, and recording stops by itself once it has all of them); the app finds the card, measures
   centering, builds a glare-free picture, checks corners and edges, and looks for lines on the card's
