@@ -150,7 +150,7 @@ private fun MatchRow(match: CardMatch, selected: Boolean, showSelection: Boolean
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            CardPicture(card.imageSmallUrl, RoundedCornerShape(6.dp), Modifier.width(64.dp).aspectRatio(63f / 88f))
+            CardPicture(card.smallPicture, RoundedCornerShape(6.dp), Modifier.width(64.dp).aspectRatio(63f / 88f))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(card.name, style = MaterialTheme.typography.titleMedium, color = colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)

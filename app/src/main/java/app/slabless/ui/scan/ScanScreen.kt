@@ -432,7 +432,7 @@ private fun TrayTile(entry: BatchEntry, highlighted: Boolean, onClick: () -> Uni
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Filled.Info, contentDescription = null, tint = colors.accentText, modifier = Modifier.size(20.dp)) }
             } else {
-                CardThumb(entry.chosen?.card?.imageSmallUrl, Modifier.width(40.dp))
+                CardThumb(entry.chosen?.card?.smallPicture, Modifier.width(40.dp))
             }
             Spacer(Modifier.width(10.dp))
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

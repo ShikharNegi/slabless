@@ -127,7 +127,7 @@ private fun VersionRow(match: CardMatch, selected: Boolean, onClick: () -> Unit)
         modifier = Modifier.fillMaxWidth().selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
     ) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            CardThumb(card.imageSmallUrl, Modifier.width(44.dp))
+            CardThumb(card.smallPicture, Modifier.width(44.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(card.setName, style = MaterialTheme.typography.titleSmall, color = colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -156,7 +156,7 @@ fun TrayItemContent(entry: BatchEntry, onRemove: () -> Unit, onRemoveOne: () -> 
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            CardThumb((entry.chosen ?: entry.candidates.firstOrNull())?.card?.imageSmallUrl, Modifier.width(48.dp))
+            CardThumb((entry.chosen ?: entry.candidates.firstOrNull())?.card?.smallPicture, Modifier.width(48.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(entry.title, style = MaterialTheme.typography.titleLarge, color = colors.text, modifier = Modifier.semantics { heading() })

@@ -261,4 +261,27 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun `v14 to v15 keeps cards, with no picture of the user's own`() = runTest {
+        helper.createDatabase(dbName, 14).apply {
+            execSQL(
+                "INSERT INTO cards (id, name, set_id, set_name, number, image_small_url) " +
+                    "VALUES ('mep-005', 'Promo card', 'mep', 'Promos', '005', NULL)",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 15, true).close()
+        val db = Room.databaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext, SlablessDatabase::class.java, dbName,
+        ).allowMainThreadQueries().build()
+        try {
+            val card = db.cardDao().getById("mep-005")!!
+            assertThat(card.name).isEqualTo("Promo card")
+            assertThat(card.ownPicture).isNull()
+            assertThat(card.smallPicture).isNull()
+        } finally {
+            db.close()
+        }
+    }
 }

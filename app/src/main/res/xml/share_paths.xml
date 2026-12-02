@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The only files other apps can be handed: share images and PDFs in cache/share/. -->
+<!-- The only files other apps can be handed: share images and PDFs in cache/share/, and cache/camera/, where the
+     camera app writes a photo of a card for the card's own picture. -->
 <paths>
     <cache-path name="share" path="share/" />
+    <cache-path name="camera" path="camera/" />
 </paths>

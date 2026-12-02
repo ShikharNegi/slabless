@@ -18,6 +18,9 @@ data class LocalCardHit(
     val ownedQuantity: Int,
 )
 
+/** A card and one of the pre-grades linked to it. */
+data class CardWithPreGrade(val cardId: String, val preGradeId: Long)
+
 /** Copies owned per card. */
 data class OwnedQuantity(val cardId: String, val quantity: Int)
 
@@ -95,6 +98,31 @@ interface CardDao {
 
     @Query("SELECT card_id AS cardId, SUM(quantity) AS quantity FROM collection_items WHERE card_id IN (:ids) GROUP BY card_id")
     suspend fun ownedQuantities(ids: List<String>): List<OwnedQuantity>
+
+    /** Sets (or with null clears) the user's own picture of a card. */
+    @Query("UPDATE cards SET own_picture = :fileName WHERE id = :cardId")
+    suspend fun setOwnPicture(cardId: String, fileName: String?)
+
+    /** Every own picture a card points at (to clean up files nothing uses, and references to missing files). */
+    @Query("SELECT own_picture FROM cards WHERE own_picture IS NOT NULL AND own_picture != ''")
+    suspend fun ownPictures(): List<String>
+
+    @Query("UPDATE cards SET own_picture = NULL WHERE own_picture = :fileName")
+    suspend fun forgetOwnPicture(fileName: String)
+
+    /**
+     * Cards with no picture at all (none from TCGdex, none of the user's, not removed by the user) that a pre-grade
+     * is linked to, newest pre-grade first: its front picture becomes the card's. Re-emitted whenever cards or
+     * pre-grades change, so a card linked by any route (found, picked, started from its page) is picked up.
+     */
+    @Query(
+        """
+        SELECT c.id AS cardId, p.id AS preGradeId FROM cards c JOIN pre_grades p ON p.card_id = c.id
+        WHERE c.image_small_url IS NULL AND c.image_large_url IS NULL AND c.own_picture IS NULL
+        ORDER BY p.created_at DESC
+        """,
+    )
+    fun observeCardsWantingPreGradePicture(): Flow<List<CardWithPreGrade>>
 
     @Query("DELETE FROM cards WHERE id = :id")
     suspend fun deleteById(id: String)

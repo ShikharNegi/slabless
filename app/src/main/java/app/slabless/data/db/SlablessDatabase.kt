@@ -42,6 +42,7 @@ import app.slabless.data.db.entity.SetEntity
  * v12: `pre_grades.surface` (the surface check's possible marks, JSON).
  * v13: `pre_grades` card link (what was read, link status, candidates) and `collection_item_id`
  * (which copy; a new foreign key, so Room rebuilds the table during the auto-migration).
+ * v14: `pre_grades.from_photo`. v15: `cards.own_picture` (the user's own picture where TCGdex has none).
  */
 @Database(
     entities = [
@@ -55,7 +56,7 @@ import app.slabless.data.db.entity.SetEntity
         PreGradeEntity::class,
         ScanBatchItemEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -71,6 +72,7 @@ import app.slabless.data.db.entity.SetEntity
         AutoMigration(from = 11, to = 12),
         AutoMigration(from = 12, to = 13),
         AutoMigration(from = 13, to = 14),
+        AutoMigration(from = 14, to = 15),
     ],
 )
 abstract class SlablessDatabase : RoomDatabase() {

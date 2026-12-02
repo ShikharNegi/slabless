@@ -175,6 +175,7 @@ Data model (Room, schema JSON exported to `app/schemas/`):
   and `collection_item_id` (which copy; FK SET NULL). A pre-graded copy keeps its own row: `findMergeTarget` /
   `findIdentical` skip copies a pre-grade points at, `increment` on one adds a new row, moving one never merges it.
   Backup v8 carries the link and the copy (`BackupPreGrade.copyId`, `link`).
+- `cards.own_picture` (v15): the user's own picture where TCGdex has none (see Card pictures under Status).
 - `scan_batch` (v9): the scan tray, not in backups. Reading (number/total/name), `candidate_ids`
   (null = not looked up), `card_id` (null = version not picked), variant/quantity/condition/price
   paid/binder (FK SET NULL).
@@ -666,6 +667,19 @@ today).
 - Card pictures go through `CardPicture` (ui/components): TCGdex has no pictures for some sets yet (all
   of MEP promos, Nov 2026), so a placeholder ("No picture yet" on the card page) shows, also when
   loading fails; `CardCache` re-reads details with every price refresh, so a picture added later appears.
+  Own pictures (mockup approved Dec 2026): where TCGdex has none, the user's own picture of the card is shown
+  (`cards.own_picture`, v15: a file name under `filesDir/card-pictures/`, one per card, ~100–150 KB, 10 px/mm;
+  "" = removed by the user). Card pictures are addressed as `CardEntity.smallPicture`/`largePicture` (TCGdex's URL,
+  else `OwnPictureRef` "own-picture:<file>", which `CardPicture` turns into the file). `OwnCardPictures`:
+  `adoptPreGradePictures` (app start, runs for the app's life) watches `observeCardsWantingPreGradePicture` and gives
+  a card with no picture at all its newest linked pre-grade's front (`CardPictureCrop` cuts the 8 mm margin off);
+  the card page's empty frame opens "A picture for …" (`OwnPictureFlow`: pre-grade picture, Take a photo (the camera
+  app via `TakePicture` into `cache/camera/` (FileProvider); asks for the camera permission first, because a declared
+  but ungranted CAMERA permission blocks it), Choose from your photos, Remove) → `prepare` (the photo check's
+  one-frame `SideAnalyzer` finds and straightens the card) → "Use this picture?" → `use`. "Your picture · Change"
+  under it on the card page only. `CardCache.store` clears the column once TCGdex has a picture; `cleanUp` (app start)
+  deletes files nothing points at and forgets pictures whose file is gone. Backup v10 carries the name, zip backups
+  the file (`card-pictures/<file>`).
 - `README.md` is the public overview (features, privacy, build commands); keep it in step with big
   features. No trademarked names in it (same rule as the app).
 - Camera/OCR can only be verified on a real device (no emulator in CI/cloud sessions).

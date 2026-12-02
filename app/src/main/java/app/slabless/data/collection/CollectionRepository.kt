@@ -272,7 +272,7 @@ class CollectionRepository @Inject constructor(
         setName = card.setName,
         setCode = card.setCode,
         displayNumber = CollectorNumberFormat.display(card.number, card.setPrintedTotal),
-        imageUrl = card.imageSmallUrl,
+        imageUrl = card.smallPicture,
         variantId = item.variantId,
         variantLabel = variant?.label,
         binderId = item.binderId,

@@ -58,7 +58,7 @@ class CardSearchRepository @Inject constructor(
                 SearchHit(
                     cardId = c.id, name = c.name, setName = c.setName, setCode = c.setCode,
                     number = CollectorNumberFormat.display(c.number, c.setPrintedTotal),
-                    imageUrl = c.imageSmallUrl, priceCents = c.latestPriceCents, priceCurrency = c.latestPriceCurrency,
+                    imageUrl = c.smallPicture, priceCents = c.latestPriceCents, priceCurrency = c.latestPriceCurrency,
                     ownedQuantity = row.ownedQuantity,
                 )
             }
@@ -103,7 +103,7 @@ class CardSearchRepository @Inject constructor(
                         SearchHit(
                             cardId = c.id, name = c.name, setName = c.setName, setCode = c.setCode,
                             number = CollectorNumberFormat.display(c.number, c.setPrintedTotal),
-                            imageUrl = c.imageSmallUrl, priceCents = c.latestPriceCents,
+                            imageUrl = c.smallPicture, priceCents = c.latestPriceCents,
                             priceCurrency = c.latestPriceCurrency, ownedQuantity = owned[c.id] ?: 0,
                         )
                     },

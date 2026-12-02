@@ -27,6 +27,7 @@ import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
+import app.slabless.data.cards.OwnCardPictures
 import app.slabless.data.grading.PreGradeRepository
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
@@ -144,7 +145,7 @@ class BackupRepository @Inject constructor(
         val withPictures = backup.preGrades.map { pictureFiles(it.imageKey) }.filter { it.isNotEmpty() }
         ExportSizes(
             dataBytes = encode(backup).toByteArray().size.toLong(),
-            pictureBytes = withPictures.sumOf { files -> files.sumOf { it.length() } },
+            pictureBytes = withPictures.sumOf { files -> files.sumOf { it.length() } } + cardPictureFiles(backup).sumOf { it.length() },
             preGradesWithPictures = withPictures.size,
         )
     }
@@ -184,6 +185,11 @@ class BackupRepository @Inject constructor(
         zip.putNextEntry(ZipEntry(ZIP_JSON))
         zip.write(encode(backup).toByteArray())
         zip.closeEntry()
+        for (f in cardPictureFiles(backup)) {
+            zip.putNextEntry(ZipEntry("$ZIP_CARD_PICTURES/${f.name}"))
+            f.inputStream().use { it.copyTo(zip) }
+            zip.closeEntry()
+        }
         var count = 0
         for (p in backup.preGrades) {
             val files = pictureFiles(p.imageKey)
@@ -206,6 +212,7 @@ class BackupRepository @Inject constructor(
                 val entry = zip.nextEntry ?: break
                 val name = entry.name
                 val picture = PICTURE_ENTRY.matchEntire(name)
+                val cardPicture = CARD_PICTURE_ENTRY.matchEntire(name)
                 when {
                     name == ZIP_JSON -> text = String(zip.readCapped(MAX_JSON_BYTES), Charsets.UTF_8)
                     // only "pictures/<key>/<file>" with plain names: nothing can be written outside the staging folder
@@ -213,11 +220,25 @@ class BackupRepository @Inject constructor(
                         val (key, fileName) = picture.destructured
                         File(staged, key).apply { mkdirs() }.resolve(fileName).writeBytes(zip.readCapped(MAX_PICTURE_BYTES))
                     }
+                    cardPicture != null && cardPicture.groupValues[1].let { it != "." && it != ".." } ->
+                        File(staged, STAGED_CARD_PICTURES).apply { mkdirs() }.resolve(cardPicture.groupValues[1])
+                            .writeBytes(zip.readCapped(MAX_PICTURE_BYTES))
                 }
             }
         }
         val json = text ?: throw InvalidBackupException("This zip file isn't a Slabless backup.")
         return ReadBackup(decode(json), staged.takeIf { it.list()?.isNotEmpty() == true })
+    }
+
+    /** The user's own pictures of the backup's cards. */
+    private fun cardPictureFiles(backup: BackupFile): List<File> =
+        backup.cards.mapNotNull { c -> c.ownPicture?.takeIf { it.isNotEmpty() }?.let { File(ownPictureDir(), it) }?.takeIf { it.isFile } }
+
+    private fun ownPictureDir() = File(context.filesDir, OwnCardPictures.DIR)
+
+    /** Cards whose own picture's file isn't on the phone (restored without pictures) go back to having none. */
+    private suspend fun forgetMissingOwnPictures() = withContext(io) {
+        db.cardDao().ownPictures().filterNot { File(ownPictureDir(), it).exists() }.forEach { db.cardDao().forgetOwnPicture(it) }
     }
 
     private fun pictureFiles(key: String): List<File> =
@@ -245,10 +266,15 @@ class BackupRepository @Inject constructor(
         saveSafetyCopy(build())
         apply(backup)
         if (pictures != null) withContext(io) { putPicturesBack(backup, pictures) }
+        forgetMissingOwnPictures()
     }
 
     /** Pictures from a backup go back where pre-grades look for them (by image key), for the pre-grades it holds. */
     private fun putPicturesBack(backup: BackupFile, staged: File) {
+        val ownPictures = backup.cards.mapNotNull { it.ownPicture?.takeIf(String::isNotEmpty) }.toSet()
+        File(staged, STAGED_CARD_PICTURES).listFiles()?.filter { it.isFile && it.name in ownPictures }?.forEach {
+            it.copyTo(File(ownPictureDir(), it.name), overwrite = true)
+        }
         val keys = backup.preGrades.map { it.imageKey }.toSet()
         staged.listFiles()?.filter { it.isDirectory && it.name in keys }?.forEach { dir ->
             dir.copyRecursively(File(File(context.filesDir, PreGradeRepository.DIR), dir.name), overwrite = true)
@@ -263,6 +289,7 @@ class BackupRepository @Inject constructor(
         val file = latestSafetyCopy() ?: return false
         val backup = withContext(io) { decode(file.readText()) }
         apply(backup)
+        forgetMissingOwnPictures()
         withContext(io) { file.delete() }
         return true
     }
@@ -277,7 +304,9 @@ class BackupRepository @Inject constructor(
                     BinderEntity(it.id, it.name, it.color.takeIf(BinderColors::isValid) ?: BinderColors.DEFAULT, it.sortOrder, it.createdAt)
                 },
             )
-            dao.upsertCards(backup.cards.map { it.toEntity() })
+            // a backup made before own pictures (or without one for a card) keeps the picture the phone has
+            val ownPictures = db.cardDao().getByIds(backup.cards.map { it.id }).associate { it.id to it.ownPicture }
+            dao.upsertCards(backup.cards.map { it.toEntity().let { e -> e.copy(ownPicture = e.ownPicture ?: ownPictures[e.id]) } })
             dao.upsertVariants(backup.variants.map { it.toEntity() })
             dao.insertCopies(backup.copies.map { it.toEntity() })
             dao.insertHistory(backup.history.map { it.toEntity() })
@@ -332,6 +361,11 @@ class BackupRepository @Inject constructor(
         private const val ZIP_JSON = "backup.json"
         private const val ZIP_PICTURES = "pictures"
         private val PICTURE_ENTRY = Regex("$ZIP_PICTURES/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)")
+        /** The user's own card pictures: "card-pictures/<file>". */
+        private const val ZIP_CARD_PICTURES = "card-pictures"
+        private val CARD_PICTURE_ENTRY = Regex("$ZIP_CARD_PICTURES/([A-Za-z0-9._-]+)")
+        /** Inside the staging folder, beside the pre-grades' folders (named by image key, never this). */
+        private const val STAGED_CARD_PICTURES = "_card-pictures"
         private const val STAGED_PICTURES = "restore-pictures"
         // a pre-grade's pictures stay under 1 MB; these only stop a broken or hostile file filling the phone
         private const val MAX_PICTURE_BYTES = 8L * 1024 * 1024
@@ -392,7 +426,7 @@ class BackupRepository @Inject constructor(
 
 private fun CardEntity.toBackup() = BackupCard(
     id, name, setId, setName, setCode, number, setPrintedTotal, rarity, imageSmallUrl, imageLargeUrl,
-    latestPriceCents, latestPriceCurrency, latestPriceSource?.name, priceUpdatedAt,
+    latestPriceCents, latestPriceCurrency, latestPriceSource?.name, priceUpdatedAt, ownPicture,
 )
 
 private fun BackupCard.toEntity() = CardEntity(
@@ -401,6 +435,7 @@ private fun BackupCard.toEntity() = CardEntity(
     latestPriceCents = latestPriceCents, latestPriceCurrency = latestPriceCurrency,
     latestPriceSource = latestPriceSource?.let { s -> PriceSource.entries.firstOrNull { it.name == s } },
     priceUpdatedAt = priceUpdatedAt,
+    ownPicture = ownPicture,
 )
 
 private fun CardVariantEntity.toBackup() = BackupVariant(

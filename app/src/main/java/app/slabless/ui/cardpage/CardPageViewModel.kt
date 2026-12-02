@@ -4,6 +4,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import android.net.Uri
+import app.slabless.data.cards.OwnCardPictures
+import app.slabless.data.cards.PreparedPicture
 import app.slabless.data.collection.CardPageData
 import app.slabless.data.collection.CardPageRepository
 import app.slabless.data.collection.CollectionRepository
@@ -88,6 +91,7 @@ class CardPageViewModel @Inject constructor(
     private val refresh: PriceRefreshRepository,
     private val recentlyRemoved: RecentlyRemoved,
     private val preGradeRepository: PreGradeRepository,
+    private val pictures: OwnCardPictures,
 ) : ViewModel() {
 
     private val cardId = savedStateHandle.toRoute<CardPageRoute>().cardId
@@ -105,6 +109,46 @@ class CardPageViewModel @Inject constructor(
             else -> CardPageUiState.Unavailable(offline = fetchResult == CardFetch.OFFLINE)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CardPageUiState.Loading)
+
+    /** Adding the user's own picture of the card (null: nothing open). */
+    private val _pictureStep = MutableStateFlow<PictureStep?>(null)
+    val pictureStep: StateFlow<PictureStep?> = _pictureStep
+
+    fun choosePicture() { discardPrepared(); _pictureStep.value = PictureStep.Choosing }
+
+    fun closePicture() { discardPrepared(); _pictureStep.value = null }
+
+    /** A photo was taken or picked: find the card in it and straighten it. */
+    fun photoPicked(uri: Uri) {
+        _pictureStep.value = PictureStep.Working
+        viewModelScope.launch {
+            val prepared = runCatching { pictures.prepare(uri) }.getOrElse { PreparedPicture.Unreadable }
+            if (_pictureStep.value != PictureStep.Working) { (prepared as? PreparedPicture.Ready)?.file?.delete(); return@launch }
+            _pictureStep.value = when (prepared) {
+                is PreparedPicture.Ready -> PictureStep.Ready(prepared.file)
+                PreparedPicture.CardNotFound -> PictureStep.CardNotFound
+                PreparedPicture.Unreadable -> PictureStep.Unreadable
+            }
+        }
+    }
+
+    fun usePrepared() {
+        val file = (_pictureStep.value as? PictureStep.Ready)?.file ?: return
+        _pictureStep.value = null
+        viewModelScope.launch { pictures.use(cardId, file) }
+    }
+
+    fun usePreGradePicture(preGradeId: Long) {
+        _pictureStep.value = null
+        viewModelScope.launch { pictures.useFromPreGrade(cardId, preGradeId) }
+    }
+
+    fun removePicture() {
+        _pictureStep.value = null
+        viewModelScope.launch { pictures.remove(cardId) }
+    }
+
+    private fun discardPrepared() { (_pictureStep.value as? PictureStep.Ready)?.file?.delete() }
 
     init {
         // Loads the card if it came from search, and refreshes prices older than a day.

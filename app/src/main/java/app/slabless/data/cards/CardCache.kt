@@ -84,6 +84,8 @@ class CardCache @Inject constructor(
                     dao.insertIfAbsent(card)
                 } else {
                     dao.updateDetails(card.details())
+                    // TCGdex has a picture now: it replaces the user's own (the file goes at the next start-up clean-up)
+                    if (card.imageSmallUrl != null && existing.ownPicture != null) dao.setOwnPicture(card.id, null)
                     // Same rule as CollectionRepository: a TCGplayer price never replaces a Cardmarket one.
                     val replaces = card.latestPriceSource == PriceSource.CARDMARKET ||
                         existing.latestPriceSource != PriceSource.CARDMARKET

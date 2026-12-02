@@ -119,7 +119,12 @@ class CardPageViewModelTest {
     @After fun tearDown() { db.close(); tcgdex.close() }
 
     private fun vm(cardId: String = "s1-7") =
-        CardPageViewModel(SavedStateHandle(mapOf("cardId" to cardId)), CardPageRepository(db), collection, refresh, removed, preGrades)
+        CardPageViewModel(SavedStateHandle(mapOf("cardId" to cardId)), CardPageRepository(db), collection, refresh, removed, preGrades,
+            app.slabless.data.cards.OwnCardPictures(
+                db, java.io.File("build/tmp/cardpage-own"), java.io.File("build/tmp/cardpage-preview"), preGrades, { null }, clock,
+                kotlinx.coroutines.Dispatchers.Unconfined,
+            ),
+        )
 
     private val preGrades = PreGradeRepository(db, java.io.File("build/tmp/cardpage-pregrades"), clock, kotlinx.coroutines.Dispatchers.Unconfined)
 

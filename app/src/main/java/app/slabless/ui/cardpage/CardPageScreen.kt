@@ -113,7 +113,25 @@ fun CardPageScreen(
     viewModel: CardPageViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val pictureStep by viewModel.pictureStep.collectAsStateWithLifecycle()
     val colors = SlablessTheme.colors
+    (state as? CardPageUiState.Loaded)?.let { loaded ->
+        val newest = loaded.preGrades.firstOrNull { it.photo != null }
+        OwnPictureFlow(
+            step = pictureStep,
+            cardName = loaded.data.card.name,
+            preGrade = newest?.let {
+                PreGradePicture(it.summary.id, it.photo!!, (if (it.fromPhoto) "Photo check" else if (it.detailed) "Detailed check" else "Quick check") + " · " + shortDate(it.createdAt))
+            },
+            hasOwn = loaded.data.card.showsOwnPicture,
+            onPhoto = viewModel::photoPicked,
+            onPreGrade = viewModel::usePreGradePicture,
+            onRemove = viewModel::removePicture,
+            onUse = viewModel::usePrepared,
+            onChooseAgain = viewModel::choosePicture,
+            onClose = viewModel::closePicture,
+        )
+    }
     Scaffold(
         containerColor = colors.background,
         contentWindowInsets = WindowInsets(0),
@@ -154,10 +172,14 @@ fun CardPageScreen(
                 preGrades = s.preGrades,
                 onOpenPreGrade = onOpenPreGrade,
                 onPreGrade = onPreGrade,
+                onAddPicture = viewModel::choosePicture,
             )
         }
     }
 }
+
+private fun shortDate(millis: Long): String =
+    DateTimeFormatter.ofPattern("d MMM").format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -176,6 +198,8 @@ fun CardPageContent(
     preGrades: List<CardPreGrade> = emptyList(),
     onOpenPreGrade: (id: Long, inProgress: Boolean) -> Unit = { _, _ -> },
     onPreGrade: () -> Unit = {},
+    /** Opens "A picture for …" (adding or changing the user's own picture where TCGdex has none). */
+    onAddPicture: (() -> Unit)? = null,
 ) {
     val colors = SlablessTheme.colors
     val card = data.card
@@ -190,16 +214,29 @@ fun CardPageContent(
     ) {
         item {
             Row(verticalAlignment = Alignment.Top) {
-                val image = Modifier.width(120.dp).aspectRatio(63f / 88f)
-                val url = card.imageLargeUrl ?: card.imageSmallUrl
-                CardPicture(
-                    url = url,
-                    shape = RoundedCornerShape(8.dp),
-                    contentDescription = "Card image. Tap to enlarge",
-                    contentScale = ContentScale.Fit,
-                    label = true,
-                    modifier = if (url != null) image.clickable(role = Role.Button) { zoomed = true } else image,
-                )
+                Column(Modifier.width(120.dp)) {
+                    val image = Modifier.fillMaxWidth().aspectRatio(63f / 88f)
+                    val url = card.largePicture
+                    CardPicture(
+                        url = url,
+                        shape = RoundedCornerShape(8.dp),
+                        contentDescription = if (card.showsOwnPicture) "Your picture of the card. Tap to enlarge" else "Card image. Tap to enlarge",
+                        contentScale = ContentScale.Fit,
+                        label = true,
+                        onAdd = onAddPicture?.takeIf { url == null },
+                        modifier = if (url != null) image.clickable(role = Role.Button) { zoomed = true } else image,
+                    )
+                    if (card.showsOwnPicture && onAddPicture != null) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Your picture", style = MaterialTheme.typography.labelMedium, color = colors.mutedText, modifier = Modifier.weight(1f))
+                            TextButton(
+                                onClick = onAddPicture,
+                                contentPadding = PaddingValues(horizontal = 4.dp),
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) { Text("Change", color = colors.text, style = MaterialTheme.typography.labelLarge) }
+                        }
+                    }
+                }
                 Spacer(Modifier.width(16.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(card.name, style = MaterialTheme.typography.headlineSmall, color = colors.text, modifier = Modifier.semantics { heading() })
@@ -297,7 +334,7 @@ fun CardPageContent(
                 Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.9f)).clickable(onClickLabel = "Close") { zoomed = false },
                 contentAlignment = Alignment.Center,
             ) {
-                AsyncImage(card.imageLargeUrl ?: card.imageSmallUrl, contentDescription = card.name, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().padding(16.dp))
+                CardPicture(card.largePicture, RoundedCornerShape(12.dp), contentDescription = card.name, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().padding(16.dp))
             }
         }
     }

@@ -214,6 +214,32 @@ class BackupRepositoryTest {
     }
 
     @Test
+    fun `your own card pictures go into a backup with pictures, and a restore without them forgets them`() = runTest {
+        seedCollection()
+        val own = File(ApplicationProvider.getApplicationContext<Context>().filesDir, "card-pictures").apply { mkdirs() }
+        File(own, "s1-7-1.jpg").writeBytes(ByteArray(2000) { 3 })
+        db.cardDao().setOwnPicture("s1-7", "s1-7-1.jpg")
+        assertThat(backups.exportSizes().pictureBytes).isEqualTo(2000)
+
+        val zip = File(tmp.root, "backup.zip")
+        backups.exportTo(Uri.fromFile(zip), withPictures = true)
+        val json = File(tmp.root, "backup.json")
+        backups.exportTo(Uri.fromFile(json), withPictures = false)
+
+        own.deleteRecursively() // a new phone
+        db.cardDao().setOwnPicture("s1-7", null)
+        val read = backups.read(Uri.fromFile(zip))
+        assertThat(read.file.cards.first { it.id == "s1-7" }.ownPicture).isEqualTo("s1-7-1.jpg")
+        backups.restore(read.file, read.pictures)
+        assertThat(File(own, "s1-7-1.jpg").length()).isEqualTo(2000)
+        assertThat(db.cardDao().getById("s1-7")!!.smallPicture).isEqualTo("https://example.invalid/s1-7.png") // TCGdex's comes first
+
+        own.deleteRecursively()
+        backups.restore(backups.read(Uri.fromFile(json)).file)
+        assertThat(db.cardDao().getById("s1-7")!!.ownPicture).isNull() // its file isn't on this phone
+    }
+
+    @Test
     fun `a zip with no backup inside is refused, and files aimed outside the pictures are skipped`() = runTest {
         val empty = File(tmp.root, "other.zip").also { f ->
             ZipOutputStream(f.outputStream()).use { it.putNextEntry(ZipEntry("photo.jpg")); it.write(1); it.closeEntry() }

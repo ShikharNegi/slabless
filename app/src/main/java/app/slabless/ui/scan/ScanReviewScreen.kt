@@ -263,7 +263,7 @@ private fun ReviewRow(entry: BatchEntry, actions: ReviewActions, onPriceError: (
     val chosen = entry.chosen ?: return
     RowCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            CardThumb(chosen.card.imageSmallUrl, Modifier.width(48.dp))
+            CardThumb(chosen.card.smallPicture, Modifier.width(48.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(entry.title, style = MaterialTheme.typography.titleMedium, color = colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)

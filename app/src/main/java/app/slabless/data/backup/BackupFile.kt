@@ -25,8 +25,8 @@ data class BackupFile(
 ) {
     companion object {
         const val FORMAT = "slabless-backup"
-        /** 2: binders. 3: pre-grades. 4: pre-grade close-up marks. 5: hand edits. 6: outline checks. 7: surface check. 8: card link and copy. 9: photo checks. Older versions still restore (missing fields default). */
-        const val CURRENT_VERSION = 9
+        /** 2: binders. 3: pre-grades. 4: pre-grade close-up marks. 5: hand edits. 6: outline checks. 7: surface check. 8: card link and copy. 9: photo checks. 10: own card pictures. Older versions still restore (missing fields default). */
+        const val CURRENT_VERSION = 10
     }
 }
 
@@ -93,6 +93,8 @@ data class BackupCard(
     val latestPriceCurrency: String? = null,
     val latestPriceSource: String? = null,
     val priceUpdatedAt: Long? = null,
+    /** Version 10: the user's own picture's file name ("" = removed by the user); the file is in zip backups only. */
+    val ownPicture: String? = null,
 )
 
 @Serializable

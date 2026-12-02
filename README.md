@@ -87,8 +87,9 @@ what has been tuned on real recordings.
 ## Card data
 
 Card details, prices and pictures come from [TCGdex](https://tcgdex.dev), a free, open-source
-card database. Some cards, such as new promos, have no picture there yet; the app shows a
-placeholder and picks the picture up once it's added.
+card database. Some cards, such as new promos, have no picture there yet; until it's added you
+can use your own (a photo, straightened by the app, or the picture from a pre-grade of the card),
+kept on your phone only.
 
 ## Licence
 

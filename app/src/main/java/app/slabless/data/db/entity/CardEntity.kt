@@ -4,6 +4,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import app.slabless.data.cards.OwnCardPictures
 
 /**
  * One printing of a card, cached from the TCGdex API. Owned copies live in
@@ -35,7 +36,36 @@ data class CardEntity(
     @ColumnInfo(name = "latest_price_source") val latestPriceSource: PriceSource? = null,
     /** Epoch millis of the last successful price refresh; drives the once-a-day rule. */
     @ColumnInfo(name = "price_updated_at") val priceUpdatedAt: Long? = null,
-)
+    /**
+     * The user's own picture of the card (a file name under [OwnCardPictures.DIR]), used while TCGdex has none
+     * (v15). Not part of [CardDetails], so refreshing a card's details never touches it. "" = the user removed it
+     * ([OwnCardPictures.REMOVED]): a pre-grade's picture isn't taken for it again.
+     */
+    @ColumnInfo(name = "own_picture") val ownPicture: String? = null,
+) {
+    /** The picture for small places (lists, tiles): TCGdex's, else the user's own (see [OwnPictureRef]). */
+    val smallPicture: String? get() = imageSmallUrl ?: ownPictureFile?.let(OwnPictureRef::of)
+
+    /** The picture for the card page: TCGdex's large one, else its small one, else the user's own. */
+    val largePicture: String? get() = imageLargeUrl ?: imageSmallUrl ?: ownPictureFile?.let(OwnPictureRef::of)
+
+    /** True while the card shows the user's own picture (TCGdex has none). */
+    val showsOwnPicture: Boolean get() = imageSmallUrl == null && imageLargeUrl == null && ownPictureFile != null
+
+    /** The own picture's file name, null when there is none (or it was removed). */
+    val ownPictureFile: String? get() = ownPicture?.takeIf { it.isNotEmpty() }
+}
+
+/**
+ * A card picture's address is a URL from TCGdex or, for the user's own picture, "own-picture:<file name>";
+ * `CardPicture` turns the latter into the file under the app's files ([OwnCardPictures.DIR]).
+ */
+object OwnPictureRef {
+    private const val PREFIX = "own-picture:"
+    fun of(fileName: String) = PREFIX + fileName
+    /** The file name, if [ref] is the user's own picture. */
+    fun fileName(ref: String): String? = ref.takeIf { it.startsWith(PREFIX) }?.removePrefix(PREFIX)
+}
 
 /** Catalogue fields only, for refreshing card details without touching price columns. */
 data class CardDetails(

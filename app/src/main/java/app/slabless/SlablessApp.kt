@@ -1,5 +1,6 @@
 package app.slabless
 
+import app.slabless.data.cards.OwnCardPictures
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
@@ -32,6 +33,7 @@ class SlablessApp : Application(), Configuration.Provider {
     @Inject lateinit var preGrades: PreGradeRepository
     @Inject lateinit var analysisQueue: PreGradeAnalysisQueue
     @Inject lateinit var cardLinker: PreGradeCardLinker
+    @Inject lateinit var ownPictures: OwnCardPictures
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
 
     override val workManagerConfiguration: Configuration
@@ -52,6 +54,12 @@ class SlablessApp : Application(), Configuration.Provider {
             // and the videos of analyses that failed more than 2 days ago are deleted.
             preGrades.analysing().forEach { analysisQueue.enqueue(it.id) }
             preGrades.expireFailed()
+        }
+        appScope.launch {
+            // Own card pictures TCGdex has replaced are deleted; then cards linked to a pre-grade that have no
+            // picture at all keep getting the pre-grade's (for as long as the app runs)
+            ownPictures.cleanUp()
+            ownPictures.adoptPreGradePictures()
         }
     }
 }

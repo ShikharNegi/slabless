@@ -138,7 +138,7 @@ private fun LinkedCard(link: CardLink, card: CardEntity, actions: LinkActions, o
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 CardPicture(
-                    card.imageSmallUrl, RoundedCornerShape(6.dp), Modifier.width(72.dp).heightIn(min = 100.dp),
+                    card.smallPicture, RoundedCornerShape(6.dp), Modifier.width(72.dp).heightIn(min = 100.dp),
                     contentDescription = "Card picture",
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -226,7 +226,7 @@ private fun PickCard(link: CardLink, actions: LinkActions) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    CardPicture(c.imageSmallUrl, RoundedCornerShape(4.dp), Modifier.width(40.dp).heightIn(min = 56.dp))
+                    CardPicture(c.smallPicture, RoundedCornerShape(4.dp), Modifier.width(40.dp).heightIn(min = 56.dp))
                     Column(Modifier.weight(1f)) {
                         Text(c.name, style = MaterialTheme.typography.titleSmall, color = colors.text)
                         Text(c.setAndNumber(), style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
