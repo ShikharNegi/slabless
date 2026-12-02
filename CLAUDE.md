@@ -598,6 +598,11 @@ today).
   (single frames): backs within 1–2 points, holo fronts 2–5 with an occasional bad frame (hence low confidence + Adjust
   lines). Slabbed cards: the card finder takes the case's inner holder for the card (friend's ACE slab); a slab mode is
   pending Saturday's video.
+- Grades search (mockup approved Dec 2026): a search box on Grades once there are `GradeSearch.SHOW_FROM` (4)
+  pre-grades, filtering on the phone as you type ("2 of 7 pre-grades", a line when nothing matches). Every word has to
+  appear in the row's `searchText`, built in `GradesViewModel`: card name, set name/code, number (also without leading
+  zeros), grade range, list date, kind of check and the estimate's reasons ("whitening", "crease"); case, accents and
+  the range's dash don't matter (`GradeSearch`, pure, tested).
 - Home "Last pre-grade" card: `PreGradeDao.observeLatest()` → `HomeViewModel` (combined with the collection
   flows) → `PreGradeWithCard.toHomeUi(estimate)` (pure: READY range/centering/top reason below 10/NEW,
   ANALYSING "…" + "N of M close-ups done", FAILED "Couldn't finish") → `LastPreGrade`; tap opens the result

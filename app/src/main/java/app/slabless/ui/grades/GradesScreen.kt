@@ -1,6 +1,22 @@
 package app.slabless.ui.grades
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.Warning
@@ -9,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.semantics.contentDescription
 import app.slabless.data.db.entity.PreGradeStatus
+import app.slabless.data.cards.CollectorNumberFormat
 import app.slabless.data.grading.PreGradeAnalysisQueue
 import app.slabless.data.grading.PreGradeAnalysisText
 import app.slabless.ui.components.CardShape
@@ -87,7 +104,13 @@ data class PreGradeListItem(
     val isNew: Boolean = false,
     /** While analysing: "Close-ups 5 of 8 · about 1 min left". */
     val progress: String? = null,
+    /** What Grades search looks in ([GradeSearch]): card, set, number, grade, date, kind of check, reasons. */
+    val searchText: String = "",
 )
+
+/** The date as the list shows it. */
+internal fun listDate(createdAt: Long): String =
+    Instant.ofEpochMilli(createdAt).atZone(ZoneId.systemDefault()).toLocalDate().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
 
 @HiltViewModel
 class GradesViewModel @Inject constructor(
@@ -112,6 +135,13 @@ class GradesViewModel @Inject constructor(
             val p = row.preGrade
             val front = p.frontCentering()
             val back = p.backCentering()
+            val card = row.card
+            val range = if (p.gradeLow != null && p.gradeHigh != null) {
+                if (p.gradeLow == p.gradeHigh) "${p.gradeLow}" else "${p.gradeLow}–${p.gradeHigh}"
+            } else {
+                null
+            }
+            val reasons = if (p.status == PreGradeStatus.READY) repository.estimate(p)?.reasons?.map { it.text }.orEmpty() else emptyList()
             PreGradeListItem(
                 id = p.id,
                 title = row.card?.name ?: "Pre-grade",
@@ -121,11 +151,7 @@ class GradesViewModel @Inject constructor(
                     front?.let { "Front ${ratioText(it.leftRightPercent)} · ${ratioText(it.topBottomPercent)}" + unclear(p, CardFace.FRONT) },
                     back?.let { "Back ${ratioText(it.leftRightPercent)} · ${ratioText(it.topBottomPercent)}" + unclear(p, CardFace.BACK) },
                 ).joinToString("\n").ifBlank { "Centering not measured" } + if (p.fromPhoto) "\nPhoto check: centering only" else "",
-                gradeRange = if (p.gradeLow != null && p.gradeHigh != null) {
-                    if (p.gradeLow == p.gradeHigh) "${p.gradeLow}" else "${p.gradeLow}–${p.gradeHigh}"
-                } else {
-                    null
-                },
+                gradeRange = range,
                 status = p.status,
                 isNew = p.status == PreGradeStatus.READY && !p.seen,
                 progress = if (p.status != PreGradeStatus.ANALYSING) null else buildString {
@@ -133,6 +159,18 @@ class GradesViewModel @Inject constructor(
                     PreGradeAnalysisText.estimateMinutes(p.analysisStartedAt, clock.millis(), p.analysisDone, p.analysisTotal)
                         ?.let { append(" · ").append(PreGradeAnalysisText.minutesLeft(it)) }
                 },
+                searchText = GradeSearch.haystack(
+                    card?.name, card?.setName, card?.setCode,
+                    card?.let { CollectorNumberFormat.display(it.number, it.setPrintedTotal) },
+                    card?.number?.let(GradeSearch::numberWithoutZeros),
+                    range, listDate(p.createdAt),
+                    when {
+                        p.fromPhoto -> "photo check"
+                        p.closeUps != null -> "detailed check"
+                        else -> "quick check"
+                    },
+                    *reasons.toTypedArray(),
+                ),
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -160,8 +198,13 @@ fun GradesContent(
     onRetry: (Long) -> Unit = {},
     onDelete: (Long) -> Unit = {},
     onPhotoCheck: () -> Unit = {},
+    /** For tests and screenshots. */
+    initialQuery: String = "",
 ) {
     val colors = SlablessTheme.colors
+    var query by rememberSaveable { mutableStateOf(initialQuery) }
+    val shown = remember(items, query) { GradeSearch.filter(items, query) }
+    val focus = LocalFocusManager.current
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Text("Pre-grades", style = MaterialTheme.typography.headlineSmall, color = colors.text, modifier = Modifier.semantics { heading() })
@@ -194,7 +237,57 @@ fun GradesContent(
         if (items.isEmpty()) {
             item { EmptyState(SlablessIcons.Grade, "No pre-grades yet", "Your results will appear here.", Modifier.heightIn(max = 320.dp)) }
         }
-        items(items, key = { it.id }) { item ->
+        // Grades search (approved mockup): filters as you type, on the phone; shown once the list is long enough
+        if (items.size >= GradeSearch.SHOW_FROM || query.isNotEmpty()) {
+            item(key = "search") {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    placeholder = { Text("Search by card, set, number, grade or problem") },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Clear, contentDescription = "Clear search") }
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+                    shape = ControlShape,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = colors.text, unfocusedTextColor = colors.text,
+                        focusedContainerColor = colors.surface, unfocusedContainerColor = colors.surface,
+                        focusedBorderColor = colors.mutedText, unfocusedBorderColor = colors.border,
+                        focusedLeadingIconColor = colors.text, unfocusedLeadingIconColor = colors.text,
+                        focusedTrailingIconColor = colors.mutedText, unfocusedTrailingIconColor = colors.mutedText,
+                        focusedPlaceholderColor = colors.mutedText, unfocusedPlaceholderColor = colors.mutedText,
+                        cursorColor = colors.text,
+                    ),
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp).semantics { contentDescription = "Search your pre-grades" },
+                )
+            }
+            if (query.isNotBlank()) {
+                item(key = "count") {
+                    Text(
+                        "${shown.size} of ${items.size} pre-grades",
+                        style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+                if (shown.isEmpty()) {
+                    item(key = "none") {
+                        Column(Modifier.fillMaxWidth().padding(vertical = 24.dp, horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("No pre-grades match “${query.trim()}”", style = MaterialTheme.typography.titleSmall, color = colors.text, textAlign = TextAlign.Center)
+                            Text(
+                                "Pre-grades not linked to a card can be found by their date or grade.",
+                                style = MaterialTheme.typography.bodyMedium, color = colors.mutedText, textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        items(shown, key = { it.id }) { item ->
             when (item.status) {
                 PreGradeStatus.READY -> GradeRow(item, onClick = { onOpen(item.id) })
                 PreGradeStatus.ANALYSING -> AnalysingRow(item, onClick = { onOpenAnalysis(item.id) })
@@ -222,7 +315,7 @@ private fun GradeRow(item: PreGradeListItem, onClick: () -> Unit) {
                     if (item.isNew) NewBadge()
                 }
                 Text(
-                    Instant.ofEpochMilli(item.createdAt).atZone(ZoneId.systemDefault()).toLocalDate().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
+                    listDate(item.createdAt),
                     style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
                 )
                 Text(item.summary, style = MaterialTheme.typography.bodySmall, color = colors.mutedText)

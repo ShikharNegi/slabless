@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
@@ -715,6 +716,37 @@ class PreGradeScreensTest {
         compose.onNodeWithText("Leafling").performClick()
         assertThat(opened).containsExactly(7L)
         assertThat(ratioText(41.6)).isEqualTo("58/42")
+    }
+
+    @Test
+    fun `grades search filters the list, says how many match and when nothing does`() {
+        fun row(id: Long, name: String, set: String, number: String, range: String, reason: String) = PreGradeListItem(
+            id, name, 1_790_000_000_000 - id * 86_400_000, null, "Front 52/48 · 50/50", range,
+            searchText = GradeSearch.haystack(name, set, number, range, reason),
+        )
+        val items = listOf(
+            row(1, "Voltwing ex", "Ember Crown", "089/197", "8–9", "Light whitening, top-left corner"),
+            row(2, "Stormcrest", "Night Lantern", "150/198", "7–8", "Centering 60/40 left to right"),
+            row(3, "Mossling", "Verdant Path", "007/098", "6–7", "A crease line across the border"),
+            row(4, "Quillfox", "Verdant Path", "061/098", "9–10", "Nothing holding it back"),
+        )
+        compose.setContent {
+            SlablessTheme(catalog.default.dark!!) {
+                Box(Modifier.background(SlablessTheme.colors.background)) {
+                    GradesContent(items, onNew = {}, onOpen = {}, initialQuery = "verdant")
+                }
+            }
+        }
+        compose.onNodeWithText("2 of 4 pre-grades").assertIsDisplayed()
+        compose.onNodeWithText("Mossling").assertIsDisplayed()
+        compose.onNodeWithText("Voltwing ex").assertDoesNotExist()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_grades_search_dark.png")
+        compose.onNodeWithContentDescription("Search your pre-grades").performTextReplacement("crease")
+        compose.onNodeWithText("1 of 4 pre-grades").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Search your pre-grades").performTextReplacement("sparkle")
+        compose.onNodeWithText("No pre-grades match “sparkle”").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Clear search").performClick()
+        compose.onNodeWithText("Voltwing ex").assertIsDisplayed()
     }
 
     @Test

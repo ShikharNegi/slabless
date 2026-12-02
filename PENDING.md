@@ -77,8 +77,8 @@ Last tidied: 2 Dec 2026.
 - [ ] **Owner: try search with a set name on the phone:** a card name plus a word of its set's name or its code, in
       either order, e.g. name + "chaos" or "30th" + name (also with a number). The first time, each set's list is one
       extra request.
-- [ ] **Search on Grades:** mockup on the canvas (page "Grades search + trade button") to approve; open question:
-      should it also match the reasons ("whitening", "crease")?
+- [ ] **Owner: try Grades search on the phone** (shows once there are 4+ pre-grades): a card name, set, number,
+      grade ("9-10") or a problem ("whitening", "crease").
 - [ ] **Owner: check the new Trade button on the phone:** Collection, beside the title: "Trade" with a count of the
       cards on the sheet (option A, approved Dec 2).
 
