@@ -17,11 +17,11 @@ Rules that apply to everything here (same as the app):
 - The pre-grade is always called an estimate, never an official grade, and the app never says whether a card is
   worth grading.
 
-Hosting the privacy policy: this repository is private, and GitHub Pages is free only for public ones, so the page
-goes in a small separate public repository (e.g. `slabless-site`, Settings → Pages → deploy from `main`, root). Fill
-in the placeholders, then `python scripts/build_privacy_page.py` writes `build/site/privacy/index.html` (it refuses
-while placeholders are left); that folder's contents go into the site repository, and the policy is at
-`https://<github user>.github.io/slabless-site/privacy/`. Any public page works, as long as it stays up.
+Hosting the privacy policy: `.github/workflows/pages.yml` builds the page from `privacy-policy.md` with
+`scripts/build_privacy_page.py` (which refuses while placeholders are left) and publishes it with GitHub Pages
+whenever the policy changes on `main`. It runs only once the repository is public (free Pages needs a public repo) and
+Pages is set to "GitHub Actions" (Settings → Pages → Source). The policy is then at
+https://shikharnegi.github.io/slabless/privacy/. Any public page works, as long as it stays up.
 
 These drafts aren't legal advice. Facts about third-party libraries (ML Kit) were checked against Google's pages
 on 29 Nov 2026; check them again before submitting, as they can change.

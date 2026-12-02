@@ -62,9 +62,10 @@ Alternatives: "Slabless – Card Tracker" (23), "Slabless: Cards & Pre-grade" (2
 
 ## Contact details
 
-- **Email (required, public):** [SUPPORT EMAIL]. A separate address from your personal one is a good idea, as it's shown on the store page.
-- **Website (optional):** the GitHub repository or its Pages site.
-- **Privacy policy URL:** where `privacy-policy.md` is hosted (see README).
+- **Email (required, public):** slablessapp@gmail.com (the app's own address, shown on the store page).
+- **Website (optional):** the GitHub repository, https://github.com/ShikharNegi/slabless (once it's public).
+- **Privacy policy URL:** https://shikharnegi.github.io/slabless/privacy/ (published by the "Privacy policy page"
+  workflow once the repository is public and Pages is on; see README).
 
 ## Graphics needed
 

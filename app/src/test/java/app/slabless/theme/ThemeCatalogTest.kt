@@ -20,7 +20,7 @@ class ThemeCatalogTest {
         ThemeCatalogParser.parse(File("src/main/assets/themes.json").readText())
 
     @Test
-    fun `ships the base theme first, then the fourteen fun themes in National Dex order`() {
+    fun `ships the base theme first, then the fourteen fun themes in number order`() {
         assertThat(catalog.themes.map { it.id }).containsExactly(
             "classic", "sprout", "ember", "ripple", "spark", "phantom", "fluff", "psyche", "moonlight",
             "canopy", "wildfire", "tidepool", "abyss", "skyward", "aura",

@@ -65,10 +65,10 @@ distance >= 30°). `ThemeCatalogTest` enforces all of this for every variant.
 Base theme: **Classic** (light + dark; warning changed from amber to red so it
 no longer clashes with the amber accent).
 
-Fun themes, shown in the picker as number + name + colour swatches, in National Dex order (`ThemeCatalogTest`
-checks it). Each one's colours were picked from official artwork of the creature with that number (the owner's
-pictures, sampled outside the repo: no artwork or names are stored), made a little more vivid, with the
-background, cards and borders tinted in the theme's colour (Nov 2026 retune: the old ones looked dull):
+Fun themes, shown in the picker as number + name + colour swatches, in number order (`ThemeCatalogTest`
+checks it). Each palette was chosen by the owner (only colour values are stored: no artwork or names), made a little
+more vivid, with the background, cards and borders tinted in the theme's colour (Nov 2026 retune: the old ones looked
+dull):
 - #001 Sprout: teal green, deep green
 - #006 Ember: flame orange, wing teal, cream
 - #007 Ripple: aqua blue, shell brown

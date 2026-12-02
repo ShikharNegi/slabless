@@ -86,10 +86,14 @@ Drafts for the Play Console are in `docs/play-store/`, with placeholders like `[
       card lookups sent to TCGdex as shared search history: recommended).
 - [ ] **Owner: record the screen video** Play asks for with the foreground-service declaration (an Android 15+ phone,
       a detailed check; steps in `docs/play-store/app-content.md`), then fill in the declaration (`mediaProcessing`).
-- [ ] **Host the privacy policy:** the page is built from the Markdown by `scripts/build_privacy_page.py` (refuses
-      while `[DATE]`, `[YOUR NAME]`, `[CONTACT EMAIL]` are left). This repo is private and free GitHub Pages needs a
-      public one: **owner** creates a small public repo (e.g. `slabless-site`) with Pages on and fills in the three
-      placeholders; then the built page goes there (steps in `docs/play-store/README.md`).
+- [ ] **Owner: make the repository public** (GitHub → Settings → General → Danger Zone → Change visibility). Ready:
+      history checked (no videos, card pictures or secrets; only the test signing key, on purpose), an all-rights-
+      reserved note in the README, the theme wording softened, commits from now on as Shikhar Singh Negi
+      <slablessapp@gmail.com>. Older commits keep the previous address (owner: going forward only). Optional: a new
+      test signing key (test builds would need one reinstall).
+- [ ] **Owner: turn on Pages** (Settings → Pages → Source: "GitHub Actions"), then run the "Privacy policy page"
+      workflow once (Actions tab): the policy is then at https://shikharnegi.github.io/slabless/privacy/, the URL for
+      the Play Console. Name, email and date are filled in (2 Dec 2026).
 - [ ] **Store graphics:** feature graphic and screenshots without trademarked names or card artwork.
 - [ ] Check what a new personal developer account needs before production (closed test with testers).
 - [ ] **Owner: create the upload key** and add it to your own Gradle settings (`docs/play-store/release-signing.md`;

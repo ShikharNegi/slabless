@@ -90,6 +90,11 @@ Card details, prices and pictures come from [TCGdex](https://tcgdex.dev), a free
 card database. Some cards, such as new promos, have no picture there yet; the app shows a
 placeholder and picks the picture up once it's added.
 
+## Licence
+
+© 2026 Shikhar Singh Negi. All rights reserved. The source is public so it can be read and reviewed; no licence is
+granted to copy, modify or redistribute it. Contact: slablessapp@gmail.com.
+
 ## Disclaimer
 
 Slabless is an independent project. It is not affiliated with or endorsed by any card game

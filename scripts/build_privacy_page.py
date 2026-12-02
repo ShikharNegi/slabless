@@ -6,7 +6,7 @@ repository.
 
     python scripts/build_privacy_page.py [--out DIR] [--draft]
 
-Writes DIR/privacy/index.html (default DIR: build/site). Refuses while placeholders such as [YOUR NAME] are left in the
+Writes DIR/privacy/index.html and a small DIR/index.html pointing to it (default DIR: build/site). Refuses while placeholders such as [YOUR NAME] are left in the
 policy, unless --draft (then they are highlighted, for a preview that must not be published).
 
 Only the Markdown the policy uses is understood: # and ## headings, paragraphs, "- " lists (indented continuation
@@ -113,6 +113,9 @@ def main() -> int:
     target = Path(args.out) / "privacy" / "index.html"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(page, encoding="utf-8", newline="\n")
+    home = PAGE.format(body='<h1>Slabless</h1>\n<p>A free Android app for trading card collectors.</p>\n'
+                            '<p><a href="privacy/">Privacy policy</a></p>').replace("Slabless privacy policy", "Slabless")
+    (Path(args.out) / "index.html").write_text(home, encoding="utf-8", newline="\n")
     print(f"Wrote {target}" + (" (DRAFT: placeholders left, don't publish)" if left else ""))
     return 0
 

@@ -1,0 +1,43 @@
+# Publishes the privacy policy (docs/play-store/privacy-policy.md) as a web page with GitHub Pages, for the Play
+# Console. Runs when the policy or its build script changes on main, or by hand. Free Pages needs a public repository
+# and Settings -> Pages -> Source: "GitHub Actions"; while the repository is private the job is skipped.
+name: Privacy policy page
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/play-store/privacy-policy.md
+      - scripts/build_privacy_page.py
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}privacy/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # fails while [YOUR NAME]-style placeholders are left in the policy
+      - run: python scripts/build_privacy_page.py --out site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
