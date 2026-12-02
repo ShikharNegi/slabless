@@ -73,6 +73,8 @@ data class TcgdexSet(
     val serie: TcgdexSerie? = null,
     val abbreviation: TcgdexAbbreviation? = null,
     val releaseDate: String? = null,
+    /** Every card of the set, by number (used for the set page). */
+    val cards: List<TcgdexCardBrief> = emptyList(),
 )
 
 @Serializable

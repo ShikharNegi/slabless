@@ -26,4 +26,6 @@ data class SetEntity(
     val abbreviation: String? = null,
     @ColumnInfo(name = "release_date") val releaseDate: String? = null,
     @ColumnInfo(name = "details_fetched_at") val detailsFetchedAt: Long? = null,
+    /** When the set's card list (`set_cards`, v16) was last fetched; null = never. */
+    @ColumnInfo(name = "cards_fetched_at") val cardsFetchedAt: Long? = null,
 )

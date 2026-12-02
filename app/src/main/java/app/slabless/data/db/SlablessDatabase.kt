@@ -12,6 +12,7 @@ import app.slabless.data.db.dao.PendingScanDao
 import app.slabless.data.db.dao.PreGradeDao
 import app.slabless.data.db.dao.PriceHistoryDao
 import app.slabless.data.db.dao.ScanBatchDao
+import app.slabless.data.db.dao.SetCardDao
 import app.slabless.data.db.dao.SetDao
 import app.slabless.data.db.entity.BinderEntity
 import app.slabless.data.db.entity.CardEntity
@@ -21,6 +22,7 @@ import app.slabless.data.db.entity.PendingScanEntity
 import app.slabless.data.db.entity.PreGradeEntity
 import app.slabless.data.db.entity.PriceHistoryEntity
 import app.slabless.data.db.entity.ScanBatchItemEntity
+import app.slabless.data.db.entity.SetCardEntity
 import app.slabless.data.db.entity.SetEntity
 
 /**
@@ -43,6 +45,7 @@ import app.slabless.data.db.entity.SetEntity
  * v13: `pre_grades` card link (what was read, link status, candidates) and `collection_item_id`
  * (which copy; a new foreign key, so Room rebuilds the table during the auto-migration).
  * v14: `pre_grades.from_photo`. v15: `cards.own_picture` (the user's own picture where TCGdex has none).
+ * v16: `set_cards` (each set's card list, for set progress) and `sets.cards_fetched_at`.
  */
 @Database(
     entities = [
@@ -55,8 +58,9 @@ import app.slabless.data.db.entity.SetEntity
         BinderEntity::class,
         PreGradeEntity::class,
         ScanBatchItemEntity::class,
+        SetCardEntity::class,
     ],
-    version = 15,
+    version = 16,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -73,6 +77,7 @@ import app.slabless.data.db.entity.SetEntity
         AutoMigration(from = 12, to = 13),
         AutoMigration(from = 13, to = 14),
         AutoMigration(from = 14, to = 15),
+        AutoMigration(from = 15, to = 16),
     ],
 )
 abstract class SlablessDatabase : RoomDatabase() {
@@ -86,6 +91,7 @@ abstract class SlablessDatabase : RoomDatabase() {
     abstract fun setDao(): SetDao
     abstract fun pendingScanDao(): PendingScanDao
     abstract fun scanBatchDao(): ScanBatchDao
+    abstract fun setCardDao(): SetCardDao
 
     companion object {
         const val NAME = "slabless.db"

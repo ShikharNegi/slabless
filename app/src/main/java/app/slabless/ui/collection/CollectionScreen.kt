@@ -83,6 +83,8 @@ import app.slabless.data.collection.CardGroup
 import app.slabless.data.collection.CollectionSort
 import app.slabless.data.collection.CollectionView
 import app.slabless.data.collection.OwnedCard
+import app.slabless.data.sets.SetSort
+import app.slabless.ui.sets.SetProgressRowItem
 import app.slabless.data.db.entity.PendingScanEntity
 import app.slabless.data.db.entity.PendingScanStatus
 import app.slabless.theme.SlablessTheme
@@ -109,6 +111,7 @@ fun CollectionScreen(
     onOpenPending: (Long) -> Unit,
     onOpenCard: (String) -> Unit,
     onManageBinders: () -> Unit,
+    onOpenSet: (String) -> Unit = {},
     viewModel: CollectionViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -140,6 +143,8 @@ fun CollectionScreen(
                 onClearSelection = viewModel::clearSelection,
                 onMoveSelected = viewModel::moveSelected,
                 binderSlot = { selected, onSelect -> BinderField(selected, onSelect, label = "Move to") },
+                onOpenSet = onOpenSet,
+                onSetSort = viewModel::setSetSort,
             )
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
@@ -165,6 +170,8 @@ fun CollectionContent(
     onMoveSelected: (Long?) -> Unit = {},
     binderSlot: BinderSlot? = null,
     onView: (CollectionView) -> Unit = {},
+    onOpenSet: (String) -> Unit = {},
+    onSetSort: (SetSort) -> Unit = {},
 ) {
     val colors = SlablessTheme.colors
     var moving by rememberSaveable { mutableStateOf(false) }
@@ -200,7 +207,7 @@ fun CollectionContent(
         } else {
             item { SearchBox(onClick = onSearch) }
             item { BinderChips(state, onFilter, onManageBinders) }
-            item { Header(state, onSort, onView) }
+            item { Header(state, onSort, onView, onSetSort) }
         }
         if (state.pending.isNotEmpty() && !state.selecting) {
             item { SectionTitle("Waiting (${state.pending.size})") }
@@ -215,7 +222,9 @@ fun CollectionContent(
                 )
             }
         }
-        if (state.view == CollectionView.GRID) {
+        if (state.view == CollectionView.SETS && !state.selecting) {
+            items(state.setRows, key = { "s${it.setId}" }) { row -> SetProgressRowItem(row) { onOpenSet(row.setId) } }
+        } else if (state.view == CollectionView.GRID) {
             // rows of GRID_COLUMNS pictures, inside the same list so search, binders and waiting scans scroll with them
             items(state.groups.chunked(GRID_COLUMNS), key = { row -> "r${row.first().cardId}" }) { row ->
                 Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -303,7 +312,7 @@ private fun BinderChips(state: CollectionUiState, onFilter: (BinderFilter) -> Un
 }
 
 @Composable
-private fun Header(state: CollectionUiState, onSort: (CollectionSort) -> Unit, onView: (CollectionView) -> Unit) {
+private fun Header(state: CollectionUiState, onSort: (CollectionSort) -> Unit, onView: (CollectionView) -> Unit, onSetSort: (SetSort) -> Unit) {
     val colors = SlablessTheme.colors
     // Title and totals get the full width; Sort and List / Grid go on a row of their own under them (beside the
     // title they squeezed it to two letters a line at Android's largest text size).
@@ -324,13 +333,22 @@ private fun Header(state: CollectionUiState, onSort: (CollectionSort) -> Unit, o
                 )
             }
             Text(
-                "${state.copyCount} ${if (state.copyCount == 1) "card" else "cards"} · ${formatMoney(state.valueEurCents, "EUR")}" +
-                    (state.pricesUpdatedAt?.let { " · prices updated ${formatUpdated(it)}" } ?: ""),
+                if (state.view == CollectionView.SETS) {
+                    "${state.setRows.size} ${if (state.setRows.size == 1) "set" else "sets"} · tap one to see what’s missing"
+                } else {
+                    "${state.copyCount} ${if (state.copyCount == 1) "card" else "cards"} · ${formatMoney(state.valueEurCents, "EUR")}" +
+                        (state.pricesUpdatedAt?.let { " · prices updated ${formatUpdated(it)}" } ?: "")
+                },
                 style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
             )
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { if (state.groups.size > 1) SortMenu(state.sort, onSort) }
+            Box(Modifier.weight(1f)) {
+                when {
+                    state.view == CollectionView.SETS -> if (state.setRows.size > 1) SetSortMenu(state.setSort, onSetSort)
+                    state.groups.size > 1 -> SortMenu(state.sort, onSort)
+                }
+            }
             ViewSwitch(state.view, onView)
         }
     }
@@ -347,6 +365,7 @@ private fun ViewSwitch(view: CollectionView, onView: (CollectionView) -> Unit) {
         listOf(
             Triple(CollectionView.LIST, SlablessIcons.ListView, "Show as a list"),
             Triple(CollectionView.GRID, SlablessIcons.GridView, "Show as a grid"),
+            Triple(CollectionView.SETS, SlablessIcons.Sets, "Show by set"),
         ).forEach { (option, icon, label) ->
             val on = view == option
             Box(
@@ -500,6 +519,23 @@ private fun SortMenu(sort: CollectionSort, onSort: (CollectionSort) -> Unit) {
                     text = { Text(option.label, color = colors.text) },
                     onClick = { onSort(option); open = false },
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SetSortMenu(sort: SetSort, onSort: (SetSort) -> Unit) {
+    val colors = SlablessTheme.colors
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { open = true }) {
+            Text("Sort: ${sort.label}", color = colors.text)
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = colors.mutedText)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = colors.surface) {
+            SetSort.entries.forEach { option ->
+                DropdownMenuItem(text = { Text(option.label, color = colors.text) }, onClick = { onSort(option); open = false })
             }
         }
     }

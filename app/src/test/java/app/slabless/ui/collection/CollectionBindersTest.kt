@@ -19,6 +19,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.slabless.data.collection.BinderRepository
 import app.slabless.data.collection.CollectionGrouping
 import app.slabless.data.collection.CollectionRepository
+import app.slabless.data.sets.SetProgressRepository
 import app.slabless.data.collection.CollectionSort
 import app.slabless.data.collection.OwnedCard
 import app.slabless.data.cards.CardLookup
@@ -83,6 +84,7 @@ class CollectionBindersViewModelTest {
             SettingsRepository(testPreferencesDataStore(tmp.root, scope)),
             PriceRefreshRepository(api, CardCache(db, SetRepository(api, db.setDao(), clock), clock), db, clock, 0),
             binders,
+            SetProgressRepository(api, db, collection, clock),
         )
     }
 

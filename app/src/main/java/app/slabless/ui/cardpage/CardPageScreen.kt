@@ -110,6 +110,8 @@ fun CardPageScreen(
     onOpenPreGrade: (id: Long, inProgress: Boolean) -> Unit = { _, _ -> },
     /** "Pre-grade it again": a new pre-grade of this card. */
     onPreGrade: () -> Unit = {},
+    /** Opens the card's set (set progress). */
+    onOpenSet: ((String) -> Unit)? = null,
     viewModel: CardPageViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -173,6 +175,7 @@ fun CardPageScreen(
                 onOpenPreGrade = onOpenPreGrade,
                 onPreGrade = onPreGrade,
                 onAddPicture = viewModel::choosePicture,
+                onOpenSet = onOpenSet,
             )
         }
     }
@@ -200,6 +203,7 @@ fun CardPageContent(
     onPreGrade: () -> Unit = {},
     /** Opens "A picture for …" (adding or changing the user's own picture where TCGdex has none). */
     onAddPicture: (() -> Unit)? = null,
+    onOpenSet: ((String) -> Unit)? = null,
 ) {
     val colors = SlablessTheme.colors
     val card = data.card
@@ -240,7 +244,18 @@ fun CardPageContent(
                 Spacer(Modifier.width(16.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(card.name, style = MaterialTheme.typography.headlineSmall, color = colors.text, modifier = Modifier.semantics { heading() })
-                    Text(listOfNotNull(card.setName, card.setCode).joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = colors.mutedText)
+                    Text(
+                        listOfNotNull(card.setName, card.setCode).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            textDecoration = if (onOpenSet != null) androidx.compose.ui.text.style.TextDecoration.Underline else null,
+                        ),
+                        color = colors.mutedText,
+                        modifier = if (onOpenSet != null) {
+                            Modifier.clickable(onClickLabel = "Open the set", role = Role.Button) { onOpenSet(card.setId) }
+                        } else {
+                            Modifier
+                        },
+                    )
                     Text(
                         listOfNotNull(CollectorNumberFormat.display(card.number, card.setPrintedTotal), card.rarity).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,

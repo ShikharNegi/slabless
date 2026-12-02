@@ -176,6 +176,8 @@ Data model (Room, schema JSON exported to `app/schemas/`):
   `findIdentical` skip copies a pre-grade points at, `increment` on one adds a new row, moving one never merges it.
   Backup v8 carries the link and the copy (`BackupPreGrade.copyId`, `link`).
 - `cards.own_picture` (v15): the user's own picture where TCGdex has none (see Card pictures under Status).
+- `set_cards` (v16): each set's card list from TCGdex (`sets/{id}` → `cards`: id, number, name, picture, order), for set
+  progress; `sets.cards_fetched_at` says when it was loaded (refreshed weekly). Not in backups (reloaded on demand).
 - `scan_batch` (v9): the scan tray, not in backups. Reading (number/total/name), `candidate_ids`
   (null = not looked up), `card_id` (null = version not picked), variant/quantity/condition/price
   paid/binder (FK SET NULL).
@@ -611,6 +613,15 @@ today).
   `collection_view`, `CollectionView`): the grid is 3 pictures per row (`CardTile`: picture, name, value, ×N on the
   picture when owned more than once; variant/condition/binder on the card page), rows of the same LazyColumn so search,
   binder chips and waiting scans stay above it; long-press selection works the same in both. Tapping a card opens `CardPageScreen`.
+- Set progress (mockup approved Dec 2026; `data/sets`, `ui/sets`): Collection's third view, "By set"
+  (`CollectionView.SETS`): one row per set you own cards from (code, name, value, bar, "34 / 197 · 17%", "+2 above
+  197"), filtered by the binder chips, sorted Most complete / Name / Newest set (`SetSort`, not saved). Counting rule
+  (owner's pick): different numbers, any version; numbers outside 1..printed total (secret rares, subsets) are counted
+  apart, so a set is complete without them; promos (no printed total) show a count. `SetProgress` (pure, tested) does
+  the maths. Tap a set → `SetPageScreen` (`SetPageRoute(setId)`; also from the set line on a card page): progress card,
+  All / Have / Missing, a 4-column grid of every card by number (yours in colour, ×N; missing faded with a dashed
+  outline; tap opens the card page, which fetches an unowned card). `SetProgressRepository.ensureCards` loads the list
+  on first open (one request), weekly after; offline before that the page shows numbered slots 1..total.
 - Card page (`ui/cardpage`): one page per card (not per copy). Total value of all copies,
   chart with a line per owned variant, and a row for every variant TCGdex lists with a
   −/+ stepper: + on an unowned variant adds Near mint, no price paid (merge rule applies);

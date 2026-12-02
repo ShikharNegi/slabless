@@ -38,4 +38,8 @@ data class OwnedCard(
     val latestPriceCents: Long?,
     val latestPriceCurrency: String?,
     val dateAdded: Long,
+    /** The card's set and its number as stored ("125", "TG12") and the set's printed total, for set progress. */
+    val setId: String = "",
+    val number: String = "",
+    val setPrintedTotal: Int? = null,
 )

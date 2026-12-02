@@ -60,6 +60,14 @@ Last tidied: 2 Dec 2026.
 - [ ] Maybe: **checking busy print** in the surface check (today it covers ~10% of most cards). Research, not promised.
 - [ ] Proposed, not decided: **combined close-up pictures** for Corners/Edges/Findings (must fit the 1 MB budget).
 
+### Approved Dec 2 (mockups): set progress, collection value over time, trade sheet
+
+- [ ] **Owner: try set progress on the phone:** Collection → the third view button (By set), open a set, try All /
+      Have / Missing and a missing card; also the set line on a card page.
+- [ ] **Collection value over time** (Home value card with a 30-day line, a Collection value page; fixes "vs last
+      week" counting a newly added card as a gain). In progress.
+- [ ] **Trade sheet** (two lists, shared as a bright picture in story or post size). In progress.
+
 ### Card data
 
 - [ ] **Owner: send TCGdex the MEP scans** (optional): TCGdex has no picture for any of the 112 MEP Black Star Promos
@@ -73,6 +81,11 @@ Last tidied: 2 Dec 2026.
 - [ ] Maybe: a **"Select" button** on Collection (multi-select is long-press only), a **Stop** action on the
       "Analysing" notification, **app shortcuts** (long-press the icon: Scan a card, Pre-grade).
 - [ ] Lint: 6 "use the KTX function" suggestions in `ui/grades/share/PreGradeReport.kt`.
+- [ ] **`MigrationTest` fails on this Windows PC** (all of them, also before v16): Room's `MigrationTestHelper`
+      refuses the full database path Robolectric gives it ("This driver is configured to open a database named …").
+      Worth a fix (or a check that it passes elsewhere) so the migration tests run again.
+- [ ] **3 DataStore tests fail on this PC** (`SettingsRepositoryTest`, `ThemeRepositoryTest`; also before Dec 2's
+      changes): "Unable to rename … test.preferences_pb.tmp", a Windows file-locking problem in the tests' DataStore.
 
 ## Showcase (for the resume)
 

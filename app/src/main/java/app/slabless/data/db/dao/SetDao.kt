@@ -5,6 +5,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import app.slabless.data.db.entity.SetEntity
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface SetDao {
@@ -14,6 +15,13 @@ interface SetDao {
 
     @Query("SELECT * FROM sets WHERE printed_total = :printedTotal ORDER BY id")
     suspend fun findByPrintedTotal(printedTotal: Int): List<SetEntity>
+
+    /** Every set (for names, codes and release dates on the set progress list). */
+    @Query("SELECT * FROM sets")
+    fun observeAll(): Flow<List<SetEntity>>
+
+    @Query("SELECT * FROM sets WHERE id = :id")
+    fun observe(id: String): Flow<SetEntity?>
 
     @Query("SELECT COUNT(*) FROM sets")
     suspend fun count(): Int

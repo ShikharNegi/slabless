@@ -1,5 +1,6 @@
 package app.slabless.ui.navigation
 
+import app.slabless.ui.sets.SetPageScreen
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -115,6 +116,7 @@ fun SlablessAppShell(
                     onOpenPending = { id -> navController.navigate(PendingScanRoute(id)) },
                     onOpenCard = { id -> navController.navigate(CardPageRoute(id)) },
                     onManageBinders = { navController.navigate(ManageBindersRoute) },
+                    onOpenSet = { id -> navController.navigate(SetPageRoute(id)) },
                 )
             }
             composable<GradesRoute> {
@@ -204,7 +206,11 @@ fun SlablessAppShell(
                         navController.navigate(if (inProgress) PreGradeAnalysingRoute(id) else PreGradeResultRoute(id))
                     },
                     onPreGrade = { navController.navigate(PreGradeFlowRoute(cardId)) },
+                    onOpenSet = { setId -> navController.navigate(SetPageRoute(setId)) },
                 )
+            }
+            composable<SetPageRoute> {
+                SetPageScreen(onBack = { navController.popBackStack() }, onOpenCard = { id -> navController.navigate(CardPageRoute(id)) })
             }
             composable<ManageBindersRoute> { ManageBindersScreen(onBack = { navController.popBackStack() }) }
         }

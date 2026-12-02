@@ -284,4 +284,24 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun `v15 to v16 keeps sets and adds an empty card list table`() = runTest {
+        helper.createDatabase(dbName, 15).apply {
+            execSQL("INSERT INTO sets (id, name, printed_total, total, listed_at) VALUES ('s1', 'Sample Set', 197, 230, 5)")
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 16, true).close()
+        val db = Room.databaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext, SlablessDatabase::class.java, dbName,
+        ).allowMainThreadQueries().build()
+        try {
+            val set = db.setDao().getById("s1")!!
+            assertThat(set.printedTotal).isEqualTo(197)
+            assertThat(set.cardsFetchedAt).isNull()
+            assertThat(db.setCardDao().forSet("s1")).isEmpty()
+        } finally {
+            db.close()
+        }
+    }
 }

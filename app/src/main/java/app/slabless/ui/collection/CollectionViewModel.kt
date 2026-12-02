@@ -10,6 +10,11 @@ import app.slabless.data.collection.CollectionSort
 import app.slabless.data.collection.CollectionView
 import app.slabless.data.collection.OwnedCard
 import app.slabless.data.db.entity.BinderEntity
+import app.slabless.data.db.entity.SetEntity
+import app.slabless.data.sets.SetProgress
+import app.slabless.data.sets.SetProgressRepository
+import app.slabless.data.sets.SetProgressRow
+import app.slabless.data.sets.SetSort
 import app.slabless.data.db.entity.PendingScanEntity
 import app.slabless.data.pending.PendingScanRepository
 import app.slabless.data.prices.PriceRefreshRepository
@@ -62,6 +67,9 @@ data class CollectionUiState(
     /** Card ids selected for a bulk move; empty = not in selection mode. */
     val selected: Set<String> = emptySet(),
     val binders: List<BinderEntity> = emptyList(),
+    /** The "By set" view: sets the shown cards come from, sorted by [setSort]. */
+    val setRows: List<SetProgressRow> = emptyList(),
+    val setSort: SetSort = SetSort.COMPLETE,
 ) {
     val copyCount: Int get() = groups.sumOf { it.totalQuantity }
     val valueEurCents: Long get() = groups.sumOf { it.valueEurCents }
@@ -76,9 +84,11 @@ class CollectionViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val priceRefresh: PriceRefreshRepository,
     binderRepository: BinderRepository,
+    setProgress: SetProgressRepository,
 ) : ViewModel() {
 
     private val filter = MutableStateFlow<BinderFilter>(BinderFilter.All)
+    private val setSort = MutableStateFlow(SetSort.COMPLETE)
     private val selection = MutableStateFlow<Set<String>>(emptySet())
 
     private val _refreshing = MutableStateFlow(false)
@@ -95,6 +105,7 @@ class CollectionViewModel @Inject constructor(
         val view: CollectionView,
         val updated: Long?,
         val binders: List<BinderEntity>,
+        val sets: Map<String, SetEntity> = emptyMap(),
     )
 
     private val inputs = combine(
@@ -104,8 +115,9 @@ class CollectionViewModel @Inject constructor(
         collection.observeLastPriceUpdate(),
         binderRepository.observe(),
     ) { cards, pending, (sort, view), updated, binders -> Inputs(cards, pending, sort, view, updated, binders) }
+        .combine(setProgress.observeSets()) { input, sets -> input.copy(sets = sets) }
 
-    val state: StateFlow<CollectionUiState?> = combine(inputs, filter, selection) { input, rawFilter, selected ->
+    val state: StateFlow<CollectionUiState?> = combine(inputs, filter, selection, setSort) { input, rawFilter, selected, sortSets ->
         // A deleted binder's filter falls back to All.
         val activeFilter = if (rawFilter is BinderFilter.Binder && input.binders.none { it.id == rawFilter.id }) BinderFilter.All else rawFilter
         val visible = input.cards.filter(activeFilter::matches)
@@ -120,12 +132,18 @@ class CollectionViewModel @Inject constructor(
             filter = activeFilter,
             selected = selected.intersect(groups.map { it.cardId }.toSet()),
             binders = input.binders,
+            setRows = if (input.view == CollectionView.SETS) SetProgress.sort(SetProgress.rows(visible, input.sets), sortSets) else emptyList(),
+            setSort = sortSets,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun setFilter(f: BinderFilter) {
         filter.value = f
         selection.value = emptySet()
+    }
+
+    fun setSetSort(sort: SetSort) {
+        setSort.value = sort
     }
 
     fun setSort(sort: CollectionSort) {

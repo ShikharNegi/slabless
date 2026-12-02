@@ -9,6 +9,7 @@ import app.slabless.data.db.dao.CollectionDao
 import app.slabless.data.db.dao.PendingScanDao
 import app.slabless.data.db.dao.ScanBatchDao
 import app.slabless.data.db.dao.PriceHistoryDao
+import app.slabless.data.db.dao.SetCardDao
 import app.slabless.data.db.dao.SetDao
 import dagger.Module
 import dagger.Provides
@@ -33,6 +34,7 @@ object DatabaseModule {
     @Provides fun provideSetDao(db: SlablessDatabase): SetDao = db.setDao()
     @Provides fun providePendingScanDao(db: SlablessDatabase): PendingScanDao = db.pendingScanDao()
     @Provides fun provideScanBatchDao(db: SlablessDatabase): ScanBatchDao = db.scanBatchDao()
+    @Provides fun provideSetCardDao(db: SlablessDatabase): SetCardDao = db.setCardDao()
 
     /** Injected so tests can pin "now"; java.time works on minSdk 26 without desugaring. */
     @Provides fun provideClock(): Clock = Clock.systemDefaultZone()

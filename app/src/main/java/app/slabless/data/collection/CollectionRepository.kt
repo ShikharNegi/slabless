@@ -292,6 +292,9 @@ class CollectionRepository @Inject constructor(
             else -> null
         },
         dateAdded = item.dateAdded,
+        setId = card.setId,
+        number = card.number,
+        setPrintedTotal = card.setPrintedTotal,
     )
 
     companion object {

@@ -64,6 +64,8 @@ object SlablessIcons {
         "GridView",
         "M4,4h7v8h-7z M6,6v4h3v-4z M13,4h7v8h-7z M15,6v4h3v-4z M4,14h7v7h-7z M6,16v3h3v-3z M13,14h7v7h-7z M15,16v3h3v-3z",
     )
+    /** Two cards stacked: Collection's "By set" view. */
+    val Sets: ImageVector = icon("Sets", "M8,3h12v14h-2v-12h-10z M4,7h12v14h-12z M6,9v10h8v-10z")
     /** A photo (frame, sun, hills): "Use photos instead". */
     val Photo: ImageVector = icon(
         "Photo",
