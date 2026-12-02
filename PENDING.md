@@ -80,30 +80,19 @@ Last tidied: 1 Dec 2026.
 
 ## Before publishing
 
-Drafts for the Play Console are in `docs/play-store/`, with placeholders like `[YOUR NAME]`.
+Drafts for the Play Console are in `docs/play-store/` (name, contact and date filled in). Done Dec 2: the repository
+is public, the privacy policy is live at https://shikharnegi.github.io/slabless/privacy/, the upload key signs
+`bundleRelease`, and the release build passed a full check on the S26 (after keeping ML Kit's registrars from R8).
 
-- [ ] **Owner: review the drafts**, fill in the placeholders, and decide the open Data safety question (declare the
+- [ ] **Owner: review the drafts** and decide the open Data safety question (declare the
       card lookups sent to TCGdex as shared search history: recommended).
 - [ ] **Owner: record the screen video** Play asks for with the foreground-service declaration (an Android 15+ phone,
       a detailed check; steps in `docs/play-store/app-content.md`), then fill in the declaration (`mediaProcessing`).
-- [ ] **Owner: make the repository public** (GitHub → Settings → General → Danger Zone → Change visibility). Ready:
-      history checked (no videos, card pictures or secrets; only the test signing key, on purpose), an all-rights-
-      reserved note in the README, the theme wording softened, commits from now on as Shikhar Singh Negi
-      <slablessapp@gmail.com>. Older commits keep the previous address (owner: going forward only). Optional: a new
-      test signing key (test builds would need one reinstall).
-- [ ] **Owner: turn on Pages** (Settings → Pages → Source: "GitHub Actions"), then run the "Privacy policy page"
-      workflow once (Actions tab): the policy is then at https://shikharnegi.github.io/slabless/privacy/, the URL for
-      the Play Console. Name, email and date are filled in (2 Dec 2026).
 - [ ] **Store graphics:** feature graphic and screenshots without trademarked names or card artwork.
 - [ ] Check what a new personal developer account needs before production (closed test with testers).
 - [ ] **Owner: back up the upload key** (`C:\Users\shikh\keys\slabless-upload.jks` and its password) somewhere off
       this PC. Created Dec 2 (CN=Slabless, Dublin IE, valid to 2054); `bundleRelease` now signs with it (SHA-256
       96:FC:EE:F4:…:E7:FA:12).
-- [ ] **Owner: try the release build on the phone** (installed Dec 2 with `installRelease -PdebugSignedRelease`): R8
-      problems only show at run time. Found and fixed at the first start: R8 had removed ML Kit's component
-      constructors, so text recognition (scanning, card linking) never started; keep rules added in
-      `app/proguard-rules.pro`. Still to check by hand: scanning, collection and card page, quick and detailed
-      pre-grade with sharing, photo check, backup export and restore, themes.
 - [ ] **"Support Slabless" tips** (no paywall, nothing locked): voluntary one-time tips through Google Play Billing,
       e.g. under Settings. Needs a mockup, a Play payments profile and a Play test track. Before taking money: check
       the card pictures and names (IP) and TCGdex's and the price sources' terms.
