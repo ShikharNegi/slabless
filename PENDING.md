@@ -96,8 +96,9 @@ Drafts for the Play Console are in `docs/play-store/`, with placeholders like `[
       the Play Console. Name, email and date are filled in (2 Dec 2026).
 - [ ] **Store graphics:** feature graphic and screenshots without trademarked names or card artwork.
 - [ ] Check what a new personal developer account needs before production (closed test with testers).
-- [ ] **Owner: create the upload key** and add it to your own Gradle settings (`docs/play-store/release-signing.md`;
-      the build signs with it when the four `slablessUpload*` settings are there). Back it up off this PC.
+- [ ] **Owner: back up the upload key** (`C:\Users\shikh\keys\slabless-upload.jks` and its password) somewhere off
+      this PC. Created Dec 2 (CN=Slabless, Dublin IE, valid to 2054); `bundleRelease` now signs with it (SHA-256
+      96:FC:EE:F4:…:E7:FA:12).
 - [ ] **Owner: try the release build on the phone** (`.\gradlew installRelease -PdebugSignedRelease`): R8 problems
       only show at run time. The release build and the App Bundle (`bundleRelease`, ~67 MB) build cleanly (Dec 1).
 - [ ] **"Support Slabless" tips** (no paywall, nothing locked): voluntary one-time tips through Google Play Billing,
