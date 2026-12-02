@@ -69,11 +69,18 @@ Alternatives: "Slabless – Card Tracker" (23), "Slabless: Cards & Pre-grade" (2
 
 ## Graphics needed
 
-| Asset | Size | Notes |
+Ready in [graphics/](graphics/) (mockup approved Dec 2026). The screens are the real app in the Classic dark theme with
+a made-up collection: invented card names and plain drawn card pictures, no card artwork.
+
+| Asset | File | Notes |
 |---|---|---|
-| App icon | 512 × 512 PNG | Export of the Open slab icon (blue tile, white lines, orange label strip). |
-| Feature graphic | 1024 × 500 PNG/JPG | Suggestion: the icon on the left, "Scan. Track. Pre-grade." on the right, blue/navy ground. No card art. |
-| Phone screenshots | 2–8, 16:9 or 9:16, 1080 px wide or more | Home, collection, card page with chart, scan tray, pre-grade result, tilt dial, check a photo, themes. Use cards whose pictures aren't shown, or blur the artwork: card art is copyrighted. |
+| App icon | `icon-512.png` (512 × 512) | The home-screen icon's layers, full square (Play rounds the corners). |
+| Feature graphic | `feature-graphic.png` (1024 × 500) | Icon tile, "Slabless", "Scan. Track. Pre-grade.", "Free · No account · Everything on your phone". |
+| Phone screenshots | `screenshot-1` … `screenshot-6` (1080 × 1920, in this order) | 1 "See what your collection is worth" (Home), 2 "Every card, sorted into binders" (Collection grid), 3 "Follow each card's price" (card page chart), 4 "Pre-grade with a short tilt video" (camera), 5 "An estimated grade, with the reasons" (result), 6 "Free. No account. On your phone." (Settings, themes). |
+
+To redraw them after the app changes: `./gradlew testDebugUnitTest -Pscreenshots --tests "app.slabless.ui.store.*"`
+(`StoreGraphicsTest`), then `python scripts/store_graphics.py`, which copies them here as 24-bit PNGs (Play doesn't
+take transparency) and checks the sizes.
 
 ## Release notes for the first release (max 500)
 

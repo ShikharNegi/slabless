@@ -2,7 +2,7 @@
 
 What's still to do, in one place. Finished items are removed (their details are in `CLAUDE.md` and the git
 history). Updated with every change that adds or finishes an item (see the rule in `CLAUDE.md`).
-Last tidied: 1 Dec 2026.
+Last tidied: 2 Dec 2026.
 
 ## Waiting on the owner
 
@@ -94,7 +94,8 @@ is public, the privacy policy is live at https://shikharnegi.github.io/slabless/
       card lookups sent to TCGdex as shared search history: recommended).
 - [ ] **Owner: record the screen video** Play asks for with the foreground-service declaration (an Android 15+ phone,
       a detailed check; steps in `docs/play-store/app-content.md`), then fill in the declaration (`mediaProcessing`).
-- [ ] **Store graphics:** feature graphic and screenshots without trademarked names or card artwork.
+- [ ] **Owner: look over the store graphics** in `docs/play-store/graphics/` (icon, feature graphic, six screenshots)
+      and upload them with the listing. Redraw after visible app changes (`docs/play-store/store-listing.md`).
 - [ ] Check what a new personal developer account needs before production (closed test with testers).
 - [ ] **Owner: back up the upload key** (`C:\Users\shikh\keys\slabless-upload.jks` and its password) somewhere off
       this PC. Created Dec 2 (CN=Slabless, Dublin IE, valid to 2054); `bundleRelease` now signs with it (SHA-256

@@ -9,6 +9,7 @@ yet: the owner reviews each one before publishing. Placeholders look like `[YOUR
 | [store-listing.md](store-listing.md) | App name, short and full description, category, contact | Grow → Store presence → Main store listing |
 | [data-safety.md](data-safety.md) | Answers for the Data safety form | App content → Data safety |
 | [app-content.md](app-content.md) | Content rating questionnaire, target audience, ads, permissions and foreground-service declarations | App content |
+| [graphics/](graphics/) | Icon, feature graphic and six screenshots, drawn by `StoreGraphicsTest` (see store-listing.md) | Grow → Store presence → Main store listing → Graphics |
 | [release-signing.md](release-signing.md) | Creating and keeping the upload key, testing the release build, building the bundle | Test and release; Setup → App signing |
 
 Rules that apply to everything here (same as the app):

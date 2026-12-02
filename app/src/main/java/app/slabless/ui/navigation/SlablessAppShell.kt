@@ -217,12 +217,21 @@ private fun SlablessBottomBar(navController: NavHostController) {
     val colors = SlablessTheme.colors
     val backStackEntry by navController.currentBackStackEntryAsState()
     val current = backStackEntry?.destination
+    SlablessBottomBarContent(
+        isSelected = { destination -> current?.hierarchy?.any { it.hasRoute(destination.route::class) } == true },
+        onSelect = { navController.navigateTopLevel(it) },
+    )
+}
+
+/** The bottom bar itself, without navigation (also drawn by the store screenshots). */
+@Composable
+internal fun SlablessBottomBarContent(isSelected: (TopLevelDestination) -> Boolean, onSelect: (TopLevelDestination) -> Unit) {
+    val colors = SlablessTheme.colors
     NavigationBar(containerColor = colors.surface) {
         TopLevelDestination.entries.forEach { destination ->
-            val selected = current?.hierarchy?.any { it.hasRoute(destination.route::class) } == true
             NavigationBarItem(
-                selected = selected,
-                onClick = { navController.navigateTopLevel(destination) },
+                selected = isSelected(destination),
+                onClick = { onSelect(destination) },
                 icon = { Icon(destination.icon, contentDescription = null) },
                 label = { Text(destination.label) },
                 colors = NavigationBarItemDefaults.colors(
