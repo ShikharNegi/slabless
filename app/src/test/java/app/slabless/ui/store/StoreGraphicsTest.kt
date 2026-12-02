@@ -206,11 +206,16 @@ class StoreGraphicsTest {
     private fun FakePictures(content: @Composable () -> Unit) {
         // Coil shows the preview handler's picture straight away when in inspection mode
         val handler = AsyncImagePreviewHandler { request ->
+            // saved side pictures (a File) are stood in for by the framed picture drawn for them
+            sidePictures[request.data.toString()]?.let { return@AsyncImagePreviewHandler it.asImage() }
             val seed = request.data.toString().substringAfter("store://card/").substringBefore('/').toIntOrNull() ?: 0
             AbstractCards.card(seed).asImage()
         }
         CompositionLocalProvider(LocalInspectionMode provides true, LocalAsyncImagePreviewHandler provides handler) { content() }
     }
+
+    /** Pictures for files the screens load (the pre-grade's side picture), by path. */
+    private val sidePictures = mutableMapOf<String, android.graphics.Bitmap>()
 
     private val now = LocalDate.of(2026, 12, 2).atTime(9, 41).atZone(ZoneId.of("Europe/Dublin")).toInstant().toEpochMilli()
     private val today = LocalDate.of(2026, 12, 2).toEpochDay()
@@ -473,7 +478,10 @@ class StoreGraphicsTest {
             setPrintedTotal = 198, rarity = "Rare", imageSmallUrl = pic(3), imageLargeUrl = pic(3),
         )
         val margin = CardGeometry.MARGIN_PX
-        val front = AbstractCards.framed(3, AbstractCards.Insets(left = 35, right = 25, top = 31, bottom = 29), margin).asImageBitmap()
+        // a light table, so the card's dark border stands out from it
+        val framed = AbstractCards.framed(3, AbstractCards.Insets(left = 35, right = 25, top = 31, bottom = 29), margin, mat = 0xFF8A93A0.toInt())
+        sidePictures[File("front-m80.jpg").toString()] = framed
+        val front = framed.asImageBitmap()
         val ui = PreGradeResultUi(
             PreGradeWithCard(entity, card),
             SideUi(SideImage(File("front-m80.jpg"), margin), Centering(3.48, 2.52, 3.12, 2.88, 1.0), front),
