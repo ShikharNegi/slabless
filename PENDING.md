@@ -65,11 +65,6 @@ Last tidied: 1 Dec 2026.
 - [ ] **Owner: send TCGdex the MEP scans** (optional): TCGdex has no picture for any of the 112 MEP Black Star Promos
       (Dec 2026). Their FAQ (tcgdex.dev/faq) says pictures go through their Discord. Once added, they replace your own
       pictures in the app by themselves.
-- [ ] **Owner: check your own card pictures on the phone** (added Dec 2): open an MEP card's page, tap the empty frame:
-      "Use your pre-grade picture" (if you pre-graded it), "Take a photo" and "Choose from your photos" (the card should
-      come out straightened, without the table), then Change and Remove. A card you pre-grade that has no picture
-      should get the pre-grade's picture by itself. Check it shows in Collection (list and grid), Home and search, and
-      survives a backup with pictures.
 
 ### Whole app
 
