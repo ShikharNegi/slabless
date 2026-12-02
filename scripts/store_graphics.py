@@ -24,6 +24,8 @@ EXPECTED = {
     "screenshot-4-pre-grade.png": (1080, 1920),
     "screenshot-5-result.png": (1080, 1920),
     "screenshot-6-settings.png": (1080, 1920),
+    "screenshot-7-sets.png": (1080, 1920),
+    "screenshot-8-trade.png": (1080, 1920),
 }
 
 

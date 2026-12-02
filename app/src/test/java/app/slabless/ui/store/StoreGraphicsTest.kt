@@ -65,6 +65,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.slabless.R
+import androidx.test.core.app.ApplicationProvider
+import app.slabless.data.db.entity.SetCardEntity
+import app.slabless.data.db.entity.SetEntity
+import app.slabless.data.db.entity.TradeWantEntity
+import app.slabless.data.sets.SetProgress
+import app.slabless.data.sets.SetProgressRepository
+import app.slabless.data.trade.TradeLook
+import app.slabless.data.trade.TradeOffer
+import app.slabless.data.trade.TradeSheet
+import app.slabless.ui.sets.SetPageContent
+import app.slabless.ui.trade.TradeFaces
+import app.slabless.ui.trade.TradePicture
+import app.slabless.ui.trade.TradeSharer
+import kotlinx.coroutines.Dispatchers
 import app.slabless.data.collection.CardPageData
 import app.slabless.data.collection.CollectionGrouping
 import app.slabless.data.collection.CollectionSort
@@ -141,7 +155,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The Play Store graphics (mockup approved Dec 2026): six 1080×1920 screenshots of the real screens in frames with
+ * The Play Store graphics (mockup approved Dec 2026): eight 1080×1920 screenshots (7 and 8, set progress and the trade
+ * picture, added after those features) of the real screens in frames with
  * captions, the 1024×500 feature graphic and the 512×512 icon. The screens are the app's own composables in the
  * Classic dark theme, with a made-up collection: invented card names and [AbstractCards] pictures, no artwork.
  * Only runs with `-Pscreenshots`; the PNGs land in `build/outputs/roborazzi/store/` and are copied to
@@ -191,7 +206,7 @@ class StoreGraphicsTest {
     private fun FakePictures(content: @Composable () -> Unit) {
         // Coil shows the preview handler's picture straight away when in inspection mode
         val handler = AsyncImagePreviewHandler { request ->
-            val seed = request.data.toString().substringAfterLast('/').toIntOrNull() ?: 0
+            val seed = request.data.toString().substringAfter("store://card/").substringBefore('/').toIntOrNull() ?: 0
             AbstractCards.card(seed).asImage()
         }
         CompositionLocalProvider(LocalInspectionMode provides true, LocalAsyncImagePreviewHandler provides handler) { content() }
@@ -331,7 +346,7 @@ class StoreGraphicsTest {
         compose.onNodeWithTag("shot").captureRoboImage("$out/$name.png")
     }
 
-    // ---- the six screenshots ----
+    // ---- the screenshots ----
 
     @Test
     fun `1 home`() = shot("screenshot-1-home", "See what your collection is worth", "Cardmarket and TCGplayer prices, updated daily") {
@@ -341,6 +356,7 @@ class StoreGraphicsTest {
                     SummaryUi(
                         collection.sumOf { (it.latestPriceCents ?: 0) * it.quantity }, "EUR", 1_835,
                         collection.sumOf { it.quantity }, collection.map { it.setName }.distinct().size, pricesUpdatedAt = now - 3 * 3_600_000L,
+                        valueLine = valueLine(collection.sumOf { (it.latestPriceCents ?: 0) * it.quantity }),
                     ),
                     listOf(
                         RecentCardUi("c3", "Duskclaw", "NLT", "201/198", pic(3), 12_400, "EUR", "c3"),
@@ -354,7 +370,7 @@ class StoreGraphicsTest {
     }
 
     @Test
-    fun `2 collection`() = shot("screenshot-2-collection", "Every card, sorted into binders", "List or grid, search, sort by value") {
+    fun `2 collection`() = shot("screenshot-2-collection", "Every card, sorted into binders", "List, grid or by set, sorted by value") {
         fun chip(filter: BinderFilter, label: String, color: String?, cards: List<OwnedCard>) =
             BinderChip(filter, label, color, cards.sumOf { it.quantity }, cards.sumOf { (it.latestPriceCents ?: 0) * it.quantity })
         val chips = listOf(chip(BinderFilter.All, "All", null, collection)) +
@@ -364,7 +380,7 @@ class StoreGraphicsTest {
             CollectionContent(
                 CollectionUiState(
                     CollectionGrouping.group(collection, CollectionSort.VALUE), emptyList(), sort = CollectionSort.VALUE,
-                    view = CollectionView.GRID, pricesUpdatedAt = now - 3 * 3_600_000L, chips = chips, binders = binders,
+                    view = CollectionView.GRID, pricesUpdatedAt = now - 3 * 3_600_000L, chips = chips, binders = binders, tradeCount = 7,
                 ),
                 onScan = {}, onSearch = {}, onOpenPending = {}, onOpenCard = {}, onSort = {}, onRetry = {}, onDiscard = {},
             )
@@ -480,6 +496,57 @@ class StoreGraphicsTest {
                 onSelectTheme = {}, onAppearance = {},
             )
         }
+    }
+
+    @Test
+    fun `7 set progress`() = shot("screenshot-7-sets", "See how close each set is", "Every card by number: what you have, what's missing") {
+        val total = 98
+        val names = listOf(
+            "Sproutkin", "Mossling", "Quillfox", "Brambleboar", "Fernlet", "Thornback", "Leafwhisk", "Barkbeak", "Petalpaw",
+            "Rootmole", "Vinecoil", "Seedling", "Cloverkit", "Hollowowl", "Burrowbun", "Glademoth",
+        )
+        val list = (1..total).map { n ->
+            SetCardEntity("vdp-$n", "vdp", "%03d".format(n), names[(n - 1) % names.size], pic(20 + n), n)
+        }
+        // you own 61 different numbers, most of the first rows
+        val mine = (1..total).filter { n -> n % 5 != 3 && n % 7 != 4 }.take(61).map { n ->
+            owned(100L + n, names[(n - 1) % names.size], "Verdant Path", "VDP", "%03d/098".format(n), 40, seed = 20 + n,
+                quantity = if (n % 9 == 0) 2 else 1, variant = "Normal")
+                .copy(cardId = "vdp-$n", setId = "vdp", number = "%03d".format(n), setPrintedTotal = total)
+        }
+        val page = SetProgress.page(
+            "vdp", SetEntity("vdp", "Verdant Path", total, 104, 0, serieName = "Series 9", abbreviation = "VDP", releaseDate = "2026-03-14"),
+            list, mine,
+        )
+        PhoneScreen(null) { SetPageContent(page, SetProgressRepository.ListLoad.FRESH, onBack = {}, onOpenCard = {}) }
+    }
+
+    @Test
+    fun `8 trade picture`() = shot("screenshot-8-trade", "Share what you trade", "Cards for trade and cards you want, in one picture") {
+        val offers = listOf(collection[3], collection[11], collection[0], collection[5], collection[7], collection[1])
+        val wants = listOf(
+            TradeWantEntity("w1", name = "Emberkit", setCode = "EMC", number = "210/197", picture = pic(31), addedAt = 1),
+            TradeWantEntity("w2", name = "Shadewing", setCode = "NLT", number = "199/198", picture = pic(32), addedAt = 2, variantLabel = "Holo"),
+            TradeWantEntity("w3", name = "Glademoth", setCode = "VDP", number = "092/098", picture = pic(33), addedAt = 3),
+            TradeWantEntity("w4", name = "Frostpaw", setCode = "TDE", number = "160/165", picture = pic(34), addedAt = 4),
+        )
+        val sheet = TradeSheet(offers.map { TradeOffer(it, 1) }, wants)
+        val look = TradeLook(title = "My trades", note = "Meet-ups on Saturdays · DM me")
+        val fonts = TradeSharer(ApplicationProvider.getApplicationContext(), Dispatchers.Unconfined).fonts
+        val picture = TradePicture.render(TradeFaces.of(sheet, look, "2 Dec 2026", emptyMap(), Locale.UK), fonts) { address ->
+            AbstractCards.card(address.substringAfter("store://card/").toIntOrNull() ?: 0)
+        }.first().asImageBitmap()
+        // the picture as it shows in a chat or a story, edge to edge on black
+        PhoneScreen(null, statusColor = Color.Black) {
+            Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                Image(picture, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+            }
+        }
+    }
+
+    /** A gently rising 30-day value line ending at [end]. */
+    private fun valueLine(end: Long): List<Long> = (0..29).map { d ->
+        (end * (0.9 + 0.1 * d / 29.0 + 0.015 * kotlin.math.sin(d / 2.5))).toLong()
     }
 
     @Composable

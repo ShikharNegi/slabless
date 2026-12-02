@@ -743,7 +743,7 @@ today).
 - Unit tests (JVM + Robolectric, no emulator needed): `./gradlew testDebugUnitTest`
 - Lint: `./gradlew lintDebug`
 - Release build (checks R8 rules): `./gradlew assembleRelease`
-- Play Store graphics (`StoreGraphicsTest`, mockup approved Dec 2026: the real screens in a captioned phone frame, Classic
+- Play Store graphics (`StoreGraphicsTest`, 8 screenshots, mockup approved Dec 2026: the real screens in a captioned phone frame, Classic
   dark, invented card names and `AbstractCards` pictures): `./gradlew testDebugUnitTest -Pscreenshots --tests
   "app.slabless.ui.store.*"`, then `python scripts/store_graphics.py` → `docs/play-store/graphics/` (24-bit PNGs)
 - Screenshots of Home in every theme + Settings (Robolectric/Roborazzi, no emulator):

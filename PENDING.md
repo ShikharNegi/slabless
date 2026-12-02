@@ -103,8 +103,9 @@ is public, the privacy policy is live at https://shikharnegi.github.io/slabless/
       card lookups sent to TCGdex as shared search history: recommended).
 - [ ] **Owner: record the screen video** Play asks for with the foreground-service declaration (an Android 15+ phone,
       a detailed check; steps in `docs/play-store/app-content.md`), then fill in the declaration (`mediaProcessing`).
-- [ ] **Owner: look over the store graphics** in `docs/play-store/graphics/` (icon, feature graphic, six screenshots)
-      and upload them with the listing. Redraw after visible app changes (`docs/play-store/store-listing.md`).
+- [ ] **Owner: look over the store graphics** in `docs/play-store/graphics/` (icon, feature graphic, eight screenshots;
+      redrawn Dec 2 with set progress, the value line, the Trade button and the trade picture) and upload them with the
+      listing. Redraw after visible app changes (`docs/play-store/store-listing.md`).
 - [ ] Check what a new personal developer account needs before production (closed test with testers).
 - [ ] **Owner: back up the upload key** (`C:\Users\shikh\keys\slabless-upload.jks` and its password) somewhere off
       this PC. Created Dec 2 (CN=Slabless, Dublin IE, valid to 2054); `bundleRelease` now signs with it (SHA-256

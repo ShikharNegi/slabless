@@ -76,7 +76,7 @@ a made-up collection: invented card names and plain drawn card pictures, no card
 |---|---|---|
 | App icon | `icon-512.png` (512 × 512) | The home-screen icon's layers, full square (Play rounds the corners). |
 | Feature graphic | `feature-graphic.png` (1024 × 500) | Icon tile, "Slabless", "Scan. Track. Pre-grade.", "Free · No account · Everything on your phone". |
-| Phone screenshots | `screenshot-1` … `screenshot-6` (1080 × 1920, in this order) | 1 "See what your collection is worth" (Home), 2 "Every card, sorted into binders" (Collection grid), 3 "Follow each card's price" (card page chart), 4 "Pre-grade with a short tilt video" (camera), 5 "An estimated grade, with the reasons" (result), 6 "Free. No account. On your phone." (Settings, themes). |
+| Phone screenshots | `screenshot-1` … `screenshot-8` (1080 × 1920, in this order) | 1 "See what your collection is worth" (Home), 2 "Every card, sorted into binders" (Collection grid), 3 "Follow each card's price" (card page chart), 4 "Pre-grade with a short tilt video" (camera), 5 "An estimated grade, with the reasons" (result), 6 "Free. No account. On your phone." (Settings, themes), 7 "See how close each set is" (a set's page), 8 "Share what you trade" (the trade picture). Play shows up to 8. |
 
 To redraw them after the app changes: `./gradlew testDebugUnitTest -Pscreenshots --tests "app.slabless.ui.store.*"`
 (`StoreGraphicsTest`), then `python scripts/store_graphics.py`, which copies them here as 24-bit PNGs (Play doesn't
