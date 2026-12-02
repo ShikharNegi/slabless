@@ -10,6 +10,9 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -327,33 +330,63 @@ private fun Header(
     onOpenTrade: () -> Unit,
 ) {
     val colors = SlablessTheme.colors
-    // Title and totals get the full width; Sort and List / Grid go on a row of their own under them (beside the
-    // title they squeezed it to two letters a line at Android's largest text size).
+    // Title and totals with the Trade button beside them; Sort and List / Grid go on a row of their own under them
+    // (beside the title they squeezed it to two letters a line at Android's largest text size; Trade beside Sort
+    // pushed "Recently added" onto three lines).
     Column {
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (state.filter is BinderFilter.Binder) {
-                    BinderDot(state.currentChip?.colorKey, size = 14.dp)
-                    Spacer(Modifier.width(8.dp))
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (state.filter is BinderFilter.Binder) {
+                        BinderDot(state.currentChip?.colorKey, size = 14.dp)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(
+                        when (state.filter) {
+                            BinderFilter.All -> "Collection"
+                            else -> state.currentChip?.label ?: "Collection"
+                        },
+                        style = MaterialTheme.typography.headlineSmall, color = colors.text,
+                        modifier = Modifier.semantics { heading() },
+                    )
                 }
                 Text(
-                    when (state.filter) {
-                        BinderFilter.All -> "Collection"
-                        else -> state.currentChip?.label ?: "Collection"
+                    if (state.view == CollectionView.SETS) {
+                        "${state.setRows.size} ${if (state.setRows.size == 1) "set" else "sets"} · tap one to see what’s missing"
+                    } else {
+                        "${state.copyCount} ${if (state.copyCount == 1) "card" else "cards"} · ${formatMoney(state.valueEurCents, "EUR")}" +
+                            (state.pricesUpdatedAt?.let { " · prices updated ${formatUpdated(it)}" } ?: "")
                     },
-                    style = MaterialTheme.typography.headlineSmall, color = colors.text,
-                    modifier = Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
                 )
             }
-            Text(
-                if (state.view == CollectionView.SETS) {
-                    "${state.setRows.size} ${if (state.setRows.size == 1) "set" else "sets"} · tap one to see what’s missing"
-                } else {
-                    "${state.copyCount} ${if (state.copyCount == 1) "card" else "cards"} · ${formatMoney(state.valueEurCents, "EUR")}" +
-                        (state.pricesUpdatedAt?.let { " · prices updated ${formatUpdated(it)}" } ?: "")
+            Spacer(Modifier.width(8.dp))
+            // the trade sheet (approved mockups): a labelled button, the bare icon wasn't noticed; the badge counts
+            // the cards on the sheet (copies offered + cards looked for)
+            OutlinedButton(
+                onClick = onOpenTrade,
+                shape = ControlShape,
+                border = BorderStroke(1.dp, colors.mutedText),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.text),
+                contentPadding = PaddingValues(horizontal = 14.dp),
+                modifier = Modifier.heightIn(min = 48.dp).clearAndSetSemantics {
+                    contentDescription = if (state.tradeCount > 0) "Trade sheet, ${state.tradeCount} ${if (state.tradeCount == 1) "card" else "cards"} on it" else "Trade sheet"
+                    role = Role.Button
                 },
-                style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
-            )
+            ) {
+                Icon(SlablessIcons.Trade, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Trade")
+                if (state.tradeCount > 0) {
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        Modifier.heightIn(min = 22.dp).widthIn(min = 22.dp).background(colors.primary, CircleShape).padding(horizontal = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("${state.tradeCount}", style = MaterialTheme.typography.labelMedium.mono(), color = colors.onPrimary)
+                    }
+                }
+            }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
@@ -362,11 +395,6 @@ private fun Header(
                     state.groups.size > 1 -> SortMenu(state.sort, onSort)
                 }
             }
-            // the trade sheet (approved mockup): cards for trade and cards looked for, shared as a picture
-            IconButton(onClick = onOpenTrade, modifier = Modifier.border(1.dp, colors.border, ControlShape).size(52.dp)) {
-                Icon(SlablessIcons.Trade, contentDescription = "Trade sheet", tint = colors.text)
-            }
-            Spacer(Modifier.width(8.dp))
             ViewSwitch(state.view, onView)
         }
     }

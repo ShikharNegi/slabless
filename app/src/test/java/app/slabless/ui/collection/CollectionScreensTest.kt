@@ -100,13 +100,14 @@ class CollectionScreensTest {
     fun `the grid shows each card's picture, name and value, with copies on the picture, and switches back to the list`() {
         val opened = mutableListOf<String>()
         val views = mutableListOf<app.slabless.data.collection.CollectionView>()
+        var trades = 0
         compose.setContent {
             SlablessTheme(catalog.default.dark!!) {
                 Box(Modifier.background(SlablessTheme.colors.background)) {
                     CollectionContent(
-                        CollectionUiState(CollectionGrouping.group(cards, CollectionSort.RECENT), emptyList(), view = app.slabless.data.collection.CollectionView.GRID),
+                        CollectionUiState(CollectionGrouping.group(cards, CollectionSort.RECENT), emptyList(), view = app.slabless.data.collection.CollectionView.GRID, tradeCount = 9),
                         onScan = {}, onSearch = {}, onOpenPending = {}, onOpenCard = { opened += it },
-                        onSort = {}, onRetry = {}, onDiscard = {}, onView = { views += it },
+                        onSort = {}, onRetry = {}, onDiscard = {}, onView = { views += it }, onOpenTrade = { trades++ },
                     )
                 }
             }
@@ -120,6 +121,9 @@ class CollectionScreensTest {
         assertThat(opened).containsExactly("a-1")
         compose.onNodeWithContentDescription("Show as a list").performClick()
         assertThat(views).containsExactly(app.slabless.data.collection.CollectionView.LIST)
+        // the labelled Trade button, with the count of cards on the sheet
+        compose.onNodeWithContentDescription("Trade sheet, 9 cards on it").performClick()
+        assertThat(trades).isEqualTo(1)
     }
 
     @Test

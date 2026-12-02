@@ -66,7 +66,7 @@ Last tidied: 2 Dec 2026.
       Have / Missing and a missing card; also the set line on a card page.
 - [ ] **Owner: try the value line on the phone:** Home's value card (30-day line), tap it for the Collection value
       page; the line fills in as daily prices build up. "vs last week" no longer counts a newly added card as a gain.
-- [ ] **Owner: try the trade sheet on the phone:** Collection → the two-arrows button (Trade sheet); add cards with
+- [ ] **Owner: try the trade sheet on the phone:** Collection → the Trade button; add cards with
       From collection (binder chips, Tick the whole binder) and by long-pressing cards in Collection → Add to trade
       sheet; Find a card for Looking for, and "Looking for" on a card page; change colours, Story/Post, pictures and
       prices; Share picture (and with many cards, several pictures) to a chat or story app. Check the card pictures
@@ -77,9 +77,10 @@ Last tidied: 2 Dec 2026.
 - [ ] **Owner: try search with a set name on the phone:** a card name plus a word of its set's name or its code, in
       either order, e.g. name + "chaos" or "30th" + name (also with a number). The first time, each set's list is one
       extra request.
-- [ ] **Search on Grades:** mockup to approve.
-- [ ] **Trade sheet button easier to find:** mockup to approve (the two-arrows icon in Collection's header isn't
-      obvious).
+- [ ] **Search on Grades:** mockup on the canvas (page "Grades search + trade button") to approve; open question:
+      should it also match the reasons ("whitening", "crease")?
+- [ ] **Owner: check the new Trade button on the phone:** Collection, beside the title: "Trade" with a count of the
+      cards on the sheet (option A, approved Dec 2).
 
 ### Card data
 

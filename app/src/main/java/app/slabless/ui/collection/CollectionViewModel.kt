@@ -71,6 +71,8 @@ data class CollectionUiState(
     /** The "By set" view: sets the shown cards come from, sorted by [setSort]. */
     val setRows: List<SetProgressRow> = emptyList(),
     val setSort: SetSort = SetSort.COMPLETE,
+    /** Cards on the trade sheet (copies offered + cards looked for), shown on the Trade button. */
+    val tradeCount: Int = 0,
 ) {
     val copyCount: Int get() = groups.sumOf { it.totalQuantity }
     val valueEurCents: Long get() = groups.sumOf { it.valueEurCents }
@@ -108,6 +110,7 @@ class CollectionViewModel @Inject constructor(
         val updated: Long?,
         val binders: List<BinderEntity>,
         val sets: Map<String, SetEntity> = emptyMap(),
+        val tradeCount: Int = 0,
     )
 
     private val inputs = combine(
@@ -118,6 +121,7 @@ class CollectionViewModel @Inject constructor(
         binderRepository.observe(),
     ) { cards, pending, (sort, view), updated, binders -> Inputs(cards, pending, sort, view, updated, binders) }
         .combine(setProgress.observeSets()) { input, sets -> input.copy(sets = sets) }
+        .combine(trades.observeSheet()) { input, sheet -> input.copy(tradeCount = sheet.offers.sumOf { it.quantity } + sheet.wants.size) }
 
     val state: StateFlow<CollectionUiState?> = combine(inputs, filter, selection, setSort) { input, rawFilter, selected, sortSets ->
         // A deleted binder's filter falls back to All.
@@ -136,6 +140,7 @@ class CollectionViewModel @Inject constructor(
             binders = input.binders,
             setRows = if (input.view == CollectionView.SETS) SetProgress.sort(SetProgress.rows(visible, input.sets), sortSets) else emptyList(),
             setSort = sortSets,
+            tradeCount = input.tradeCount,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

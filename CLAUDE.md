@@ -637,7 +637,7 @@ today).
   `observeFirstOwnedDay`. Home's "vs last week" uses the same held-price rule (`CollectionDao.observeValueOnDay`) and
   shows only once prices go back a week: a card added this week used to count as a gain.
 - Trade sheet (mockups approved Dec 2026, "sticker look", with card pictures; `data/trade`, `ui/trade`): Collection's
-  header button (two arrows) opens `TradeSheetScreen` (`TradeSheetRoute`): a live preview of the picture, 5 styles
+  labelled Trade button (beside the title, with a badge counting the cards on the sheet; the bare icon wasn't noticed) opens `TradeSheetScreen` (`TradeSheetRoute`): a live preview of the picture, 5 styles
   (`TradeStyle`: 160° gradient + HAVE/WANT sticker colours, white text ≥4.8:1, dark sticker text ≥9.29:1), Story 9:16 /
   Post 4:5 (`TradeSize`), title and note, "For trade" (copy rows, −/+ "N of M", ✕; "From collection" sheet with binder
   chips and Tick the whole binder; also Collection's selection bar → Add to trade sheet, one copy per row) and "Looking
