@@ -60,27 +60,9 @@ Last tidied: 2 Dec 2026.
 - [ ] Maybe: **checking busy print** in the surface check (today it covers ~10% of most cards). Research, not promised.
 - [ ] Proposed, not decided: **combined close-up pictures** for Corners/Edges/Findings (must fit the 1 MB budget).
 
-### Approved Dec 2 (mockups): set progress, collection value over time, trade sheet
+### Dec 2: set progress, value over time, trade sheet, set-name search, Trade button, Grades search
 
-- [ ] **Owner: try set progress on the phone:** Collection → the third view button (By set), open a set, try All /
-      Have / Missing and a missing card; also the set line on a card page.
-- [ ] **Owner: try the value line on the phone:** Home's value card (30-day line), tap it for the Collection value
-      page; the line fills in as daily prices build up. "vs last week" no longer counts a newly added card as a gain.
-- [ ] **Owner: try the trade sheet on the phone:** Collection → the Trade button; add cards with
-      From collection (binder chips, Tick the whole binder) and by long-pressing cards in Collection → Add to trade
-      sheet; Find a card for Looking for, and "Looking for" on a card page; change colours, Story/Post, pictures and
-      prices; Share picture (and with many cards, several pictures) to a chat or story app. Check the card pictures
-      appear on the picture (they're loaded through the image cache; offline they're plain grey cards).
-
-### Asked Dec 2 (owner, after trying Collection)
-
-- [ ] **Owner: try search with a set name on the phone:** a card name plus a word of its set's name or its code, in
-      either order, e.g. name + "chaos" or "30th" + name (also with a number). The first time, each set's list is one
-      extra request.
-- [ ] **Owner: try Grades search on the phone** (shows once there are 4+ pre-grades): a card name, set, number,
-      grade ("9-10") or a problem ("whitening", "crease").
-- [ ] **Owner: check the new Trade button on the phone:** Collection, beside the title: "Trade" with a count of the
-      cards on the sheet (option A, approved Dec 2).
+- [x] Owner tried all six on the phone (Dec 2): everything looks good.
 
 ### Card data
 
