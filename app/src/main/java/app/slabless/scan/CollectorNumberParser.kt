@@ -21,8 +21,11 @@ object CollectorNumberParser {
         "(?<![A-Za-z0-9/])([A-Z]{0,2}[$DIGITISH]{1,3})\\s*/\\s*([A-Z]{0,2}[$DIGITISH]{2,3})(?![0-9])(?!\\s*/)",
     )
 
+    /** Language codes printed between a promo's prefix and its number ("MEP EN 057" on MEP promos, Dec 2026). */
+    private val LANGUAGE_CODES = listOf("EN", "DE", "FR", "IT", "ES", "PT", "NL", "PL", "JP", "JA", "KO", "ZH")
+
     private val PROMO = Regex(
-        "(?<![A-Za-z0-9])(${PROMO_PREFIXES.joinToString("|")})\\s?-?\\s?([$DIGITISH]{2,3})(?![0-9])",
+        "(?<![A-Za-z0-9])(${PROMO_PREFIXES.joinToString("|")})\\s?-?\\s?(?:(?:${LANGUAGE_CODES.joinToString("|")})\\s?)?([$DIGITISH]{2,3})(?![0-9])",
     )
 
     fun parse(lines: List<TextLine>): CollectorNumber? {

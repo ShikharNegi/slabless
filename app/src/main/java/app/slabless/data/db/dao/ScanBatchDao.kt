@@ -10,6 +10,10 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ScanBatchDao {
+    /** Tray rows of [cardId] with printing [variantId] go back to the card's usual printing. */
+    @Query("UPDATE scan_batch SET variant_id = NULL WHERE card_id = :cardId AND variant_id = :variantId")
+    suspend fun clearVariant(cardId: String, variantId: String)
+
 
     @Insert
     suspend fun insert(item: ScanBatchItemEntity): Long

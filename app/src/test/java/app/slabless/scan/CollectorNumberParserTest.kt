@@ -49,6 +49,16 @@ class CollectorNumberParserTest {
     }
 
     @Test
+    fun `MEP promos with the language code between prefix and number`() {
+        // printed "J MEP EN 057 ☆" (regulation mark, prefix, language, number, rarity star): Mudkip, Treecko, Torchic
+        assertThat(p("J MEP EN 057 ☆")).isEqualTo(CollectorNumber("MEP057", null))
+        assertThat(p("MEP EN 055")).isEqualTo(CollectorNumber("MEP055", null))
+        assertThat(p("MEPEN056")).isEqualTo(CollectorNumber("MEP056", null))
+        assertThat(p("MEP DE 05S")).isEqualTo(CollectorNumber("MEP055", null)) // OCR slip in the digits
+        assertThat(p("MEP 005")).isEqualTo(CollectorNumber("MEP005", null))
+    }
+
+    @Test
     fun `rejects things that are not collector numbers`() {
         assertThat(p("HP 120")).isNull()
         assertThat(p("Weakness x2")).isNull()

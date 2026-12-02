@@ -18,6 +18,9 @@ interface CardVariantDao {
     @Query("SELECT * FROM card_variants WHERE card_id = :cardId ORDER BY sort_order")
     fun observeForCard(cardId: String): Flow<List<CardVariantEntity>>
 
+    @Query("DELETE FROM card_variants WHERE card_id = :cardId AND variant_id = :variantId")
+    suspend fun delete(cardId: String, variantId: String)
+
     @Query("SELECT * FROM card_variants WHERE card_id = :cardId AND variant_id = :variantId")
     suspend fun get(cardId: String, variantId: String): CardVariantEntity?
 

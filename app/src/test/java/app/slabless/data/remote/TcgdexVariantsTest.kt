@@ -36,6 +36,12 @@ class TcgdexVariantsTest {
     }
 
     @Test
+    fun `TCGdex's placeholder printing for a new set is left out`() {
+        val parsed = TcgdexVariants.parse(variants("""{"type":"normal","size":"standard","variantId":"generated"}"""))
+        assertThat(parsed).isEmpty()
+    }
+
+    @Test
     fun `labels are built from API identifiers`() {
         val labels = TcgdexVariants.parse(commonWithPatterns).map { it.label }
         assertThat(labels).containsExactly("Normal", "Reverse holo", "Reverse holo · Starburst pattern", "Reverse holo · Cosmos pattern")

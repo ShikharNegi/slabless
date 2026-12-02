@@ -30,8 +30,17 @@ data class VariantInfo(
  */
 object TcgdexVariants {
 
+    /**
+     * TCGdex's stand-in while a new set's printings aren't worked out yet (Delta Reign, Dec 2026): one entry with
+     * this id and no prices, while the card itself has prices. It's left out, so such a card works like one without
+     * printing details (the card's own price, copies with no printing chosen) and nothing is tied to an id that
+     * disappears once the real printings arrive.
+     */
+    const val PLACEHOLDER_ID = "generated"
+
     fun parse(variants: List<TcgdexVariant>): List<VariantInfo> =
         variants
+            .filter { it.variantId != PLACEHOLDER_ID }
             .distinctBy { it.variantId }
             .map { v ->
                 VariantInfo(

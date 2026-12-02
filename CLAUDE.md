@@ -124,7 +124,8 @@ list of creature names is kept in the app (the naming rule): names only ever com
 Scan flow: camera frames → ML Kit OCR → `CollectorNumberParser`/`CardNameGuesser` →
 `ScanStabilizer` (3 identical frames) → `CardLookupRepository`:
 - "125/197": sets with printed total 197 (local `sets` table) → `sets/{id}/{number}`
-- subset/promo ("TG12", "SWSH123"): `cards?localId=eq:…`; "SVP049"/"MEP…": promo set by bare number
+- subset/promo ("TG12", "SWSH123"): `cards?localId=eq:…`; "SVP049"/"MEP…": promo set by bare number (MEP promos
+  print a language code between prefix and number, "MEP EN 057": `CollectorNumberParser` allows one)
 - otherwise / no hit: `cards?name=like:…`
 - number found a card but the read name clearly disagrees (`NameSimilarity` < 0.5; a total misread on holo print,
   "100/086" as "100/088" found another set's card 100): `cards?name=like:…&localId=like:N`; a card with that name
@@ -182,7 +183,10 @@ Data model (Room, schema JSON exported to `app/schemas/`):
   `collection_items.variant_id` and `price_history.variant_id` are "" for pre-v3 rows,
   which fall back to the card-level price. Value = each copy at its variant's price.
   Variant labels are built from API identifiers (`TcgdexVariants.label`); never hard-code
-  pattern/stamp names. Price rules per variant are documented in `TcgdexVariants`.
+  pattern/stamp names. Price rules per variant are documented in `TcgdexVariants`. TCGdex's stand-in for a new
+  set's printings (`variantId` "generated", no prices; Delta Reign, Dec 2026) is left out
+  (`TcgdexVariants.PLACEHOLDER_ID`): such a card uses the card-level price like one without printing details, and
+  `CardCache.store` drops a stored placeholder row and moves its copies to "" (tray rows to null).
 - Adding a copy merges into an existing one with the same card + variant + condition when
   the new price paid is empty or identical (`CollectionDao.findMergeTarget`).
 - `binders` (v5) + `collection_items.binder_id` (null = Unsorted, FK ON DELETE SET NULL:

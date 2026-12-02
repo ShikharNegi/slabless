@@ -43,6 +43,10 @@ internal const val PRE_GRADED_IDS = "SELECT collection_item_id FROM pre_grades W
 
 @Dao
 interface CollectionDao {
+    /** Copies of [cardId] with printing [variantId] become "no printing chosen" (a printing id TCGdex dropped). */
+    @Query("UPDATE collection_items SET variant_id = '' WHERE card_id = :cardId AND variant_id = :variantId")
+    suspend fun clearVariant(cardId: String, variantId: String)
+
 
     @Insert
     suspend fun insert(item: CollectionItemEntity): Long

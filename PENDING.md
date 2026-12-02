@@ -60,6 +60,17 @@ Last tidied: 1 Dec 2026.
 - [ ] Maybe: **checking busy print** in the surface check (today it covers ~10% of most cards). Research, not promised.
 - [ ] Proposed, not decided: **combined close-up pictures** for Corners/Edges/Findings (must fit the 1 MB budget).
 
+### Card data
+
+- [ ] **No pictures for MEP promos:** TCGdex has no picture for any of the 112 MEP Black Star Promos (Dec 2026), so
+      the app shows its "No picture yet" placeholder (Drifloon mep-005, Mudkip mep-057 and the rest). Options: report
+      it to TCGdex (open source, github.com/tcgdex), and/or show your own picture of the card where there's none (from
+      a pre-grade of it, or a photo you add; needs a mockup). Pictures appear by themselves once TCGdex adds them.
+- [ ] **Owner: check on the phone** with the next build: MEP 055–057 (Treecko, Torchic, Mudkip) are found when scanned
+      ("MEP EN 057" is now read), and Delta Reign cards show a price after the next price refresh (pull down on
+      Collection). Fixed Dec 2: the number parser skipped promos with a language code, and TCGdex's price-less
+      placeholder printing for new sets hid the card's own price.
+
 ### Whole app
 
 - [ ] **Tablets and foldables:** pages stretch to full width; the guidelines want a capped content width and a side

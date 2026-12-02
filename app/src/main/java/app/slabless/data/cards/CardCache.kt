@@ -94,6 +94,11 @@ class CardCache @Inject constructor(
                     }
                 }
                 db.cardVariantDao().upsertAll(match.variants)
+                // Stored before TcgdexVariants.PLACEHOLDER_ID was left out: drop it, and its copies and tray rows
+                // become "no printing chosen", priced at the card's own price
+                db.cardVariantDao().delete(card.id, TcgdexVariants.PLACEHOLDER_ID)
+                db.collectionDao().clearVariant(card.id, TcgdexVariants.PLACEHOLDER_ID)
+                db.scanBatchDao().clearVariant(card.id, TcgdexVariants.PLACEHOLDER_ID)
             }
         }
         return stored

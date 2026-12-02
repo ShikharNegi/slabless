@@ -67,6 +67,28 @@ class PriceRefreshRepositoryTest {
     }
 
     @Test
+    fun `a new set's placeholder printing is dropped and its copies take the card's own price`() = runTest {
+        // TCGdex before a new set's printings are worked out (Delta Reign, Dec 2026): one priceless placeholder
+        // printing, the price only on the card itself
+        val placeholder = card("me06-120", "120", "Placeholder card", "me06", "New set", 103, pricing = FakeTcgdex.PRICING).replace(
+            "\"newField\":\"ignored\"", "\"variants_detailed\":[{\"type\":\"normal\",\"size\":\"standard\",\"variantId\":\"generated\"}]",
+        )
+        tcgdex.routes["cards/me06-120"] = 200 to placeholder
+        val stored = cache.store(listOf(api.card("me06-120"))).single().match
+        assertThat(stored.variants).isEmpty() // works like a card without printing details
+        assertThat(stored.cardmarketEurCents).isEqualTo(285)
+        // a copy saved by an older version, tied to the placeholder
+        db.cardVariantDao().upsertAll(listOf(app.slabless.data.db.entity.CardVariantEntity("me06-120", "generated", "normal", "Normal", 0)))
+        collection.addMatch(stored, 1, app.slabless.data.db.entity.CardCondition.NEAR_MINT, null, variantId = "generated")
+        clock.advanceDays(1)
+
+        refresh.refreshStale()
+        assertThat(db.cardVariantDao().forCard("me06-120")).isEmpty()
+        assertThat(db.collectionDao().copiesOf("me06-120").map { it.variantId }).containsExactly("")
+        assertThat(db.cardDao().getById("me06-120")!!.latestPriceCents).isEqualTo(285)
+    }
+
+    @Test
     fun `cards refreshed within a day are skipped`() = runTest {
         own("a", "n")
         val before = tcgdex.server.requestCount
