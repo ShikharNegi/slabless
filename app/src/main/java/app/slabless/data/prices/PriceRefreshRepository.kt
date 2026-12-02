@@ -76,7 +76,8 @@ class PriceRefreshRepository @Inject constructor(
     suspend fun ensureFresh(cardId: String): CardFetch {
         val cached = db.cardDao().getById(cardId)
         val checked = cached?.priceUpdatedAt
-        if (cached != null && checked != null && clock.millis() - checked < MAX_AGE.toMillis()) return CardFetch.FRESH
+        val placeholder = db.cardVariantDao().get(cardId, app.slabless.data.remote.TcgdexVariants.PLACEHOLDER_ID) != null
+        if (cached != null && checked != null && clock.millis() - checked < MAX_AGE.toMillis() && !placeholder) return CardFetch.FRESH
         return try {
             cache.store(listOf(api.card(cardId)))
             recordOwnedHistory(cardId)

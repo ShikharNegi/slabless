@@ -60,6 +60,9 @@ interface CardDao {
         SELECT DISTINCT c.* FROM cards c
         JOIN collection_items ci ON ci.card_id = c.id
         WHERE c.price_updated_at IS NULL OR c.price_updated_at <= :olderThan
+            -- still holding TCGdex's placeholder printing (TcgdexVariants.PLACEHOLDER_ID), stored by a version that
+            -- didn't leave it out: fetched again at once, which drops it and brings the card's own price
+            OR EXISTS (SELECT 1 FROM card_variants v WHERE v.card_id = c.id AND v.variant_id = 'generated')
         ORDER BY COALESCE(c.price_updated_at, 0) ASC
         """,
     )

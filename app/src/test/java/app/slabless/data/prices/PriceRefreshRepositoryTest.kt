@@ -80,9 +80,11 @@ class PriceRefreshRepositoryTest {
         // a copy saved by an older version, tied to the placeholder
         db.cardVariantDao().upsertAll(listOf(app.slabless.data.db.entity.CardVariantEntity("me06-120", "generated", "normal", "Normal", 0)))
         collection.addMatch(stored, 1, app.slabless.data.db.entity.CardCondition.NEAR_MINT, null, variantId = "generated")
-        clock.advanceDays(1)
+        db.cardDao().updateLatestPrice("me06-120", 1, "EUR", PriceSource.CARDMARKET, clock.millis())
+        db.cardDao().markPriceChecked("me06-120", clock.millis()) // checked minutes ago, as on the owner's phone
 
-        refresh.refreshStale()
+        // fetched again at once despite the once-a-day rule, because the placeholder is still stored
+        assertThat(refresh.refreshStale().refreshed).isEqualTo(1)
         assertThat(db.cardVariantDao().forCard("me06-120")).isEmpty()
         assertThat(db.collectionDao().copiesOf("me06-120").map { it.variantId }).containsExactly("")
         assertThat(db.cardDao().getById("me06-120")!!.latestPriceCents).isEqualTo(285)
