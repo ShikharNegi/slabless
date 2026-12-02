@@ -72,6 +72,15 @@ Last tidied: 2 Dec 2026.
       prices; Share picture (and with many cards, several pictures) to a chat or story app. Check the card pictures
       appear on the picture (they're loaded through the image cache; offline they're plain grey cards).
 
+### Asked Dec 2 (owner, after trying Collection)
+
+- [ ] **Owner: try search with a set name on the phone:** a card name plus a word of its set's name or its code, in
+      either order, e.g. name + "chaos" or "30th" + name (also with a number). The first time, each set's list is one
+      extra request.
+- [ ] **Search on Grades:** mockup to approve.
+- [ ] **Trade sheet button easier to find:** mockup to approve (the two-arrows icon in Collection's header isn't
+      obvious).
+
 ### Card data
 
 - [ ] **Owner: send TCGdex the MEP scans** (optional): TCGdex has no picture for any of the 112 MEP Black Star Promos

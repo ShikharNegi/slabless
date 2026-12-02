@@ -3,6 +3,7 @@ package app.slabless.data.cards
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.slabless.data.collection.CollectionRepository
 import app.slabless.data.prices.PriceRefreshRepository
+import app.slabless.data.sets.SetProgressRepository
 import app.slabless.testing.FakeTcgdex
 import app.slabless.testing.FakeTcgdex.Companion.PRICING
 import app.slabless.testing.FakeTcgdex.Companion.brief
@@ -27,7 +28,8 @@ class CardSearchRepositoryTest {
     private val sets = SetRepository(api, db.setDao(), clock)
     private val cache = CardCache(db, sets, clock)
     private val lookup = CardLookupRepository(api, sets, db, cache)
-    private val search = CardSearchRepository(api, lookup, sets, db)
+    private val setCards = SetProgressRepository(api, db, CollectionRepository(db, clock), clock)
+    private val search = CardSearchRepository(api, lookup, sets, db, setCards)
     private val refresh = PriceRefreshRepository(api, cache, db, clock, pacingMillis = 0)
 
     @Before
@@ -108,6 +110,31 @@ class CardSearchRepositoryTest {
         assertThat(search.local("7/100").first().map { it.cardId }).containsExactly("s1-7")
         assertThat(search.local("007").first().map { it.cardId }).containsExactly("s1-7")
         assertThat(search.local("7/99").first()).isEmpty()
+    }
+
+    @Test
+    fun `name with set words searches that set's card list, cards really named that way first`() = runTest {
+        tcgdex.routes["sets"] = 200 to """[
+            {"id":"s1","name":"Set One","cardCount":{"total":120,"official":100}},
+            {"id":"s9","name":"Ember Crown","cardCount":{"total":12,"official":10}}]"""
+        tcgdex.routes["sets/s9"] = 200 to """{"id":"s9","name":"Ember Crown","cardCount":{"official":10,"total":12},
+            "abbreviation":{"official":"EMC"},"releaseDate":"2026-03-14",
+            "cards":[${brief("s9-1", "1", "Leafling")},${brief("s9-4", "4", "Mossling")},${brief("s9-11", "11", "Leafling ex")}]}"""
+        tcgdex.routes["cards?name=like%3Aleafling%20ember&pagination%3AitemsPerPage=60"] = 200 to "[]"
+        val hits = (search.remote("leafling ember") as SearchOutcome.Results).hits
+        assertThat(hits.map { it.cardId }).containsExactly("s9-1", "s9-11").inOrder()
+        assertThat(hits.first().setCode).isEqualTo("EMC")
+        assertThat(hits.first().number).isEqualTo("1/10")
+        assertThat(hits[1].number).isEqualTo("11/10")
+
+        // with a plain number; the list is kept, so no second set request
+        tcgdex.routes["cards?name=like%3Aleafling%20ember&pagination%3AitemsPerPage=60&localId=like%3A11"] = 200 to "[]"
+        tcgdex.routes.remove("sets/s9")
+        assertThat((search.remote("leafling ember 11") as SearchOutcome.Results).hits.map { it.cardId }).containsExactly("s9-11")
+
+        // a card really named with the set word comes first
+        tcgdex.routes["cards?name=like%3Amossling%20ember&pagination%3AitemsPerPage=60"] = 200 to "[" + brief("s1-9", "9", "Mossling Ember") + "]"
+        assertThat((search.remote("mossling ember") as SearchOutcome.Results).hits.map { it.cardId }).containsExactly("s1-9", "s9-4").inOrder()
     }
 
     @Test

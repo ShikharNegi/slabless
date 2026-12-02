@@ -47,7 +47,10 @@ class SearchViewModelTest {
     private val tcgdex = FakeTcgdex()
     private val api = tcgdex.api()
     private val sets = SetRepository(api, db.setDao(), clock)
-    private val repo = CardSearchRepository(api, CardLookupRepository(api, sets, db, CardCache(db, sets, clock)), sets, db)
+    private val repo = CardSearchRepository(
+        api, CardLookupRepository(api, sets, db, CardCache(db, sets, clock)), sets, db,
+        app.slabless.data.sets.SetProgressRepository(api, db, app.slabless.data.collection.CollectionRepository(db, clock), clock),
+    )
     private val trades = app.slabless.data.trade.TradeRepository(db, app.slabless.data.collection.CollectionRepository(db, clock), clock)
 
     @Before

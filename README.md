@@ -15,7 +15,7 @@ price lookups works offline.
   itself. A second copy of the same card counts as ×2. At the end you set condition, binder,
   variant, quantity and price paid, then add the whole batch at once. Cards scanned offline wait in
   the tray and are looked up when you're back online.
-- **Search** by name, number or both (`greninja 100`, `100/086`, `TG12`).
+- **Search** by name, number, set name or a mix (`greninja 100`, `100/086`, `TG12`).
 - **Collection** grouped by card, with variants (holo, reverse holo, stamps…), condition, price
   paid, and named, coloured **binders**.
 - **Prices** from Cardmarket (EUR) as the main price and TCGplayer (USD) as the second, refreshed

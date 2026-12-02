@@ -660,7 +660,11 @@ today).
   filters cards stored on the phone (offline; both parts must match); pressing Search queries
   TCGdex (name → one `cards?name=` request named via the local `sets` table; name + plain
   number → `cards?name=…&localId=like:N` filtered to exactly N, falling back to name only;
-  number or name + full number → the scan lookup, name matches first).
+  number or name + full number → the scan lookup, name matches first). Name + a word or two of a set's name (start or
+  end, each word the start of a word in the set name, ≥3 letters) or its code ("leafling ember", "crown leafling 7"):
+  `SetNameMatch` picks up to 4 sets (newest first), their card lists (`set_cards`, loaded via
+  `SetProgressRepository.ensureCards`, kept a week) are filtered by the name part (and plain number); the whole text is
+  still searched as a name and those hits come first, since a set word can be part of a card's name.
 - Backup (`data/backup`, Settings → Your data): versioned JSON (`BackupFile`, separate from
   Room entities; bump `CURRENT_VERSION` and map old versions when the DB changes) with
   copies, their cards/variants, price history and waiting scans; CSV export for
