@@ -99,8 +99,11 @@ Drafts for the Play Console are in `docs/play-store/`, with placeholders like `[
 - [ ] **Owner: back up the upload key** (`C:\Users\shikh\keys\slabless-upload.jks` and its password) somewhere off
       this PC. Created Dec 2 (CN=Slabless, Dublin IE, valid to 2054); `bundleRelease` now signs with it (SHA-256
       96:FC:EE:F4:…:E7:FA:12).
-- [ ] **Owner: try the release build on the phone** (`.\gradlew installRelease -PdebugSignedRelease`): R8 problems
-      only show at run time. The release build and the App Bundle (`bundleRelease`, ~67 MB) build cleanly (Dec 1).
+- [ ] **Owner: try the release build on the phone** (installed Dec 2 with `installRelease -PdebugSignedRelease`): R8
+      problems only show at run time. Found and fixed at the first start: R8 had removed ML Kit's component
+      constructors, so text recognition (scanning, card linking) never started; keep rules added in
+      `app/proguard-rules.pro`. Still to check by hand: scanning, collection and card page, quick and detailed
+      pre-grade with sharing, photo check, backup export and restore, themes.
 - [ ] **"Support Slabless" tips** (no paywall, nothing locked): voluntary one-time tips through Google Play Billing,
       e.g. under Settings. Needs a mockup, a Play payments profile and a Play test track. Before taking money: check
       the card pictures and names (IP) and TCGdex's and the price sources' terms.
