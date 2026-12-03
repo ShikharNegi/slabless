@@ -54,6 +54,15 @@ Last tidied: 2 Dec 2026.
       in none): enough to grade, worth a look.
 - [ ] **Older recordings** (card-videos8–25) aren't on this PC, so the Nov 30 close-up changes weren't re-checked on
       them; if they're still somewhere, put them in `D:\Slabless Videos`.
+- [ ] **Centering on full-art cards whose art matches the border** (Dec 3, Pitch Black 089/084 front on a dark
+      mat, `scan_1796326583907_front`): top read 4.0 mm (frames 3.9–4.8), real ≈2.5 mm (L 2.8, R 2.5, B 2.7 are
+      right), so top/bottom showed 59/41. The light silver-white art along most of the top is within ~10 ΔE of the
+      silver border, so only the right third (dark art) shows the border's end (pieces at 2.5 mm, 9 of 28); the
+      rest end on the name text (4.6–4.8) or deep in the art, and the median of the pieces lands on those. "Earliest
+      group of pieces" fixed it in 2 of 3 views but moved video1's bottom (copyright line in the border) 2.0 → 1.5,
+      so nothing was changed. Ideas: a side whose pieces have no majority (largest group < ~40%) flagged as unclear
+      like the outline check (needs a stored flag), or a lasting-change rule (text in a border returns to the
+      border's colour). Needs card-videos8–25 to check against (above). Meanwhile Adjust lines is the fix.
 - [ ] **"Record again" right after a failed close-up**, instead of finding out at the end.
 - [ ] **Live check at 4K:** the S26 records 4K without the camera's "card in the frame / edges seen" check (CameraX
       lowers the video to 720p with the extra stream). Idea: run it on preview snapshots instead.
