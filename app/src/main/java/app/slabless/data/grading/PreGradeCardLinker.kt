@@ -122,12 +122,15 @@ class PreGradeCardLinker @Inject constructor(
         if (dao.getById(row.id)?.linkStatus != CardLinkStatus.WAITING) return
         val ids = matches.map { it.card.id }
         val single = pickOne(ids, reading.name) { id -> matches.first { it.card.id == id }.card.name }
+            ?: pickByNameAndNumber(matches, reading)
         if (single != null) {
             linkCard(row.id, single, CardLinkStatus.FOUND)
         } else {
-            // the ones the user owns first, otherwise as ranked (best name match, newest set)
+            // the ones the user owns first, then those with the number read, otherwise as ranked (best name
+            // match, newest set)
             val owned = ids.filter { items.ownedCopies(it) > 0 }.toSet()
-            val ordered = ids.sortedByDescending { it in owned }
+            val sameNumber = matches.filter { sameNumber(it, reading) }.map { it.card.id }.toSet()
+            val ordered = ids.sortedWith(compareByDescending<String> { it in owned }.thenByDescending { it in sameNumber })
             dao.setLink(row.id, null, CardLinkStatus.PICK, ordered.joinToString(","), null)
         }
     }
@@ -231,6 +234,22 @@ class PreGradeCardLinker @Inject constructor(
          * The one card a reading fits: the only candidate (if the read name doesn't contradict it), or the only one whose name matches what was read
          * well ([NAME_SURE]) and clearly better than the next ([NAME_MARGIN]). Null: the user picks.
          */
+        /**
+         * The one candidate whose name matches what was read ([NAME_SURE]) and whose number is the number read
+         * (the total may have been misread: "089/080" for 089/084). Null when none or several fit.
+         */
+        fun pickByNameAndNumber(matches: List<CardMatch>, reading: ScanReading): String? {
+            val name = reading.name?.takeIf { it.isNotBlank() } ?: return null
+            return matches.filter { NameSimilarity.score(name, it.card.name) >= NAME_SURE && sameNumber(it, reading) }
+                .singleOrNull()?.card?.id
+        }
+
+        /** Whether [match] has the number read (leading zeros ignored). */
+        fun sameNumber(match: CardMatch, reading: ScanReading): Boolean {
+            val read = reading.collectorNumber?.normalizedNumber ?: return false
+            return CollectorNumber(match.card.number, null).normalizedNumber.equals(read, ignoreCase = true)
+        }
+
         fun pickOne(ids: List<String>, readName: String?, nameOf: (String) -> String): String? {
             // the only candidate, unless the name read clearly says it's another card (then the number was misread)
             ids.singleOrNull()?.let { id ->

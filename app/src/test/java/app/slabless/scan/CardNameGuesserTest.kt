@@ -51,4 +51,12 @@ class CardNameGuesserTest {
         assertThat(CardNameGuesser.joined("Mega Sparkmouse ex")).isEqualTo("Mega Sparkmouseex")
         assertThat(CardNameGuesser.joined("Sparkmouse")).isNull()
     }
+
+    @Test
+    fun `search name drops stray reads at the ends`() {
+        assertThat(CardNameGuesser.searchName("Voltfang 120 @")).isEqualTo("Voltfang")
+        assertThat(CardNameGuesser.searchName("4 Voltfang:")).isEqualTo("Voltfang")
+        assertThat(CardNameGuesser.searchName("Professor's Research")).isNull() // nothing to drop
+        assertThat(CardNameGuesser.searchName("120 @")).isNull()
+    }
 }

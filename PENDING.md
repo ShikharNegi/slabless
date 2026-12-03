@@ -17,6 +17,8 @@ Last tidied: 2 Dec 2026.
       angle). With all 8 directions both should score.
 - [ ] **Photos for "corners and edges from a photo"** (below): a few cards photographed from straight above at full
       resolution, one damaged card if possible, plus a detailed check of the same cards.
+- [ ] **Re-scan the Pitch Black card (089/084)** that read as "089/080": the scanner should now find it by name and
+      number; also re-run its pre-grade (or the link's "Find the card") and check it links straight to it.
 - [ ] **Card linking offline:** pre-grade a card with no connection; it should link once you're back online.
 - [ ] **New app icon:** home screen, app drawer, splash, and with Android's themed icons on; say if a launcher's shape
       (circle, squircle) clips the card.

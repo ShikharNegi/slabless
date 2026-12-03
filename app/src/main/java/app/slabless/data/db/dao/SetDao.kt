@@ -23,6 +23,10 @@ interface SetDao {
     @Query("SELECT * FROM sets WHERE id = :id")
     fun observe(id: String): Flow<SetEntity?>
 
+    /** Set ids in the order they were first listed: TCGdex lists sets oldest first, and new ones are added at the end. */
+    @Query("SELECT id FROM sets ORDER BY rowid")
+    suspend fun idsInListOrder(): List<String>
+
     @Query("SELECT COUNT(*) FROM sets")
     suspend fun count(): Int
 

@@ -33,7 +33,9 @@ class CardLookupRepositoryTest {
             {"id":"sv03","name":"Ember Crown","cardCount":{"total":230,"official":197}},
             {"id":"sv03.5","name":"Retro Set","cardCount":{"total":207,"official":165}},
             {"id":"ecard1","name":"Old Set","cardCount":{"total":165,"official":165}},
-            {"id":"A1","name":"Pocket Set","cardCount":{"total":286,"official":197}}
+            {"id":"A1","name":"Pocket Set","cardCount":{"total":286,"official":197}},
+            {"id":"me04","name":"Storm Set","cardCount":{"total":122,"official":86}},
+            {"id":"me05","name":"Night Set","cardCount":{"total":120,"official":84}}
         ]"""
         tcgdex.routes["sets/sv03"] = 200 to """{"id":"sv03","name":"Ember Crown","cardCount":{"official":197},
             "serie":{"id":"sv","name":"Series"},"abbreviation":{"official":"OBF"},"releaseDate":"2023-08-11"}"""
@@ -127,7 +129,7 @@ class CardLookupRepositoryTest {
 
     @Test
     fun `falls back to name search and drops Pocket game cards`() = runTest {
-        tcgdex.routes["cards?name=like%3AProfessor%27s%20Research&pagination%3AitemsPerPage=30"] = 200 to "[" +
+        tcgdex.routes["cards?name=like%3AProfessor%27s%20Research&pagination%3AitemsPerPage=100"] = 200 to "[" +
             brief("P-A-007", "007", "Professor's Research", image = "https://assets.example/en/tcgp/P-A/007") + "," +
             brief("sv01-189", "189", "Professor's Research") + "]"
         tcgdex.routes["cards/sv01-189"] = 200 to card("sv01-189", "189", "Professor's Research", "sv01", "Base", 198)
@@ -138,14 +140,14 @@ class CardLookupRepositoryTest {
 
     @Test
     fun `a name with the card-type mark glued on is looked up split, and joined if that finds nothing`() = runTest {
-        tcgdex.routes["cards?name=like%3AMega%20Sparkmouse%20ex&pagination%3AitemsPerPage=30"] = 200 to "[" + brief("me01-100", "100", "Mega Sparkmouse ex") + "]"
+        tcgdex.routes["cards?name=like%3AMega%20Sparkmouse%20ex&pagination%3AitemsPerPage=100"] = 200 to "[" + brief("me01-100", "100", "Mega Sparkmouse ex") + "]"
         tcgdex.routes["cards/me01-100"] = 200 to card("me01-100", "100", "Mega Sparkmouse ex", "me01", "Mega", 86)
         val result = repo.lookup(ScanReading(null, "Mega Sparkmouseex"))
         assertThat((result as LookupResult.Found).matches.map { it.card.id }).containsExactly("me01-100")
 
         // a name that really ends in "ex": the split spelling finds nothing, the joined one does
-        tcgdex.routes["cards?name=like%3AVort%20ex&pagination%3AitemsPerPage=30"] = 200 to "[]"
-        tcgdex.routes["cards?name=like%3AVortex&pagination%3AitemsPerPage=30"] = 200 to "[" + brief("sv02-010", "010", "Vortex") + "]"
+        tcgdex.routes["cards?name=like%3AVort%20ex&pagination%3AitemsPerPage=100"] = 200 to "[]"
+        tcgdex.routes["cards?name=like%3AVortex&pagination%3AitemsPerPage=100"] = 200 to "[" + brief("sv02-010", "010", "Vortex") + "]"
         tcgdex.routes["cards/sv02-010"] = 200 to card("sv02-010", "010", "Vortex", "sv02", "Base", 198)
         val joined = repo.lookup(ScanReading(null, "Vortex"))
         assertThat((joined as LookupResult.Found).matches.map { it.card.id }).containsExactly("sv02-010")
@@ -169,6 +171,49 @@ class CardLookupRepositoryTest {
         val before = tcgdex.server.requestCount
         repo.lookup(ScanReading(CollectorNumber("125", "197"), "Flarebeast"))
         assertThat(tcgdex.server.requestCount - before).isAtMost(1)
+    }
+
+    @Test
+    fun `a total that matches no set still finds the card by the name and number read`() = runTest {
+        // "089/084" read as "089/080": no set prints 80 cards
+        tcgdex.routes["cards?name=like%3AVoltfang&pagination%3AitemsPerPage=30&localId=like%3A89"] = 200 to "[" +
+            brief("me05-089", "089", "Voltfang") + "," + brief("me05-189", "189", "Voltfang") + "]"
+        tcgdex.routes["cards/me05-089"] = 200 to card("me05-089", "089", "Voltfang", "me05", "Night Set", 84)
+        val result = repo.lookup(ScanReading(CollectorNumber("089", "080"), "Voltfang"))
+        assertThat((result as LookupResult.Found).matches.map { it.card.id }).containsExactly("me05-089")
+    }
+
+    @Test
+    fun `a total one digit off finds the card in that set when the name roughly agrees`() = runTest {
+        // the name has the HP glued on, so the name + number search finds nothing
+        tcgdex.routes["cards?name=like%3AVoltfangg%20120&pagination%3AitemsPerPage=30&localId=like%3A89"] = 200 to "[]"
+        tcgdex.routes["cards?name=like%3AVoltfangg&pagination%3AitemsPerPage=30&localId=like%3A89"] = 200 to "[]"
+        tcgdex.routes["sets/me05/89"] = 200 to card("me05-089", "089", "Voltfang", "me05", "Night Set", 84)
+        // a set printing 86 has another card 89: its name disagrees, so it's left out
+        tcgdex.routes["sets/me04/89"] = 200 to card("me04-089", "089", "Pebblet", "me04", "Storm Set", 86)
+        val result = repo.lookup(ScanReading(CollectorNumber("089", "080"), "Voltfangg 120"))
+        assertThat((result as LookupResult.Found).matches.map { it.card.id }).containsExactly("me05-089")
+    }
+
+    @Test
+    fun `a misread total with nothing near falls back to the name alone, newest sets first`() = runTest {
+        tcgdex.routes["cards?name=like%3AVoltfang&pagination%3AitemsPerPage=30&localId=like%3A89"] = 200 to "[]"
+        // TCGdex lists a common name's printings oldest first; the newest must not be cut off
+        val old = (1..9).map { brief("ecard1-$it", "$it", "Voltfang") }
+        tcgdex.routes["cards?name=like%3AVoltfang&pagination%3AitemsPerPage=100"] = 200 to
+            (old + brief("me05-012", "012", "Voltfang")).joinToString(",", "[", "]")
+        (1..9).forEach { tcgdex.routes["cards/ecard1-$it"] = 200 to card("ecard1-$it", "$it", "Voltfang", "ecard1", "Old Set", 165) }
+        tcgdex.routes["cards/me05-012"] = 200 to card("me05-012", "012", "Voltfang", "me05", "Night Set", 84)
+        val result = repo.lookup(ScanReading(CollectorNumber("089", "080"), "Voltfang"))
+        val ids = (result as LookupResult.Found).matches.map { it.card.id }
+        assertThat(ids.first()).isEqualTo("me05-012")
+        assertThat(ids).hasSize(8)
+    }
+
+    @Test
+    fun `totals one digit off`() {
+        assertThat(CardLookupRepository.oneDigitOff("080")).containsAtLeast(84, 86, 81, 89, 10, 90, 180)
+        assertThat(CardLookupRepository.oneDigitOff("080")).containsNoneOf(80, 0, 74)
     }
 
     @Test

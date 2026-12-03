@@ -100,6 +100,37 @@ class PreGradeCardLinkerTest {
     }
 
     @Test
+    fun `a misread total still links the one card with the name and number read`() = runTest {
+        // name-only results (the total matched no set): reprints of the name, one with the number read
+        val voltA = CardMatch(card("o1-13", name = "Voltfang", setId = "o1", number = "13", total = 30), 1, null)
+        val voltB = CardMatch(card("n5-089", name = "Voltfang", setId = "n5", number = "089", total = 84), 2, null)
+        val voltC = CardMatch(card("o2-22", name = "Voltfang", setId = "o2", number = "22", total = 99), 3, null)
+        listOf(voltA, voltB, voltC).forEach { db.cardDao().insertIfAbsent(it.card) }
+        val id = newPreGrade()
+        linker.attachReading(id, ScanReading(CollectorNumber("89", "080"), "Voltfang"))
+        results["89/080"] = LookupResult.Found(listOf(voltA, voltC, voltB))
+        linker.resolveAll()
+        assertThat(dao.getById(id)!!.let { it.cardId to it.linkStatus }).isEqualTo("n5-089" to CardLinkStatus.FOUND)
+    }
+
+    @Test
+    fun `in the pick list, owned cards come first, then those with the number read`() = runTest {
+        val a = CardMatch(card("o1-7", name = "Voltfang", setId = "o1", number = "7", total = 30), 1, null)
+        val b = CardMatch(card("n5-089", name = "Voltfang", setId = "n5", number = "089", total = 84), 2, null)
+        val c = CardMatch(card("n6-089", name = "Voltfang", setId = "n6", number = "89", total = 90), 3, null)
+        listOf(a, b, c).forEach { db.cardDao().insertIfAbsent(it.card) }
+        collection.addMatch(a, 1, CardCondition.NEAR_MINT, null)
+        val id = newPreGrade()
+        linker.attachReading(id, ScanReading(CollectorNumber("89", "080"), "Voltfang"))
+        results["89/080"] = LookupResult.Found(listOf(a, b, c).reversed()) // c, b, a as ranked
+        linker.resolveAll()
+        // two cards have the name and number: the user picks
+        val row = dao.getById(id)!!
+        assertThat(row.linkStatus).isEqualTo(CardLinkStatus.PICK)
+        assertThat(row.candidateIds()).containsExactly("o1-7", "n6-089", "n5-089").inOrder()
+    }
+
+    @Test
     fun `a clearly read name settles which of several cards it is`() {
         val names = mapOf("a" to "Leafling", "b" to "Pebblet", "c" to "Leafling ex")
         assertThat(PreGradeCardLinker.pickOne(listOf("a", "b"), "Leafling", names::getValue)).isEqualTo("a")

@@ -42,6 +42,17 @@ object CardNameGuesser {
     /** The name as read before [tidy] split a card-type mark off it, or null if it didn't. */
     fun joined(name: String): String? = SPLIT_SUFFIX.find(name)?.let { name.removeRange(it.range.first, it.range.first + 1) }
 
+    /**
+     * The name for a name search with stray reads around it dropped: words without letters (HP figures, energy
+     * symbols read as "@" or "4") at either end, and symbols stuck to the ends ("Voltfang:"). Null if that changes
+     * nothing or leaves no name.
+     */
+    fun searchName(name: String): String? {
+        val words = name.trim().split(Regex("\\s+")).map { it.trim { c -> !c.isLetterOrDigit() } }
+        val kept = words.dropWhile { w -> w.none(Char::isLetter) }.dropLastWhile { w -> w.none(Char::isLetter) }
+        return kept.joinToString(" ").takeIf { it.count(Char::isLetter) >= 3 && it != name.trim() }
+    }
+
     private val GLUED_SUFFIX = Regex("([a-z])(ex|EX|GX|VMAX|VSTAR|V)$")
     private val SPLIT_SUFFIX = Regex(" (ex|EX|GX|VMAX|VSTAR|V)$")
 }

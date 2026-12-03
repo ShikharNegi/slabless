@@ -47,6 +47,19 @@ class SetRepository @Inject constructor(
     suspend fun setsWithPrintedTotal(total: Int): List<SetEntity> =
         dao.findByPrintedTotal(total).filterNot { TcgdexFilters.isPocketSet(it.id) }
 
+    /**
+     * How new each set is: its place in TCGdex's set list (oldest first), higher = newer. Refreshes the list
+     * if it's stale; an empty map when there is none (offline on first use).
+     */
+    suspend fun listOrder(): Map<String, Int> {
+        try {
+            ensureFresh()
+        } catch (e: IOException) {
+            return emptyMap()
+        }
+        return dao.idsInListOrder().withIndex().associate { (i, id) -> id to i }
+    }
+
     /** Set with series and code filled in; fetched once and then served from the database. */
     suspend fun details(setId: String): SetEntity? {
         val cached = dao.getById(setId)

@@ -6,6 +6,7 @@ import app.slabless.data.db.entity.CardVariantEntity
 import app.slabless.data.db.entity.PriceSource
 import app.slabless.data.remote.TcgdexApi
 import app.slabless.data.remote.TcgdexCard
+import app.slabless.data.remote.TcgdexCardBrief
 import app.slabless.scan.CardNameGuesser
 import app.slabless.scan.CollectorNumber
 import app.slabless.scan.NameSimilarity
@@ -47,7 +48,8 @@ sealed interface LookupResult {
  * Turns a scan reading into candidate cards:
  * 1. "125/197": the sets whose printed total is 197, then that number in each set.
  * 2. Subset/promo numbers ("TG12", "SWSH123"): exact search on the number.
- * 3. Otherwise, or if nothing matched: search by the OCR'd name.
+ * 3. Nothing found by number but a name was read: the name with that number, then sets whose printed total is
+ *    one digit off (a misread total), then the name alone (newest sets first among equal names).
  * Candidates are ranked by name similarity and cached locally so they can be shown offline.
  */
 @Singleton
@@ -99,7 +101,29 @@ class CardLookupRepository @Inject constructor(
             return byNameAndNumber(name, number!!).ifEmpty { byNumber }
         }
         name ?: return emptyList()
-        return byName(name).ifEmpty { CardNameGuesser.joined(name)?.let { byName(it) }.orEmpty() }
+        val spellings = listOfNotNull(name, CardNameGuesser.searchName(name), CardNameGuesser.joined(name)).distinct()
+        if (number != null) {
+            // The number found nothing (no set with that printed total, or no such card in it): the total was
+            // probably misread ("089/084" as "089/080"). A card with the read name and that number is the one.
+            for (spelling in spellings) byNameAndNumber(spelling, number).ifEmpty { null }?.let { return it }
+            nearTotal(number, name).ifEmpty { null }?.let { return it }
+        }
+        for (spelling in spellings) byName(spelling).ifEmpty { null }?.let { return it }
+        return emptyList()
+    }
+
+    /**
+     * The number's card in sets whose printed total is one digit off the one read ("080" for "084"), kept only
+     * when its name agrees with what was read (otherwise any set with a similar total would do).
+     */
+    private suspend fun nearTotal(number: CollectorNumber, name: String): List<TcgdexCard> {
+        val total = number.printedTotal?.takeIf { t -> t.isNotEmpty() && t.all(Char::isDigit) } ?: return emptyList()
+        sets.ensureFresh()
+        val read = total.toInt()
+        val totals = (oneDigitOff(total) - read).sortedBy { kotlin.math.abs(it - read) }
+        return totals.flatMap { sets.setsWithPrintedTotal(it) }.take(MAX_NEAR_SETS)
+            .mapNotNull { set -> notFoundAsNull { api.cardInSet(set.id, number.normalizedNumber) } }
+            .filter { NameSimilarity.score(name, it.name) >= NAME_AGREES }
     }
 
     private suspend fun byNameAndNumber(name: String, number: CollectorNumber): List<TcgdexCard> {
@@ -131,21 +155,34 @@ class CardLookupRepository @Inject constructor(
         return ranked.take(MAX_DETAILS).mapNotNull { notFoundAsNull { api.card(it.id) } }
     }
 
-    private suspend fun byName(name: String): List<TcgdexCard> =
-        api.searchByName("like:$name")
+    /** Cards named like [name]: best name match first, then newest set (a common name has 40+ printings). */
+    private suspend fun byName(name: String): List<TcgdexCard> {
+        val briefs = api.searchByName("like:$name", perPage = NAME_RESULTS)
             .filterNot { TcgdexFilters.isPocketCard(it.id, it.image) }
-            .sortedByDescending { NameSimilarity.score(name, it.name) }
+        if (briefs.isEmpty()) return emptyList()
+        val age = sets.listOrder()
+        return briefs
+            .sortedWith(
+                compareByDescending<TcgdexCardBrief> { NameSimilarity.score(name, it.name) }
+                    .thenByDescending { age[it.id.substringBeforeLast('-')] ?: -1 },
+            )
             .take(MAX_DETAILS)
             .mapNotNull { notFoundAsNull { api.card(it.id) } }
+    }
 
     /** Stores candidates, then orders them: best name match first, then newest set. */
-    private suspend fun cacheAndRank(cards: List<TcgdexCard>, name: String?): List<CardMatch> =
-        cache.store(cards)
+    private suspend fun cacheAndRank(cards: List<TcgdexCard>, name: String?): List<CardMatch> {
+        val stored = cache.store(cards)
+        // sets whose details couldn't be fetched have no date: their place in the set list says how new they are
+        val age = if (stored.any { it.setReleaseDate == null } && stored.size > 1) sets.listOrder() else emptyMap()
+        return stored
             .sortedWith(
                 compareByDescending<StoredCard> { s -> name?.let { NameSimilarity.score(it, s.match.card.name) } ?: 0.0 }
-                    .thenByDescending { it.setReleaseDate.orEmpty() },
+                    .thenByDescending { it.setReleaseDate.orEmpty() }
+                    .thenByDescending { age[it.match.card.setId] ?: -1 },
             )
             .map { it.match }
+    }
 
     private suspend fun <T> notFoundAsNull(block: suspend () -> T): T? = try {
         block()
@@ -153,9 +190,17 @@ class CardLookupRepository @Inject constructor(
         if (e.code() == 404) null else throw e
     }
 
-    private companion object {
+    companion object {
+        /** Totals that differ from [total] (digits as printed, e.g. "080") in exactly one digit. */
+        fun oneDigitOff(total: String): Set<Int> = total.indices.flatMap { i ->
+            ('0'..'9').filter { it != total[i] }.map { d -> total.substring(0, i) + d + total.substring(i + 1) }
+        }.mapNotNull { it.toIntOrNull() }.filter { it > 0 }.toSet()
+
         const val MAX_SETS = 6
         const val MAX_DETAILS = 8
+        const val MAX_NEAR_SETS = 12
+        /** Name-only results to rank: enough for the commonest names, so the newest sets aren't cut off. */
+        const val NAME_RESULTS = 100
         /** A number match whose name scores below this disagrees with what was read (a clean "Sparkmouse" read
          *  scores ~0.6 against "Mega Sparkmouse ex"; a different card's name ~0.3). */
         const val NAME_AGREES = 0.5
