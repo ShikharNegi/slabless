@@ -109,9 +109,8 @@ is public, the privacy policy is live at https://shikharnegi.github.io/slabless/
       now. Ideas: card groups, collectors' communities, tester-swap groups. Add testers' countries to the track (only
       India and Ireland were set). Then "Apply for production" (asks how testing went and what changed).
 - [ ] Each new upload needs a higher `versionCode` (`app/build.gradle.kts`).
-- [ ] **Owner: back up the upload key** (`C:\Users\shikh\keys\slabless-upload.jks` and its password) somewhere off
-      this PC. Created Dec 2 (CN=Slabless, Dublin IE, valid to 2054); `bundleRelease` now signs with it (SHA-256
-      96:FC:EE:F4:…:E7:FA:12).
+- [x] Upload key backed up off this PC by the owner (Dec 3). Created Dec 2 (CN=Slabless, Dublin IE, valid to 2054);
+      `bundleRelease` signs with it (SHA-256 96:FC:EE:F4:…:E7:FA:12).
 - [ ] **"Support Slabless" tips** (no paywall, nothing locked): voluntary one-time tips through Google Play Billing,
       e.g. under Settings. Needs a mockup, a Play payments profile and a Play test track. Before taking money: check
       the card pictures and names (IP) and TCGdex's and the price sources' terms.
