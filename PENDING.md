@@ -99,14 +99,16 @@ Drafts for the Play Console are in `docs/play-store/` (name, contact and date fi
 is public, the privacy policy is live at https://shikharnegi.github.io/slabless/privacy/, the upload key signs
 `bundleRelease`, and the release build passed a full check on the S26 (after keeping ML Kit's registrars from R8).
 
-- [ ] **Owner: review the drafts** and decide the open Data safety question (declare the
-      card lookups sent to TCGdex as shared search history: recommended).
-- [ ] **Owner: record the screen video** Play asks for with the foreground-service declaration (an Android 15+ phone,
-      a detailed check; steps in `docs/play-store/app-content.md`), then fill in the declaration (`mediaProcessing`).
-- [ ] **Owner: look over the store graphics** in `docs/play-store/graphics/` (icon, feature graphic, eight screenshots;
-      redrawn Dec 2 with set progress, the value line, the Trade button and the trade picture) and upload them with the
-      listing. Redraw after visible app changes (`docs/play-store/store-listing.md`).
-- [ ] Check what a new personal developer account needs before production (closed test with testers).
+- [x] Play Console set up Dec 3: app created (`app.slabless`, "Slabless: Card Collection", en-GB, Tools), content
+      rating (Everyone / PEGI 3), target audience 13+, data safety (ML Kit diagnostics + device ID collected for
+      analytics; card lookups as in-app search history shared with TCGdex), no ads / ad ID / financial features,
+      foreground-service declaration (media processing, screen video on Drive), listing text and the eight
+      screenshots uploaded, closed-testing release 0.1.0 (version code 1) sent for review.
+- [ ] **Owner: closed test.** When Google approves the release, send the opt-in link (Closed testing → Testers) to
+      testers. Production needs 12+ testers opted in for 14 days in a row (new personal account); fewer can start
+      now. Ideas: card groups, collectors' communities, tester-swap groups. Add testers' countries to the track (only
+      India and Ireland were set). Then "Apply for production" (asks how testing went and what changed).
+- [ ] Each new upload needs a higher `versionCode` (`app/build.gradle.kts`).
 - [ ] **Owner: back up the upload key** (`C:\Users\shikh\keys\slabless-upload.jks` and its password) somewhere off
       this PC. Created Dec 2 (CN=Slabless, Dublin IE, valid to 2054); `bundleRelease` now signs with it (SHA-256
       96:FC:EE:F4:…:E7:FA:12).
