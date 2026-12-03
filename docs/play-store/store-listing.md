@@ -24,12 +24,20 @@ Alternatives: "Slabless – Card Tracker" (23), "Slabless: Cards & Pre-grade" (2
 > No connection? Scans wait and are matched when you're back online.
 >
 > **Your collection, organised**
-> Sort cards into your own coloured binders, track every version and condition you own, and search by name or
-> number. Each card has its own page with its versions and your copies.
+> Sort cards into your own coloured binders, track every version and condition you own, and search by name,
+> number or set name. Browse as a list or a grid of card pictures. Each card has its own page with its versions and
+> your copies.
+>
+> **Complete your sets**
+> See how far along each set is, which cards you have and which are still missing.
 >
 > **Prices that stay up to date**
 > Cardmarket (EUR) prices with TCGplayer (USD) as a second source, refreshed once a day, with a 30- and 90-day
-> price chart for each card and your collection's total value.
+> price chart for each card and a chart of your collection's value over time.
+>
+> **Trade sheet**
+> Pick the cards you have for trade and the cards you're looking for, and share them as one picture, sized for a
+> story or a post.
 >
 > **Pre-grade: an estimate before you submit**
 > Record a short video of the card tilting under the phone's torch. Slabless measures centering, looks for
@@ -42,7 +50,7 @@ Alternatives: "Slabless – Card Tracker" (23), "Slabless: Cards & Pre-grade" (2
 > what it measured and why; you decide what to do with your card.
 >
 > **Private by design**
-> No accounts, no ads, no tracking. Your collection and pre-grades stay on your phone. Back up to a single file
+> No accounts and no ads. Your collection and pre-grades stay on your phone. Back up to a single file
 > (with your pre-grade pictures) whenever you like, or export a spreadsheet.
 >
 > **Make it yours**
@@ -52,7 +60,7 @@ Alternatives: "Slabless – Card Tracker" (23), "Slabless: Cards & Pre-grade" (2
 > Slabless is an independent, free app. It is not affiliated with or endorsed by any trading card game publisher.
 > Card names and images belong to their owners.
 
-(about 2,000 characters; room to add release highlights later)
+(about 2,500 characters; room to add release highlights later. Paste it as plain text: headings on their own line, no asterisks.)
 
 ## Category and tags
 
