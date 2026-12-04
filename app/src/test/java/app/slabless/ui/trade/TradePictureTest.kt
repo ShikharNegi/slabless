@@ -114,6 +114,78 @@ class TradePictureTest {
     }
 
     @Test
+    fun `few cards are drawn as big as fits, never bigger than one card alone`() {
+        val story = TradeLook(size = TradeSize.STORY)
+        val m = TradePicture.Metrics.of(TradeSize.STORY)
+        val one = TradePicture.plan(content(story, 1, 0), m, headerH = 200f)
+        assertThat(one.pages).hasSize(1)
+        assertThat(one.grid.fitted).isTrue()
+        assertThat(one.grid.tileW).isWithin(1f).of(m.contentW * m.maxTile)
+        assertThat(one.grid.k).isGreaterThan(1f)
+        assertThat(one.wantsLargePictures).isTrue()
+
+        val post = TradeLook(size = TradeSize.POST)
+        val pm = TradePicture.Metrics.of(TradeSize.POST)
+        val postOne = TradePicture.plan(content(post, 1, 0), pm, headerH = 160f).grid
+        val postTwo = TradePicture.plan(content(post, 2, 0), pm, headerH = 160f).grid
+        assertThat(postTwo.tileW).isAtMost(postOne.tileW + 0.5f)
+        assertThat(postTwo.cols).isAtLeast(2)
+
+        // the more cards, the smaller (or equal), but never below today's tile
+        val sizes = (1..8).map { TradePicture.plan(content(story, it, 0), m, headerH = 200f).grid.tileW }
+        assertThat(sizes).isInOrder(Comparator.reverseOrder<Float>())
+        assertThat(sizes.min()).isAtLeast(m.tileW - 0.5f)
+    }
+
+    @Test
+    fun `HAVE and WANT go side by side when that gives bigger cards`() {
+        val story = TradeLook(size = TradeSize.STORY)
+        val m = TradePicture.Metrics.of(TradeSize.STORY)
+        val oneEach = TradePicture.plan(content(story, 1, 1), m, headerH = 200f)
+        assertThat(oneEach.grid.side).isTrue()
+        assertThat(oneEach.pages.single().map { it.want }).containsExactly(false, true).inOrder()
+        // 3 + 2: side by side would make the cards smaller, so they stay stacked
+        assertThat(TradePicture.plan(content(story, 3, 2), m, headerH = 200f).grid.side).isFalse()
+        // one section only: never side by side
+        assertThat(TradePicture.plan(content(story, 2, 0), m, headerH = 200f).grid.side).isFalse()
+    }
+
+    @Test
+    fun `many cards keep today's grid over several pictures, and text-only tiles don't grow`() {
+        val story = TradeLook(size = TradeSize.STORY)
+        val m = TradePicture.Metrics.of(TradeSize.STORY)
+        val many = TradePicture.plan(content(story, 13, 6), m, headerH = 200f)
+        assertThat(many.grid).isEqualTo(m.standard)
+        assertThat(many.pages.size).isAtLeast(2)
+        assertThat(many.wantsLargePictures).isFalse()
+
+        val names = TradePicture.plan(content(story.copy(pictures = false), 1, 0), m, headerH = 200f).grid
+        assertThat(names.k).isEqualTo(1f)
+        assertThat(names.tileW).isGreaterThan(m.tileW)
+    }
+
+    @Test
+    fun `large pictures swap TCGdex's small address and leave others alone`() {
+        assertThat(TradeFaces.largePicture("https://assets.tcgdex.net/en/sv/sv03/125/low.webp"))
+            .isEqualTo("https://assets.tcgdex.net/en/sv/sv03/125/high.webp")
+        assertThat(TradeFaces.largePicture("own-picture:abc.jpg")).isEqualTo("own-picture:abc.jpg")
+        val c = TradeFaces.withLargePictures(content(TradeLook(), 1, 1).let { it.copy(have = it.have.map { f -> f.copy(picture = "x/low.webp") }) })
+        assertThat(c.have.single().picture).isEqualTo("x/high.webp")
+        assertThat(c.want.single().picture).isEqualTo("pic-20")
+    }
+
+    @Test
+    fun `draws few cards large`() {
+        save(TradePicture.render(content(TradeLook(), 1, 0), fonts, ::picture).single(), "trade_one_story")
+        save(TradePicture.render(content(TradeLook(size = TradeSize.POST), 1, 0), fonts, ::picture).single(), "trade_one_post")
+        val note = "Dublin · DM @cardfan"
+        save(TradePicture.render(content(TradeLook(style = TradeStyle.OCEAN, note = note, prices = true), 1, 1), fonts, ::picture).single(), "trade_side_story")
+        save(TradePicture.render(content(TradeLook(style = TradeStyle.JUNGLE, size = TradeSize.POST, note = note), 1, 2), fonts, ::picture).single(), "trade_side_post")
+        save(TradePicture.render(content(TradeLook(style = TradeStyle.NIGHT), 3, 0), fonts, ::picture).single(), "trade_three_story")
+        save(TradePicture.render(content(TradeLook(style = TradeStyle.CANDY, pictures = false), 2, 1), fonts) { null }.single(), "trade_few_names")
+    }
+
+    @Test
     fun `draws the story and the post`() {
         val story = TradeLook(note = "Dublin · DM @cardfan", prices = true)
         val pics = TradePicture.render(content(story, 6, 4), fonts, ::picture)

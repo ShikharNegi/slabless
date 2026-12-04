@@ -80,6 +80,19 @@ object TradeFaces {
         )
     }
 
+    /** The same faces with TCGdex's large pictures instead of the small ones (own pictures are already large). */
+    fun withLargePictures(content: TradePictureContent): TradePictureContent {
+        fun large(face: TradeCardFace) = face.copy(picture = face.picture?.let(::largePicture))
+        return content.copy(have = content.have.map(::large), want = content.want.map(::large))
+    }
+
+    /** ".../low.webp" → ".../high.webp" (how `CardCache` builds TCGdex's two sizes); anything else unchanged. */
+    fun largePicture(address: String): String =
+        if (address.endsWith(SMALL_SUFFIX)) address.removeSuffix(SMALL_SUFFIX) + LARGE_SUFFIX else address
+
+    private const val SMALL_SUFFIX = "/low.webp"
+    private const val LARGE_SUFFIX = "/high.webp"
+
     /** Trading shorthand for conditions: NM, EX, … */
     fun short(c: CardCondition): String = when (c) {
         CardCondition.MINT -> "M"
@@ -162,7 +175,9 @@ class TradeSheetViewModel @Inject constructor(
     /** Renders the pictures ([all]) or the first, scaled down for the preview; returns them and the page count. */
     private suspend fun render(sheet: TradeSheet, l: TradeLook, all: Boolean): Pair<List<Bitmap>, Int> {
         val wantCards = cards.getByIds(sheet.wants.map { it.cardId }).associateBy { it.id }
-        val content = TradeFaces.of(sheet, l, TradeFaces.date(clock), wantCards)
+        var content = TradeFaces.of(sheet, l, TradeFaces.date(clock), wantCards)
+        // few cards are drawn large: TCGdex's small pictures (245 px) would look soft there
+        if (l.pictures && TradePicture.plan(content, sharer.fonts).wantsLargePictures) content = TradeFaces.withLargePictures(content)
         if (l.pictures) {
             val missing = (content.have + content.want).mapNotNull { it.picture }.filter { it !in pictures }
             if (missing.isNotEmpty()) pictures += sharer.loadPictures(missing)

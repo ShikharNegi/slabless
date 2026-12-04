@@ -87,8 +87,8 @@ Last tidied: 2 Dec 2026.
       navigation rail on wide screens. Needs a mockup.
 - [ ] Maybe: a **"Select" button** on Collection (multi-select is long-press only), a **Stop** action on the
       "Analysing" notification, **app shortcuts** (long-press the icon: Scan a card, Pre-grade).
-- [ ] **Trade picture with few cards** (feedback, Dec 4; see `docs/feedback.md`): cards sized by how many there are
-      (1 large and centred, 2 side by side, …) and the block centred. Needs a mockup.
+- [ ] **Owner: try the new trade picture** with 1, 2 and a few cards (HAVE and WANT), Story and Post, and share one
+      to check the card pictures look sharp.
 - [ ] Maybe: **smaller install** (feedback, Dec 4: ~45 MB installed, ~20 MB download): a slimmer OpenCV build. Not
       before launch; see `docs/feedback.md`.
 - [ ] Lint: 6 "use the KTX function" suggestions in `ui/grades/share/PreGradeReport.kt`.

@@ -42,7 +42,7 @@ option 1.
 
 ### Trade picture with one card: "the image is small and looks awkward, can it be dynamic?"
 
-**Status:** open, worth doing (needs a mockup first).
+**Status:** done (Dec 4; mockup approved with HAVE and WANT side by side when that gives bigger cards).
 
 **Why it looks that way.** The picture always lays cards out in a fixed grid, 4 per row on a Story and 5 on a Post
 (`TradePicture.Metrics`), so a single card is a ~210 px tile in the top-left corner of a 1080 × 1920 picture, with

@@ -654,7 +654,12 @@ today).
   for" (Find a card = `SearchRoute(forTrade = true)`, a tap adds the result; "Looking for" toggle on card pages), then
   switches for card pictures (on) and prices (off; Cardmarket EUR only, "a guide only" with the date). Look settings in
   DataStore (`SettingsRepository.tradeLook`). `TradePicture` draws 1080×1920 / 1080×1350 bitmaps on Android's Canvas
-  (pure `paginate`: more cards than fit → several pictures, "1 of 2", sections "continued"); `TradeFaces` maps the
+  (pure `paginate`: more cards than fit → several pictures, "1 of 2", sections "continued"). Few cards are drawn as big
+  as fits (mockup approved Dec 2026, from feedback): `TradePicture.plan` tries 1..4 (Post 1..5) per row, the widest card
+  that fits everything on one picture, capped at 60% (Post 42%) of the width; with HAVE and WANT also side by side, each
+  in its half; the widest wins, never below today's tile (else today's grid and pages). Rows and the block are centred,
+  text grows with the card (×1–1.9, not for text-only tiles), and big tiles load TCGdex's large pictures
+  (`TradeFaces.withLargePictures`); `TradeFaces` maps the
   sheet (condition as NM/EX… beside a version); `TradeSharer` loads card pictures through Coil (software bitmaps),
   writes JPEGs to `cache/share/` and opens the share sheet (ACTION_SEND_MULTIPLE for several). "Made with Slabless"
   and the logo at the bottom. Tested by drawing to PNGs (`TradePictureTest`, `build/outputs/roborazzi/trade_*`).
