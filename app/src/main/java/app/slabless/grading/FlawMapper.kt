@@ -74,6 +74,8 @@ data class FlawMap(val marks: List<FlawMark>, val uncheckedFraction: Double)
 object FlawMapper {
     /** Tests only: called with every candidate mark, what became of it, and its [Shape]. */
     @Volatile internal var onComponent: ((FlawMark, String, Shape) -> Unit)? = null
+    /** Tests only: called with each map the marks are looked for in (name, one byte per pixel, width, height). */
+    @Volatile internal var onMap: ((String, ByteArray, Int, Int) -> Unit)? = null
 
     /** A candidate mark's line shape: angle of its long axis (0° = along the top edge), length and thickness, mm. */
     internal data class Shape(val angleDeg: Double, val lengthMm: Double, val thicknessMm: Double)
@@ -193,6 +195,16 @@ object FlawMapper {
         val rimIn = (r - RIM_MM * s) * (r - RIM_MM * s)
         val table = tableBeyondCurve(frames, w, h, s, cornerMm, c0, r - BAND_FROM_MM * s)
         fun inBand(x: Int, y: Int) = x >= edge && y >= edge && (x < innerX || y < innerY) && !table[y * w + x]
+        /** mm in from the card's outline, rounded corner included. */
+        fun depthMm(x: Int, y: Int) = (if (x < c0 && y < c0) r - kotlin.math.hypot(c0 - x, c0 - y) else min(x, y) - cornerMm * s) / s
+
+        /** How close to the outline a candidate comes, mm. */
+        fun shallowest(labels: IntArray, c: Int, left: Int, top: Int, bw: Int, bh: Int): Double {
+            var best = Double.MAX_VALUE
+            for (yy in top until top + bh) for (xx in left until left + bw) if (labels[yy * w + xx] == c) best = min(best, depthMm(xx, yy))
+            return best
+        }
+
         fun onRim(x: Int, y: Int) = x < c0 && y < c0 && (c0 - x) * (c0 - x) + (c0 - y) * (c0 - y) > rimIn
 
         val tops = ArrayList<ByteArray>(n)
@@ -310,6 +322,12 @@ object FlawMapper {
         for ((pass, raw) in listOf(PASS_FINE to persist, PASS_WHITE to lighter, PASS_ANGLE to flash)) {
             val kind = if (pass == PASS_ANGLE) MarkKind.ANGLE else MarkKind.PERSISTENT
             val data = normaliseLocally(withoutLongRuns(raw, w, h, innerX, innerY, s), w, h, s)
+            onMap?.let { report ->
+                val name = listOf("fine", "white", "angle")[pass]
+                report("$name-raw", raw, w, h)
+                report(name, data, w, h)
+                report("$name-band", ByteArray(w * h) { i -> if (inBand(i % w, i / w) && checked(i)) -1 else 0 }, w, h)
+            }
             val sample = ArrayList<Int>()
             for (y in 0 until h step 2) for (x in 0 until w step 2) {
                 val i = y * w + x
@@ -403,7 +421,7 @@ object FlawMapper {
                     if (holoFlash(frames, labelData, c, left.toInt(), top.toInt(), bw.toInt(), bh.toInt(), w, valid, glare)) { note("holoFlash(frames, labelData, c, left.toInt(), top.toInt(), b"); continue }
                 }
                 if (pass == PASS_WHITE) {
-                    if (mark.xMm >= EDGE_TOUCH_MM && mark.yMm >= EDGE_TOUCH_MM) { note("not at the cut edge"); continue }
+                    if (shallowest(labelData, c, left.toInt(), top.toInt(), bw.toInt(), bh.toInt()) >= EDGE_TOUCH_MM) { note("not at the cut edge"); continue }
                     note("kept")
                     whiteMarks += mark
                     continue

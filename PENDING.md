@@ -6,12 +6,10 @@ Last tidied: 2 Dec 2026.
 
 ## Waiting on the owner
 
-- [ ] **Re-check the worn-corner card (30th Celebration 084/128)** with a test build: its corners have big white spots
-      but every corner graded 9–10 (Dec 4). Fixed Dec 5 (whitening wider than 0.5 mm was invisible to the check; see
-      `CLAUDE.md`), but only checked on synthetic cards and clean recordings: the phone had the Play build, which keeps
-      no debug videos, so this card's close-ups were gone. A debug build can't update the Play build (different key):
-      export a backup with pictures first (Settings → Your data), uninstall, install the debug build, restore. Then a
-      detailed check of the card, and send the debug videos. Older results keep their old marks: pre-grade it again.
+- [ ] **Worn-corner card, full result:** the back corners now grade 10 / 9 / 8 / 7 from its recordings (video5);
+      pre-grade it again on the spare phone (S24 Ultra) once it has this build (marks are kept from when a card was
+      graded), check the result page agrees, and say
+      whether 7–8 feels right for those chips. The main phone (Play build) gets the fix with the next Play upload.
 - [ ] **Slab video** (a friend's ACE-graded card in its slab): quick check (Detailed off), front and back, then upload
       the debug videos (`scan_*.mp4`, `.txt`, `_motion.csv`) as `card-videos26-slab` with a screenshot of the ACE
       report's grades. Needed for slab mode (below) and the first comparison with a professional centering grade.

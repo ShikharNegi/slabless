@@ -434,11 +434,15 @@ today).
   nothing of a patch wider than itself (synthetic 2 mm chip, 0.6 mm-deep worn tip, 6 × 0.7 mm edge strip: no
   candidate at all). A second steady map (`lighterThanBorder`) = each pixel's median brightness over glare-free frames
   minus the border's usual brightness at the same depth in from the outline (rounded corner included), one profile
-  per edge; same rules as the fine map, plus the mark must start at the cut edge (< `EDGE_TOUCH_MM`: a label's light
-  end in the border isn't wear); a fine mark it overlaps counts once. A 2.5 mm top-hat was tried first and dropped:
+  per edge; same rules as the fine map, plus the mark must come within `EDGE_TOUCH_MM` of the outline, measured from
+  the rounded corner's curve there (`shallowest`; a label's light end in the border isn't wear, a fleck 0.4 mm in from
+  the curve is a chip); a fine mark it overlaps counts once. A 2.5 mm top-hat was tried first and dropped:
   the flattened view shows only 2 mm of table, so on a light table the cut edge itself read as a mark. The rim rule
   still applies (clean corners' rims read 0.3–0.54 mm² here), so a tip sliver under 0.8 mm² isn't flagged. On the
-  20 clean video1–4 close-ups every corner/edge grade is unchanged.
+  20 clean video1–4 close-ups every corner/edge grade is unchanged. Checked on the owner's worn card (video5, Dec 5,
+  S24 Ultra, blue back on a dark mat): back corners 10 / 9 / 8 / 7 (top-left washed out by glare; the other three show
+  white chips, the bottom-right one ~1.5 mm²), where they had been 9–10; its silver-bordered front shows no whitening
+  and stays 10. `FlawMapper.onMap` (tests only) hands out each map for looking at.
   Crease lines (`CreaseFinder`, called at the end of `FlawMapper.map`, mark kind CREASE): a folded corner leaves a
   thin line from the cut edge across the border into the face; FlawMapper only saw it in broken specks. Per border
   band (top, then the side one transposed; table beyond the cut edge replaced by the card's first row so wood grain

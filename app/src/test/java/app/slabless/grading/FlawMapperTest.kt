@@ -249,6 +249,18 @@ class FlawMapperTest {
     }
 
     @Test
+    fun `a white fleck just in from the rounded corner's curve is found`() {
+        // v5 back, bottom left: 0.4 mm in from the curve, but more than 0.6 mm from both straight edges
+        val map = FlawMapper.map(frames(soft = true) { m, _ ->
+            roundCorner(m, lightTable)
+            Imgproc.ellipse(m, Point(mm(1.4), mm(1.4)), org.opencv.core.Size(0.6 * S, 0.4 * S), 45.0, 0.0, 360.0, worn, -1)
+        })
+        val fleck = map.marks.single()
+        assertThat(fleck.xMm).isLessThan(2.0)
+        assertThat(fleck.yMm).isLessThan(2.0)
+    }
+
+    @Test
     fun `a light printed shape inside the border is not whitening`() {
         // a label's light end in the border (video4): steady, wide, but away from the cut edge
         val map = FlawMapper.map(frames(soft = true) { m, _ ->
