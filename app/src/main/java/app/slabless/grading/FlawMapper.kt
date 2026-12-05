@@ -129,6 +129,14 @@ object FlawMapper {
     private const val RIM_MM = 0.8
     private const val RIM_MAX_AREA_MM2 = 0.8
     private const val RIM_SHARE = 0.6
+    /**
+     * A white spot this small still counts at the corner when it is this clear and starts this far inside the
+     * rounded corner's curve (the rim's sheen straddles the curve; on the clean close-ups no white spot that
+     * starts inside it reached contrast 20).
+     */
+    private const val FLECK_MIN_AREA_MM2 = 0.1
+    private const val FLECK_MIN_CONTRAST = 40.0
+    private const val FLECK_INSIDE_MM = 0.1
     /** Table colour is sampled this far out from the card's edges... */
     private const val TABLE_FROM_MM = 0.3
     /** ...up to this short of the edge... */
@@ -352,7 +360,7 @@ object FlawMapper {
             val labelData = IntArray(w * h).also { labels.get(0, 0, it) }
             for (c in 1 until count) {
                 val area = stats.get(c, Imgproc.CC_STAT_AREA)[0] / (s * s)
-                if (area < MIN_AREA_MM2) continue
+                if (area < (if (pass == PASS_WHITE) FLECK_MIN_AREA_MM2 else MIN_AREA_MM2)) continue
                 val left = stats.get(c, Imgproc.CC_STAT_LEFT)[0]
                 val top = stats.get(c, Imgproc.CC_STAT_TOP)[0]
                 val bw = stats.get(c, Imgproc.CC_STAT_WIDTH)[0]
@@ -381,7 +389,13 @@ object FlawMapper {
                 // (a chip): a patch as deep as the border and long along it is the stock's grain.
                 val patch = (sideDeep && mark.heightMm >= GRAIN_LENGTH_MM) || (topDeep && mark.widthMm >= GRAIN_LENGTH_MM)
                 if (!atCorner && patch) { note("!atCorner && patch"); continue }
-                if (atCorner && area < RIM_MAX_AREA_MM2) {
+                // A white fleck chipped out just inside the rounded corner (video6, Dec 5: ~0.2 mm², 0.1–0.9 mm in
+                // from the curve on a dark-blue back) is small and lies on the rim, but the rim's sheen straddles the
+                // curve and is fainter: a clear spot that starts inside the curve is a chip.
+                val fleck = pass == PASS_WHITE && atCorner && mark.contrast >= FLECK_MIN_CONTRAST &&
+                    shallowest(labelData, c, left.toInt(), top.toInt(), bw.toInt(), bh.toInt()) >= FLECK_INSIDE_MM
+                if (area < MIN_AREA_MM2 && !fleck) continue
+                if (atCorner && area < RIM_MAX_AREA_MM2 && !fleck) {
                     var on = 0
                     var all = 0
                     for (yy in top.toInt() until (top + bh).toInt()) for (xx in left.toInt() until (left + bw).toInt()) {

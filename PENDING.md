@@ -6,10 +6,10 @@ Last tidied: 2 Dec 2026.
 
 ## Waiting on the owner
 
-- [ ] **Worn-corner card, full result:** the back corners now grade 10 / 9 / 8 / 7 from its recordings (video5);
-      pre-grade it again on the spare phone (S24 Ultra) once it has this build (marks are kept from when a card was
-      graded), check the result page agrees, and say
-      whether 7–8 feels right for those chips. The main phone (Play build) gets the fix with the next Play upload.
+- [ ] **Worn-corner card, full result:** re-graded on the spare (video6, Dec 5): the big bottom-right chip was found
+      but the small bottom-left fleck wasn't; now fixed (back corners 10 / 10 / 9 / 7 from that recording). Pre-grade it
+      once more on the spare with this build and say whether the result feels right. The main phone (Play build) gets
+      the fixes with the next Play upload.
 - [ ] **Slab video** (a friend's ACE-graded card in its slab): quick check (Detailed off), front and back, then upload
       the debug videos (`scan_*.mp4`, `.txt`, `_motion.csv`) as `card-videos26-slab` with a screenshot of the ACE
       report's grades. Needed for slab mode (below) and the first comparison with a professional centering grade.

@@ -23,6 +23,13 @@ class GradeEstimatorTest {
     }
 
     @Test
+    fun `a small stark white fleck costs a point, a small faint mark doesn't`() {
+        assertThat(GradeEstimator.cornerGrade(GradeEstimator.severity(mark(1.5, 0.8, 0.21, contrast = 70.0)))).isEqualTo(9)
+        assertThat(GradeEstimator.cornerGrade(GradeEstimator.severity(mark(1.5, 0.8, 0.21, contrast = 20.0)))).isEqualTo(10)
+        assertThat(GradeEstimator.cornerGrade(GradeEstimator.severity(mark(1.5, 0.8, 0.05, contrast = 70.0)))).isEqualTo(10)
+    }
+
+    @Test
     fun `a quick check can't promise a top grade and says why`() {
         val e = GradeEstimator.estimate(SideInput(centering(2.4, 2.5, 3.0, 2.3)))
         assertThat(e.confidence).isEqualTo(Confidence.LOW)

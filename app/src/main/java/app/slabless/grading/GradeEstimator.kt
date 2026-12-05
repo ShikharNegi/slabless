@@ -67,6 +67,12 @@ object GradeEstimator {
     private const val MIN_SEVERITY = 0.8
     private const val REFERENCE_CONTRAST = 20.0
     private const val MAX_CONTRAST = 40.0
+    /**
+     * A mark at least this stark and this big costs a point however small (no mark kept on the clean close-ups
+     * reached contrast 25; the chips on the worn test card read 70–100).
+     */
+    private const val CLEAR_CONTRAST = 40.0
+    private const val CLEAR_MIN_AREA_MM2 = 0.1
     /** Marks starting within this distance of both edges belong to the corner. */
     private const val CORNER_MM = 4.0
     /**
@@ -264,12 +270,14 @@ object GradeEstimator {
     /**
      * A mark's area in mm², scaled by how strongly it stands out (contrast 20 = as is, up to 2×
      * for stark marks, less for faint ones; marks saved before contrast was measured count as is),
-     * and less for marks seen only at some angles.
+     * and less for marks seen only at some angles. A small stark spot costs at least a point.
      */
     fun severity(m: FlawMark): Double {
         if (m.kind == MarkKind.CREASE) return CREASE_SEVERITY
         val stands = if (m.contrast <= 0.0) 1.0 else min(m.contrast, MAX_CONTRAST) / REFERENCE_CONTRAST
-        return m.areaMm2 * stands * if (m.kind == MarkKind.ANGLE) ANGLE_WEIGHT else 1.0
+        val severity = m.areaMm2 * stands * if (m.kind == MarkKind.ANGLE) ANGLE_WEIGHT else 1.0
+        // a small but stark spot (a white fleck on a dark border) is plain to see: it costs a point
+        return if (m.contrast >= CLEAR_CONTRAST && m.areaMm2 >= CLEAR_MIN_AREA_MM2) max(severity, MIN_SEVERITY) else severity
     }
 
     private fun weight(m: FlawMark) = severity(m)

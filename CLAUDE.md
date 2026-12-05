@@ -442,7 +442,12 @@ today).
   20 clean video1–4 close-ups every corner/edge grade is unchanged. Checked on the owner's worn card (video5, Dec 5,
   S24 Ultra, blue back on a dark mat): back corners 10 / 9 / 8 / 7 (top-left washed out by glare; the other three show
   white chips, the bottom-right one ~1.5 mm²), where they had been 9–10; its silver-bordered front shows no whitening
-  and stays 10. `FlawMapper.onMap` (tests only) hands out each map for looking at.
+  and stays 10. `FlawMapper.onMap` (tests only) hands out each map for looking at. Small chips (video6, Dec 5, same card on a red mat): the bottom-left
+  fleck read 0.21 mm² there (≈0.1–0.18 by eye in the median; video5's 1.34 had joined something beside it), under the
+  0.25 mm² minimum and on the rim. A white-map spot at the corner of ≥0.1 mm², contrast ≥40, starting ≥0.1 mm inside
+  the curve (`FLECK_*`; the rim's sheen straddles the curve, and no clean white spot starting inside it reached 20) is
+  kept, and `GradeEstimator.severity` gives any mark of contrast ≥40 and ≥0.1 mm² at least 0.8 (one point: no kept mark
+  on the clean close-ups reached 25). Back corners now 10 / 10 / 9 / 7 on video6; the other 30 close-ups unchanged.
   Crease lines (`CreaseFinder`, called at the end of `FlawMapper.map`, mark kind CREASE): a folded corner leaves a
   thin line from the cut edge across the border into the face; FlawMapper only saw it in broken specks. Per border
   band (top, then the side one transposed; table beyond the cut edge replaced by the card's first row so wood grain
