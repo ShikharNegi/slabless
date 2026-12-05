@@ -6,6 +6,12 @@ Last tidied: 2 Dec 2026.
 
 ## Waiting on the owner
 
+- [ ] **Re-check the worn-corner card (30th Celebration 084/128)** with a test build: its corners have big white spots
+      but every corner graded 9–10 (Dec 4). Fixed Dec 5 (whitening wider than 0.5 mm was invisible to the check; see
+      `CLAUDE.md`), but only checked on synthetic cards and clean recordings: the phone had the Play build, which keeps
+      no debug videos, so this card's close-ups were gone. A debug build can't update the Play build (different key):
+      export a backup with pictures first (Settings → Your data), uninstall, install the debug build, restore. Then a
+      detailed check of the card, and send the debug videos. Older results keep their old marks: pre-grade it again.
 - [ ] **Slab video** (a friend's ACE-graded card in its slab): quick check (Detailed off), front and back, then upload
       the debug videos (`scan_*.mp4`, `.txt`, `_motion.csv`) as `card-videos26-slab` with a screenshot of the ACE
       report's grades. Needed for slab mode (below) and the first comparison with a professional centering grade.
@@ -48,6 +54,8 @@ Last tidied: 2 Dec 2026.
 - [ ] **Surface check tuning** once there are more recordings: false marks per side (card backs flag a few printed
       spots) and the threshold (score 4).
 - [ ] **Shallow dents** aren't found (they score like noise). Idea: join the 2 mm line pieces into longer curves.
+- [ ] **Thin tip whitening** (a sliver along the rounded corner's curve, under 0.8 mm²) still isn't flagged: the rim
+      rule drops it, because clean corners' rims read the same (0.3–0.54 mm² on video1–4). Bigger white corners are.
 - [ ] **Holo confetti and glare speckle** still read as small persistent marks in the close-ups (a colour rule there
       risks missing whitening on blue backs).
 - [ ] **Fewer frames in the bottom close-ups** (video3/4: 5–6 of 15 lined up, and the bottom-right matched the print

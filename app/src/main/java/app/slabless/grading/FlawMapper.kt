@@ -51,6 +51,9 @@ data class FlawMap(val marks: List<FlawMark>, val uncheckedFraction: Double)
  * The method, and why (tuned on real tilt footage of deliberately damaged cards):
  * - Each frame's bright, thin details are picked out with a top-hat. Damage shows bright under the
  *   torch: whitening and chips expose the white core, scratches catch the light.
+ * - A top-hat only sees things narrower than itself (0.5 mm), so whitening and chips are also looked for
+ *   whole: where the border is steadily lighter than it usually is at the same depth in from the cut edge.
+ *   Only patches starting at the cut edge count there (a light printed shape inside the border isn't wear).
  * - Torch glare lights the surface grain everywhere under it. Per frame, pixels much brighter than
  *   the border's usual colour (after a wide blur, so a small white chip doesn't count) are left out,
  *   and each pixel is stacked only from the frames where it was clear. Where glare covered nearly
@@ -103,6 +106,11 @@ object FlawMapper {
     private const val BAND_INNER_GAP_MM = 0.3
     private const val ALONG_MM = 8.0
     private const val TOP_HAT_PX = 15.0
+    /** Depth steps (px) of the border's brightness profile that whitening is measured against. */
+    private const val DEPTH_BIN_PX = 3.0
+    private const val PASS_FINE = 0
+    private const val PASS_WHITE = 1
+    private const val PASS_ANGLE = 2
     private const val GLARE_SIGMA_MM = 1.5
     private const val GLARE_RATIO = 1.4
     private const val GLARE_ADD = 20.0
@@ -192,6 +200,7 @@ object FlawMapper {
         val valid = ArrayList<BooleanArray>(n)
         val seen = IntArray(w * h)
         val topKernel = Imgproc.getStructuringElement(Imgproc.MORPH_ELLIPSE, Size(TOP_HAT_PX, TOP_HAT_PX))
+        val grays = ArrayList<ByteArray>(n)
         // Where a frame has no picture (black, outside what the close-up showed), the top-hat's
         // neighbourhood reaches into black and makes the border beside it look bright: only pixels
         // at least that far from a frame's uncovered part count for that frame.
@@ -210,6 +219,7 @@ object FlawMapper {
             val top = Mat()
             Imgproc.morphologyEx(gray, top, Imgproc.MORPH_TOPHAT, topKernel)
             tops += ByteArray(w * h).also { top.get(0, 0, it) }
+            grays += ByteArray(w * h).also { gray.get(0, 0, it) }
             top.release()
             val blur = Mat()
             Imgproc.GaussianBlur(gray, blur, Size(0.0, 0.0), GLARE_SIGMA_MM * s)
@@ -228,22 +238,30 @@ object FlawMapper {
         coverKernel.release()
 
         val persist = ByteArray(w * h)
+        val steady = IntArray(w * h)
         val flash = ByteArray(w * h)
         val clear = IntArray(w * h)
         val vals = IntArray(n)
+        val grayVals = IntArray(n)
         for (i in 0 until w * h) {
             var k = 0
-            for (f in 0 until n) if (valid[f][i] && !glare[f][i]) vals[k++] = tops[f][i].toInt() and 0xff
+            for (f in 0 until n) if (valid[f][i] && !glare[f][i]) {
+                grayVals[k] = grays[f][i].toInt() and 0xff
+                vals[k++] = tops[f][i].toInt() and 0xff
+            }
             clear[i] = k
             if (k < 3) continue
             vals.sort(0, k)
+            grayVals.sort(0, k)
             val median = vals[k / 2]
             val high = vals[k - 1 - k / 6] // ignores the brightest ~15%: a single flash of glare
             persist[i] = median.toByte()
+            steady[i] = grayVals[k / 2]
             flash[i] = (high - median).coerceIn(0, 255).toByte()
         }
         val minClear = max(3.0, n * MIN_CLEAR)
         fun checked(i: Int) = seen[i] > n * 0.6 && clear[i] >= minClear
+        val lighter = lighterThanBorder(steady, w, h, s, cornerMm, c0, r) { x, y -> inBand(x, y) && checked(y * w + x) }
 
         // How much printed detail the border usually shows (the steady top-hat, before the long-run removal and
         // local normalising that the mark search uses): its median and spread over the band, for [printDetail].
@@ -284,7 +302,13 @@ object FlawMapper {
         }
 
         val marks = ArrayList<FlawMark>()
-        for ((kind, raw) in listOf(MarkKind.PERSISTENT to persist, MarkKind.ANGLE to flash)) {
+        val whiteMarks = ArrayList<FlawMark>()
+        // The fine top-hat sees specks and thin lines, but nothing of a patch wider than itself: whitening or a
+        // chip a millimetre or two across was missed whole (Dec 2026: a corner worn white read as clean). The
+        // lighter-than-the-border map sees such patches whole. It also sees printed shapes in the border (a
+        // label's light end), which whitening isn't: whitening starts at the cut edge.
+        for ((pass, raw) in listOf(PASS_FINE to persist, PASS_WHITE to lighter, PASS_ANGLE to flash)) {
+            val kind = if (pass == PASS_ANGLE) MarkKind.ANGLE else MarkKind.PERSISTENT
             val data = normaliseLocally(withoutLongRuns(raw, w, h, innerX, innerY, s), w, h, s)
             val sample = ArrayList<Int>()
             for (y in 0 until h step 2) for (x in 0 until w step 2) {
@@ -324,7 +348,7 @@ object FlawMapper {
                     cnt++
                 }
                 val mark = FlawMark(kind, left / s - cornerMm, top / s - cornerMm, bw / s, bh / s, area, if (cnt == 0) 0.0 else sum / cnt / mad)
-                fun note(verdict: String) = onComponent?.invoke(mark, verdict, shapeOf(labelData, c, left.toInt(), top.toInt(), bw.toInt(), bh.toInt(), w, s))
+                fun note(verdict: String) = onComponent?.invoke(mark, if (pass == PASS_WHITE) "[white] $verdict" else verdict, shapeOf(labelData, c, left.toInt(), top.toInt(), bw.toInt(), bh.toInt(), w, s))
                 // depth across the border and length along it, for the side edge and the top edge
                 val sideDeep = mark.xMm < 0.6 && mark.widthMm >= GRAIN_DEPTH_SHARE * (depthX - BAND_FROM_MM)
                 val topDeep = mark.yMm < 0.6 && mark.heightMm >= GRAIN_DEPTH_SHARE * (depthY - BAND_FROM_MM)
@@ -378,11 +402,20 @@ object FlawMapper {
                     // confetti border, card-videos12), not damage.
                     if (holoFlash(frames, labelData, c, left.toInt(), top.toInt(), bw.toInt(), bh.toInt(), w, valid, glare)) { note("holoFlash(frames, labelData, c, left.toInt(), top.toInt(), b"); continue }
                 }
+                if (pass == PASS_WHITE) {
+                    if (mark.xMm >= EDGE_TOUCH_MM && mark.yMm >= EDGE_TOUCH_MM) { note("not at the cut edge"); continue }
+                    note("kept")
+                    whiteMarks += mark
+                    continue
+                }
                 note("kept")
                 marks += mark
             }
             listOf(mask, labels, stats, centroids).forEach { it.release() }
         }
+        // A patch both maps found counts once, as the lighter-than-the-border map sees it (whole).
+        marks.removeAll { m -> m.kind == MarkKind.PERSISTENT && whiteMarks.any { it.overlaps(m) } }
+        marks += whiteMarks
         marks += CreaseFinder.find(frames, depthX, depthY, s, cornerMm)
         return FlawMap(marks, if (bandPx == 0) 1.0 else uncheckedPx.toDouble() / bandPx)
     }
@@ -508,6 +541,46 @@ object FlawMapper {
         lastTableInfo = "table Lab %s spread85 %.1f limit %.1f px %d".format(ref.joinToString(","), dists[(dists.size * 0.85).toInt()], limit, count)
         return out
     }
+
+    /**
+     * How much lighter than the border each pixel steadily is ([steady]: its median brightness over the glare-free
+     * frames): against the border's usual brightness at the same depth in from the card's outline (rounded corner
+     * included), along the same edge. Whitening and chips are the white core showing; this sees a patch whole, which a
+     * top-hat narrower than the patch doesn't, and it never compares the border with the table or the art beside it.
+     */
+    private fun lighterThanBorder(
+        steady: IntArray, w: Int, h: Int, s: Double, cornerMm: Double, c0: Double, r: Double,
+        band: (Int, Int) -> Boolean,
+    ): ByteArray {
+        val edge = cornerMm * s
+        fun depth(x: Int, y: Int) = if (x < c0 && y < c0) r - kotlin.math.hypot(c0 - x, c0 - y) else min(x, y) - edge
+        val bins = (BAND_TO_MM * s / DEPTH_BIN_PX).toInt() + 2
+        fun bin(x: Int, y: Int) = (depth(x, y) / DEPTH_BIN_PX).toInt().coerceIn(0, bins - 1)
+        // one profile per edge: the side (vertical) edge where x < y, the top edge otherwise
+        val samples = Array(2) { Array(bins) { ArrayList<Int>() } }
+        for (y in 0 until h step 2) for (x in 0 until w step 2) {
+            if (band(x, y)) samples[if (x < y) 0 else 1][bin(x, y)] += steady[y * w + x]
+        }
+        val profile = Array(2) { e ->
+            IntArray(bins) { b -> samples[e][b].let { l -> if (l.size < 20) -1 else l.sorted()[l.size / 2] } }
+        }
+        // a depth with too few samples takes the nearest one that has them
+        for (e in 0..1) {
+            for (b in 1 until bins) if (profile[e][b] < 0) profile[e][b] = profile[e][b - 1]
+            for (b in bins - 2 downTo 0) if (profile[e][b] < 0) profile[e][b] = profile[e][b + 1]
+        }
+        val out = ByteArray(w * h)
+        for (y in 0 until h) for (x in 0 until w) {
+            if (!band(x, y)) continue
+            val ref = profile[if (x < y) 0 else 1][bin(x, y)]
+            if (ref < 0) continue
+            out[y * w + x] = (steady[y * w + x] - ref).coerceIn(0, 255).toByte()
+        }
+        return out
+    }
+
+    private fun FlawMark.overlaps(o: FlawMark) =
+        xMm < o.xMm + o.widthMm && o.xMm < xMm + widthMm && yMm < o.yMm + o.heightMm && o.yMm < yMm + heightMm
 
     /** Subtracts an opening with a long line along each edge's band: removes bright runs along the edges. */
     private fun withoutLongRuns(src: ByteArray, w: Int, h: Int, innerX: Double, innerY: Double, s: Double): ByteArray {

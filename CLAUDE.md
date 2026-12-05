@@ -430,6 +430,15 @@ today).
   the chip, fold whitening, both corner scratches and right-edge marks, with no left-edge false marks.
   `FlawMark.contrast` = mean of the mark above the band's median in MADs (threshold 8); long (≥5 mm)
   faint (<18) strips along an edge are dropped as grain.
+  Wide whitening (Dec 2026, owner: a card's corners had big white spots, all graded 10): the 0.5 mm top-hat sees
+  nothing of a patch wider than itself (synthetic 2 mm chip, 0.6 mm-deep worn tip, 6 × 0.7 mm edge strip: no
+  candidate at all). A second steady map (`lighterThanBorder`) = each pixel's median brightness over glare-free frames
+  minus the border's usual brightness at the same depth in from the outline (rounded corner included), one profile
+  per edge; same rules as the fine map, plus the mark must start at the cut edge (< `EDGE_TOUCH_MM`: a label's light
+  end in the border isn't wear); a fine mark it overlaps counts once. A 2.5 mm top-hat was tried first and dropped:
+  the flattened view shows only 2 mm of table, so on a light table the cut edge itself read as a mark. The rim rule
+  still applies (clean corners' rims read 0.3–0.54 mm² here), so a tip sliver under 0.8 mm² isn't flagged. On the
+  20 clean video1–4 close-ups every corner/edge grade is unchanged.
   Crease lines (`CreaseFinder`, called at the end of `FlawMapper.map`, mark kind CREASE): a folded corner leaves a
   thin line from the cut edge across the border into the face; FlawMapper only saw it in broken specks. Per border
   band (top, then the side one transposed; table beyond the cut edge replaced by the card's first row so wood grain

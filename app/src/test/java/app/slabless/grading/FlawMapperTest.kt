@@ -23,7 +23,7 @@ class FlawMapperTest {
 
     private fun mm(v: Double) = (2 + v) * S
 
-    private fun frame(rng: Random, draw: (Mat, Int) -> Unit = { _, _ -> }, index: Int = 0, glare: Boolean = false): Mat {
+    private fun frame(rng: Random, draw: (Mat, Int) -> Unit = { _, _ -> }, index: Int = 0, glare: Boolean = false, soft: Boolean = false): Mat {
         val m = Mat(SIZE, SIZE, CvType.CV_8UC3, Scalar(70.0, 120.0, 160.0)) // table (BGR)
         Imgproc.rectangle(m, Point(mm(0.0), mm(0.0)), Point(SIZE.toDouble(), SIZE.toDouble()), Scalar(120.0, 40.0, 25.0), -1) // border
         Imgproc.rectangle(m, Point(mm(3.0), mm(3.0)), Point(SIZE.toDouble(), SIZE.toDouble()), Scalar(215.0, 170.0, 130.0), -1) // art
@@ -39,12 +39,14 @@ class FlawMapperTest {
             for (c in 0..2) data[i + c] = ((data[i + c].toInt() and 0xff) + noise).coerceIn(0, 255).toByte()
         }
         m.put(0, 0, data)
+        // a flattened 4K frame is a little soft
+        if (soft) Imgproc.GaussianBlur(m, m, org.opencv.core.Size(0.0, 0.0), 1.2)
         return m
     }
 
-    private fun frames(count: Int = 12, glare: Boolean = false, draw: (Mat, Int) -> Unit = { _, _ -> }): List<Mat> {
+    private fun frames(count: Int = 12, glare: Boolean = false, soft: Boolean = false, draw: (Mat, Int) -> Unit = { _, _ -> }): List<Mat> {
         val rng = Random(7)
-        return List(count) { frame(rng, draw, it, glare) }
+        return List(count) { frame(rng, draw, it, glare, soft) }
     }
 
     @Test
@@ -201,6 +203,64 @@ class FlawMapperTest {
         val mark = map.marks.single()
         assertThat(mark.xMm).isLessThan(1.5)
         assertThat(mark.yMm).isLessThan(1.5)
+    }
+
+    private val lightTable = Scalar(190.0, 190.0, 190.0) // below 200: the frames add glare grain above that
+    /** Whitening: an even light grey-white (below 200, so the frames add no glare grain to it). */
+    private val worn = Scalar(198.0, 198.0, 198.0)
+
+    @Test
+    fun `a corner worn white is found whole, not just its rim`() {
+        // A patch of whitening wider than the fine top-hat (0.5 mm) used to give only specks along its rim, and a
+        // white corner on a real card read as clean. On a light table, where the table beside it is as light.
+        val map = FlawMapper.map(frames(soft = true) { m, _ ->
+            roundCorner(m, lightTable)
+            Imgproc.ellipse(m, Point(mm(3.5), mm(3.5)), org.opencv.core.Size(3.3 * S, 3.3 * S), 0.0, 190.0, 260.0, worn, (0.9 * S).toInt())
+        })
+        val mark = map.marks.single()
+        assertThat(mark.kind).isEqualTo(MarkKind.PERSISTENT)
+        assertThat(mark.xMm).isLessThan(1.0)
+        assertThat(mark.yMm).isLessThan(1.0)
+        assertThat(mark.areaMm2).isGreaterThan(1.5)
+    }
+
+    @Test
+    fun `a wide white chip on the edge is found whole`() {
+        val map = FlawMapper.map(frames(soft = true) { m, _ ->
+            roundCorner(m, lightTable)
+            Imgproc.circle(m, Point(mm(0.6), mm(7.0)), S.toInt(), worn, -1)
+        })
+        val chip = map.marks.single()
+        assertThat(chip.xMm).isLessThan(0.6)
+        assertThat(chip.yMm).isWithin(0.5).of(6.0)
+        assertThat(chip.areaMm2).isGreaterThan(2.0)
+    }
+
+    @Test
+    fun `edge whitening 0_7 mm deep and 6 mm long is found whole`() {
+        val map = FlawMapper.map(frames(soft = true) { m, _ ->
+            roundCorner(m, lightTable)
+            Imgproc.rectangle(m, Point(mm(5.0), mm(0.0)), Point(mm(11.0), mm(0.7)), worn, -1)
+        })
+        val strip = map.marks.single()
+        assertThat(strip.yMm).isLessThan(0.6)
+        assertThat(strip.widthMm).isGreaterThan(5.0)
+        assertThat(strip.areaMm2).isGreaterThan(2.5)
+    }
+
+    @Test
+    fun `a light printed shape inside the border is not whitening`() {
+        // a label's light end in the border (video4): steady, wide, but away from the cut edge
+        val map = FlawMapper.map(frames(soft = true) { m, _ ->
+            roundCorner(m, lightTable)
+            Imgproc.circle(m, Point(mm(1.8), mm(8.0)), (0.6 * S).toInt(), worn, -1)
+        })
+        assertThat(map.marks.filter { it.kind == MarkKind.PERSISTENT }).isEmpty()
+    }
+
+    @Test
+    fun `a clean corner on a light table has no marks`() {
+        assertThat(FlawMapper.map(frames(soft = true) { m, _ -> roundCorner(m, lightTable) }).marks).isEmpty()
     }
 
     @Test
