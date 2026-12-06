@@ -1,5 +1,6 @@
 package app.slabless.ui.scan
 
+import app.slabless.ui.components.showUndo
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -101,7 +102,7 @@ fun ScanReviewScreen(
             snackbar.currentSnackbarData?.dismiss()
             when (event) {
                 is ReviewEvent.Removed -> {
-                    val result = snackbar.showSnackbar("Removed ${event.title}", actionLabel = "Undo", duration = SnackbarDuration.Long)
+                    val result = snackbar.showUndo("Removed ${event.title}")
                     if (result == SnackbarResult.ActionPerformed) viewModel.undoRemove(event.item)
                 }
                 is ReviewEvent.WaitingNotFound -> snackbar.showSnackbar(

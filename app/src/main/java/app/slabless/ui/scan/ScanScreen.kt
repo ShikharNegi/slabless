@@ -1,5 +1,6 @@
 package app.slabless.ui.scan
 
+import app.slabless.ui.components.showUndo
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -121,7 +122,7 @@ fun ScanScreen(
                     duration = SnackbarDuration.Long,
                 )
                 is ScanEvent.Removed -> {
-                    val result = snackbar.showSnackbar("Removed ${event.title}", actionLabel = "Undo", duration = SnackbarDuration.Long)
+                    val result = snackbar.showUndo("Removed ${event.title}")
                     if (result == SnackbarResult.ActionPerformed) viewModel.undoRemove(event.item)
                 }
             }

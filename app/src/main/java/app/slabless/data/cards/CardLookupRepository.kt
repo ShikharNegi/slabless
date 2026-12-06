@@ -154,7 +154,7 @@ class CardLookupRepository @Inject constructor(
         var scored = scoreAll(pool, reading, evidence)
         if ((scored.maxOfOrNull { it.score } ?: 0.0) < CONFIDENT) {
             // the number (or the set code) may have found another card: also look by the set code and the name read
-            val more = physical(withReprints(bySetCode(reading, evidence) + byReadName(reading.name)))
+            val more = physical(withReprints(bySetCode(reading, evidence) + byReadName(reading.name, evidence)))
                 .filter { m -> pool.none { it.id == m.id } }
             if (more.isNotEmpty()) {
                 pool = pool + more
@@ -163,6 +163,8 @@ class CardLookupRepository @Inject constructor(
         }
         val best = scored.maxOfOrNull { it.score } ?: return emptyList()
         DebugScanLog.note(scored.sortedByDescending { it.score }.joinToString("; ") { "%s %.1f (%s)".format(it.card.id, it.score, it.why) })
+        // nothing read fits any of them (a stray word taken for the name): not found, rather than a guess
+        if (best < MIN_SCORE) return emptyList()
         return scored.filter { it.score >= best - KEEP_MARGIN }
     }
 
@@ -197,18 +199,31 @@ class CardLookupRepository @Inject constructor(
     }
 
     /**
-     * Cards with the name read, tried as read, tidied, and last as its longest word alone (a name read with junk
-     * before it, "SAce Velvetail", finds nothing as a whole).
+     * Cards with the name read, tried as read, tidied, then as its longest word alone (a name read with junk before
+     * it, "SAce Velvetail", finds nothing as a whole) and that word without its last letter or two (a short name with
+     * its card-type mark misread onto it: "MeweX", "MewR"). Of the names a search finds, the one that best appears in
+     * everything read (the longer on a tie: "… ex" over the plain name when both were read) is then searched on its
+     * own, so all its printings are fetched rather than the first few of every card containing the word.
      */
-    private suspend fun byReadName(read: String?): List<TcgdexCard> {
+    private suspend fun byReadName(read: String?, evidence: ScanEvidence): List<TcgdexCard> {
         val name = read?.takeIf { it.isNotBlank() }?.let(CardNameGuesser::tidy) ?: return emptyList()
         val longest = name.split(Regex("[^\\p{L}]+")).maxByOrNull { it.length }?.takeIf { it.length >= LONGEST_WORD_FROM }
-        val spellings = (spellingsOf(name).filterNot { it == stem(name) } + listOfNotNull(longest)).distinct()
-        for (spelling in spellings) byName(spelling).ifEmpty { null }?.let { return it }
+        val shortened = (1..MARK_LETTERS).mapNotNull { n -> longest?.dropLast(n)?.takeIf { it.length >= LONGEST_WORD_FROM } }
+        val spellings = (spellingsOf(name).filterNot { it == stem(name) } + listOfNotNull(longest) + shortened).distinct()
+        val rank = { found: String -> maxOf(NameSimilarity.score(name, found), evidence.mention(found)) }
+        for (spelling in spellings) {
+            val names = notFoundAsNull { api.searchByName("like:$spelling", perPage = NAME_RESULTS) }.orEmpty()
+                .filterNot { TcgdexFilters.isPocketCard(it.id, it.image) }.map { it.name }.distinct()
+            val top = names.maxOfOrNull(rank) ?: continue
+            // names that read the same ("… ex" and "…-EX") are all searched: the attacks read tell them apart
+            val longestTied = names.filter { rank(it) >= top - TIE }.maxOf { it.length }
+            return names.filter { rank(it) >= top - TIE && it.length == longestTied }.take(MAX_NAMES)
+                .flatMap { byName(it, rank) }
+        }
         return emptyList()
     }
 
-    private val setsByCode =java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+    private val setsByCode = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
 
     /** The cards a number found, plus anniversary reprints that print the same number ([ClassicReprints]). */
     private suspend fun withReprints(cards: List<TcgdexCard>): List<TcgdexCard> = cards + (reprints?.of(cards) ?: emptyList())
@@ -273,14 +288,14 @@ class CardLookupRepository @Inject constructor(
     }
 
     /** Cards named like [name]: best name match first, then newest set (a common name has 40+ printings). */
-    private suspend fun byName(name: String): List<TcgdexCard> {
+    private suspend fun byName(name: String, rank: (String) -> Double = { NameSimilarity.score(name, it) }): List<TcgdexCard> {
         val briefs = api.searchByName("like:$name", perPage = NAME_RESULTS)
             .filterNot { TcgdexFilters.isPocketCard(it.id, it.image) }
         if (briefs.isEmpty()) return emptyList()
         val age = sets.listOrder()
         return briefs
             .sortedWith(
-                compareByDescending<TcgdexCardBrief> { NameSimilarity.score(name, it.name) }
+                compareByDescending<TcgdexCardBrief> { rank(it.name) }
                     .thenByDescending { age[it.id.substringBeforeLast('-')] ?: -1 },
             )
             .take(MAX_DETAILS)
@@ -317,8 +332,14 @@ class CardLookupRepository @Inject constructor(
         const val MAX_SETS = 6
         /** Below this score no candidate clearly fits the text read: look further ([CardScorer]). */
         const val CONFIDENT = 6.0
+        /** Below this nothing read fits: a whole name read scores 3, a number and total 4. */
+        const val MIN_SCORE = 2.75
+        private const val TIE = 0.001
+        private const val MAX_NAMES = 3
         /** A name's longest word is searched alone from this many letters. */
-        const val LONGEST_WORD_FROM = 4
+        const val LONGEST_WORD_FROM = 3
+        /** A card-type mark misread onto a name ("eX", "ER", "@R") is up to this many letters. */
+        const val MARK_LETTERS = 2
         /** Cards scoring within this of the best are kept (they can't be told apart by the text). */
         const val KEEP_MARGIN = 1.0
         const val MAX_CODES = 6

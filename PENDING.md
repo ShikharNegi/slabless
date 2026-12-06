@@ -18,7 +18,11 @@ Last tidied: 2 Dec 2026.
       each candidate scored and why).
 - [ ] **Scan scoring, next steps** (agreed Dec 6): (3) a test run over a few hundred TCGdex card pictures shown to the
       scanner, to measure how often the right card wins; (4) keep wrong scans from debug logs as a replay corpus that
-      every change is checked against; (5) picture comparison when the text can't decide. Also: tray retries, waiting
+      every change is checked against; (5) picture comparison when the text can't decide. Request volume: replaying ~60
+      scans in a row made TCGdex answer 503 to everything for a few minutes (Dec 6); the low-score fallbacks add name
+      searches, so watch for "waiting" rows when scanning fast, and cache card details for the session if it shows.
+      A full-art card whose number is never read (the 30th set's Mew ex SIR) still offers every printing of its name
+      in that set: the illustrator, when read, is the only text that tells them apart. Also: tray retries, waiting
       scans and the pre-grade card link don't pass the text read yet (they score by number and name only).
 - [ ] **Slab video** (a friend's ACE-graded card in its slab): quick check (Detailed off), front and back, then upload
       the debug videos (`scan_*.mp4`, `.txt`, `_motion.csv`) as `card-videos26-slab` with a screenshot of the ACE

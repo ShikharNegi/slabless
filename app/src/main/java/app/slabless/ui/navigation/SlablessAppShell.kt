@@ -1,5 +1,6 @@
 package app.slabless.ui.navigation
 
+import app.slabless.ui.components.showUndo
 import app.slabless.ui.trade.TradeSheetScreen
 import app.slabless.ui.value.ValueScreen
 import app.slabless.ui.sets.SetPageScreen
@@ -10,7 +11,6 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.LaunchedEffect
@@ -73,7 +73,7 @@ fun SlablessAppShell(
     LaunchedEffect(removed) {
         val copy = removed ?: return@LaunchedEffect
         snackbar.currentSnackbarData?.dismiss()
-        val result = snackbar.showSnackbar("Removed ${copy.cardName}", actionLabel = "Undo", duration = SnackbarDuration.Long)
+        val result = snackbar.showUndo("Removed ${copy.cardName}")
         if (result == SnackbarResult.ActionPerformed) shellViewModel.undo(copy) else shellViewModel.dismiss(copy)
     }
 
