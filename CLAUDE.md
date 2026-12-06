@@ -142,12 +142,14 @@ set code before the number 2, number 3 (or 2 when the read number is the end of 
 code), printed total 1. Phrases match with a few misread letters (≥ 0.8, edit distance to any part of a line; under 6
 letters a whole word). Cards within `KEEP_MARGIN` (1) of the best are kept (several → Pick version). Best below
 `CONFIDENT` (6): the set code is tried too (3-capital runs on the number's line, "JCRI19/086" → JCR/CRI →
-`sets?abbreviation.official=eq:` → `cards?set.id=eq:…&localId=like:N`). A Classic Collection reprint scores as its
+`sets?abbreviation.official=eq:` → `cards?set.id=eq:…&localId=like:N`), and the name read (as read, tidied, then its longest word alone: "SAce …"
+found another set's card 150 for a full-art card 156, Dec 6). A Classic Collection reprint scores as its
 original (it prints the original's number), so the two stay together. Scores go to the debug log (NOTE). Lookups
 without text (tray retries, waiting scans, pre-grade link) work as before.
 Anniversary reprints (`ClassicReprints`): the "Classic Collection" sets (`SetDao.classicCollections`, by TCGdex set
 name: Celebrations, 30th) reprint older cards with the original's number ("4/102") but TCGdex numbers them 001–030,
-so a number lookup found only the original. The cards a number finds get their reprints added: same name, category,
+so a number lookup found only the original. Every lookup's cards (whichever way they were found: a misread total
+goes through the name + number search) get their reprints added: same name, category,
 illustrator, HP, attack names and effect text (`TcgdexCard` keeps these), from the classic sets' card lists
 (`set_cards`, weekly) → several printings → Pick version. A few other printings with the same art match too (a
 scan of "103/100" also offers the reprint); the number can't tell them apart (not the copyright line either: the

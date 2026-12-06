@@ -16,13 +16,15 @@ class FakeTcgdex : AutoCloseable {
     /** path+query → (status, body). Anything unmapped is a 404. */
     val routes = mutableMapOf<String, Pair<Int, String>>()
     var failAll: Int? = null
+    /** Every path+query asked for that has no route (answered 404), to see what a test still needs. */
+    val unmapped: MutableList<String> = java.util.Collections.synchronizedList(ArrayList())
 
     init {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 failAll?.let { return MockResponse.Builder().code(it).body("{}").build() }
                 val target = request.target.removePrefix("/v2/en/")
-                val (code, body) = routes[target] ?: (404 to """{"status":404}""")
+                val (code, body) = routes[target] ?: (404 to """{"status":404}""").also { unmapped += target }
                 return MockResponse.Builder().code(code).body(body).build()
             }
         }

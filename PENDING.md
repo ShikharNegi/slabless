@@ -10,7 +10,8 @@ Last tidied: 2 Dec 2026.
       but the small bottom-left fleck wasn't; now fixed (back corners 10 / 10 / 9 / 7 from that recording). Pre-grade it
       once more on the spare with this build and say whether the result feels right. The main phone (Play build) gets
       the fixes with the next Play upload.
-- [ ] **Scan the full-art cards again** with this build (Dec 6 fixes from the debug scan log): Cinccino ex 119/086
+- [ ] **Scan the full-art cards again** with this build (Dec 6 fixes from the debug scan log; second round, Dec 6
+      evening: anniversary reprints read with a misread total and a full-art card whose number found another card): Cinccino ex 119/086
       should now be found, Mega Chandelure ex 115/084 should come up as the SIR, Classic Collection Buzzwole should
       offer the 30th reprint, and Crimson Invasion's other "57/111" cards should be gone. Try a few more SIR/IR cards
       and send `Android/data/app.slabless/files/debug-scans/` again if any are wrong (the log's NOTE lines show how

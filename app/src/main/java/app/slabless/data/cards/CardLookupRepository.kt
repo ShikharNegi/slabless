@@ -69,7 +69,7 @@ class CardLookupRepository @Inject constructor(
     override suspend fun lookup(reading: ScanReading): LookupResult = lookup(reading, ScanEvidence.EMPTY)
 
     override suspend fun lookup(reading: ScanReading, evidence: ScanEvidence): LookupResult = try {
-        val physical = physical(findCandidates(reading))
+        val physical = physical(withReprints(findCandidates(reading)))
         if (evidence.isEmpty) {
             if (physical.isEmpty()) LookupResult.NotFound else LookupResult.Found(cacheAndRank(physical, reading.name))
         } else {
@@ -108,16 +108,16 @@ class CardLookupRepository @Inject constructor(
         // readings stored before names were tidied may still have the mark glued on
         val name = reading.name?.takeIf { it.isNotBlank() }?.let(CardNameGuesser::tidy)
         if (byNumber.isNotEmpty()) {
-            if (name == null) return withReprints(byNumber)
+            if (name == null) return byNumber
             // other sets' cards with that number and another name are left out (4 sets print a "57/111")
             val agreeing = byNumber.filter { NameSimilarity.score(name, it.name) >= NAME_AGREES }
-            if (agreeing.isNotEmpty()) return withReprints(agreeing)
+            if (agreeing.isNotEmpty()) return agreeing
             // The name says it's another card: the total was probably misread ("086" as "088" found a
             // different set's card 100), or a digit was lost to the set code printed before it ("119" read as
             // "19"). A card with the read name and that number wins; otherwise keep what the number found (the
             // name may be what was misread).
-            for (spelling in spellingsOf(name)) byNameAndNumber(spelling, number!!, name).ifEmpty { null }?.let { return withReprints(it) }
-            return withReprints(byNumber)
+            for (spelling in spellingsOf(name)) byNameAndNumber(spelling, number!!, name).ifEmpty { null }?.let { return it }
+            return byNumber
         }
         name ?: return emptyList()
         val spellings = spellingsOf(name)
@@ -153,7 +153,9 @@ class CardLookupRepository @Inject constructor(
         var pool = found
         var scored = scoreAll(pool, reading, evidence)
         if ((scored.maxOfOrNull { it.score } ?: 0.0) < CONFIDENT) {
-            val more = physical(bySetCode(reading, evidence)).filter { m -> pool.none { it.id == m.id } }
+            // the number (or the set code) may have found another card: also look by the set code and the name read
+            val more = physical(withReprints(bySetCode(reading, evidence) + byReadName(reading.name)))
+                .filter { m -> pool.none { it.id == m.id } }
             if (more.isNotEmpty()) {
                 pool = pool + more
                 scored = scoreAll(pool, reading, evidence)
@@ -194,7 +196,19 @@ class CardLookupRepository @Inject constructor(
         }.take(MAX_DETAILS).mapNotNull { notFoundAsNull { api.card(it.id) } }
     }
 
-    private val setsByCode = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+    /**
+     * Cards with the name read, tried as read, tidied, and last as its longest word alone (a name read with junk
+     * before it, "SAce Velvetail", finds nothing as a whole).
+     */
+    private suspend fun byReadName(read: String?): List<TcgdexCard> {
+        val name = read?.takeIf { it.isNotBlank() }?.let(CardNameGuesser::tidy) ?: return emptyList()
+        val longest = name.split(Regex("[^\\p{L}]+")).maxByOrNull { it.length }?.takeIf { it.length >= LONGEST_WORD_FROM }
+        val spellings = (spellingsOf(name).filterNot { it == stem(name) } + listOfNotNull(longest)).distinct()
+        for (spelling in spellings) byName(spelling).ifEmpty { null }?.let { return it }
+        return emptyList()
+    }
+
+    private val setsByCode =java.util.concurrent.ConcurrentHashMap<String, List<String>>()
 
     /** The cards a number found, plus anniversary reprints that print the same number ([ClassicReprints]). */
     private suspend fun withReprints(cards: List<TcgdexCard>): List<TcgdexCard> = cards + (reprints?.of(cards) ?: emptyList())
@@ -303,6 +317,8 @@ class CardLookupRepository @Inject constructor(
         const val MAX_SETS = 6
         /** Below this score no candidate clearly fits the text read: look further ([CardScorer]). */
         const val CONFIDENT = 6.0
+        /** A name's longest word is searched alone from this many letters. */
+        const val LONGEST_WORD_FROM = 4
         /** Cards scoring within this of the best are kept (they can't be told apart by the text). */
         const val KEEP_MARGIN = 1.0
         const val MAX_CODES = 6

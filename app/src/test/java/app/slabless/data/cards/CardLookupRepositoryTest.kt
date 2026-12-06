@@ -290,6 +290,36 @@ class CardLookupRepositoryTest {
         val seen = ScanEvidence(listOf("Flarebeast", "HP120", "Fire Spin 60", "Illus. A. Artist", "4/102"))
         val withText = (withReprints.lookup(ScanReading(CollectorNumber("4", "102"), "Flarebeast"), seen) as LookupResult.Found)
         assertThat(withText.matches.map { it.card.id }).containsExactly("old1-4", "anni-c-001")
+
+        // a misread total finds the original by name and number: the reprint still comes with it
+        tcgdex.routes["cards?name=like%3AFlarebeast&pagination%3AitemsPerPage=30&localId=like%3A4"] = 200 to "[" +
+            brief("old1-4", "4", "Flarebeast") + "]"
+        tcgdex.routes["cards/old1-4"] = 200 to printed("old1-4", "4", "old1", "Old Base", 102, "A. Artist")
+        val misread = (withReprints.lookup(ScanReading(CollectorNumber("4", "100"), "Flarebeast"), seen) as LookupResult.Found)
+        assertThat(misread.matches.map { it.card.id }).containsExactly("old1-4", "anni-c-001")
+    }
+
+    @Test
+    fun `when the card found fits the text badly, the name read is searched too`() = runTest {
+        // a busy full-art card: "156/" read as "50/", a stray word before the name; card 50 is another card
+        tcgdex.routes["sets"] = 200 to """[{"id":"me05","name":"Night Set","cardCount":{"total":160,"official":84}}]"""
+        tcgdex.routes["sets/me05"] = 200 to """{"id":"me05","name":"Night Set","abbreviation":{"official":"NIS"}}"""
+        tcgdex.routes["sets/me05/50"] = 200 to card("me05-050", "050", "Rockling", "me05", "Night Set", 84)
+        listOf("SAce%20Velvetail", "Velvetail", "Velvet").forEach {
+            tcgdex.routes["cards?name=like%3A$it&pagination%3AitemsPerPage=30&localId=like%3A50"] = 200 to "[]"
+        }
+        tcgdex.routes["cards?name=like%3ASAce%20Velvetail&pagination%3AitemsPerPage=100"] = 200 to "[]"
+        tcgdex.routes["cards?name=like%3AVelvetail&pagination%3AitemsPerPage=100"] = 200 to "[" +
+            brief("me05-156", "156", "Velvetail ex") + "]"
+        tcgdex.routes["cards/me05-156"] = 200 to card("me05-156", "156", "Velvetail ex", "me05", "Night Set", 84).replace(
+            "\"newField\":\"ignored\"", "\"hp\":320,\"attacks\":[{\"name\":\"Dragon Gale\"}]",
+        )
+        val seen = ScanEvidence(listOf("SAce Velvetail", "HP320", "Dragon Gale 200", "50/084"))
+
+        val result = repo.lookup(ScanReading(CollectorNumber("50", "084"), "SAce Velvetail"), seen)
+
+        assertThat(tcgdex.unmapped).isEmpty()
+        assertThat((result as LookupResult.Found).matches.map { it.card.id }).containsExactly("me05-156")
     }
 
     @Test
