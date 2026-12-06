@@ -154,7 +154,7 @@ class CardLookupRepository @Inject constructor(
         var scored = scoreAll(pool, reading, evidence)
         if ((scored.maxOfOrNull { it.score } ?: 0.0) < CONFIDENT) {
             // the number (or the set code) may have found another card: also look by the set code and the name read
-            val more = physical(withReprints(bySetCode(reading, evidence) + nearTotalAnyName(reading) + byReadName(reading.name, evidence)))
+            val more = physical(withReprints(bySetCode(reading, evidence) + nearTotalAnyName(reading) + byReadName(reading.name, evidence, reading.collectorNumber)))
                 .filter { m -> pool.none { it.id == m.id } }
             if (more.isNotEmpty()) {
                 pool = pool + more
@@ -205,7 +205,7 @@ class CardLookupRepository @Inject constructor(
      * everything read (the longer on a tie: "… ex" over the plain name when both were read) is then searched on its
      * own, so all its printings are fetched rather than the first few of every card containing the word.
      */
-    private suspend fun byReadName(read: String?, evidence: ScanEvidence): List<TcgdexCard> {
+    private suspend fun byReadName(read: String?, evidence: ScanEvidence, number: CollectorNumber? = null): List<TcgdexCard> {
         val name = read?.takeIf { it.isNotBlank() }?.let(CardNameGuesser::tidy) ?: return emptyList()
         val longest = name.split(Regex("[^\\p{L}]+")).maxByOrNull { it.length }?.takeIf { it.length >= LONGEST_WORD_FROM }
         val shortened = (1..MARK_LETTERS).mapNotNull { n -> longest?.dropLast(n)?.takeIf { it.length >= LONGEST_WORD_FROM } }
@@ -215,10 +215,11 @@ class CardLookupRepository @Inject constructor(
             val names = notFoundAsNull { api.searchByName("like:$spelling", perPage = NAME_RESULTS) }.orEmpty()
                 .filterNot { TcgdexFilters.isPocketCard(it.id, it.image) }.map { it.name }.distinct()
             val top = names.maxOfOrNull(rank) ?: continue
-            // names that read the same ("… ex" and "…-EX") are all searched: the attacks read tell them apart
-            val longestTied = names.filter { rank(it) >= top - TIE }.maxOf { it.length }
-            return names.filter { rank(it) >= top - TIE && it.length == longestTied }.take(MAX_NAMES)
-                .flatMap { byName(it, rank) }
+            // the names that appear about as well ("… ex" and "…-EX" read the same; "SalamenceX" fits the plain name
+            // a little better than "… ex") are all searched, longest first: the attacks read tell them apart
+            val close = names.filter { rank(it) >= top - CLOSE_NAME }.sortedByDescending { it.length }.take(MAX_NAMES)
+            val each = maxOf(MIN_PER_NAME, MAX_DETAILS / close.size)
+            return close.flatMap { byName(it, rank, number, each) }
         }
         return emptyList()
     }
@@ -275,8 +276,15 @@ class CardLookupRepository @Inject constructor(
 
     private suspend fun bySetTotal(number: CollectorNumber, total: Int): List<TcgdexCard> {
         sets.ensureFresh()
-        return sets.setsWithPrintedTotal(total).take(MAX_SETS).mapNotNull { set ->
-            notFoundAsNull { api.cardInSet(set.id, number.normalizedNumber) }
+        val digits = number.number.filter(Char::isDigit).trimStart('0')
+        // one digit shorter than the total ("50/128"): may be a card above the total ("150", a special illustration
+        // rare) whose first digit was lost to the set code before it; the text read then tells them apart
+        val lostDigit = number.number.all(Char::isDigit) && digits.isNotEmpty() &&
+            digits.length == number.printedTotal.orEmpty().length - 1
+        return sets.setsWithPrintedTotal(total).take(MAX_SETS).flatMap { set ->
+            val above = if (!lostDigit) emptyList() else (1..9).map { "$it$digits".toInt() }
+                .filter { it > total && it <= (set.total ?: total) }.take(MAX_ABOVE)
+            (listOf(number.normalizedNumber) + above.map(Int::toString)).mapNotNull { n -> notFoundAsNull { api.cardInSet(set.id, n) } }
         }
     }
 
@@ -293,7 +301,12 @@ class CardLookupRepository @Inject constructor(
     }
 
     /** Cards named like [name]: best name match first, then newest set (a common name has 40+ printings). */
-    private suspend fun byName(name: String, rank: (String) -> Double = { NameSimilarity.score(name, it) }): List<TcgdexCard> {
+    private suspend fun byName(
+        name: String,
+        rank: (String) -> Double = { NameSimilarity.score(name, it) },
+        number: CollectorNumber? = null,
+        limit: Int = MAX_DETAILS,
+    ): List<TcgdexCard> {
         val briefs = api.searchByName("like:$name", perPage = NAME_RESULTS)
             .filterNot { TcgdexFilters.isPocketCard(it.id, it.image) }
         if (briefs.isEmpty()) return emptyList()
@@ -301,10 +314,30 @@ class CardLookupRepository @Inject constructor(
         return briefs
             .sortedWith(
                 compareByDescending<TcgdexCardBrief> { rank(it.name) }
+                    .thenByDescending { numberFit(it, number) }
                     .thenByDescending { age[it.id.substringBeforeLast('-')] ?: -1 },
             )
-            .take(MAX_DETAILS)
+            .take(limit)
             .mapNotNull { notFoundAsNull { api.card(it.id) } }
+    }
+
+    /**
+     * How well a card's number fits a partly read one, so a common name's right printing is among the few fetched:
+     * "MEP05" (the last digit lost) fits "mep-057" by its start and its set's prefix.
+     */
+    private fun numberFit(brief: TcgdexCardBrief, number: CollectorNumber?): Int {
+        number ?: return 0
+        val read = number.number.filter(Char::isDigit)
+        val own = brief.localId.filter(Char::isDigit)
+        var fit = when {
+            read.isEmpty() -> 0
+            own.trimStart('0') == read.trimStart('0') -> 2
+            own.startsWith(read) || own.endsWith(read.trimStart('0').ifEmpty { read }) -> 1
+            else -> 0
+        }
+        val prefix = number.number.takeWhile(Char::isLetter).lowercase()
+        if (prefix.isNotEmpty() && brief.id.lowercase().startsWith(prefix)) fit++
+        return fit
     }
 
     /** Stores candidates, then orders them: best score (when checked against the text read), best name match, newest set. */
@@ -337,9 +370,13 @@ class CardLookupRepository @Inject constructor(
         const val MAX_SETS = 6
         /** Below this score no candidate clearly fits the text read: look further ([CardScorer]). */
         const val CONFIDENT = 6.0
+        /** Cards above a set's printed total tried for a number that may have lost its first digit. */
+        private const val MAX_ABOVE = 2
         /** Below this nothing read fits: a whole name read scores 3, a number and total 4. */
         const val MIN_SCORE = 2.75
-        private const val TIE = 0.001
+        /** Names within this of the best fit are all searched. */
+        private const val CLOSE_NAME = 0.15
+        private const val MIN_PER_NAME = 3
         private const val MAX_NAMES = 3
         /** A name's longest word is searched alone from this many letters. */
         const val LONGEST_WORD_FROM = 3

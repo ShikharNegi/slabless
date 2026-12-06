@@ -147,7 +147,10 @@ letters a whole word). Cards within `KEEP_MARGIN` (1) of the best are kept (seve
 found another set's card 150 for a full-art card 156, Dec 6), then that word minus 1–2 letters (a short name with
 its mark misread on: "ZapeX", "ZapR" for "Zap ex"); of the names that search finds, the one that best appears in the text read
 (longest on a tie; names that read the same, "… ex" / "…-EX", up to 3) is searched on its own so all its printings
-come back. Best below `MIN_SCORE` (2.75: a whole name alone is 3) → not found ("BASIC" read as "RASIG" found junk). A Classic Collection reprint scores as its
+come back (names within 0.15 of the best fit, up to 3, longest first: "VelvetailX" fits the plain name a little better
+than "… ex"); a name's printings are ranked by how well their number fits a partly read one ("MEP05" → mep-057,
+`numberFit`). A number one digit shorter than the total ("50/128") also tries the cards above the total that end in it
+(150: special illustration rares; the first digit lost to the set code), at most 2 per set. Best below `MIN_SCORE` (2.75: a whole name alone is 3) → not found ("BASIC" read as "RASIG" found junk). A Classic Collection reprint scores as its
 original (it prints the original's number), so the two stay together. Scores go to the debug log (NOTE). Lookups
 without text (tray retries, waiting scans, pre-grade link) work as before.
 Anniversary reprints (`ClassicReprints`): the "Classic Collection" sets (`SetDao.classicCollections`, by TCGdex set

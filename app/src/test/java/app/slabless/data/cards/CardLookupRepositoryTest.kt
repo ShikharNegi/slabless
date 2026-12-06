@@ -304,6 +304,7 @@ class CardLookupRepositoryTest {
         // a busy full-art card: "156/" read as "50/", a stray word before the name; card 50 is another card
         tcgdex.routes["sets"] = 200 to """[{"id":"me05","name":"Night Set","cardCount":{"total":160,"official":84}}]"""
         tcgdex.routes["sets/me05"] = 200 to """{"id":"me05","name":"Night Set","abbreviation":{"official":"NIS"}}"""
+        tcgdex.routes["sets/me05/150"] = 404 to "{}"
         tcgdex.routes["sets/me05/50"] = 200 to card("me05-050", "050", "Rockling", "me05", "Night Set", 84)
         listOf("SAce%20Velvetail", "Velvetail", "Velvet").forEach {
             tcgdex.routes["cards?name=like%3A$it&pagination%3AitemsPerPage=30&localId=like%3A50"] = 200 to "[]"
@@ -417,6 +418,7 @@ class CardLookupRepositoryTest {
         tcgdex.routes["cards/new1-066"] = 200 to printed("new1-066", "066", "new1", "Zap ex", "Static Bolt")
         tcgdex.routes["cards/new1-158"] = 200 to printed("new1-158", "158", "new1", "Zap ex", "Static Bolt")
         tcgdex.routes["cards/old1-040"] = 200 to printed("old1-040", "040", "old1", "Zap-EX", "Old Spark")
+        tcgdex.routes["cards/new1-010"] = 200 to printed("new1-010", "010", "new1", "Zap", "Tiny Spark")
         val seen = ScanEvidence(listOf("ZapeX", "Zap ex", "HP180", "Static Bolt 120"))
 
         val result = repo.lookup(ScanReading(null, "ZapeX"), seen)
@@ -460,5 +462,47 @@ class CardLookupRepositoryTest {
 
         assertThat(tcgdex.unmapped).isEmpty()
         assertThat((result as LookupResult.Found).matches.map { it.card.id }).containsExactly("new1-152")
+    }
+
+    @Test
+    fun `a number one digit short of the total also tries the card above the total, for the text to decide`() = runTest {
+        // the special illustration rare "150/128" read as "50/128": card 50 is the same name, card 150 the one shown
+        tcgdex.routes["sets"] = 200 to """[{"id":"new1","name":"New Set","cardCount":{"total":161,"official":128}}]"""
+        tcgdex.routes["sets/new1"] = 200 to """{"id":"new1","name":"New Set","abbreviation":{"official":"NEW"}}"""
+        fun printed(id: String, localId: String, illustrator: String) = card(id, localId, "Zap ex", "new1", "New Set", 128)
+            .replace("\"newField\":\"ignored\"", "\"illustrator\":\"$illustrator\",\"hp\":180,\"attacks\":[{\"name\":\"Static Bolt\"}]")
+        tcgdex.routes["sets/new1/50"] = 200 to printed("new1-050", "050", "A. Artist")
+        tcgdex.routes["sets/new1/150"] = 200 to printed("new1-150", "150", "B. Painter")
+
+        val unclear = repo.lookup(ScanReading(CollectorNumber("50", "128"), "Zap ex"), ScanEvidence(listOf("Zap ex", "Static Bolt")))
+        val painter = repo.lookup(ScanReading(CollectorNumber("50", "128"), "Zap ex"), ScanEvidence(listOf("Zap ex", "Static Bolt", "Illus. B. Painter")))
+
+        assertThat(tcgdex.unmapped).isEmpty()
+        assertThat((unclear as LookupResult.Found).matches.map { it.card.id }).containsExactly("new1-050", "new1-150")
+        // the illustrator read puts the special illustration rare first (still both: half a point apart)
+        assertThat((painter as LookupResult.Found).matches.first().card.id).isEqualTo("new1-150")
+    }
+
+    @Test
+    fun `a promo number missing its last digit still finds the promo by name`() = runTest {
+        // "MEP057" read as "MEP05": the number finds other sets' card 5; the name's printings are ranked by the number
+        tcgdex.routes["sets"] = 200 to """[{"id":"mep","name":"Promos","cardCount":{"total":120,"official":0}},
+            {"id":"new1","name":"New Set","cardCount":{"total":161,"official":128}}]"""
+        tcgdex.routes["sets/mep"] = 200 to """{"id":"mep","name":"Promos","abbreviation":{"official":"MEP"}}"""
+        tcgdex.routes["sets/new1"] = 200 to """{"id":"new1","name":"New Set","abbreviation":{"official":"NEW"}}"""
+        tcgdex.routes["sets/mep/05"] = 404 to "{}"
+        listOf("Drizzle", "Drizzl").forEach {
+            tcgdex.routes["cards?name=like%3A$it&pagination%3AitemsPerPage=30&localId=like%3A5"] = 200 to "[]"
+        }
+        tcgdex.routes["cards?name=like%3ADrizzle&pagination%3AitemsPerPage=100"] = 200 to "[" +
+            (1..9).joinToString(",") { brief("new1-0${it}0", "0${it}0", "Drizzle") } + "," + brief("mep-057", "057", "Drizzle") + "]"
+        (1..9).forEach { tcgdex.routes["cards/new1-0${it}0"] = 200 to card("new1-0${it}0", "0${it}0", "Drizzle", "new1", "New Set", 128) }
+        tcgdex.routes["cards/mep-057"] = 200 to card("mep-057", "057", "Drizzle", "mep", "Promos", 0).replace(
+            "\"newField\":\"ignored\"", "\"attacks\":[{\"name\":\"Mud Splash\"}]",
+        )
+
+        val result = repo.lookup(ScanReading(CollectorNumber("MEP05", null), "Drizzle"), ScanEvidence(listOf("Drizzle", "Mud Splash", "MEP05")))
+
+        assertThat((result as LookupResult.Found).matches.map { it.card.id }).containsExactly("mep-057")
     }
 }
