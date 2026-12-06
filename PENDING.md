@@ -10,12 +10,10 @@ Last tidied: 2 Dec 2026.
       but the small bottom-left fleck wasn't; now fixed (back corners 10 / 10 / 9 / 7 from that recording). Pre-grade it
       once more on the spare with this build and say whether the result feels right. The main phone (Play build) gets
       the fixes with the next Play upload.
-- [ ] **Scan the cards that are misread** (Dec 6: SIR / IR and other patterned full-art cards found wrongly or not
-      at all) with a debug build: scan each one for ~10 s, note what the app showed, then send
-      `Android/data/app.slabless/files/debug-scans/` (`scan-log.txt` + `frame_*.jpg`). The lookup works when the
-      number is read right (checked on TCGdex), so it's the reading off busy art that needs the fix.
-- [ ] **Anniversary reprints:** scan a 30th Classic Collection card; it should now offer the reprint beside the
-      original ("Pick version").
+- [ ] **Scan the full-art cards again** with this build (Dec 6 fixes from the debug scan log): Cinccino ex 119/086
+      should now be found, Mega Chandelure ex 115/084 should come up as the SIR, Classic Collection Buzzwole should
+      offer the 30th reprint, and Crimson Invasion's other "57/111" cards should be gone. Try a few more SIR/IR cards
+      and send `Android/data/app.slabless/files/debug-scans/` again if any are wrong.
 - [ ] **Slab video** (a friend's ACE-graded card in its slab): quick check (Detailed off), front and back, then upload
       the debug videos (`scan_*.mp4`, `.txt`, `_motion.csv`) as `card-videos26-slab` with a screenshot of the ACE
       report's grades. Needed for slab mode (below) and the first comparison with a professional centering grade.

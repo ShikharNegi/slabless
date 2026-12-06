@@ -70,6 +70,22 @@ class CollectorNumberParserTest {
     }
 
     @Test
+    fun `a set code read glued to the number`() {
+        // printed "CRI EN 119/086" and "PBL EN 115/084": the code and the language box run into the number,
+        // sometimes taking a digit with them (the lookup finds that card again by name)
+        assertThat(p("JCRI19/086")).isEqualTo(CollectorNumber("19", "086"))
+        assertThat(p("DCRIo19/086")).isEqualTo(CollectorNumber("19", "086"))
+        assertThat(p("OPBLa g15/084")).isEqualTo(CollectorNumber("15", "084"))
+        assertThat(p("U PBL p0S/084-K")).isEqualTo(CollectorNumber("05", "084"))
+    }
+
+    @Test
+    fun `a word starting like a promo prefix is not a promo`() {
+        assertThat(p("Ablity Smooth Goat")).isNull()
+        assertThat(p("SMOOTH")).isNull()
+    }
+
+    @Test
     fun `prefers the lowest line on the card`() {
         val lines = listOf(
             TextLine("Some attack 30/60", top = 400, height = 20),

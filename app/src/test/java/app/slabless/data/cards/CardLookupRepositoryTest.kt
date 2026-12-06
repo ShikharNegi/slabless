@@ -95,7 +95,7 @@ class CardLookupRepositoryTest {
     }
 
     @Test
-    fun `subset numbers use an exact number search ranked by name`() = runTest {
+    fun `subset numbers use an exact number search, keeping the cards whose name agrees`() = runTest {
         tcgdex.routes["cards?localId=eq%3ATG12&pagination%3AitemsPerPage=30"] = 200 to "[" +
             brief("swsh9tg-TG12", "TG12", "Mossling") + "," + brief("swsh11tg-TG12", "TG12", "Glimmerwing V") + "]"
         tcgdex.routes["cards/swsh9tg-TG12"] = 200 to card("swsh9tg-TG12", "TG12", "Mossling", "swsh9tg", "Gallery A", 30)
@@ -103,7 +103,7 @@ class CardLookupRepositoryTest {
 
         val result = repo.lookup(ScanReading(CollectorNumber("TG12", "TG30"), "Glimmerwing V"))
         assertThat((result as LookupResult.Found).matches.map { it.card.id })
-            .containsExactly("swsh11tg-TG12", "swsh9tg-TG12").inOrder()
+            .containsExactly("swsh11tg-TG12")
     }
 
     @Test
@@ -188,6 +188,7 @@ class CardLookupRepositoryTest {
         // the name has the HP glued on, so the name + number search finds nothing
         tcgdex.routes["cards?name=like%3AVoltfangg%20120&pagination%3AitemsPerPage=30&localId=like%3A89"] = 200 to "[]"
         tcgdex.routes["cards?name=like%3AVoltfangg&pagination%3AitemsPerPage=30&localId=like%3A89"] = 200 to "[]"
+        tcgdex.routes["cards?name=like%3AVoltfa&pagination%3AitemsPerPage=30&localId=like%3A89"] = 200 to "[]"
         tcgdex.routes["sets/me05/89"] = 200 to card("me05-089", "089", "Voltfang", "me05", "Night Set", 84)
         // a set printing 86 has another card 89: its name disagrees, so it's left out
         tcgdex.routes["sets/me04/89"] = 200 to card("me04-089", "089", "Pebblet", "me04", "Storm Set", 86)
@@ -198,6 +199,7 @@ class CardLookupRepositoryTest {
     @Test
     fun `a misread total with nothing near falls back to the name alone, newest sets first`() = runTest {
         tcgdex.routes["cards?name=like%3AVoltfang&pagination%3AitemsPerPage=30&localId=like%3A89"] = 200 to "[]"
+        tcgdex.routes["cards?name=like%3AVoltfa&pagination%3AitemsPerPage=30&localId=like%3A89"] = 200 to "[]"
         // TCGdex lists a common name's printings oldest first; the newest must not be cut off
         val old = (1..9).map { brief("ecard1-$it", "$it", "Voltfang") }
         tcgdex.routes["cards?name=like%3AVoltfang&pagination%3AitemsPerPage=100"] = 200 to
@@ -283,5 +285,40 @@ class CardLookupRepositoryTest {
         val ids = (withReprints.lookup(ScanReading(CollectorNumber("4", "102"), "Flarebeast")) as LookupResult.Found).matches.map { it.card.id }
 
         assertThat(ids).containsExactly("old1-4", "anni-c-001")
+    }
+
+    @Test
+    fun `a number that lost a digit to the set code is found by the name read`() = runTest {
+        // printed "CRI EN 119/086", read "CRI19/086" with the name's mark read as junk ("VelvetailCK")
+        tcgdex.routes["sets"] = 200 to """[
+            {"id":"me04","name":"Storm Set","cardCount":{"total":122,"official":86}},
+            {"id":"old2","name":"Older Set","cardCount":{"total":250,"official":230}}
+        ]"""
+        tcgdex.routes["sets/me04/19"] = 200 to card("me04-019", "019", "Rockling", "me04", "Storm Set", 86)
+        tcgdex.routes["cards?name=like%3AVelvetailCK&pagination%3AitemsPerPage=30&localId=like%3A19"] = 200 to "[]"
+        // the start of the name finds it; a card in another set ending in 19 is left out by its set's total
+        tcgdex.routes["cards?name=like%3AVelvet&pagination%3AitemsPerPage=30&localId=like%3A19"] = 200 to "[" +
+            brief("me04-119", "119", "Velvetail ex") + "," + brief("old2-219", "219", "Velvetail") + "," +
+            brief("me04-190", "190", "Velvetail ex") + "]"
+        tcgdex.routes["cards/me04-119"] = 200 to card("me04-119", "119", "Velvetail ex", "me04", "Storm Set", 86, "Special illustration rare")
+        tcgdex.routes["cards/old2-219"] = 200 to card("old2-219", "219", "Velvetail", "old2", "Older Set", 230)
+
+        val ids = (repo.lookup(ScanReading(CollectorNumber("19", "086"), "VelvetailCK")) as LookupResult.Found).matches.map { it.card.id }
+
+        assertThat(ids).containsExactly("me04-119")
+    }
+
+    @Test
+    fun `cards of other sets with that number and another name are left out`() = runTest {
+        tcgdex.routes["sets"] = 200 to """[
+            {"id":"s1","name":"First","cardCount":{"total":120,"official":111}},
+            {"id":"s2","name":"Second","cardCount":{"total":130,"official":111}}
+        ]"""
+        tcgdex.routes["sets/s1/57"] = 200 to card("s1-57", "57", "Rockling", "s1", "First", 111)
+        tcgdex.routes["sets/s2/57"] = 200 to card("s2-57", "57", "Velvetail GX", "s2", "Second", 111)
+
+        val ids = (repo.lookup(ScanReading(CollectorNumber("57", "111"), "Velvetail X")) as LookupResult.Found).matches.map { it.card.id }
+
+        assertThat(ids).containsExactly("s2-57")
     }
 }

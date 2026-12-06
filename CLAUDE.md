@@ -140,7 +140,18 @@ name: Celebrations, 30th) reprint older cards with the original's number ("4/102
 so a number lookup found only the original. The cards a number finds get their reprints added: same name, category,
 illustrator, HP, attack names and effect text (`TcgdexCard` keeps these), from the classic sets' card lists
 (`set_cards`, weekly) → several printings → Pick version. A few other printings with the same art match too (a
-scan of "103/100" also offers the reprint); the number can't tell them apart (idea: the copyright year line).
+scan of "103/100" also offers the reprint); the number can't tell them apart (not the copyright line either: the
+30th reprints keep the original's, "©2004"). Texts are compared by letters and digits only ("Absorption {GX}").
+Full-art cards (debug scan log, Dec 6, owner's SIRs): newer cards print the set code and a language box just before
+the number ("CRI EN 119/086"), read glued on ("CRI19/086", "PBLa g15/084"), often taking the first digit, and most
+frames on busy art read no number at all. So: letters may touch a slashed number (the digits at the token's end are
+the number); promo prefixes need a real digit and can't run into a word ("Smooth Coat" was promo "SM00"); a number
+read shorter than its total may have lost a leading digit, so the name + number search also takes numbers ending in
+what was read ("19" → 119) and keeps the ones in a set with that printed total; names read with junk glued on
+("CinccinoCK") are also searched by the first 6 letters of their longest word (`stem`, with a number only, must
+still resemble the name); number hits whose name disagrees are dropped when another agrees (4 sets print "57/111");
+`ScanStabilizer` counts "5/084" and "05/084" as the same; a tap on the camera after name-only frames uses the number
+read in the last 3 s.
 Debug scan log (`DebugScanLog`, debug builds only, started in `SlablessApp`): `Android/data/app.slabless/files/
 debug-scans/scan-log.txt` (every change in the text read with each line's position, lookups and results) and
 `frame_<ms>.jpg` (at each lookup and every 4 s while text is read, newest 60), for tuning on real cards.

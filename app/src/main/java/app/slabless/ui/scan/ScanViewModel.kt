@@ -7,6 +7,7 @@ import app.slabless.data.batch.BatchScanOutcome
 import app.slabless.data.batch.BatchSummary
 import app.slabless.data.batch.ScanBatchRepository
 import app.slabless.data.db.entity.ScanBatchItemEntity
+import app.slabless.scan.CollectorNumber
 import app.slabless.scan.DebugScanLog
 import app.slabless.scan.RepeatGuard
 import app.slabless.scan.ScanReading
@@ -64,6 +65,9 @@ class ScanViewModel @Inject constructor(private val batch: ScanBatchRepository) 
     private val stabilizer = ScanStabilizer()
     private val guard = RepeatGuard()
     private var latest: ScanReading? = null
+    /** The last number read and when: on busy full-art print most frames read the name only. */
+    private var lastNumber: CollectorNumber? = null
+    private var lastNumberAt = 0L
     private var seq = 0
     private var retryJob: Job? = null
 
@@ -82,13 +86,18 @@ class ScanViewModel @Inject constructor(private val batch: ScanBatchRepository) 
         if (lookingUp.value) return
         if (!guard.allows(reading)) return
         if (!reading.isEmpty) latest = reading
+        reading.collectorNumber?.let { lastNumber = it; lastNumberAt = System.currentTimeMillis() }
         stabilizer.offer(reading)?.let(::search)
     }
 
     /** Tap on the camera: look up the best reading so far now, without waiting for a steady read. */
     fun onShutter() {
         if (lookingUp.value) return
-        val reading = latest
+        // a name-only frame gets the number read just before it (the same card, still in view)
+        val reading = latest?.let { r ->
+            val recent = lastNumber?.takeIf { System.currentTimeMillis() - lastNumberAt <= NUMBER_KEPT_MS }
+            if (r.collectorNumber == null && recent != null) r.copy(collectorNumber = recent) else r
+        }
         when {
             reading != null -> search(reading)
             guard.blocking -> _events.trySend(ScanEvent.AlreadyInBatch)
@@ -125,6 +134,7 @@ class ScanViewModel @Inject constructor(private val batch: ScanBatchRepository) 
                 guard.block(reading.collectorNumber)
                 stabilizer.reset()
                 latest = null
+                lastNumber = null
                 lookingUp.value = false
             }
             banner.value = ScanBanner(++seq, outcome)
@@ -148,6 +158,9 @@ fun batchBuzz(outcome: BatchScanOutcome): Buzz = when (outcome) {
     is BatchScanOutcome.AddedAgain, is BatchScanOutcome.Waiting -> Buzz.DOUBLE
     is BatchScanOutcome.NotFound, is BatchScanOutcome.Error -> Buzz.REJECT
 }
+
+/** How long a number read stays good for a tap on the camera when later frames read only the name. */
+private const val NUMBER_KEPT_MS = 3_000L
 
 /** For the debug scan log: what a lookup gave. */
 private fun BatchScanOutcome.debugText(): String = when (this) {

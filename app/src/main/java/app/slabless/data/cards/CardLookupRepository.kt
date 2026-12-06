@@ -97,23 +97,39 @@ class CardLookupRepository @Inject constructor(
         // readings stored before names were tidied may still have the mark glued on
         val name = reading.name?.takeIf { it.isNotBlank() }?.let(CardNameGuesser::tidy)
         if (byNumber.isNotEmpty()) {
-            if (name == null || byNumber.any { NameSimilarity.score(name, it.name) >= NAME_AGREES }) return withReprints(byNumber)
+            if (name == null) return withReprints(byNumber)
+            // other sets' cards with that number and another name are left out (4 sets print a "57/111")
+            val agreeing = byNumber.filter { NameSimilarity.score(name, it.name) >= NAME_AGREES }
+            if (agreeing.isNotEmpty()) return withReprints(agreeing)
             // The name says it's another card: the total was probably misread ("086" as "088" found a
-            // different set's card 100). A card with the read name and the same number wins; otherwise keep
-            // what the number found (the name may be what was misread).
-            return withReprints(byNameAndNumber(name, number!!).ifEmpty { byNumber })
+            // different set's card 100), or a digit was lost to the set code printed before it ("119" read as
+            // "19"). A card with the read name and that number wins; otherwise keep what the number found (the
+            // name may be what was misread).
+            for (spelling in spellingsOf(name)) byNameAndNumber(spelling, number!!, name).ifEmpty { null }?.let { return withReprints(it) }
+            return withReprints(byNumber)
         }
         name ?: return emptyList()
-        val spellings = listOfNotNull(name, CardNameGuesser.searchName(name), CardNameGuesser.joined(name)).distinct()
+        val spellings = spellingsOf(name)
         if (number != null) {
             // The number found nothing (no set with that printed total, or no such card in it): the total was
             // probably misread ("089/084" as "089/080"). A card with the read name and that number is the one.
-            for (spelling in spellings) byNameAndNumber(spelling, number).ifEmpty { null }?.let { return it }
+            for (spelling in spellings) byNameAndNumber(spelling, number, name).ifEmpty { null }?.let { return it }
             nearTotal(number, name).ifEmpty { null }?.let { return it }
         }
-        for (spelling in spellings) byName(spelling).ifEmpty { null }?.let { return it }
+        for (spelling in spellings.filterNot { it == stem(name) }) byName(spelling).ifEmpty { null }?.let { return it }
         return emptyList()
     }
+
+    /**
+     * Ways to search for a name as read: as is, with stray reads dropped, with the card-type mark joined, and last
+     * the start of its longest word ("Cincci"), for a name read with junk glued on ("CinccinoCK", "CinccinoeX");
+     * only used together with a number.
+     */
+    private fun spellingsOf(name: String): List<String> =
+        listOfNotNull(name, CardNameGuesser.searchName(name), CardNameGuesser.joined(name), stem(name)).distinct()
+
+    private fun stem(name: String): String? =
+        name.split(Regex("[^\\p{L}]+")).maxByOrNull { it.length }?.takeIf { it.length >= STEM_FROM }?.take(STEM_LENGTH)
 
     /** The cards a number found, plus anniversary reprints that print the same number ([ClassicReprints]). */
     private suspend fun withReprints(cards: List<TcgdexCard>): List<TcgdexCard> = cards + (reprints?.of(cards) ?: emptyList())
@@ -132,14 +148,30 @@ class CardLookupRepository @Inject constructor(
             .filter { NameSimilarity.score(name, it.name) >= NAME_AGREES }
     }
 
-    private suspend fun byNameAndNumber(name: String, number: CollectorNumber): List<TcgdexCard> {
-        val n = number.number.filter(Char::isDigit).toIntOrNull() ?: return emptyList()
-        return api.searchByName("like:$name", localId = "like:$n")
+    /**
+     * Cards named like [spelling] with the number read: that number, or, when the number was read with fewer
+     * digits than the total ("19/086"), one ending in it (a leading digit lost to the set code printed just before
+     * it). When some are in a set with the printed total read, only those. A stem spelling must still resemble the
+     * name read ([read]).
+     */
+    private suspend fun byNameAndNumber(spelling: String, number: CollectorNumber, read: String = spelling): List<TcgdexCard> {
+        val digits = number.number.filter(Char::isDigit).trimStart('0')
+        val n = digits.toIntOrNull() ?: return emptyList()
+        val total = number.printedTotal?.takeIf { t -> t.isNotEmpty() && t.all(Char::isDigit) }
+        val digitLost = total != null && digits.length < total.length
+        fun fits(localId: String): Boolean {
+            val id = localId.filter(Char::isDigit).trimStart('0')
+            return id == digits || (digitLost && id.length > digits.length && id.endsWith(digits))
+        }
+        val isStem = spelling != read && spelling == stem(read)
+        return api.searchByName("like:$spelling", localId = "like:$n")
             .filterNot { TcgdexFilters.isPocketCard(it.id, it.image) }
-            .filter { it.localId.filter(Char::isDigit).toIntOrNull() == n }
-            .sortedByDescending { NameSimilarity.score(name, it.name) }
+            .filter { fits(it.localId) }
+            .filter { !isStem || NameSimilarity.score(read, it.name) >= NAME_AGREES }
+            .sortedByDescending { NameSimilarity.score(read, it.name) }
             .take(MAX_DETAILS)
             .mapNotNull { notFoundAsNull { api.card(it.id) } }
+            .let { found -> found.filter { total != null && it.set.cardCount.official == total.toInt() }.ifEmpty { found } }
     }
 
     private suspend fun bySetTotal(number: CollectorNumber, total: Int): List<TcgdexCard> {
@@ -207,6 +239,9 @@ class CardLookupRepository @Inject constructor(
         const val MAX_NEAR_SETS = 12
         /** Name-only results to rank: enough for the commonest names, so the newest sets aren't cut off. */
         const val NAME_RESULTS = 100
+        /** A name's longest word this long or longer is also searched by its first [STEM_LENGTH] letters. */
+        const val STEM_FROM = 7
+        const val STEM_LENGTH = 6
         /** A number match whose name scores below this disagrees with what was read (a clean "Sparkmouse" read
          *  scores ~0.6 against "Mega Sparkmouse ex"; a different card's name ~0.3). */
         const val NAME_AGREES = 0.5

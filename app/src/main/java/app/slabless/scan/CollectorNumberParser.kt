@@ -17,15 +17,17 @@ object CollectorNumberParser {
     private const val DIGITISH = "0-9OoIl|SsBZ"
 
     private val SLASHED = Regex(
-        // Not preceded by another "x/" and not followed by "/y": rejects dates like 12/30/2023.
-        "(?<![A-Za-z0-9/])([A-Z]{0,2}[$DIGITISH]{1,3})\\s*/\\s*([A-Z]{0,2}[$DIGITISH]{2,3})(?![0-9])(?!\\s*/)",
+        // Not preceded by another "x/" and not followed by "/y": rejects dates like 12/30/2023. Letters may touch
+        // it: newer cards print the set code and a language box just before the number ("CRI EN 119/086"), and
+        // they're read glued on ("CRI19/086", "PBLa g15/084").
+        "(?<![0-9/])([A-Z]{0,2}[$DIGITISH]{1,3})\\s*/\\s*([A-Z]{0,2}[$DIGITISH]{2,3})(?![0-9])(?!\\s*/)",
     )
 
     /** Language codes printed between a promo's prefix and its number ("MEP EN 057" on MEP promos, Dec 2026). */
     private val LANGUAGE_CODES = listOf("EN", "DE", "FR", "IT", "ES", "PT", "NL", "PL", "JP", "JA", "KO", "ZH")
 
     private val PROMO = Regex(
-        "(?<![A-Za-z0-9])(${PROMO_PREFIXES.joinToString("|")})\\s?-?\\s?(?:(?:${LANGUAGE_CODES.joinToString("|")})\\s?)?([$DIGITISH]{2,3})(?![0-9])",
+        "(?<![A-Za-z0-9])(${PROMO_PREFIXES.joinToString("|")})\\s?-?\\s?(?:(?:${LANGUAGE_CODES.joinToString("|")})\\s?)?([$DIGITISH]{2,3})(?![0-9A-Z])",
     )
 
     fun parse(lines: List<TextLine>): CollectorNumber? {
@@ -40,13 +42,19 @@ object CollectorNumberParser {
 
     private fun parseSlashed(text: String): CollectorNumber? =
         SLASHED.findAll(text).firstNotNullOfOrNull { m ->
-            val number = normalizeToken(m.groupValues[1]) ?: return@firstNotNullOfOrNull null
+            // A set code read glued on ("CRI19"): the digits at its end are the number. A digit lost to the code
+            // ("119" read as "19") is found again by the lookup, which also tries numbers ending in what was read.
+            val number = normalizeToken(m.groupValues[1])
+                ?: m.groupValues[1].takeLastWhile(Char::isDigit).takeIf { it.isNotEmpty() }
+                ?: return@firstNotNullOfOrNull null
             val total = normalizeToken(m.groupValues[2]) ?: return@firstNotNullOfOrNull null
             CollectorNumber(number, total).takeIf(::isPlausible)
         }
 
     private fun parsePromo(text: String): CollectorNumber? =
         PROMO.findAll(text.uppercase()).firstNotNullOfOrNull { m ->
+            // "SMOOTH" in an ability's name isn't promo "SM00": a real digit, and not running into a word
+            if (m.groupValues[2].none(Char::isDigit)) return@firstNotNullOfOrNull null
             val digits = fixDigits(m.groupValues[2]) ?: return@firstNotNullOfOrNull null
             CollectorNumber(m.groupValues[1] + digits, null)
         }

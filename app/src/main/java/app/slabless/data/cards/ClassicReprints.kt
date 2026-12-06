@@ -46,10 +46,16 @@ class ClassicReprints @Inject constructor(
     }
 
     companion object {
-        /** Same card text and art: name, category, illustrator (needed), HP, attack names and effect text. */
+        /**
+         * Same card text and art: name, category, illustrator (needed), HP, attack names and effect text, the texts
+         * compared by letters and digits only (a reprint writes "Absorption {GX}" where the original has
+         * "Absorption GX").
+         */
         fun sameCard(a: TcgdexCard, b: TcgdexCard): Boolean =
             a.illustrator != null && a.name.equals(b.name, ignoreCase = true) && a.category == b.category &&
-                a.illustrator == b.illustrator && a.hp == b.hp && a.attacks.map { it.name } == b.attacks.map { it.name } &&
-                a.effect == b.effect
+                a.illustrator == b.illustrator && a.hp == b.hp &&
+                a.attacks.map { plain(it.name) } == b.attacks.map { plain(it.name) } && plain(a.effect) == plain(b.effect)
+
+        private fun plain(text: String?): String = text.orEmpty().filter(Char::isLetterOrDigit).lowercase()
     }
 }

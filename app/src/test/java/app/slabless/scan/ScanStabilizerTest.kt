@@ -25,4 +25,12 @@ class ScanStabilizerTest {
         s.offer(ScanReading(n, null))
         assertThat(s.offer(ScanReading(n, null))).isNotNull()
     }
+
+    @Test
+    fun `a leading zero that comes and goes doesn't restart the streak`() {
+        val s = ScanStabilizer()
+        s.offer(ScanReading(CollectorNumber("05", "084"), null))
+        s.offer(ScanReading(CollectorNumber("5", "084"), null))
+        assertThat(s.offer(ScanReading(CollectorNumber("5", "084"), "Name"))?.collectorNumber?.normalizedNumber).isEqualTo("5")
+    }
 }
