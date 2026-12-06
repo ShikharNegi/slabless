@@ -13,7 +13,12 @@ Last tidied: 2 Dec 2026.
 - [ ] **Scan the full-art cards again** with this build (Dec 6 fixes from the debug scan log): Cinccino ex 119/086
       should now be found, Mega Chandelure ex 115/084 should come up as the SIR, Classic Collection Buzzwole should
       offer the 30th reprint, and Crimson Invasion's other "57/111" cards should be gone. Try a few more SIR/IR cards
-      and send `Android/data/app.slabless/files/debug-scans/` again if any are wrong.
+      and send `Android/data/app.slabless/files/debug-scans/` again if any are wrong (the log's NOTE lines show how
+      each candidate scored and why).
+- [ ] **Scan scoring, next steps** (agreed Dec 6): (3) a test run over a few hundred TCGdex card pictures shown to the
+      scanner, to measure how often the right card wins; (4) keep wrong scans from debug logs as a replay corpus that
+      every change is checked against; (5) picture comparison when the text can't decide. Also: tray retries, waiting
+      scans and the pre-grade card link don't pass the text read yet (they score by number and name only).
 - [ ] **Slab video** (a friend's ACE-graded card in its slab): quick check (Detailed off), front and back, then upload
       the debug videos (`scan_*.mp4`, `.txt`, `_motion.csv`) as `card-videos26-slab` with a screenshot of the ACE
       report's grades. Needed for slab mode (below) and the first comparison with a professional centering grade.

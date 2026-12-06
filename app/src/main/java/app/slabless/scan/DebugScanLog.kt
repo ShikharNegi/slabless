@@ -64,6 +64,12 @@ object DebugScanLog {
         write("LOOKUP number=${reading.collectorNumber} name=${reading.name}\n")
     }
 
+    /** Anything else worth seeing, e.g. how the candidates scored. */
+    fun note(text: String) {
+        if (dir == null) return
+        write("NOTE $text\n")
+    }
+
     fun result(text: String) {
         if (dir == null) return
         write("RESULT $text\n")

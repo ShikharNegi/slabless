@@ -9,7 +9,9 @@ import app.slabless.data.remote.TcgdexCard
 import app.slabless.data.remote.TcgdexCardBrief
 import app.slabless.scan.CardNameGuesser
 import app.slabless.scan.CollectorNumber
+import app.slabless.scan.DebugScanLog
 import app.slabless.scan.NameSimilarity
+import app.slabless.scan.ScanEvidence
 import app.slabless.scan.ScanReading
 import java.io.IOException
 import javax.inject.Inject
@@ -32,6 +34,8 @@ data class CardMatch(
 /** What screens and the pending-scan queue need from card lookup; faked in ViewModel tests. */
 interface CardLookup {
     suspend fun lookup(reading: ScanReading): LookupResult
+    /** With everything else read off the card ([ScanEvidence]) to check the candidates against. */
+    suspend fun lookup(reading: ScanReading, evidence: ScanEvidence): LookupResult = lookup(reading)
     suspend fun cachedMatches(ids: List<String>): List<CardMatch>
 }
 
@@ -62,10 +66,17 @@ class CardLookupRepository @Inject constructor(
     /** Null in tests that don't need it. */
     private val reprints: ClassicReprints? = null,
 ) : CardLookup {
-    override suspend fun lookup(reading: ScanReading): LookupResult = try {
-        val cards = findCandidates(reading)
-        val physical = cards.filterNot { TcgdexFilters.isPocketCard(it.id, it.image) }.distinctBy { it.id }
-        if (physical.isEmpty()) LookupResult.NotFound else LookupResult.Found(cacheAndRank(physical, reading.name))
+    override suspend fun lookup(reading: ScanReading): LookupResult = lookup(reading, ScanEvidence.EMPTY)
+
+    override suspend fun lookup(reading: ScanReading, evidence: ScanEvidence): LookupResult = try {
+        val physical = physical(findCandidates(reading))
+        if (evidence.isEmpty) {
+            if (physical.isEmpty()) LookupResult.NotFound else LookupResult.Found(cacheAndRank(physical, reading.name))
+        } else {
+            val scored = byEvidence(physical, reading, evidence)
+            if (scored.isEmpty()) LookupResult.NotFound
+            else LookupResult.Found(cacheAndRank(scored.map { it.card }, reading.name, scored.associate { it.card.id to it.score }))
+        }
     } catch (e: CancellationException) {
         throw e
     } catch (e: IOException) {
@@ -130,6 +141,60 @@ class CardLookupRepository @Inject constructor(
 
     private fun stem(name: String): String? =
         name.split(Regex("[^\\p{L}]+")).maxByOrNull { it.length }?.takeIf { it.length >= STEM_FROM }?.take(STEM_LENGTH)
+
+    private fun physical(cards: List<TcgdexCard>) = cards.filterNot { TcgdexFilters.isPocketCard(it.id, it.image) }.distinctBy { it.id }
+
+    /**
+     * Checks the candidates against everything read ([CardScorer]); when none fits well, looks further (by the
+     * set code printed before the number), then keeps the cards scoring about as well as the best: one card when
+     * the text tells it apart, several (to pick from) when it can't, e.g. a reprint and its original.
+     */
+    private suspend fun byEvidence(found: List<TcgdexCard>, reading: ScanReading, evidence: ScanEvidence): List<CardScorer.Scored> {
+        var pool = found
+        var scored = scoreAll(pool, reading, evidence)
+        if ((scored.maxOfOrNull { it.score } ?: 0.0) < CONFIDENT) {
+            val more = physical(bySetCode(reading, evidence)).filter { m -> pool.none { it.id == m.id } }
+            if (more.isNotEmpty()) {
+                pool = pool + more
+                scored = scoreAll(pool, reading, evidence)
+            }
+        }
+        val best = scored.maxOfOrNull { it.score } ?: return emptyList()
+        DebugScanLog.note(scored.sortedByDescending { it.score }.joinToString("; ") { "%s %.1f (%s)".format(it.card.id, it.score, it.why) })
+        return scored.filter { it.score >= best - KEEP_MARGIN }
+    }
+
+    private suspend fun scoreAll(cards: List<TcgdexCard>, reading: ScanReading, evidence: ScanEvidence): List<CardScorer.Scored> {
+        val codes = cards.map { it.set.id }.distinct().associateWith { id -> runCatching { sets.details(id)?.abbreviation }.getOrNull() }
+        val scored = cards.map { CardScorer.score(it, codes[it.set.id], reading, evidence) }
+        // an anniversary reprint prints its original's number and total (TCGdex numbers it 001-030), and the
+        // text can't tell them apart: it scores as its original does
+        val classic = db.setDao().classicCollections().map { it.id }.toSet()
+        return scored.map { s ->
+            if (s.card.set.id !in classic) return@map s
+            val original = scored.filter { o -> o.card.set.id !in classic && ClassicReprints.sameCard(s.card, o.card) }.maxByOrNull { it.score }
+            if (original != null && original.score > s.score) s.copy(score = original.score, why = "reprint of ${original.card.id}: ${original.why}") else s
+        }
+    }
+
+    /**
+     * Cards found through a set code read before the number ("CRI" in "JCRI19/086") with that number, or one
+     * ending in it (a digit lost to the code). Codes are looked up once per run of the app.
+     */
+    private suspend fun bySetCode(reading: ScanReading, evidence: ScanEvidence): List<TcgdexCard> {
+        val digits = reading.collectorNumber?.number?.filter(Char::isDigit)?.trimStart('0')?.takeIf { it.isNotEmpty() } ?: return emptyList()
+        val setIds = evidence.codeCandidates().take(MAX_CODES).flatMap { code ->
+            setsByCode.getOrPut(code) { notFoundAsNull { api.setsByCode("eq:$code") }.orEmpty().map { it.id } }
+        }.distinct().filterNot { TcgdexFilters.isPocketSet(it) }
+        return setIds.flatMap { id ->
+            notFoundAsNull { api.searchInSet("eq:$id", "like:$digits") }.orEmpty().filter { b ->
+                val own = b.localId.filter(Char::isDigit).trimStart('0')
+                own == digits || own.endsWith(digits)
+            }
+        }.take(MAX_DETAILS).mapNotNull { notFoundAsNull { api.card(it.id) } }
+    }
+
+    private val setsByCode = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
 
     /** The cards a number found, plus anniversary reprints that print the same number ([ClassicReprints]). */
     private suspend fun withReprints(cards: List<TcgdexCard>): List<TcgdexCard> = cards + (reprints?.of(cards) ?: emptyList())
@@ -208,14 +273,15 @@ class CardLookupRepository @Inject constructor(
             .mapNotNull { notFoundAsNull { api.card(it.id) } }
     }
 
-    /** Stores candidates, then orders them: best name match first, then newest set. */
-    private suspend fun cacheAndRank(cards: List<TcgdexCard>, name: String?): List<CardMatch> {
+    /** Stores candidates, then orders them: best score (when checked against the text read), best name match, newest set. */
+    private suspend fun cacheAndRank(cards: List<TcgdexCard>, name: String?, scores: Map<String, Double> = emptyMap()): List<CardMatch> {
         val stored = cache.store(cards)
         // sets whose details couldn't be fetched have no date: their place in the set list says how new they are
         val age = if (stored.any { it.setReleaseDate == null } && stored.size > 1) sets.listOrder() else emptyMap()
         return stored
             .sortedWith(
-                compareByDescending<StoredCard> { s -> name?.let { NameSimilarity.score(it, s.match.card.name) } ?: 0.0 }
+                compareByDescending<StoredCard> { s -> scores[s.match.card.id] ?: 0.0 }
+                    .thenByDescending { s -> name?.let { NameSimilarity.score(it, s.match.card.name) } ?: 0.0 }
                     .thenByDescending { it.setReleaseDate.orEmpty() }
                     .thenByDescending { age[it.match.card.setId] ?: -1 },
             )
@@ -235,6 +301,11 @@ class CardLookupRepository @Inject constructor(
         }.mapNotNull { it.toIntOrNull() }.filter { it > 0 }.toSet()
 
         const val MAX_SETS = 6
+        /** Below this score no candidate clearly fits the text read: look further ([CardScorer]). */
+        const val CONFIDENT = 6.0
+        /** Cards scoring within this of the best are kept (they can't be told apart by the text). */
+        const val KEEP_MARGIN = 1.0
+        const val MAX_CODES = 6
         const val MAX_DETAILS = 8
         const val MAX_NEAR_SETS = 12
         /** Name-only results to rank: enough for the commonest names, so the newest sets aren't cut off. */

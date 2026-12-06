@@ -158,7 +158,9 @@ fun ScanScreen(
         onTypeIt = onTypeIt,
         onReview = onReview,
         onOpenEntry = { openId = it.id },
-        camera = { onFrame, torch -> CardCamera(onReading = onFrame, torchOn = torch, modifier = Modifier.fillMaxSize()) },
+        camera = { onFrame, torch ->
+            CardCamera(onReading = onFrame, torchOn = torch, modifier = Modifier.fillMaxSize(), onLines = viewModel::onLines)
+        },
     )
 
     state.entries.firstOrNull { it.id == openId }?.let { entry ->

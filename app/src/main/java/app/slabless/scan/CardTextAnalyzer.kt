@@ -16,6 +16,8 @@ import com.google.mlkit.vision.text.TextRecognizer
 class CardTextAnalyzer(
     private val recognizer: TextRecognizer,
     private val onReading: (ScanReading) -> Unit,
+    /** Every line read, for checking candidates against the whole card ([ScanEvidence]). */
+    private val onLines: (List<TextLine>) -> Unit = {},
 ) : ImageAnalysis.Analyzer {
 
     @OptIn(ExperimentalGetImage::class)
@@ -25,7 +27,9 @@ class CardTextAnalyzer(
         recognizer.process(input)
             .addOnSuccessListener { text ->
                 val reading = toReading(text)
-                if (DebugScanLog.enabled && DebugScanLog.frame(linesOf(text), reading)) {
+                val lines = linesOf(text)
+                onLines(lines)
+                if (DebugScanLog.enabled && DebugScanLog.frame(lines, reading)) {
                     // debug builds: a picture of what was being read (the frame is still open here)
                     runCatching { DebugScanLog.picture(image.toBitmap(), image.imageInfo.rotationDegrees) }
                 }

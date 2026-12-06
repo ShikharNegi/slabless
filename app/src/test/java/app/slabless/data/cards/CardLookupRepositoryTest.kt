@@ -3,6 +3,7 @@ package app.slabless.data.cards
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.slabless.data.db.entity.PriceSource
 import app.slabless.scan.CollectorNumber
+import app.slabless.scan.ScanEvidence
 import app.slabless.scan.ScanReading
 import app.slabless.testing.FakeTcgdex
 import app.slabless.testing.FakeTcgdex.Companion.PRICING
@@ -285,6 +286,48 @@ class CardLookupRepositoryTest {
         val ids = (withReprints.lookup(ScanReading(CollectorNumber("4", "102"), "Flarebeast")) as LookupResult.Found).matches.map { it.card.id }
 
         assertThat(ids).containsExactly("old1-4", "anni-c-001")
+        // everything else read agrees with both (same text, the original's number): still both, to pick from
+        val seen = ScanEvidence(listOf("Flarebeast", "HP120", "Fire Spin 60", "Illus. A. Artist", "4/102"))
+        val withText = (withReprints.lookup(ScanReading(CollectorNumber("4", "102"), "Flarebeast"), seen) as LookupResult.Found)
+        assertThat(withText.matches.map { it.card.id }).containsExactly("old1-4", "anni-c-001")
+    }
+
+    @Test
+    fun `the text read picks the printing whose attacks and illustrator it shows`() = runTest {
+        // the name alone finds two printings in one set; the number was lost, the attack and illustrator were read
+        tcgdex.routes["sets"] = 200 to """[{"id":"me05","name":"Night Set","cardCount":{"total":120,"official":84}}]"""
+        fun printed(id: String, localId: String, rarity: String, illustrator: String, attack: String) =
+            card(id, localId, "Velvetail ex", "me05", "Night Set", 84, rarity).replace(
+                "\"newField\":\"ignored\"",
+                "\"illustrator\":\"$illustrator\",\"hp\":240,\"attacks\":[{\"name\":\"$attack\"}]",
+            )
+        tcgdex.routes["cards?name=like%3AVelvetail%20ex&pagination%3AitemsPerPage=100"] = 200 to "[" +
+            brief("me05-050", "050", "Velvetail ex") + "," + brief("me05-115", "115", "Velvetail ex") + "]"
+        tcgdex.routes["cards/me05-050"] = 200 to printed("me05-050", "050", "Double rare", "A. Artist", "Night Veil")
+        tcgdex.routes["cards/me05-115"] = 200 to printed("me05-115", "115", "Special illustration rare", "B. Painter", "Night Veil")
+        val seen = ScanEvidence(listOf("Velvetail ex HP240", "Night Veil 180", "Illus. B. Painter"))
+
+        val ids = (repo.lookup(ScanReading(null, "Velvetail ex"), seen) as LookupResult.Found).matches.map { it.card.id }
+
+        assertThat(ids).containsExactly("me05-115")
+    }
+
+    @Test
+    fun `a set code read before the number finds the card when nothing else does`() = runTest {
+        // "CRI EN 119/086" read as "JCRI19/086", no name: the number finds nothing, the set code does
+        tcgdex.routes["sets"] = 200 to """[{"id":"me04","name":"Storm Set","cardCount":{"total":122,"official":86}}]"""
+        tcgdex.routes["sets?abbreviation.official=eq%3ACRI"] = 200 to """[{"id":"me04","name":"Storm Set"}]"""
+        tcgdex.routes["sets?abbreviation.official=eq%3AJCR"] = 200 to "[]"
+        tcgdex.routes["cards?set.id=eq%3Ame04&localId=like%3A19&pagination%3AitemsPerPage=30"] = 200 to "[" +
+            brief("me04-119", "119", "Velvetail ex") + "," + brief("me04-191", "191", "Rockling") + "]"
+        tcgdex.routes["cards/me04-119"] = 200 to card("me04-119", "119", "Velvetail ex", "me04", "Storm Set", 86).replace(
+            "\"newField\":\"ignored\"", "\"attacks\":[{\"name\":\"Swift Tail\"}]",
+        )
+        val seen = ScanEvidence(listOf("Swift Tail 120", "JCRI19/086"))
+
+        val ids = (repo.lookup(ScanReading(CollectorNumber("19", "086"), null), seen) as LookupResult.Found).matches.map { it.card.id }
+
+        assertThat(ids).containsExactly("me04-119")
     }
 
     @Test

@@ -44,6 +44,18 @@ interface TcgdexApi {
         @Query("localId") localId: String? = null,
     ): List<TcgdexCardBrief>
 
+    /** Sets by the code printed on their cards ([filter] e.g. "eq:CRI"). */
+    @GET("sets")
+    suspend fun setsByCode(@Query("abbreviation.official") filter: String): List<TcgdexSetBrief>
+
+    /** Cards of one set whose number contains [localId] (e.g. "like:19" also finds 119). */
+    @GET("cards")
+    suspend fun searchInSet(
+        @Query("set.id") setFilter: String,
+        @Query("localId") localId: String,
+        @Query("pagination:itemsPerPage") perPage: Int = 30,
+    ): List<TcgdexCardBrief>
+
     companion object {
         const val BASE_URL = "https://api.tcgdex.net/v2/en/"
     }
@@ -130,6 +142,7 @@ data class TcgdexCard(
     val illustrator: String? = null,
     val hp: Int? = null,
     val attacks: List<TcgdexAttack> = emptyList(),
+    val abilities: List<TcgdexAttack> = emptyList(),
     /** A trainer's or energy's text. */
     val effect: String? = null,
 )

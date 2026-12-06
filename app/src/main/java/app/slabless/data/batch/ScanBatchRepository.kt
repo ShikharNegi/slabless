@@ -12,6 +12,7 @@ import app.slabless.data.db.entity.CardVariantEntity
 import app.slabless.data.db.entity.ScanBatchItemEntity
 import app.slabless.data.pending.PendingScanRepository
 import app.slabless.scan.CollectorNumber
+import app.slabless.scan.ScanEvidence
 import app.slabless.scan.ScanReading
 import java.time.Clock
 import javax.inject.Inject
@@ -111,14 +112,16 @@ class ScanBatchRepository @Inject constructor(
     suspend fun entries(): List<BatchEntry> = withMatches(dao.all())
 
     /** Looks [reading] up and puts the result in the tray. */
-    suspend fun scan(reading: ScanReading): BatchScanOutcome = when (val result = lookup.lookup(reading)) {
-        is LookupResult.Found -> mutex.withLock { storeFound(reading, result.matches) }
-        LookupResult.NotFound -> BatchScanOutcome.NotFound(reading)
-        LookupResult.Offline -> mutex.withLock { storeWaiting(reading, offline = true) }
-        is LookupResult.Failed ->
-            if (result.retryable) mutex.withLock { storeWaiting(reading, offline = false) }
-            else BatchScanOutcome.Error(reading, result.code)
-    }
+    /** [evidence]: everything else read off the card, to check candidates against. */
+    suspend fun scan(reading: ScanReading, evidence: ScanEvidence = ScanEvidence.EMPTY): BatchScanOutcome =
+        when (val result = lookup.lookup(reading, evidence)) {
+            is LookupResult.Found -> mutex.withLock { storeFound(reading, result.matches) }
+            LookupResult.NotFound -> BatchScanOutcome.NotFound(reading)
+            LookupResult.Offline -> mutex.withLock { storeWaiting(reading, offline = true) }
+            is LookupResult.Failed ->
+                if (result.retryable) mutex.withLock { storeWaiting(reading, offline = false) }
+                else BatchScanOutcome.Error(reading, result.code)
+        }
 
     /**
      * Looks up rows scanned while offline. Stops at the first one that still can't be reached.

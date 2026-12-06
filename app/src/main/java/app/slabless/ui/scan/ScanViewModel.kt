@@ -10,8 +10,10 @@ import app.slabless.data.db.entity.ScanBatchItemEntity
 import app.slabless.scan.CollectorNumber
 import app.slabless.scan.DebugScanLog
 import app.slabless.scan.RepeatGuard
+import app.slabless.scan.ScanEvidenceCollector
 import app.slabless.scan.ScanReading
 import app.slabless.scan.ScanStabilizer
+import app.slabless.scan.TextLine
 import app.slabless.ui.components.Buzz
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -63,6 +65,8 @@ sealed interface ScanEvent {
 class ScanViewModel @Inject constructor(private val batch: ScanBatchRepository) : ViewModel() {
 
     private val stabilizer = ScanStabilizer()
+    /** What was read off the card lately, to check candidates against (attacks, HP, set code...). */
+    private val evidence = ScanEvidenceCollector()
     private val guard = RepeatGuard()
     private var latest: ScanReading? = null
     /** The last number read and when: on busy full-art print most frames read the name only. */
@@ -80,6 +84,11 @@ class ScanViewModel @Inject constructor(private val batch: ScanBatchRepository) 
 
     private val _events = Channel<ScanEvent>(Channel.BUFFERED)
     val events: Flow<ScanEvent> = _events.receiveAsFlow()
+
+    /** Every line read in a frame (from the camera thread). */
+    fun onLines(lines: List<TextLine>) {
+        synchronized(evidence) { evidence.add(lines, System.currentTimeMillis()) }
+    }
 
     /** Called for every analysed camera frame; looks the card up once its number is read steadily. */
     fun onFrame(reading: ScanReading) {
@@ -127,14 +136,16 @@ class ScanViewModel @Inject constructor(private val batch: ScanBatchRepository) 
         lookingUp.value = true
         viewModelScope.launch {
             DebugScanLog.lookup(reading)
+            val seen = synchronized(evidence) { evidence.snapshot(System.currentTimeMillis()) }
             val outcome = try {
-                batch.scan(reading).also { DebugScanLog.result(it.debugText()) }
+                batch.scan(reading, seen).also { DebugScanLog.result(it.debugText()) }
             } finally {
                 // Ready for the next card; this one has to leave the frame before it counts again.
                 guard.block(reading.collectorNumber)
                 stabilizer.reset()
                 latest = null
                 lastNumber = null
+                synchronized(evidence) { evidence.clear() }
                 lookingUp.value = false
             }
             banner.value = ScanBanner(++seq, outcome)

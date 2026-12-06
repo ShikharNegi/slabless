@@ -135,6 +135,16 @@ Scan flow: camera frames → ML Kit OCR → `CollectorNumberParser`/`CardNameGue
 - number found a card but the read name clearly disagrees (`NameSimilarity` < 0.5; a total misread on holo print,
   "100/086" as "100/088" found another set's card 100): `cards?name=like:…&localId=like:N`; a card with that name
   and number wins, otherwise the number's card stays (the name may be the misread part)
+Scoring by everything read (`CardScorer`, `ScanEvidence`): the camera's lines from the last 5 s
+(`ScanEvidenceCollector` in `ScanViewModel`, fed by `CardTextAnalyzer.onLines`) go with each lookup, and every
+candidate is scored: name 3, attacks/abilities read 3 (fraction), a trainer's opening text 2, HP 1, illustrator 1.5,
+set code before the number 2, number 3 (or 2 when the read number is the end of the card's: a digit lost to the set
+code), printed total 1. Phrases match with a few misread letters (≥ 0.8, edit distance to any part of a line; under 6
+letters a whole word). Cards within `KEEP_MARGIN` (1) of the best are kept (several → Pick version). Best below
+`CONFIDENT` (6): the set code is tried too (3-capital runs on the number's line, "JCRI19/086" → JCR/CRI →
+`sets?abbreviation.official=eq:` → `cards?set.id=eq:…&localId=like:N`). A Classic Collection reprint scores as its
+original (it prints the original's number), so the two stay together. Scores go to the debug log (NOTE). Lookups
+without text (tray retries, waiting scans, pre-grade link) work as before.
 Anniversary reprints (`ClassicReprints`): the "Classic Collection" sets (`SetDao.classicCollections`, by TCGdex set
 name: Celebrations, 30th) reprint older cards with the original's number ("4/102") but TCGdex numbers them 001–030,
 so a number lookup found only the original. The cards a number finds get their reprints added: same name, category,
