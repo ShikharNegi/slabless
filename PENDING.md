@@ -10,6 +10,12 @@ Last tidied: 2 Dec 2026.
       but the small bottom-left fleck wasn't; now fixed (back corners 10 / 10 / 9 / 7 from that recording). Pre-grade it
       once more on the spare with this build and say whether the result feels right. The main phone (Play build) gets
       the fixes with the next Play upload.
+- [ ] **Scan the cards that are misread** (Dec 6: SIR / IR and other patterned full-art cards found wrongly or not
+      at all) with a debug build: scan each one for ~10 s, note what the app showed, then send
+      `Android/data/app.slabless/files/debug-scans/` (`scan-log.txt` + `frame_*.jpg`). The lookup works when the
+      number is read right (checked on TCGdex), so it's the reading off busy art that needs the fix.
+- [ ] **Anniversary reprints:** scan a 30th Classic Collection card; it should now offer the reprint beside the
+      original ("Pick version").
 - [ ] **Slab video** (a friend's ACE-graded card in its slab): quick check (Detailed off), front and back, then upload
       the debug videos (`scan_*.mp4`, `.txt`, `_motion.csv`) as `card-videos26-slab` with a screenshot of the ACE
       report's grades. Needed for slab mode (below) and the first comparison with a professional centering grade.
@@ -82,6 +88,11 @@ Last tidied: 2 Dec 2026.
 - [x] Owner tried all six on the phone (Dec 2): everything looks good.
 
 ### Card data
+
+- [ ] **Links to the price sources' listings** (owner, Dec 6): so a price can be checked against real listings.
+      TCGdex gives each printing's Cardmarket `idProduct` and TCGplayer `productId`; `tcgplayer.com/product/<id>`
+      works, Cardmarket's id link couldn't be checked from the PC (bot check). Needs a mockup (card page, maybe the
+      scan review), then a phone check of both links.
 
 - [ ] **Owner: send TCGdex the MEP scans** (optional): TCGdex has no picture for any of the 112 MEP Black Star Promos
       (Dec 2026). Their FAQ (tcgdex.dev/faq) says pictures go through their Discord. Once added, they replace your own

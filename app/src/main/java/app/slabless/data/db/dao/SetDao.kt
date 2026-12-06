@@ -16,6 +16,13 @@ interface SetDao {
     @Query("SELECT * FROM sets WHERE printed_total = :printedTotal ORDER BY id")
     suspend fun findByPrintedTotal(printedTotal: Int): List<SetEntity>
 
+    /**
+     * The anniversary sets that reprint older cards with their original numbers ("Celebrations Classic Collection",
+     * "30th Classic Collection"): TCGdex numbers them 001-030, but the card shows the original's "4/102".
+     */
+    @Query("SELECT * FROM sets WHERE name LIKE '%Classic Collection' ORDER BY rowid")
+    suspend fun classicCollections(): List<SetEntity>
+
     /** Every set (for names, codes and release dates on the set progress list). */
     @Query("SELECT * FROM sets")
     fun observeAll(): Flow<List<SetEntity>>

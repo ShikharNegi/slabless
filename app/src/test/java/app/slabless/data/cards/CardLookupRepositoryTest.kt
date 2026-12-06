@@ -258,4 +258,30 @@ class CardLookupRepositoryTest {
         assertThat(cached.latestPriceSource).isEqualTo(PriceSource.CARDMARKET)
         assertThat(cached.latestPriceCents).isEqualTo(285)
     }
+
+    @Test
+    fun `an anniversary reprint that prints the original's number is offered beside the original`() = runTest {
+        // the Classic Collection reprints "4/102" from an old set, but TCGdex numbers it 001
+        tcgdex.routes["sets"] = 200 to """[
+            {"id":"old1","name":"Old Base","cardCount":{"total":102,"official":102}},
+            {"id":"anni-c","name":"Party Classic Collection","cardCount":{"total":30,"official":30}}
+        ]"""
+        fun printed(id: String, localId: String, setId: String, setName: String, official: Int, illustrator: String) =
+            card(id, localId, "Flarebeast", setId, setName, official).replace(
+                "\"newField\":\"ignored\"",
+                "\"illustrator\":\"$illustrator\",\"hp\":120,\"attacks\":[{\"name\":\"Fire Spin\"}]",
+            )
+        tcgdex.routes["sets/old1/4"] = 200 to printed("old1-4", "4", "old1", "Old Base", 102, "A. Artist")
+        tcgdex.routes["sets/anni-c"] = 200 to """{"id":"anni-c","name":"Party Classic Collection","cardCount":{"official":30,"total":30},
+            "cards":[${brief("anni-c-001", "001", "Flarebeast")},${brief("anni-c-002", "002", "Flarebeast")},${brief("anni-c-003", "003", "Leafling")}]}"""
+        tcgdex.routes["cards/anni-c-001"] = 200 to printed("anni-c-001", "001", "anni-c", "Party Classic Collection", 30, "A. Artist")
+        // the same name drawn by someone else is another card
+        tcgdex.routes["cards/anni-c-002"] = 200 to printed("anni-c-002", "002", "anni-c", "Party Classic Collection", 30, "B. Artist")
+        val reprints = ClassicReprints(api, db, app.slabless.data.sets.SetProgressRepository(api, db, app.slabless.data.collection.CollectionRepository(db, clock), clock))
+        val withReprints = CardLookupRepository(api, sets, db, CardCache(db, sets, clock), reprints)
+
+        val ids = (withReprints.lookup(ScanReading(CollectorNumber("4", "102"), "Flarebeast")) as LookupResult.Found).matches.map { it.card.id }
+
+        assertThat(ids).containsExactly("old1-4", "anni-c-001")
+    }
 }

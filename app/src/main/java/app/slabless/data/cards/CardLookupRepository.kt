@@ -46,7 +46,8 @@ sealed interface LookupResult {
 
 /**
  * Turns a scan reading into candidate cards:
- * 1. "125/197": the sets whose printed total is 197, then that number in each set.
+ * 1. "125/197": the sets whose printed total is 197, then that number in each set, plus anniversary reprints of
+ *    what it found (they print the original's number).
  * 2. Subset/promo numbers ("TG12", "SWSH123"): exact search on the number.
  * 3. Nothing found by number but a name was read: the name with that number, then sets whose printed total is
  *    one digit off (a misread total), then the name alone (newest sets first among equal names).
@@ -58,6 +59,8 @@ class CardLookupRepository @Inject constructor(
     private val sets: SetRepository,
     private val db: SlablessDatabase,
     private val cache: CardCache,
+    /** Null in tests that don't need it. */
+    private val reprints: ClassicReprints? = null,
 ) : CardLookup {
     override suspend fun lookup(reading: ScanReading): LookupResult = try {
         val cards = findCandidates(reading)
@@ -94,11 +97,11 @@ class CardLookupRepository @Inject constructor(
         // readings stored before names were tidied may still have the mark glued on
         val name = reading.name?.takeIf { it.isNotBlank() }?.let(CardNameGuesser::tidy)
         if (byNumber.isNotEmpty()) {
-            if (name == null || byNumber.any { NameSimilarity.score(name, it.name) >= NAME_AGREES }) return byNumber
+            if (name == null || byNumber.any { NameSimilarity.score(name, it.name) >= NAME_AGREES }) return withReprints(byNumber)
             // The name says it's another card: the total was probably misread ("086" as "088" found a
             // different set's card 100). A card with the read name and the same number wins; otherwise keep
             // what the number found (the name may be what was misread).
-            return byNameAndNumber(name, number!!).ifEmpty { byNumber }
+            return withReprints(byNameAndNumber(name, number!!).ifEmpty { byNumber })
         }
         name ?: return emptyList()
         val spellings = listOfNotNull(name, CardNameGuesser.searchName(name), CardNameGuesser.joined(name)).distinct()
@@ -111,6 +114,9 @@ class CardLookupRepository @Inject constructor(
         for (spelling in spellings) byName(spelling).ifEmpty { null }?.let { return it }
         return emptyList()
     }
+
+    /** The cards a number found, plus anniversary reprints that print the same number ([ClassicReprints]). */
+    private suspend fun withReprints(cards: List<TcgdexCard>): List<TcgdexCard> = cards + (reprints?.of(cards) ?: emptyList())
 
     /**
      * The number's card in sets whose printed total is one digit off the one read ("080" for "084"), kept only

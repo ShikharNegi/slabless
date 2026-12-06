@@ -7,6 +7,7 @@ import app.slabless.data.batch.BatchScanOutcome
 import app.slabless.data.batch.BatchSummary
 import app.slabless.data.batch.ScanBatchRepository
 import app.slabless.data.db.entity.ScanBatchItemEntity
+import app.slabless.scan.DebugScanLog
 import app.slabless.scan.RepeatGuard
 import app.slabless.scan.ScanReading
 import app.slabless.scan.ScanStabilizer
@@ -116,8 +117,9 @@ class ScanViewModel @Inject constructor(private val batch: ScanBatchRepository) 
     private fun search(reading: ScanReading) {
         lookingUp.value = true
         viewModelScope.launch {
+            DebugScanLog.lookup(reading)
             val outcome = try {
-                batch.scan(reading)
+                batch.scan(reading).also { DebugScanLog.result(it.debugText()) }
             } finally {
                 // Ready for the next card; this one has to leave the frame before it counts again.
                 guard.block(reading.collectorNumber)
@@ -145,4 +147,13 @@ fun batchBuzz(outcome: BatchScanOutcome): Buzz = when (outcome) {
     is BatchScanOutcome.Added -> if (outcome.entry.needsPick) Buzz.DOUBLE else Buzz.CONFIRM
     is BatchScanOutcome.AddedAgain, is BatchScanOutcome.Waiting -> Buzz.DOUBLE
     is BatchScanOutcome.NotFound, is BatchScanOutcome.Error -> Buzz.REJECT
+}
+
+/** For the debug scan log: what a lookup gave. */
+private fun BatchScanOutcome.debugText(): String = when (this) {
+    is BatchScanOutcome.Added -> "added ${entry.candidates.joinToString { it.card.id }}${if (entry.needsPick) " (pick version)" else ""}"
+    is BatchScanOutcome.AddedAgain -> "added again ${entry.candidates.joinToString { it.card.id }}"
+    is BatchScanOutcome.Waiting -> "waiting (offline=$offline)"
+    is BatchScanOutcome.NotFound -> "not found"
+    is BatchScanOutcome.Error -> "error $code"
 }

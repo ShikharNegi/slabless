@@ -23,17 +23,26 @@ class CardTextAnalyzer(
         val media = image.image ?: run { image.close(); return }
         val input = InputImage.fromMediaImage(media, image.imageInfo.rotationDegrees)
         recognizer.process(input)
-            .addOnSuccessListener { text -> onReading(toReading(text)) }
+            .addOnSuccessListener { text ->
+                val reading = toReading(text)
+                if (DebugScanLog.enabled && DebugScanLog.frame(linesOf(text), reading)) {
+                    // debug builds: a picture of what was being read (the frame is still open here)
+                    runCatching { DebugScanLog.picture(image.toBitmap(), image.imageInfo.rotationDegrees) }
+                }
+                onReading(reading)
+            }
             .addOnCompleteListener { image.close() }
     }
 
     companion object {
         fun toReading(text: Text): ScanReading {
-            val lines = text.textBlocks.flatMap { it.lines }.mapNotNull { line ->
-                val box = line.boundingBox ?: return@mapNotNull null
-                TextLine(line.text, box.top, box.height())
-            }
+            val lines = linesOf(text)
             return ScanReading(CollectorNumberParser.parse(lines), CardNameGuesser.guess(lines))
+        }
+
+        private fun linesOf(text: Text): List<TextLine> = text.textBlocks.flatMap { it.lines }.mapNotNull { line ->
+            val box = line.boundingBox ?: return@mapNotNull null
+            TextLine(line.text, box.top, box.height())
         }
     }
 }

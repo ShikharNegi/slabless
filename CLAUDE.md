@@ -135,6 +135,15 @@ Scan flow: camera frames → ML Kit OCR → `CollectorNumberParser`/`CardNameGue
 - number found a card but the read name clearly disagrees (`NameSimilarity` < 0.5; a total misread on holo print,
   "100/086" as "100/088" found another set's card 100): `cards?name=like:…&localId=like:N`; a card with that name
   and number wins, otherwise the number's card stays (the name may be the misread part)
+Anniversary reprints (`ClassicReprints`): the "Classic Collection" sets (`SetDao.classicCollections`, by TCGdex set
+name: Celebrations, 30th) reprint older cards with the original's number ("4/102") but TCGdex numbers them 001–030,
+so a number lookup found only the original. The cards a number finds get their reprints added: same name, category,
+illustrator, HP, attack names and effect text (`TcgdexCard` keeps these), from the classic sets' card lists
+(`set_cards`, weekly) → several printings → Pick version. A few other printings with the same art match too (a
+scan of "103/100" also offers the reprint); the number can't tell them apart (idea: the copyright year line).
+Debug scan log (`DebugScanLog`, debug builds only, started in `SlablessApp`): `Android/data/app.slabless/files/
+debug-scans/scan-log.txt` (every change in the text read with each line's position, lookups and results) and
+`frame_<ms>.jpg` (at each lookup and every 4 s while text is read, newest 60), for tuning on real cards.
 Cards from the separate mobile game (TCGdex "tcgp" series) are always filtered out.
 Candidates are cached in `cards`; ranking is name similarity, then newest set.
 Batch scanning (mockup approved): every lookup result goes into the tray (`scan_batch`) instead of

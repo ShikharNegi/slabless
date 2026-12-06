@@ -125,4 +125,14 @@ data class TcgdexCard(
     /** Kept as raw JSON: prices are read as exact decimals, never via Double (see [TcgdexPrices]). */
     val pricing: JsonObject? = null,
     @SerialName("variants_detailed") val variantsDetailed: List<TcgdexVariant> = emptyList(),
+    // What the card says, to tell a reprint of the same card from another card of that name (see [ClassicReprints])
+    val category: String? = null,
+    val illustrator: String? = null,
+    val hp: Int? = null,
+    val attacks: List<TcgdexAttack> = emptyList(),
+    /** A trainer's or energy's text. */
+    val effect: String? = null,
 )
+
+@Serializable
+data class TcgdexAttack(val name: String? = null)

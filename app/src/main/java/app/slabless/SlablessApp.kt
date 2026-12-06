@@ -41,6 +41,8 @@ class SlablessApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        // debug builds: log what the card scanner reads, to tune it on real cards
+        if (BuildConfig.DEBUG) app.slabless.scan.DebugScanLog.start(this)
         // Safety net: re-queue resolution for any scans saved before the app was closed.
         appScope.launch { pendingScans.scheduleIfNeeded() }
         // ...and the lookup of pre-graded cards read while offline.
