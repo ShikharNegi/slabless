@@ -141,7 +141,8 @@ candidate is scored: name 3, attacks/abilities read 3 (fraction), a trainer's op
 set code before the number 2, number 3 (or 2 when the read number is the end of the card's: a digit lost to the set
 code), printed total 1. Phrases match with a few misread letters (≥ 0.8, edit distance to any part of a line; under 6
 letters a whole word). Cards within `KEEP_MARGIN` (1) of the best are kept (several → Pick version). Best below
-`CONFIDENT` (6): the set code is tried too (3-capital runs on the number's line, "JCRI19/086" → JCR/CRI →
+`CONFIDENT` (6): card N of sets whose printed total is one digit off, whatever its name (the 30th set's SIRs read
+"/129" where TCGdex says 128, with the name garbled), and the set code are tried too (3-capital runs on the number's line, "JCRI19/086" → JCR/CRI →
 `sets?abbreviation.official=eq:` → `cards?set.id=eq:…&localId=like:N`), and the name read (as read, tidied, then its longest word alone: "SAce …"
 found another set's card 150 for a full-art card 156, Dec 6), then that word minus 1–2 letters (a short name with
 its mark misread on: "ZapeX", "ZapR" for "Zap ex"); of the names that search finds, the one that best appears in the text read

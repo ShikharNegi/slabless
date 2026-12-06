@@ -441,4 +441,24 @@ class CardLookupRepositoryTest {
         assertThat(tcgdex.unmapped).isEmpty()
         assertThat(result).isEqualTo(LookupResult.NotFound)
     }
+
+    @Test
+    fun `a total one digit off finds the card even when the name is garbled, if the text read fits it`() = runTest {
+        // "152/129" read for a set of 128, the name read as "dewar": the attack read says it's card 152
+        tcgdex.routes["sets"] = 200 to """[{"id":"new1","name":"New Set","cardCount":{"total":161,"official":128}}]"""
+        tcgdex.routes["sets/new1"] = 200 to """{"id":"new1","name":"New Set","abbreviation":{"official":"NEW"}}"""
+        tcgdex.routes["sets/new1/152"] = 200 to card("new1-152", "152", "Zap ex", "new1", "New Set", 128).replace(
+            "\"newField\":\"ignored\"", "\"hp\":180,\"attacks\":[{\"name\":\"Static Bolt\"}]",
+        )
+        listOf("dewar", "dew", "dewa").forEach {
+            tcgdex.routes["cards?name=like%3A$it&pagination%3AitemsPerPage=30&localId=like%3A152"] = 200 to "[]"
+            tcgdex.routes["cards?name=like%3A$it&pagination%3AitemsPerPage=100"] = 200 to "[]"
+        }
+        val seen = ScanEvidence(listOf("dewar", "HP180", "Static Bolt 120", "152/129"))
+
+        val result = repo.lookup(ScanReading(CollectorNumber("152", "129"), "dewar"), seen)
+
+        assertThat(tcgdex.unmapped).isEmpty()
+        assertThat((result as LookupResult.Found).matches.map { it.card.id }).containsExactly("new1-152")
+    }
 }

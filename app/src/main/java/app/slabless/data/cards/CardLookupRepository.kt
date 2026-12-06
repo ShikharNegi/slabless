@@ -154,7 +154,7 @@ class CardLookupRepository @Inject constructor(
         var scored = scoreAll(pool, reading, evidence)
         if ((scored.maxOfOrNull { it.score } ?: 0.0) < CONFIDENT) {
             // the number (or the set code) may have found another card: also look by the set code and the name read
-            val more = physical(withReprints(bySetCode(reading, evidence) + byReadName(reading.name, evidence)))
+            val more = physical(withReprints(bySetCode(reading, evidence) + nearTotalAnyName(reading) + byReadName(reading.name, evidence)))
                 .filter { m -> pool.none { it.id == m.id } }
             if (more.isNotEmpty()) {
                 pool = pool + more
@@ -223,6 +223,10 @@ class CardLookupRepository @Inject constructor(
         return emptyList()
     }
 
+    /** Card N of the sets whose printed total is one digit off the one read ("152/129" for a set of 128). */
+    private suspend fun nearTotalAnyName(reading: ScanReading): List<TcgdexCard> =
+        reading.collectorNumber?.takeIf { it.numericTotal != null }?.let { nearTotal(it, null) }.orEmpty()
+
     private val setsByCode = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
 
     /** The cards a number found, plus anniversary reprints that print the same number ([ClassicReprints]). */
@@ -232,14 +236,15 @@ class CardLookupRepository @Inject constructor(
      * The number's card in sets whose printed total is one digit off the one read ("080" for "084"), kept only
      * when its name agrees with what was read (otherwise any set with a similar total would do).
      */
-    private suspend fun nearTotal(number: CollectorNumber, name: String): List<TcgdexCard> {
+    private suspend fun nearTotal(number: CollectorNumber, name: String?): List<TcgdexCard> {
         val total = number.printedTotal?.takeIf { t -> t.isNotEmpty() && t.all(Char::isDigit) } ?: return emptyList()
         sets.ensureFresh()
         val read = total.toInt()
         val totals = (oneDigitOff(total) - read).sortedBy { kotlin.math.abs(it - read) }
         return totals.flatMap { sets.setsWithPrintedTotal(it) }.take(MAX_NEAR_SETS)
             .mapNotNull { set -> notFoundAsNull { api.cardInSet(set.id, number.normalizedNumber) } }
-            .filter { NameSimilarity.score(name, it.name) >= NAME_AGREES }
+            // with the text read to score them, any name: a garbled name ("dewar") mustn't hide the card
+            .filter { name == null || NameSimilarity.score(name, it.name) >= NAME_AGREES }
     }
 
     /**
