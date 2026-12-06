@@ -133,7 +133,7 @@ class CardLookupRepository @Inject constructor(
 
     /**
      * Ways to search for a name as read: as is, with stray reads dropped, with the card-type mark joined, and last
-     * the start of its longest word ("Cincci"), for a name read with junk glued on ("CinccinoCK", "CinccinoeX");
+     * the start of its longest word ("Velvet"), for a name read with junk glued on ("VelvetailCK", "VelvetaileX");
      * only used together with a number.
      */
     private fun spellingsOf(name: String): List<String> =
@@ -201,7 +201,7 @@ class CardLookupRepository @Inject constructor(
     /**
      * Cards with the name read, tried as read, tidied, then as its longest word alone (a name read with junk before
      * it, "SAce Velvetail", finds nothing as a whole) and that word without its last letter or two (a short name with
-     * its card-type mark misread onto it: "MeweX", "MewR"). Of the names a search finds, the one that best appears in
+     * its card-type mark misread onto it: "ZapeX", "ZapR" for "Zap ex"). Of the names a search finds, the one that best appears in
      * everything read (the longer on a tie: "… ex" over the plain name when both were read) is then searched on its
      * own, so all its printings are fetched rather than the first few of every card containing the word.
      */

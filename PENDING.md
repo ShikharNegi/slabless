@@ -11,9 +11,9 @@ Last tidied: 2 Dec 2026.
       once more on the spare with this build and say whether the result feels right. The main phone (Play build) gets
       the fixes with the next Play upload.
 - [ ] **Scan the full-art cards again** with this build (Dec 6 fixes from the debug scan log; second round, Dec 6
-      evening: anniversary reprints read with a misread total and a full-art card whose number found another card): Cinccino ex 119/086
-      should now be found, Mega Chandelure ex 115/084 should come up as the SIR, Classic Collection Buzzwole should
-      offer the 30th reprint, and Crimson Invasion's other "57/111" cards should be gone. Try a few more SIR/IR cards
+      evening: anniversary reprints read with a misread total and a full-art card whose number found another card): the 119/086
+      SIR should now be found, the 115/084 SIR should come up as itself, the Classic Collection 57/111 card should
+      offer the 30th reprint, and other sets' "57/111" cards should be gone. Try a few more SIR/IR cards
       and send `Android/data/app.slabless/files/debug-scans/` again if any are wrong (the log's NOTE lines show how
       each candidate scored and why).
 - [ ] **Scan scoring, next steps** (agreed Dec 6): (3) a test run over a few hundred TCGdex card pictures shown to the
@@ -21,7 +21,7 @@ Last tidied: 2 Dec 2026.
       every change is checked against; (5) picture comparison when the text can't decide. Request volume: replaying ~60
       scans in a row made TCGdex answer 503 to everything for a few minutes (Dec 6); the low-score fallbacks add name
       searches, so watch for "waiting" rows when scanning fast, and cache card details for the session if it shows.
-      A full-art card whose number is never read (the 30th set's Mew ex SIR) still offers every printing of its name
+      A full-art card whose number is never read (a short-named ex SIR in the 30th set) still offers every printing of its name
       in that set: the illustrator, when read, is the only text that tells them apart. Also: tray retries, waiting
       scans and the pre-grade card link don't pass the text read yet (they score by number and name only).
 - [ ] **Slab video** (a friend's ACE-graded card in its slab): quick check (Detailed off), front and back, then upload

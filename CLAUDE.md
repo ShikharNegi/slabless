@@ -144,7 +144,7 @@ letters a whole word). Cards within `KEEP_MARGIN` (1) of the best are kept (seve
 `CONFIDENT` (6): the set code is tried too (3-capital runs on the number's line, "JCRI19/086" → JCR/CRI →
 `sets?abbreviation.official=eq:` → `cards?set.id=eq:…&localId=like:N`), and the name read (as read, tidied, then its longest word alone: "SAce …"
 found another set's card 150 for a full-art card 156, Dec 6), then that word minus 1–2 letters (a short name with
-its mark misread on: "MeweX", "MewR"); of the names that search finds, the one that best appears in the text read
+its mark misread on: "ZapeX", "ZapR" for "Zap ex"); of the names that search finds, the one that best appears in the text read
 (longest on a tie; names that read the same, "… ex" / "…-EX", up to 3) is searched on its own so all its printings
 come back. Best below `MIN_SCORE` (2.75: a whole name alone is 3) → not found ("BASIC" read as "RASIG" found junk). A Classic Collection reprint scores as its
 original (it prints the original's number), so the two stay together. Scores go to the debug log (NOTE). Lookups
@@ -163,7 +163,7 @@ frames on busy art read no number at all. So: letters may touch a slashed number
 the number); promo prefixes need a real digit and can't run into a word ("Smooth Coat" was promo "SM00"); a number
 read shorter than its total may have lost a leading digit, so the name + number search also takes numbers ending in
 what was read ("19" → 119) and keeps the ones in a set with that printed total; names read with junk glued on
-("CinccinoCK") are also searched by the first 6 letters of their longest word (`stem`, with a number only, must
+("VelvetailCK") are also searched by the first 6 letters of their longest word (`stem`, with a number only, must
 still resemble the name); number hits whose name disagrees are dropped when another agrees (4 sets print "57/111");
 `ScanStabilizer` counts "5/084" and "05/084" as the same; a tap on the camera after name-only frames uses the number
 read in the last 3 s.
