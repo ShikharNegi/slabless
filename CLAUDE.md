@@ -714,7 +714,9 @@ today).
   labelled Trade button (beside the title, with a badge counting the cards on the sheet; the bare icon wasn't noticed) opens `TradeSheetScreen` (`TradeSheetRoute`): a live preview of the picture, 5 styles
   (`TradeStyle`: 160° gradient + HAVE/WANT sticker colours, white text ≥4.8:1, dark sticker text ≥9.29:1), Story 9:16 /
   Post 4:5 (`TradeSize`), title and note, "For trade" (copy rows, −/+ "N of M", ✕; "From collection" sheet with binder
-  chips and Tick the whole binder; also Collection's selection bar → Add to trade sheet, one copy per row) and "Looking
+  chips, Tick the whole binder and a search box (mockup approved Dec 2026, `PickerSearch`: every word in name, set,
+  number with or without zeros, version, condition or binder; "N of M match", "Tick these N"; ticked cards stay
+  ticked when filtered out, the button says how many aren't shown); also Collection's selection bar → Add to trade sheet, one copy per row) and "Looking
   for" (Find a card = `SearchRoute(forTrade = true)`, a tap adds the result; "Looking for" toggle on card pages), then
   switches for card pictures (on) and prices (off; Cardmarket EUR only, "a guide only" with the date). Look settings in
   DataStore (`SettingsRepository.tradeLook`). `TradePicture` draws 1080×1920 / 1080×1350 bitmaps on Android's Canvas

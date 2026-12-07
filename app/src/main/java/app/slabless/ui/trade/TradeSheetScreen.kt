@@ -76,7 +76,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -449,9 +451,12 @@ private fun CollectionPicker(owned: List<OwnedCard>, already: Set<Long>, onDismi
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var binder by remember { mutableStateOf<Long?>(ALL) }
     var ticked by remember { mutableStateOf(emptySet<Long>()) }
+    var query by remember { mutableStateOf("") }
     val available = owned.filter { it.itemId !in already }.sortedBy { it.name.lowercase() }
     val binders = available.map { it.binderId to (it.binderName ?: "Unsorted") }.distinct().sortedBy { it.second.lowercase() }
-    val shown = available.filter { binder == ALL || it.binderId == binder }
+    val inBinder = available.filter { binder == ALL || it.binderId == binder }
+    val shown = PickerSearch.filter(inBinder, query)
+    val searching = query.isNotBlank()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = colors.background) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Text("From collection", style = MaterialTheme.typography.titleLarge, color = colors.text, modifier = Modifier.semantics { heading() })
@@ -459,6 +464,28 @@ private fun CollectionPicker(owned: List<OwnedCard>, already: Set<Long>, onDismi
                 Text("Every card you own is on the sheet already.", style = MaterialTheme.typography.bodyMedium, color = colors.mutedText, modifier = Modifier.padding(vertical = 24.dp))
                 return@Column
             }
+            // search (approved mockup): filters as you type; ticked cards stay ticked when they're filtered out
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                singleLine = true,
+                placeholder = { Text("Name, set code or number") },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, contentDescription = "Clear search") }
+                },
+                shape = ControlShape,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = colors.text, unfocusedTextColor = colors.text,
+                    focusedContainerColor = colors.surface, unfocusedContainerColor = colors.surface,
+                    focusedBorderColor = colors.mutedText, unfocusedBorderColor = colors.border,
+                    focusedLeadingIconColor = colors.text, unfocusedLeadingIconColor = colors.text,
+                    focusedTrailingIconColor = colors.mutedText, unfocusedTrailingIconColor = colors.mutedText,
+                    focusedPlaceholderColor = colors.mutedText, unfocusedPlaceholderColor = colors.mutedText,
+                    cursorColor = colors.text,
+                ),
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp).semantics { contentDescription = "Search your cards" },
+            )
             if (binders.size > 1) {
                 androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
                     item { PickerChip("All", binder == ALL) { binder = ALL } }
@@ -468,12 +495,35 @@ private fun CollectionPicker(owned: List<OwnedCard>, already: Set<Long>, onDismi
             val allShownTicked = shown.isNotEmpty() && shown.all { it.itemId in ticked }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (binder == ALL) "${shown.size} to pick from" else "${shown.size} in this binder",
-                    style = MaterialTheme.typography.bodySmall, color = colors.mutedText, modifier = Modifier.weight(1f),
+                    when {
+                        searching -> "${shown.size} of ${inBinder.size} match"
+                        binder == ALL -> "${shown.size} to pick from"
+                        else -> "${shown.size} in this binder"
+                    },
+                    style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
+                    modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                 )
-                androidx.compose.material3.TextButton(onClick = {
-                    ticked = if (allShownTicked) ticked - shown.map { it.itemId }.toSet() else ticked + shown.map { it.itemId }
-                }) { Text(if (allShownTicked) "Clear" else if (binder == ALL) "Tick all" else "Tick the whole binder", color = colors.accentText) }
+                if (shown.isNotEmpty()) {
+                    androidx.compose.material3.TextButton(onClick = {
+                        ticked = if (allShownTicked) ticked - shown.map { it.itemId }.toSet() else ticked + shown.map { it.itemId }
+                    }) {
+                        Text(
+                            when {
+                                allShownTicked -> "Clear"
+                                searching -> "Tick these ${shown.size}"
+                                binder == ALL -> "Tick all"
+                                else -> "Tick the whole binder"
+                            },
+                            color = colors.accentText,
+                        )
+                    }
+                }
+            }
+            if (shown.isEmpty()) {
+                Text(
+                    "No cards match “${query.trim()}”." + if (ticked.isNotEmpty()) " Ticked cards stay ticked." else "",
+                    style = MaterialTheme.typography.bodyMedium, color = colors.mutedText, modifier = Modifier.padding(vertical = 16.dp),
+                )
             }
             LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 460.dp)) {
                 items(shown, key = { it.itemId }) { card ->
@@ -508,7 +558,16 @@ private fun CollectionPicker(owned: List<OwnedCard>, already: Set<Long>, onDismi
                     containerColor = colors.primary, contentColor = colors.onPrimary,
                     disabledContainerColor = colors.surface, disabledContentColor = colors.mutedText,
                 ),
-            ) { Text(if (ticked.isEmpty()) "Tick cards to add" else "Add ${ticked.size} to the sheet") }
+            ) {
+                val hidden = ticked.count { id -> shown.none { it.itemId == id } }
+                Text(
+                    when {
+                        ticked.isEmpty() -> "Tick cards to add"
+                        hidden > 0 -> "Add ${ticked.size} to the sheet ($hidden not shown)"
+                        else -> "Add ${ticked.size} to the sheet"
+                    },
+                )
+            }
         }
     }
 }
