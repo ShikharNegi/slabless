@@ -62,7 +62,9 @@ fun BatchEntrySheet(
     onRemoveOne: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SlablessTheme.colors.surface) {
-        if (entry.candidates.size > 1) {
+        if (entry.closest != null || entry.candidates.size > PickByPicture.GRID_FROM) {
+            PickByPictureContent(entry, onPick = onPick, onSearch = onSearch, onRemove = onRemove)
+        } else if (entry.candidates.size > 1) {
             PickVersionContent(entry, onPick = onPick, onSearch = onSearch, onRemove = onRemove)
         } else {
             TrayItemContent(entry, onRemove = onRemove, onRemoveOne = onRemoveOne)

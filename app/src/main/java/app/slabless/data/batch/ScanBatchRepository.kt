@@ -29,6 +29,8 @@ data class BatchEntry(val item: ScanBatchItemEntity, val candidates: List<CardMa
     val quantity: Int get() = item.quantity
     val chosen: CardMatch? get() = item.cardId?.let { id -> candidates.firstOrNull { it.card.id == id } }
     val needsPick: Boolean get() = item.needsPick && candidates.isNotEmpty()
+    /** Every printing of a name is offered: the first this many fit something besides the name. */
+    val closest: Int? get() = item.closestCount
     /** Not looked up yet (scanned offline); goes to Waiting unless it's looked up before adding. */
     val waiting: Boolean get() = !item.lookedUp || (chosen == null && !needsPick)
     val reading: ScanReading get() = item.toReading()
@@ -115,7 +117,7 @@ class ScanBatchRepository @Inject constructor(
     /** [evidence]: everything else read off the card, to check candidates against. */
     suspend fun scan(reading: ScanReading, evidence: ScanEvidence = ScanEvidence.EMPTY): BatchScanOutcome =
         when (val result = lookup.lookup(reading, evidence)) {
-            is LookupResult.Found -> mutex.withLock { storeFound(reading, result.matches) }
+            is LookupResult.Found -> mutex.withLock { storeFound(reading, result.matches, result.closest) }
             LookupResult.NotFound -> BatchScanOutcome.NotFound(reading)
             LookupResult.Offline -> mutex.withLock { storeWaiting(reading, offline = true) }
             is LookupResult.Failed ->
@@ -140,7 +142,7 @@ class ScanBatchRepository @Inject constructor(
                             dao.update(same.copy(quantity = (same.quantity + current.quantity).coerceAtMost(MAX_QUANTITY)))
                             dao.deleteById(current.id)
                         } else {
-                            dao.update(current.copy(candidateIds = ids.joinToString(","), cardId = ids.singleOrNull()))
+                            dao.update(current.copy(candidateIds = ScanBatchItemEntity.idsOf(ids, result.closest), cardId = ids.singleOrNull()))
                         }
                     }
                 }
@@ -155,8 +157,10 @@ class ScanBatchRepository @Inject constructor(
         return notFound
     }
 
-    suspend fun pick(id: Long, cardId: String) = edit(id) {
-        if (cardId in it.candidates) it.copy(cardId = cardId, variantId = null) else it
+    suspend fun pick(id: Long, cardId: String) {
+        edit(id) { if (cardId in it.candidates) it.copy(cardId = cardId, variantId = null) else it }
+        // a printing offered by its picture only has no price or versions yet
+        lookup.completeDetails(cardId)
     }
 
     suspend fun setVariant(id: Long, variantId: String) = edit(id) { it.copy(variantId = variantId) }
@@ -224,7 +228,7 @@ class ScanBatchRepository @Inject constructor(
         }
     }
 
-    private suspend fun storeFound(reading: ScanReading, matches: List<CardMatch>): BatchScanOutcome {
+    private suspend fun storeFound(reading: ScanReading, matches: List<CardMatch>, closest: Int? = null): BatchScanOutcome {
         val ids = matches.map { it.card.id }
         val items = dao.all()
         val same = sameCard(items, ids)
@@ -233,7 +237,7 @@ class ScanBatchRepository @Inject constructor(
             dao.update(updated)
             return BatchScanOutcome.AddedAgain(reading, entryFor(updated, matches))
         }
-        val row = newRow(reading, items).copy(candidateIds = ids.joinToString(","), cardId = ids.singleOrNull())
+        val row = newRow(reading, items).copy(candidateIds = ScanBatchItemEntity.idsOf(ids, closest), cardId = ids.singleOrNull())
         val stored = row.copy(id = dao.insert(row))
         return BatchScanOutcome.Added(reading, entryFor(stored, matches))
     }

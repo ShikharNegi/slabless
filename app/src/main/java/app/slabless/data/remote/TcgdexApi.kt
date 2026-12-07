@@ -43,6 +43,8 @@ interface TcgdexApi {
         @Query("pagination:itemsPerPage") perPage: Int = 30,
         @Query("localId") localId: String? = null,
         @Query("hp") hp: String? = null,
+        /** Only cards in sets with this printed total ("eq:64", the "/64" on the card). */
+        @Query("set.cardCount.official") setTotal: String? = null,
     ): List<TcgdexCardBrief>
 
     /** Sets by the code printed on their cards ([filter] e.g. "eq:CRI"). */

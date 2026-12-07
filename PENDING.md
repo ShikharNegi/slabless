@@ -43,7 +43,15 @@ Last tidied: 2 Dec 2026.
       ~8–10 get scored, the right one isn't among them, one is picked by name alone, or a same-text reprint wins
       (~11). (c) letters glued before the name with no number ("AEGAMVelvetail", "BASIG …") → not found (~5).
       One-offs: a rules line or illustrator line taken for the name (4), POP sets all printing "/17", a promo
-      read "RAPID". Bench run on the phone: `files/scan-bench/` (report-tune/check.tsv, scores-*.txt, misses-*/). Request volume: replaying ~60
+      read "RAPID". Bench run on the phone: `files/scan-bench/` (report-tune/check.tsv, scores-*.txt, misses-*/; the
+      first run's files end in 0). Fixed (Dec 7) all three: (a) not confident when the best card's set prints another total,
+      then the name searched by printed total; (b) no number and nothing but the name fits → every printing of the name
+      as pictures (Pick version grid, mockup approved); (c) glued capitals / a junk first word cut off the name. Tuning
+      half 96% → 98% (12 fixed, 1 broken), check half 96% → 98% (8 fixed, 1 broken); owner's 68 real scans 66 → 67
+      right, none broken. The 2 broken, both one-offs: a shiny vault card with 3 other printings of the same text (only
+      those 3 fetched), and a category label ("… Tool") read as the name, where the new spelling now stops the name
+      search at another card. Left: Waiting → Pick (`MatchPicker`) still shows a long list as rows, not pictures; a
+      same-text reprint with no number read still wins alone (3 of 1,000). Request volume: replaying ~60
       scans in a row made TCGdex answer 503 to everything for a few minutes (Dec 6); the low-score fallbacks add name
       searches, so watch for "waiting" rows when scanning fast, and cache card details for the session if it shows.
       A full-art card whose number is never read (a short-named ex SIR in the 30th set) still offers every printing of its name

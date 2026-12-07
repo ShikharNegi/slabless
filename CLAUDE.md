@@ -141,7 +141,9 @@ candidate is scored: name 3, attacks/abilities read 3 (fraction), a trainer's op
 set code before the number 2, number 3 (or 2 when the read number is the end of the card's: a digit lost to the set
 code), printed total 1. Phrases match with a few misread letters (≥ 0.8, edit distance to any part of a line; under 6
 letters a whole word). Cards within `KEEP_MARGIN` (1) of the best are kept (several → Pick version). Best below
-`CONFIDENT` (6): card N of sets whose printed total is one digit off, whatever its name (the 30th set's SIRs read
+`CONFIDENT` (6), or in a set that doesn't print the total read (a misread "5/64" found another set's card 5 with the
+same name: exactly 6), the name's printings in the sets printing that total (`cards?name=…&set.cardCount.official=eq:T`),
+card N of sets whose printed total is one digit off, whatever its name (the 30th set's SIRs read
 "/129" where TCGdex says 128, with the name garbled), and the set code are tried too (3-capital runs on the number's line, "JCRI19/086" → JCR/CRI →
 `sets?abbreviation.official=eq:` → `cards?set.id=eq:…&localId=like:N`), and the name read (as read, tidied, then its longest word alone: "SAce …"
 found another set's card 150 for a full-art card 156, Dec 6), then that word with 1–2 letters cut off
@@ -157,7 +159,13 @@ counts as read when it appears squashed inside a line ("oAeZap eX"). A name's pr
 printings with the name and the HP read (`ScanEvidence.hpRead`, `cards?name=…&hp=eq:N`, up to 16) are fetched too:
 a common name's newest 8 never include an old printing. Older layouts print "60 HP" and an energy symbol after the
 name and "Basic Pokémon" beside it: `CardNameGuesser` drops HP figures anywhere, a lone small letter at the end and
-capital labels one letter off ("EASIC"). Best below `MIN_SCORE` (2.75: a whole name alone is 3) → not found ("BASIC" read as "RASIG" found junk). A Classic Collection reprint scores as its
+capital labels one letter off ("EASIC"). Best below `MIN_SCORE` (2.75: a whole name alone is 3) → not found ("BASIC" read as "RASIG" found junk). Name
+spellings also try the name without capitals read glued before it ("AEGAMVelvetail") or without a junk first word
+("BASIG Zap"). No number read and best below `CONFIDENT`: every printing of the name (`cards?name=eq:…`, one request
+per name, stored from the briefs without prices: `CardCache.storeBriefs`), the ones a clue besides the name fits first
+(`LookupResult.Found.closest`; stored in `scan_batch.candidate_ids` before a "~" marker) → Pick version as pictures
+(`PickByPictureContent`, mockup approved Dec 2026, also for any pick of more than 8; filter by set, code or number);
+choosing one fetches its details (`CardLookup.completeDetails`). A Classic Collection reprint scores as its
 original (it prints the original's number), so the two stay together. Scores go to the debug log (NOTE). Lookups
 without text (tray retries, waiting scans, pre-grade link) work as before.
 Anniversary reprints (`ClassicReprints`): the "Classic Collection" sets (`SetDao.classicCollections`, by TCGdex set

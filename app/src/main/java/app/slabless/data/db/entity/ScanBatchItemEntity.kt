@@ -50,7 +50,22 @@ data class ScanBatchItemEntity(
         require(quantity >= 1) { "quantity must be at least 1" }
     }
 
-    val candidates: List<String> get() = candidateIds?.split(',')?.filter { it.isNotBlank() }.orEmpty()
+    val candidates: List<String> get() = candidateIds?.split(',')?.filter { it.isNotBlank() && it != REST_MARKER }.orEmpty()
+
+    /**
+     * When every printing of a name was offered (no number read, nothing else told them apart): how many of
+     * [candidates] fit something besides the name (shown first, as the closest); null otherwise.
+     */
+    val closestCount: Int? get() = candidateIds?.split(',')?.filter { it.isNotBlank() }?.indexOf(REST_MARKER)?.takeIf { it >= 0 }
+
+    companion object {
+        /** Separates the closest candidates from the rest of a name's printings in [candidateIds]. */
+        const val REST_MARKER = "~"
+
+        /** [candidateIds] for a lookup's cards, with [REST_MARKER] after the first [closest] when given. */
+        fun idsOf(ids: List<String>, closest: Int?): String =
+            if (closest == null) ids.joinToString(",") else (ids.take(closest) + REST_MARKER + ids.drop(closest)).joinToString(",")
+    }
     val lookedUp: Boolean get() = candidateIds != null
     val needsPick: Boolean get() = lookedUp && cardId == null
 }

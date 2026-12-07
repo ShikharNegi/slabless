@@ -37,10 +37,16 @@ interface CardLookup {
     /** With everything else read off the card ([ScanEvidence]) to check the candidates against. */
     suspend fun lookup(reading: ScanReading, evidence: ScanEvidence): LookupResult = lookup(reading)
     suspend fun cachedMatches(ids: List<String>): List<CardMatch>
+    /** Fetches a card's details and prices when only its brief is stored (a printing offered by picture). */
+    suspend fun completeDetails(cardId: String) {}
 }
 
 sealed interface LookupResult {
-    data class Found(val matches: List<CardMatch>) : LookupResult
+    /**
+     * [closest]: set when every printing of a name is offered (no number read, the text can't tell them apart):
+     * the first [closest] of [matches] fit something besides the name, the rest are newest first.
+     */
+    data class Found(val matches: List<CardMatch>, val closest: Int? = null) : LookupResult
     data object NotFound : LookupResult
     /** No connection: the scan should be saved as pending. */
     data object Offline : LookupResult
@@ -75,7 +81,10 @@ class CardLookupRepository @Inject constructor(
         } else {
             val scored = byEvidence(physical, reading, evidence)
             if (scored.isEmpty()) LookupResult.NotFound
-            else LookupResult.Found(cacheAndRank(scored.map { it.card }, reading.name, scored.associate { it.card.id to it.score }))
+            else {
+                val ranked = cacheAndRank(scored.map { it.card }, reading.name, scored.associate { it.card.id to it.score })
+                allPrintings(ranked, scored, reading) ?: LookupResult.Found(ranked)
+            }
         }
     } catch (e: CancellationException) {
         throw e
@@ -83,6 +92,39 @@ class CardLookupRepository @Inject constructor(
         LookupResult.Offline
     } catch (e: HttpException) {
         LookupResult.Failed(e.code(), retryable = e.code() >= 500 || e.code() == 429)
+    }
+
+    override suspend fun completeDetails(cardId: String) {
+        if (db.cardDao().getById(cardId)?.priceUpdatedAt != null) return
+        try {
+            cache.store(listOf(api.card(cardId)))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // offline or TCGdex busy: the card page or the daily refresh fetches it later
+        }
+    }
+
+    /**
+     * No number read and nothing but the name fits well (best below [CONFIDENT]): rather than a guess among the few
+     * printings fetched in detail (picture test, Dec 7: ~11 of 37 misses), every printing of the name, to pick by its
+     * picture. The ones something besides the name fits (HP, an attack) come first, the rest newest first; one
+     * request per name, the rest are stored from the search's briefs ([CardCache.storeBriefs]).
+     */
+    private suspend fun allPrintings(ranked: List<CardMatch>, scored: List<CardScorer.Scored>, reading: ScanReading): LookupResult.Found? {
+        if (reading.collectorNumber != null || scored.maxOf { it.score } >= CONFIDENT) return null
+        val known = ranked.map { it.card.id }.toSet()
+        val briefs = ranked.map { it.card.name }.distinct().take(MAX_NAMES)
+            .flatMap { name -> notFoundAsNull { api.searchByName("eq:$name", perPage = NAME_RESULTS) }.orEmpty() }
+            .filterNot { TcgdexFilters.isPocketCard(it.id, it.image) || it.id in known }
+            .distinctBy { it.id }
+        if (briefs.isEmpty()) return null
+        // "name +3.0, hp +1.0": a clue besides the name
+        val closer = scored.filter { s -> s.why.split(", ").any { !it.startsWith("name") } }.map { it.card.id }.toSet()
+        val closest = ranked.filter { it.card.id in closer }
+        val age = sets.listOrder()
+        val rest = (ranked.filterNot { it.card.id in closer } + cache.storeBriefs(briefs)).sortedByDescending { age[it.card.setId] ?: -1 }
+        return LookupResult.Found(closest + rest, closest = closest.size)
     }
 
     /** Rebuilds matches for cached card ids (pending scans), keeping the given order. */
@@ -152,10 +194,10 @@ class CardLookupRepository @Inject constructor(
     private suspend fun byEvidence(found: List<TcgdexCard>, reading: ScanReading, evidence: ScanEvidence): List<CardScorer.Scored> {
         var pool = found
         var scored = scoreAll(pool, reading, evidence)
-        if ((scored.maxOfOrNull { it.score } ?: 0.0) < CONFIDENT) {
+        if (!confident(scored, reading)) {
             // the number (or the set code) may have found another card: also look by the set code and the name read
             val more = physical(withReprints(bySetCode(reading, evidence) + nearTotalAnyName(reading) + byNameAndHp(reading, evidence) +
-                byReadName(reading.name, evidence, reading.collectorNumber)))
+                byNameAndTotal(reading) + byReadName(reading.name, evidence, reading.collectorNumber)))
                 .filter { m -> pool.none { it.id == m.id } }
             if (more.isNotEmpty()) {
                 pool = pool + more
@@ -167,6 +209,36 @@ class CardLookupRepository @Inject constructor(
         // nothing read fits any of them (a stray word taken for the name): not found, rather than a guess
         if (best < MIN_SCORE) return emptyList()
         return scored.filter { it.score >= best - KEEP_MARGIN }
+    }
+
+    /**
+     * The best card is confident when it scores [CONFIDENT] and, when a printed total was read, is in a set printing
+     * that total: a misread number ("5/64" for 51/64) finds another printing of the same name numbered 5, which the name
+     * and number alone score as 6 (picture test, Dec 7: 8 of 37 misses).
+     */
+    private fun confident(scored: List<CardScorer.Scored>, reading: ScanReading): Boolean {
+        val best = scored.maxByOrNull { it.score } ?: return false
+        if (best.score < CONFIDENT) return false
+        val total = reading.collectorNumber?.numericTotal ?: return true
+        val printed = best.card.set.cardCount.official ?: return true
+        return printed == total
+    }
+
+    /**
+     * Printings of the name read in the sets printing the total read ("/64"), whatever their number: the card when
+     * its number was misread. One request ([TcgdexApi.searchByName] filters by the set's printed total).
+     */
+    private suspend fun byNameAndTotal(reading: ScanReading): List<TcgdexCard> {
+        val number = reading.collectorNumber ?: return emptyList()
+        val total = number.numericTotal ?: return emptyList()
+        val name = reading.name?.takeIf { it.isNotBlank() }?.let(CardNameGuesser::tidy) ?: return emptyList()
+        val spelling = CardNameGuesser.searchName(name) ?: name
+        return notFoundAsNull { api.searchByName("like:$spelling", perPage = NAME_RESULTS, setTotal = "eq:$total") }.orEmpty()
+            .filterNot { TcgdexFilters.isPocketCard(it.id, it.image) }
+            .filter { NameSimilarity.score(name, it.name) >= NAME_AGREES }
+            .sortedWith(compareByDescending<TcgdexCardBrief> { NameSimilarity.score(name, it.name) }.thenByDescending { numberFit(it, number) })
+            .take(MAX_DETAILS)
+            .mapNotNull { notFoundAsNull { api.card(it.id) } }
     }
 
     private suspend fun scoreAll(cards: List<TcgdexCard>, reading: ScanReading, evidence: ScanEvidence): List<CardScorer.Scored> {
@@ -236,7 +308,12 @@ class CardLookupRepository @Inject constructor(
             // junk read onto either end of the name: "ZapeX", "IZap", "ATSZap"
             val trimmed = (1..MARK_LETTERS).flatMap { n -> listOfNotNull(longest?.dropLast(n), longest?.drop(n)) } +
                 listOfNotNull(longest?.drop(MARK_LETTERS + 1))
-            spellingsOf(name).filterNot { it == stem(name) } + listOfNotNull(longest) + trimmed.filter { it.length >= LONGEST_WORD_FROM }
+            // a label's capitals read glued on ("AEGAMVelvetail"), or a junk word before the name ("BASIG Zap")
+            val glued = GLUED_CAPITALS.find(name)?.groupValues?.get(1)
+            val afterFirst = name.split(' ').takeIf { it.size >= 2 }?.drop(1)?.joinToString(" ")
+                ?.takeIf { rest -> rest.count(Char::isLetter) >= LONGEST_WORD_FROM }
+            spellingsOf(name).filterNot { it == stem(name) } + listOfNotNull(glued, afterFirst, longest) +
+                trimmed.filter { it.length >= LONGEST_WORD_FROM }
         }.distinct().take(MAX_SPELLINGS)
         val rank = { found: String -> maxOf(sources.maxOf { NameSimilarity.score(it, found) }, evidence.mention(found)) }
         val names = LinkedHashSet<String>()
@@ -433,6 +510,9 @@ class CardLookupRepository @Inject constructor(
         const val MARK_LETTERS = 2
         /** Cards scoring within this of the best are kept (they can't be told apart by the text). */
         const val KEEP_MARGIN = 1.0
+
+        /** Capitals read glued before a capitalised name: "AEGAMVelvetail" → "Velvetail". */
+        private val GLUED_CAPITALS = Regex("^\\p{Lu}{2,}(\\p{Lu}\\p{Ll}{2,}.*)$")
         const val MAX_CODES = 6
         const val MAX_DETAILS = 8
         const val MAX_NEAR_SETS = 12

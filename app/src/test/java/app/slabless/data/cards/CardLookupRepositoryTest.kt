@@ -526,6 +526,66 @@ class CardLookupRepositoryTest {
         assertThat((result as LookupResult.Found).matches.map { it.card.id }).containsExactly("mep-057")
     }
 
+    @Test
+    fun `a misread number that finds the same name in a set with another total looks in the sets printing the total read`() = runTest {
+        // "51/64" read as "5/64": the name and number 5 fit another set's printing exactly (6 points), but that set
+        // prints "/100", so the name is also searched in the sets printing 64, and the attack read picks card 51
+        tcgdex.routes["sets"] = 200 to """[{"id":"old3","name":"Old Set","cardCount":{"total":64,"official":64}},
+            {"id":"new1","name":"New Set","cardCount":{"total":110,"official":100}}]"""
+        tcgdex.routes["sets/old3"] = 200 to """{"id":"old3","name":"Old Set","abbreviation":{"official":"OLD"}}"""
+        tcgdex.routes["sets/new1"] = 200 to """{"id":"new1","name":"New Set","abbreviation":{"official":"NEW"}}"""
+        tcgdex.routes["sets/old3/5"] = 200 to card("old3-5", "5", "Ironpod", "old3", "Old Set", 64)
+        tcgdex.routes["cards?name=like%3AShellbug&pagination%3AitemsPerPage=30&localId=like%3A5"] = 200 to "[" + brief("new1-005", "005", "Shellbug") + "]"
+        tcgdex.routes["cards/new1-005"] = 200 to card("new1-005", "005", "Shellbug", "new1", "New Set", 100)
+        tcgdex.routes["cards?name=like%3AShellbug&pagination%3AitemsPerPage=100&set.cardCount.official=eq%3A64"] = 200 to "[" +
+            brief("old3-51", "51", "Shellbug") + "]"
+        tcgdex.routes["cards/old3-51"] = 200 to card("old3-51", "51", "Shellbug", "old3", "Old Set", 64)
+            .replace("\"newField\":\"ignored\"", "\"hp\":60,\"attacks\":[{\"name\":\"Shell Shield\"}]")
+
+        val result = repo.lookup(ScanReading(CollectorNumber("5", "64"), "Shellbug"), ScanEvidence(listOf("Shellbug 60 HP", "Shell Shield", "5/64")))
+
+        assertThat((result as LookupResult.Found).matches.map { it.card.id }).containsExactly("old3-51")
+    }
+
+    @Test
+    fun `capitals read glued before a name are cut off when nothing else finds it`() = runTest {
+        // a label's letters read onto the name of a full-art card, no number read
+        tcgdex.routes["sets"] = 200 to """[{"id":"new1","name":"New Set","cardCount":{"total":200,"official":180}}]"""
+        tcgdex.routes["sets/new1"] = 200 to """{"id":"new1","name":"New Set","abbreviation":{"official":"NEW"}}"""
+        tcgdex.routes["cards?name=like%3AAEGAMVelvetail&pagination%3AitemsPerPage=100"] = 200 to "[]"
+        tcgdex.routes["cards?name=like%3AVelvetail&pagination%3AitemsPerPage=100"] = 200 to "[" + brief("new1-190", "190", "Velvetail") + "]"
+        tcgdex.routes["cards/new1-190"] = 200 to card("new1-190", "190", "Velvetail", "new1", "New Set", 180)
+
+        val result = repo.lookup(ScanReading(null, "AEGAMVelvetail"), ScanEvidence(listOf("AEGAMVelvetail", "HP90")))
+
+        assertThat((result as LookupResult.Found).matches.map { it.card.id }).containsExactly("new1-190")
+    }
+
+    @Test
+    fun `with no number read and only the name fitting, every printing of the name is offered, closest first`() = runTest {
+        tcgdex.routes["sets"] = 200 to """[{"id":"old1","name":"Old Set","cardCount":{"total":110,"official":102}},
+            {"id":"mid1","name":"Mid Set","cardCount":{"total":160,"official":150}},
+            {"id":"new1","name":"New Set","cardCount":{"total":200,"official":180}}]"""
+        listOf("old1" to "OLD", "mid1" to "MID", "new1" to "NEW").forEach { (id, code) ->
+            tcgdex.routes["sets/$id"] = 200 to """{"id":"$id","name":"$id","abbreviation":{"official":"$code"}}"""
+        }
+        tcgdex.routes["cards?name=like%3AVelvetail&pagination%3AitemsPerPage=100"] = 200 to "[" +
+            brief("new1-090", "090", "Velvetail") + "," + brief("mid1-040", "040", "Velvetail") + "]"
+        tcgdex.routes["cards/new1-090"] = 200 to card("new1-090", "090", "Velvetail", "new1", "New Set", 180)
+        // the HP read fits this one
+        tcgdex.routes["cards/mid1-040"] = 200 to card("mid1-040", "040", "Velvetail", "mid1", "Mid Set", 150)
+            .replace("\"newField\":\"ignored\"", "\"hp\":90")
+        tcgdex.routes["cards?name=eq%3AVelvetail&pagination%3AitemsPerPage=100"] = 200 to "[" +
+            brief("old1-012", "12", "Velvetail") + "," + brief("new1-090", "090", "Velvetail") + "," + brief("mid1-040", "040", "Velvetail") + "]"
+
+        val result = repo.lookup(ScanReading(null, "Velvetail"), ScanEvidence(listOf("Velvetail", "HP90"))) as LookupResult.Found
+
+        assertThat(result.closest).isEqualTo(1)
+        // the closest, then the rest newest first; the old printing is known only from the search, without a price
+        assertThat(result.matches.map { it.card.id }).containsExactly("mid1-040", "new1-090", "old1-012").inOrder()
+        assertThat(db.cardDao().getById("old1-012")!!.priceUpdatedAt).isNull()
+    }
+
     /** Requests the fake has no answer for, other than name searches for a spelling that finds nothing (a 404). */
     private fun unexpected(tcgdex: FakeTcgdex) =
         tcgdex.unmapped.filterNot { it.startsWith("cards?name=like%3A") && !it.contains("localId") }

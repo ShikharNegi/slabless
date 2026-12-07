@@ -7,6 +7,7 @@ import app.slabless.data.db.entity.CardVariantEntity
 import app.slabless.data.db.entity.PriceSource
 import app.slabless.data.db.entity.details
 import app.slabless.data.remote.TcgdexCard
+import app.slabless.data.remote.TcgdexCardBrief
 import app.slabless.data.remote.TcgdexPrices
 import app.slabless.data.remote.TcgdexVariants
 import java.time.Clock
@@ -104,5 +105,42 @@ class CardCache @Inject constructor(
             }
         }
         return stored
+    }
+
+    /**
+     * Cards known only from a search's briefs (name, number, picture), stored without prices so they can be offered
+     * by their picture; the set's name and code come from the local set list. Cards already stored are left as they
+     * are. Details and prices follow when one is chosen ([CardLookup.completeDetails]) or its page opens.
+     */
+    suspend fun storeBriefs(briefs: List<TcgdexCardBrief>): List<CardMatch> = db.withTransaction {
+        val dao = db.cardDao()
+        briefs.map { brief ->
+            val existing = dao.getById(brief.id)
+            if (existing != null) {
+                CardMatch(
+                    card = existing,
+                    cardmarketEurCents = existing.latestPriceCents.takeIf { existing.latestPriceSource == PriceSource.CARDMARKET },
+                    tcgplayerUsdCents = existing.latestPriceCents.takeIf { existing.latestPriceSource == PriceSource.TCGPLAYER },
+                    variants = db.cardVariantDao().forCard(existing.id),
+                )
+            } else {
+                val setId = brief.id.substringBeforeLast('-')
+                val set = db.setDao().getById(setId)
+                val card = CardEntity(
+                    id = brief.id,
+                    name = brief.name,
+                    setId = setId,
+                    setName = set?.name ?: setId,
+                    setCode = set?.abbreviation,
+                    number = brief.localId,
+                    setPrintedTotal = set?.printedTotal?.takeUnless { setId in CollectorNumberFormat.PROMO_SETS },
+                    rarity = null,
+                    imageSmallUrl = brief.image?.let { "$it/low.webp" },
+                    imageLargeUrl = brief.image?.let { "$it/high.webp" },
+                )
+                dao.insertIfAbsent(card)
+                CardMatch(card, null, null, emptyList())
+            }
+        }
     }
 }
