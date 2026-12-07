@@ -29,7 +29,7 @@ Last tidied: 2 Dec 2026.
       name guess on old layouts, and name-only lookups narrowed by the HP read. Re-run on the same 150: 94% right (was
       89%), no-number cards 84% (was 68%), 7 fixed, none broken. Left (8): old promos whose small number is never
       read (DP10, BW46, plain "31"), a rules line taken for the name ("Baby … counts as a Basic …"), misread numbers
-      ("6/109" for 68/109, "29/212" for 79/112), a "M …" mega name read glued ("MSceptile"-style). Request volume: replaying ~60
+      ("6/109" for 68/109, "29/212" for 79/112), a "M …" mega name read glued ("MVelvetail"-style). Request volume: replaying ~60
       scans in a row made TCGdex answer 503 to everything for a few minutes (Dec 6); the low-score fallbacks add name
       searches, so watch for "waiting" rows when scanning fast, and cache card details for the session if it shows.
       A full-art card whose number is never read (a short-named ex SIR in the 30th set) still offers every printing of its name
