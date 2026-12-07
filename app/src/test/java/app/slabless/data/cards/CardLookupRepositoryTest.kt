@@ -586,6 +586,20 @@ class CardLookupRepositoryTest {
         assertThat(db.cardDao().getById("old1-012")!!.priceUpdatedAt).isNull()
     }
 
+    @Test
+    fun `an i read as l is tried when the name as read finds nothing`() = runTest {
+        tcgdex.routes["sets"] = 200 to """[{"id":"new1","name":"New Set","cardCount":{"total":200,"official":180}}]"""
+        tcgdex.routes["sets/new1"] = 200 to """{"id":"new1","name":"New Set","abbreviation":{"official":"NEW"}}"""
+        tcgdex.routes["cards?name=like%3AVelvetall&pagination%3AitemsPerPage=100"] = 200 to "[]"
+        tcgdex.routes["cards?name=like%3AVelvetail&pagination%3AitemsPerPage=100"] = 200 to "[" + brief("new1-190", "190", "Velvetail") + "]"
+        tcgdex.routes["cards/new1-190"] = 200 to card("new1-190", "190", "Velvetail", "new1", "New Set", 180)
+            .replace("\"newField\":\"ignored\"", "\"attacks\":[{\"name\":\"Night Veil\"}]")
+
+        val result = repo.lookup(ScanReading(null, "Velvetall"), ScanEvidence(listOf("Velvetall", "Night Veil 120")))
+
+        assertThat((result as LookupResult.Found).matches.map { it.card.id }).containsExactly("new1-190")
+    }
+
     /** Requests the fake has no answer for, other than name searches for a spelling that finds nothing (a 404). */
     private fun unexpected(tcgdex: FakeTcgdex) =
         tcgdex.unmapped.filterNot { it.startsWith("cards?name=like%3A") && !it.contains("localId") }

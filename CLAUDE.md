@@ -161,7 +161,7 @@ a common name's newest 8 never include an old printing. Older layouts print "60 
 name and "Basic Pokémon" beside it: `CardNameGuesser` drops HP figures anywhere, a lone small letter at the end and
 capital labels one letter off ("EASIC"). Best below `MIN_SCORE` (2.75: a whole name alone is 3) → not found ("BASIC" read as "RASIG" found junk). Name
 spellings also try the name without capitals read glued before it ("AEGAMVelvetail") or without a junk first word
-("BASIG Zap"). No number read and best below `CONFIDENT`: every printing of the name (`cards?name=eq:…`, one request
+("BASIG Zap"), and last one "l" at a time read as "i". No number read and best below `CONFIDENT`: every printing of the name (`cards?name=eq:…`, one request
 per name, stored from the briefs without prices: `CardCache.storeBriefs`), the ones a clue besides the name fits first
 (`LookupResult.Found.closest`; stored in `scan_batch.candidate_ids` before a "~" marker) → Pick version as pictures
 (`PickByPictureContent`, mockup approved Dec 2026, also for any pick of more than 8; filter by set, code or number);
@@ -185,7 +185,7 @@ what was read ("19" → 119) and keeps the ones in a set with that printed total
 ("VelvetailCK") are also searched by the first 6 letters of their longest word (`stem`, with a number only, must
 still resemble the name); number hits whose name disagrees are dropped when another agrees (4 sets print "57/111");
 `ScanStabilizer` counts "5/084" and "05/084" as the same; a tap on the camera after name-only frames uses the number
-read in the last 3 s.
+read in the last 3 s, if the name read with it agrees (`withRecentNumber`: not the previous card's).
 Debug scan log (`DebugScanLog`, debug builds only, started in `SlablessApp`): `Android/data/app.slabless/files/
 debug-scans/scan-log.txt` (every change in the text read with each line's position, lookups and results) and
 `frame_<ms>.jpg` (at each lookup and every 4 s while text is read, newest 60), for tuning on real cards.

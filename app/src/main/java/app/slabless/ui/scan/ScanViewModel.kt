@@ -9,6 +9,7 @@ import app.slabless.data.batch.ScanBatchRepository
 import app.slabless.data.db.entity.ScanBatchItemEntity
 import app.slabless.scan.CollectorNumber
 import app.slabless.scan.DebugScanLog
+import app.slabless.scan.NameSimilarity
 import app.slabless.scan.RepeatGuard
 import app.slabless.scan.ScanEvidenceCollector
 import app.slabless.scan.ScanReading
@@ -72,6 +73,8 @@ class ScanViewModel @Inject constructor(private val batch: ScanBatchRepository) 
     /** The last number read and when: on busy full-art print most frames read the name only. */
     private var lastNumber: CollectorNumber? = null
     private var lastNumberAt = 0L
+    /** The name read with (or just before) [lastNumber]: a number only carries over to the same card. */
+    private var lastNumberName: String? = null
     private var seq = 0
     private var retryJob: Job? = null
 
@@ -95,7 +98,7 @@ class ScanViewModel @Inject constructor(private val batch: ScanBatchRepository) 
         if (lookingUp.value) return
         if (!guard.allows(reading)) return
         if (!reading.isEmpty) latest = reading
-        reading.collectorNumber?.let { lastNumber = it; lastNumberAt = System.currentTimeMillis() }
+        reading.collectorNumber?.let { lastNumber = it; lastNumberAt = System.currentTimeMillis(); lastNumberName = latest?.name }
         stabilizer.offer(reading)?.let(::search)
     }
 
@@ -104,8 +107,7 @@ class ScanViewModel @Inject constructor(private val batch: ScanBatchRepository) 
         if (lookingUp.value) return
         // a name-only frame gets the number read just before it (the same card, still in view)
         val reading = latest?.let { r ->
-            val recent = lastNumber?.takeIf { System.currentTimeMillis() - lastNumberAt <= NUMBER_KEPT_MS }
-            if (r.collectorNumber == null && recent != null) r.copy(collectorNumber = recent) else r
+            withRecentNumber(r, lastNumber?.takeIf { System.currentTimeMillis() - lastNumberAt <= NUMBER_KEPT_MS }, lastNumberName)
         }
         when {
             reading != null -> search(reading)
@@ -145,6 +147,7 @@ class ScanViewModel @Inject constructor(private val batch: ScanBatchRepository) 
                 stabilizer.reset()
                 latest = null
                 lastNumber = null
+                lastNumberName = null
                 synchronized(evidence) { evidence.clear() }
                 lookingUp.value = false
             }
@@ -169,6 +172,21 @@ fun batchBuzz(outcome: BatchScanOutcome): Buzz = when (outcome) {
     is BatchScanOutcome.AddedAgain, is BatchScanOutcome.Waiting -> Buzz.DOUBLE
     is BatchScanOutcome.NotFound, is BatchScanOutcome.Error -> Buzz.REJECT
 }
+
+/**
+ * A tap's reading with the number read in the last moments when this frame read only the name, unless that number
+ * came with another name: the previous card's number, still read as it left the frame, found the wrong card (owner's
+ * scan log, Dec 7: a "156/128" card looked up as "57/111").
+ */
+internal fun withRecentNumber(reading: ScanReading, recent: CollectorNumber?, recentName: String?): ScanReading {
+    if (reading.collectorNumber != null || recent == null) return reading
+    val name = reading.name
+    if (name != null && recentName != null && NameSimilarity.score(name, recentName) < SAME_CARD_NAME) return reading
+    return reading.copy(collectorNumber = recent)
+}
+
+/** How alike the names read with a number and at the tap must be to count as the same card. */
+private const val SAME_CARD_NAME = 0.5
 
 /** How long a number read stays good for a tap on the camera when later frames read only the name. */
 private const val NUMBER_KEPT_MS = 3_000L

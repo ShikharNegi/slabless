@@ -51,7 +51,14 @@ Last tidied: 2 Dec 2026.
       right, none broken. The 2 broken, both one-offs: a shiny vault card with 3 other printings of the same text (only
       those 3 fetched), and a category label ("… Tool") read as the name, where the new spelling now stops the name
       search at another card. Left: Waiting → Pick (`MatchPicker`) still shows a long list as rows, not pictures; a
-      same-text reprint with no number read still wins alone (3 of 1,000). Request volume: replaying ~60
+      same-text reprint with no number read still wins alone (3 of 1,000).
+      Owner's top-loader scans (Dec 7 evening, `scans-dec7` in the corpus): glare off the loader hides the number line.
+      Fixed: a tap reused the previous card's number (read as it left the frame) for the next card: now only when the
+      name read with it agrees (`withRecentNumber`); an "i" read as "l" in a name that found nothing is tried with one l
+      swapped at a time. Corpus now 70 cases, 68 right; the 1,000-card halves unchanged (98% each). The "l" case now
+      finds the name but answers the regular printing for the special illustration rare: same name, HP and attacks,
+      no number read (the same-text kind above; showing every printing whenever a no-number winner has same-text
+      siblings would fix it, at the cost of a pick list for those scans). Request volume: replaying ~60
       scans in a row made TCGdex answer 503 to everything for a few minutes (Dec 6); the low-score fallbacks add name
       searches, so watch for "waiting" rows when scanning fast, and cache card details for the session if it shows.
       A full-art card whose number is never read (a short-named ex SIR in the 30th set) still offers every printing of its name

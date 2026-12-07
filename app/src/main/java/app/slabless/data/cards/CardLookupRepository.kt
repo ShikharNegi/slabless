@@ -314,7 +314,16 @@ class CardLookupRepository @Inject constructor(
                 ?.takeIf { rest -> rest.count(Char::isLetter) >= LONGEST_WORD_FROM }
             spellingsOf(name).filterNot { it == stem(name) } + listOfNotNull(glued, afterFirst, longest) +
                 trimmed.filter { it.length >= LONGEST_WORD_FROM }
-        }.distinct().take(MAX_SPELLINGS)
+        }.distinct().take(MAX_SPELLINGS) +
+            // last, an "i" read as "l" (the name search wants exact letters): "Velvetall" for "Velvetail"
+            // (one "l" at a time, as a name can have a real one too; up to [MAX_L_SWAPS] per name read)
+            sources.flatMap { name ->
+                val word = name.split(Regex("[^\\p{L}]+")).maxByOrNull { it.length }.orEmpty()
+                // also without the last two letters: a card-type mark read glued on ("Velvetallex")
+                listOf(word, word.dropLast(MARK_LETTERS)).filter { it.length >= LONGEST_WORD_FROM }.flatMap { w ->
+                    w.indices.filter { w[it] == 'l' }.take(MAX_L_SWAPS).map { i -> w.substring(0, i) + 'i' + w.substring(i + 1) }
+                }
+            }.distinct()
         val rank = { found: String -> maxOf(sources.maxOf { NameSimilarity.score(it, found) }, evidence.mention(found)) }
         val names = LinkedHashSet<String>()
         for (spelling in spellings) {
@@ -510,6 +519,9 @@ class CardLookupRepository @Inject constructor(
         const val MARK_LETTERS = 2
         /** Cards scoring within this of the best are kept (they can't be told apart by the text). */
         const val KEEP_MARGIN = 1.0
+
+        /** Spellings tried with one "l" read for an "i", per name read. */
+        private const val MAX_L_SWAPS = 3
 
         /** Capitals read glued before a capitalised name: "AEGAMVelvetail" → "Velvetail". */
         private val GLUED_CAPITALS = Regex("^\\p{Lu}{2,}(\\p{Lu}\\p{Ll}{2,}.*)$")
