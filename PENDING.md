@@ -189,6 +189,10 @@ is public, the privacy policy is live at https://shikharnegi.github.io/slabless/
       now. Ideas: card groups, collectors' communities, tester-swap groups. Add testers' countries to the track (only
       India and Ireland were set). Then "Apply for production" (asks how testing went and what changed).
 - [ ] Each new upload needs a higher `versionCode` (`app/build.gradle.kts`).
+- [ ] **Owner: upload 0.1.1 (version code 2)** to closed testing: `build/play/slabless-0.1.1-code2.aab` (Dec 7, from
+      main at the scanner fixes; signed with the upload key). Release notes idea: "Better card scanning: misread
+      numbers, cards in top loaders, and a picture list when only the name can be read." The spare phone has the
+      release build (debug-signed) for a scan check first.
 - [x] Upload key backed up off this PC by the owner (Dec 3). Created Dec 2 (CN=Slabless, Dublin IE, valid to 2054);
       `bundleRelease` signs with it (SHA-256 96:FC:EE:F4:…:E7:FA:12).
 - [ ] **"Support Slabless" tips** (no paywall, nothing locked): voluntary one-time tips through Google Play Billing,
