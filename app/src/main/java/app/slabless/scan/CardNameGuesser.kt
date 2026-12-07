@@ -18,7 +18,7 @@ object CardNameGuesser {
     /** An HP figure anywhere in a line: older cards print "60 HP" right after the name, then an energy symbol. */
     private val HP_ANYWHERE = Regex("\\b\\d{2,3}\\s*HP\\b|\\bHP\\s*\\d{2,3}\\b", RegexOption.IGNORE_CASE)
 
-    /** An energy symbol read as one small letter after the name ("Lumineon w"). */
+    /** An energy symbol read as one small letter after the name ("Sparkmouse w"). */
     private val TRAILING_SYMBOL = Regex("\\s+[a-z]$")
 
     /** "BASIC" or "STAGE" with a letter misread ("EASIC", "RASIG"): a label, not a name. */
