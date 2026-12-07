@@ -44,7 +44,7 @@ class CardTextAnalyzer(
             return ScanReading(CollectorNumberParser.parse(lines), CardNameGuesser.guess(lines))
         }
 
-        private fun linesOf(text: Text): List<TextLine> = text.textBlocks.flatMap { it.lines }.mapNotNull { line ->
+        fun linesOf(text: Text): List<TextLine> = text.textBlocks.flatMap { it.lines }.mapNotNull { line ->
             val box = line.boundingBox ?: return@mapNotNull null
             TextLine(line.text, box.top, box.height())
         }

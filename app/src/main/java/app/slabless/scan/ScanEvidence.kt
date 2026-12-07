@@ -6,7 +6,11 @@ package app.slabless.scan
  * name alone are misread (busy full-art print) or the same (a reprint). Matching allows read errors ("Ablity
  * Smooth Goat" for "Ability Smooth Coat").
  */
-class ScanEvidence(lines: List<String>) {
+class ScanEvidence(
+    lines: List<String>,
+    /** The name guessed in each frame, most often first ("Zaper", "ZapCx" beside one frame's "Gap ex"). */
+    val names: List<String> = emptyList(),
+) {
     val lines: List<String> = lines.distinct()
     val isEmpty: Boolean get() = lines.isEmpty()
 
@@ -17,12 +21,18 @@ class ScanEvidence(lines: List<String>) {
     /**
      * How well [phrase] appears somewhere in what was read: 1 = exactly (inside a line, spaces and symbols ignored),
      * down to 0, by the fewest letters that would have to change. Phrases shorter than [MIN_FUZZY] letters must
-     * appear as a whole word.
+     * appear as a whole word, or exactly inside a line when they are two words.
      */
     fun mention(phrase: String?): Double {
         val p = squash(phrase.orEmpty())
         if (p.isEmpty()) return 0.0
-        if (p.length < MIN_FUZZY) return if (p in tokens || squashed.any { it == p }) 1.0 else 0.0
+        if (p.length < MIN_FUZZY) {
+            // a short name with its mark ("Zap ex" = "zapex") is read squashed into junk ("oAeZap eX"): two words
+            // together are unlikely by chance, so they may sit inside a line; one short word must stand alone
+            val words = phrase.orEmpty().trim().split(WORD_GAP).size
+            val inside = words > 1 && p.length >= MIN_SHORT_PAIR && squashed.any { it.contains(p) }
+            return if (inside || p in tokens || squashed.any { it == p }) 1.0 else 0.0
+        }
         var best = 0.0
         for (s in squashed) {
             if (s.contains(p)) return 1.0
@@ -49,6 +59,8 @@ class ScanEvidence(lines: List<String>) {
     companion object {
         val EMPTY = ScanEvidence(emptyList())
         private const val MIN_FUZZY = 6
+        private const val MIN_SHORT_PAIR = 4
+        private val WORD_GAP = Regex("[\\s-]+")
         private const val CODE_LENGTH = 3
         private val NUMBER_LINE = Regex("[0-9]\\s*/\\s*[0-9OoIl]")
         private val CAPITALS = Regex("[A-Z]{3,}")
@@ -78,21 +90,28 @@ class ScanEvidence(lines: List<String>) {
  */
 class ScanEvidenceCollector(private val windowMs: Long = 5_000, private val maxLines: Int = 120) {
     private val seen = LinkedHashMap<String, Long>()
+    private val names = ArrayList<Pair<String, Long>>()
 
     fun add(lines: List<TextLine>, now: Long) {
         lines.forEach { l -> l.text.trim().takeIf { it.isNotEmpty() }?.let { seen.remove(it); seen[it] = now } }
+        CardNameGuesser.guess(lines)?.let { names += it to now }
         prune(now)
     }
 
     fun snapshot(now: Long): ScanEvidence {
         prune(now)
-        return ScanEvidence(seen.keys.toList())
+        val byCount = names.groupingBy { it.first }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
+        return ScanEvidence(seen.keys.toList(), byCount)
     }
 
-    fun clear() = seen.clear()
+    fun clear() {
+        seen.clear()
+        names.clear()
+    }
 
     private fun prune(now: Long) {
         seen.entries.removeAll { now - it.value > windowMs }
         while (seen.size > maxLines) seen.remove(seen.keys.first())
+        names.removeAll { now - it.second > windowMs }
     }
 }

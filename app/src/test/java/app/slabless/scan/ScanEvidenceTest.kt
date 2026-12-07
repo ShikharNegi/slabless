@@ -27,6 +27,14 @@ class ScanEvidenceTest {
     }
 
     @Test
+    fun `a short name with its mark may be read squashed into a line`() {
+        val seen = ScanEvidence(listOf("oAeZap eX", "Rocky Slam"))
+        assertThat(seen.mention("Zap ex")).isEqualTo(1.0)
+        // one short word still has to stand alone
+        assertThat(seen.mention("Zap")).isEqualTo(0.0)
+    }
+
+    @Test
     fun `HP is found on its own or joined to the letters`() {
         assertThat(ScanEvidence(listOf("Velvetail HP240")).hasNumber(240)).isTrue()
         assertThat(ScanEvidence(listOf("240HP")).hasNumber(240)).isTrue()
@@ -48,6 +56,21 @@ class ScanEvidenceTest {
         assertThat(collector.snapshot(now = 6_000).lines).containsExactly("New card")
         collector.clear()
         assertThat(collector.snapshot(now = 6_000).isEmpty).isTrue()
+    }
+
+    @Test
+    fun `the collector keeps the names guessed, most often read first`() {
+        val collector = ScanEvidenceCollector(windowMs = 5_000)
+        val name = { text: String -> listOf(TextLine(text, 0, 40)) }
+        val first = CardNameGuesser.guess(name("Velvetail"))
+        val second = CardNameGuesser.guess(name("Velvetal"))
+        collector.add(name("Velvetal"), now = 0)
+        collector.add(name("Velvetail"), now = 1_000)
+        collector.add(name("Velvetail"), now = 2_000)
+        assertThat(collector.snapshot(now = 2_000).names).containsExactlyElementsIn(listOfNotNull(first, second).distinct()).inOrder()
+        assertThat(collector.snapshot(now = 6_500).names).containsExactlyElementsIn(listOfNotNull(first)).inOrder()
+        collector.clear()
+        assertThat(collector.snapshot(now = 6_500).names).isEmpty()
     }
 
     @Test

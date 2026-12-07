@@ -17,8 +17,13 @@ Last tidied: 2 Dec 2026.
       and send `Android/data/app.slabless/files/debug-scans/` again if any are wrong (the log's NOTE lines show how
       each candidate scored and why).
 - [ ] **Scan scoring, next steps** (agreed Dec 6): (3) a test run over a few hundred TCGdex card pictures shown to the
-      scanner, to measure how often the right card wins; (4) keep wrong scans from debug logs as a replay corpus that
-      every change is checked against; (5) picture comparison when the text can't decide. Request volume: replaying ~60
+      scanner, to measure how often the right card wins (harness written, not committed: `ZzCardPictureBench`, an
+      instrumented test started with `adb shell am instrument`, never `connectedAndroidTest`, which uninstalls the app
+      and its data; results in the app's `files/scan-bench/`); (4) replay corpus of the owner's logged scans
+      (`D:/Slabless Videos/scan-corpus/cases.tsv`: log, the phone's LOOKUP time, right card; `ZzScanCorpus`, not
+      committed, TCGdex answers kept in `http/`, compared with the last run). Dec 7: 66 of 68 right (alone or in Pick
+      version); the 2 misses are lookups made just after switching cards, scored with the previous card's text (the
+      text window keeps 5 s): clear it when the number read changes? (5) picture comparison when the text can't decide. Request volume: replaying ~60
       scans in a row made TCGdex answer 503 to everything for a few minutes (Dec 6); the low-score fallbacks add name
       searches, so watch for "waiting" rows when scanning fast, and cache card details for the session if it shows.
       A full-art card whose number is never read (a short-named ex SIR in the 30th set) still offers every printing of its name

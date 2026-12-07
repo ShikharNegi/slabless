@@ -321,7 +321,7 @@ class CardLookupRepositoryTest {
 
         val result = repo.lookup(ScanReading(CollectorNumber("50", "084"), "SAce Velvetail"), seen)
 
-        assertThat(tcgdex.unmapped).isEmpty()
+        assertThat(unexpected(tcgdex)).isEmpty()
         assertThat((result as LookupResult.Found).matches.map { it.card.id }).containsExactly("me05-156")
     }
 
@@ -423,7 +423,7 @@ class CardLookupRepositoryTest {
 
         val result = repo.lookup(ScanReading(null, "ZapeX"), seen)
 
-        assertThat(tcgdex.unmapped).isEmpty()
+        assertThat(unexpected(tcgdex)).isEmpty()
         assertThat((result as LookupResult.Found).matches.map { it.card.id }).containsExactly("new1-066", "new1-158")
     }
 
@@ -440,7 +440,7 @@ class CardLookupRepositoryTest {
 
         val result = repo.lookup(ScanReading(null, "RASIG"), ScanEvidence(listOf("RASIG", "Retreat")))
 
-        assertThat(tcgdex.unmapped).isEmpty()
+        assertThat(unexpected(tcgdex)).isEmpty()
         assertThat(result).isEqualTo(LookupResult.NotFound)
     }
 
@@ -460,7 +460,7 @@ class CardLookupRepositoryTest {
 
         val result = repo.lookup(ScanReading(CollectorNumber("152", "129"), "dewar"), seen)
 
-        assertThat(tcgdex.unmapped).isEmpty()
+        assertThat(unexpected(tcgdex)).isEmpty()
         assertThat((result as LookupResult.Found).matches.map { it.card.id }).containsExactly("new1-152")
     }
 
@@ -477,7 +477,7 @@ class CardLookupRepositoryTest {
         val unclear = repo.lookup(ScanReading(CollectorNumber("50", "128"), "Zap ex"), ScanEvidence(listOf("Zap ex", "Static Bolt")))
         val painter = repo.lookup(ScanReading(CollectorNumber("50", "128"), "Zap ex"), ScanEvidence(listOf("Zap ex", "Static Bolt", "Illus. B. Painter")))
 
-        assertThat(tcgdex.unmapped).isEmpty()
+        assertThat(unexpected(tcgdex)).isEmpty()
         assertThat((unclear as LookupResult.Found).matches.map { it.card.id }).containsExactly("new1-050", "new1-150")
         // the illustrator read puts the special illustration rare first (still both: half a point apart)
         assertThat((painter as LookupResult.Found).matches.first().card.id).isEqualTo("new1-150")
@@ -505,4 +505,8 @@ class CardLookupRepositoryTest {
 
         assertThat((result as LookupResult.Found).matches.map { it.card.id }).containsExactly("mep-057")
     }
+
+    /** Requests the fake has no answer for, other than name searches for a spelling that finds nothing (a 404). */
+    private fun unexpected(tcgdex: FakeTcgdex) =
+        tcgdex.unmapped.filterNot { it.startsWith("cards?name=like%3A") && !it.contains("localId") }
 }

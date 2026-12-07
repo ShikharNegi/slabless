@@ -199,29 +199,52 @@ class CardLookupRepository @Inject constructor(
     }
 
     /**
-     * Cards with the name read, tried as read, tidied, then as its longest word alone (a name read with junk before
-     * it, "SAce Velvetail", finds nothing as a whole) and that word without its last letter or two (a short name with
-     * its card-type mark misread onto it: "ZapeX", "ZapR" for "Zap ex"). Of the names a search finds, the one that best appears in
-     * everything read (the longer on a tie: "… ex" over the plain name when both were read) is then searched on its
-     * own, so all its printings are fetched rather than the first few of every card containing the word.
+     * Cards with the name read. Names come from the reading and from the names guessed in the frames read before
+     * it (most often read first): each tried as read and tidied, then as its longest word alone (a name read with junk
+     * before it, "SAce Velvetail", finds nothing as a whole) and that word with a letter or two cut off either end (a
+     * short name with its card-type mark misread onto it: "ZapeX", "ZapR" for "Zap ex"), until a name that clearly
+     * fits is found. The names found are ranked by how well they fit what was read (the reading, or anywhere in the
+     * text); the best few within [CLOSE_NAME] (all of them on a tie, up to [MAX_TIED_NAMES]; "… EX" and "… ex" are
+     * one search) are searched on their own, so all their printings are fetched rather than the first few of every
+     * card containing the word.
      */
     private suspend fun byReadName(read: String?, evidence: ScanEvidence, number: CollectorNumber? = null): List<TcgdexCard> {
-        val name = read?.takeIf { it.isNotBlank() }?.let(CardNameGuesser::tidy) ?: return emptyList()
-        val longest = name.split(Regex("[^\\p{L}]+")).maxByOrNull { it.length }?.takeIf { it.length >= LONGEST_WORD_FROM }
-        val shortened = (1..MARK_LETTERS).mapNotNull { n -> longest?.dropLast(n)?.takeIf { it.length >= LONGEST_WORD_FROM } }
-        val spellings = (spellingsOf(name).filterNot { it == stem(name) } + listOfNotNull(longest) + shortened).distinct()
-        val rank = { found: String -> maxOf(NameSimilarity.score(name, found), evidence.mention(found)) }
+        // the name as this frame read it, then as other frames read it
+        val sources = (listOfNotNull(read) + evidence.names).filter { it.isNotBlank() }.map(CardNameGuesser::tidy)
+            .distinct().take(MAX_NAME_SOURCES)
+        if (sources.isEmpty()) return emptyList()
+        val spellings = sources.flatMap { name ->
+            val longest = name.split(Regex("[^\\p{L}]+")).maxByOrNull { it.length }?.takeIf { it.length >= LONGEST_WORD_FROM }
+            // junk read onto either end of the name: "ZapeX", "IZap", "ATSZap"
+            val trimmed = (1..MARK_LETTERS).flatMap { n -> listOfNotNull(longest?.dropLast(n), longest?.drop(n)) } +
+                listOfNotNull(longest?.drop(MARK_LETTERS + 1))
+            spellingsOf(name).filterNot { it == stem(name) } + listOfNotNull(longest) + trimmed.filter { it.length >= LONGEST_WORD_FROM }
+        }.distinct().take(MAX_SPELLINGS)
+        val rank = { found: String -> maxOf(sources.maxOf { NameSimilarity.score(it, found) }, evidence.mention(found)) }
+        val names = LinkedHashSet<String>()
         for (spelling in spellings) {
-            val names = notFoundAsNull { api.searchByName("like:$spelling", perPage = NAME_RESULTS) }.orEmpty()
-                .filterNot { TcgdexFilters.isPocketCard(it.id, it.image) }.map { it.name }.distinct()
-            val top = names.maxOfOrNull(rank) ?: continue
-            // the names that appear about as well ("… ex" and "…-EX" read the same; "SalamenceX" fits the plain name
-            // a little better than "… ex") are all searched, longest first: the attacks read tell them apart
-            val close = names.filter { rank(it) >= top - CLOSE_NAME }.sortedByDescending { it.length }.take(MAX_NAMES)
-            val each = maxOf(MIN_PER_NAME, MAX_DETAILS / close.size)
-            return close.flatMap { byName(it, rank, number, each) }
+            notFoundAsNull { api.searchByName("like:$spelling", perPage = NAME_RESULTS) }.orEmpty()
+                .filterNot { TcgdexFilters.isPocketCard(it.id, it.image) }.mapTo(names) { it.name }
+            // a name that clearly appears in what was read: no need to try more spellings
+            if ((names.maxOfOrNull(rank) ?: 0.0) >= CLEARLY_READ) break
         }
-        return emptyList()
+        val top = names.maxOfOrNull(rank) ?: return emptyList()
+        // the names that appear about as well ("… ex" and "…-EX" read the same; "VelvetailX" fits the plain name as
+        // well as "… ex") are all searched, best first: the attacks read tell them apart
+        val close = names.filter { rank(it) >= top - CLOSE_NAME }
+            // a TCGdex name search ignores case, so "… EX" and "… ex" are one search
+            .distinctBy { it.lowercase() }
+            // on a tie, a name without letters a reading can't hold ("… ex δ" squashes to "… ex"), then the longer
+            .sortedWith(
+                compareByDescending<String> { rank(it) }
+                    .thenBy { n -> n.count { it.isLetter() && it.code > LATIN_1_END } }
+                    .thenByDescending { it.length },
+            )
+            // names that fit equally well ("… ex", "… EX", "… GX" against "…OX") all go, or the right one may be cut
+            .let { sorted -> sorted.filterIndexed { i, it -> i < MAX_NAMES || rank(it) >= rank(sorted[MAX_NAMES - 1]) - TIED } }
+            .take(MAX_TIED_NAMES)
+        val each = maxOf(MIN_PER_NAME, MAX_DETAILS / close.size)
+        return close.flatMap { byName(it, rank, number, each) }
     }
 
     /** Card N of the sets whose printed total is one digit off the one read ("152/129" for a set of 128). */
@@ -377,7 +400,13 @@ class CardLookupRepository @Inject constructor(
         /** Names within this of the best fit are all searched. */
         private const val CLOSE_NAME = 0.15
         private const val MIN_PER_NAME = 3
+        private const val MAX_NAME_SOURCES = 3
+        private const val MAX_SPELLINGS = 8
+        private const val CLEARLY_READ = 0.95
         private const val MAX_NAMES = 3
+        private const val MAX_TIED_NAMES = 5
+        private const val TIED = 0.01
+        private const val LATIN_1_END = 0xFF
         /** A name's longest word is searched alone from this many letters. */
         const val LONGEST_WORD_FROM = 3
         /** A card-type mark misread onto a name ("eX", "ER", "@R") is up to this many letters. */

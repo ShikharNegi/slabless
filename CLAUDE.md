@@ -144,11 +144,14 @@ letters a whole word). Cards within `KEEP_MARGIN` (1) of the best are kept (seve
 `CONFIDENT` (6): card N of sets whose printed total is one digit off, whatever its name (the 30th set's SIRs read
 "/129" where TCGdex says 128, with the name garbled), and the set code are tried too (3-capital runs on the number's line, "JCRI19/086" → JCR/CRI →
 `sets?abbreviation.official=eq:` → `cards?set.id=eq:…&localId=like:N`), and the name read (as read, tidied, then its longest word alone: "SAce …"
-found another set's card 150 for a full-art card 156, Dec 6), then that word minus 1–2 letters (a short name with
-its mark misread on: "ZapeX", "ZapR" for "Zap ex"); of the names that search finds, the one that best appears in the text read
-(longest on a tie; names that read the same, "… ex" / "…-EX", up to 3) is searched on its own so all its printings
-come back (names within 0.15 of the best fit, up to 3, longest first: "VelvetailX" fits the plain name a little better
-than "… ex"); a name's printings are ranked by how well their number fits a partly read one ("MEP05" → mep-057,
+found another set's card 150 for a full-art card 156, Dec 6), then that word with 1–2 letters cut off
+either end (a short name with its mark misread on: "ZapeX", "ZapR" for "Zap ex"; junk before it); the names guessed in the
+frames before the lookup (`ScanEvidence.names`, most often read first) are tried the same way, until a name clearly fits.
+The names found that best appear in the reading or the text read are searched on their own so all their printings come
+back (within 0.15 of the best, up to 3, plus every name tied with the third, up to 5: "VelvetailOX" fits "… ex", "… EX"
+and "… GX" equally; "… EX"/"… ex" are one search; on a tie, names without letters a reading can't hold ("… ex δ") come
+first, then the longest: "VelvetailX" fits the plain name a little better than "… ex"). A two-word short name ("Zap ex")
+counts as read when it appears squashed inside a line ("oAeZap eX"). A name's printings are ranked by how well their number fits a partly read one ("MEP05" → mep-057,
 `numberFit`). A number one digit shorter than the total ("50/128") also tries the cards above the total that end in it
 (150: special illustration rares; the first digit lost to the set code), at most 2 per set. Best below `MIN_SCORE` (2.75: a whole name alone is 3) → not found ("BASIC" read as "RASIG" found junk). A Classic Collection reprint scores as its
 original (it prints the original's number), so the two stay together. Scores go to the debug log (NOTE). Lookups
