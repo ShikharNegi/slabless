@@ -26,8 +26,10 @@ Last tidied: 2 Dec 2026.
       text window keeps 5 s): clear it when the number read changes? (5) picture comparison when the text can't decide.
       Picture test on older cards (Dec 7, 150 cards, 3 per set, series base…xy): 89% right (86% alone); with a steady
       number 99% (102 cards); the misses are all cards whose number was never read (48, 60% right). Fixed (Dec 7): the
-      name guess on old layouts, and name-only lookups narrowed by the HP read; to re-run on the phone. Left: old promo
-      numbers (DP10, BW46, plain "11") are small and rarely read at all (the parser knows the prefixes). Request volume: replaying ~60
+      name guess on old layouts, and name-only lookups narrowed by the HP read. Re-run on the same 150: 94% right (was
+      89%), no-number cards 84% (was 68%), 7 fixed, none broken. Left (8): old promos whose small number is never
+      read (DP10, BW46, plain "31"), a rules line taken for the name ("Baby … counts as a Basic …"), misread numbers
+      ("6/109" for 68/109, "29/212" for 79/112), a "M …" mega name read glued ("MSceptile"-style). Request volume: replaying ~60
       scans in a row made TCGdex answer 503 to everything for a few minutes (Dec 6); the low-score fallbacks add name
       searches, so watch for "waiting" rows when scanning fast, and cache card details for the session if it shows.
       A full-art card whose number is never read (a short-named ex SIR in the 30th set) still offers every printing of its name
