@@ -29,7 +29,21 @@ Last tidied: 2 Dec 2026.
       name guess on old layouts, and name-only lookups narrowed by the HP read. Re-run on the same 150: 94% right (was
       89%), no-number cards 84% (was 68%), 7 fixed, none broken. Left (8): old promos whose small number is never
       read (DP10, BW46, plain "31"), a rules line taken for the name ("Baby … counts as a Basic …"), misread numbers
-      ("6/109" for 68/109, "29/212" for 79/112), a "M …" mega name read glued ("MVelvetail"-style). Request volume: replaying ~60
+      ("6/109" for 68/109, "29/212" for 79/112), a "M …" mega name read glued ("MVelvetail"-style).
+      Large picture test (Dec 7, 1,000 cards on the spare phone, weighted to sv/swsh/sm/me, every era in; two disjoint
+      halves by card id: tuning seed 11 / check seed 12, `ZzCardPictureBench` args `half`, `perSeries`, `tag`): 96% right
+      in both halves (91% alone, 4% Pick version), 2.8% wrong, 0.9% not found. Number read steadily (753): 99% right
+      (sv, me, swsh, xy, bw 100%; older base..hgss 97%). No steady number (247): 87%. Single confident answers wrong:
+      17 of 933, and in every wrong answer the right card was never a candidate (right answers' lead over the next is
+      ≥ 1.5), so `CONFIDENT`/`KEEP_MARGIN`/`MIN_SCORE` alone change nothing. Repeating failure kinds:
+      (a) a misread or shortened number ("5/64" for 51/64, "062/103" for 067) finds another printing with the same name
+      and that number in a set with another printed total; name 3 + number 3 = exactly 6 = `CONFIDENT`, so no further
+      search (8 of 37 misses). TCGdex can filter `cards?name=…&set.cardCount.official=eq:T` (checked: one request gives
+      the name's printing in the sets printing that total). (b) no number read and a name with many printings: only
+      ~8–10 get scored, the right one isn't among them, one is picked by name alone, or a same-text reprint wins
+      (~11). (c) letters glued before the name with no number ("AEGAMVelvetail", "BASIG …") → not found (~5).
+      One-offs: a rules line or illustrator line taken for the name (4), POP sets all printing "/17", a promo
+      read "RAPID". Bench run on the phone: `files/scan-bench/` (report-tune/check.tsv, scores-*.txt, misses-*/). Request volume: replaying ~60
       scans in a row made TCGdex answer 503 to everything for a few minutes (Dec 6); the low-score fallbacks add name
       searches, so watch for "waiting" rows when scanning fast, and cache card details for the session if it shows.
       A full-art card whose number is never read (a short-named ex SIR in the 30th set) still offers every printing of its name
