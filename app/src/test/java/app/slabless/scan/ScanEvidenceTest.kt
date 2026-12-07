@@ -43,6 +43,12 @@ class ScanEvidenceTest {
     }
 
     @Test
+    fun `HP read either way round, most often first`() {
+        val seen = ScanEvidence(listOf("Sparkmouse 60 HP", "HP 60", "HP70", "1240", "25 HP"))
+        assertThat(seen.hpRead()).containsExactly(60, 70).inOrder()
+    }
+
+    @Test
     fun `set codes are three-capital runs on a line with a number`() {
         val seen = ScanEvidence(listOf("JCRI19/086", "OPBLa g15/084", "WEAKNESS"))
         assertThat(seen.codeCandidates()).containsExactly("JCR", "CRI", "OPB", "PBL")

@@ -346,6 +346,26 @@ class CardLookupRepositoryTest {
     }
 
     @Test
+    fun `with no number, an old printing of a common name is found by the HP read`() = runTest {
+        // the name alone finds 8 newer printings first; the old one (70 HP, the attack read) is found by name + HP
+        tcgdex.routes["sets"] = 200 to """[{"id":"new1","name":"New Set","cardCount":{"total":200,"official":180}}]"""
+        fun printed(id: String, hp: Int, attack: String) = card(id, id.substringAfter('-'), "Sparkmouse", id.substringBefore('-'), "Some Set", 100)
+            .replace("\"newField\":\"ignored\"", "\"hp\":$hp,\"attacks\":[{\"name\":\"$attack\"}]")
+        val newer = (1..8).map { "new$it-010" }
+        tcgdex.routes["cards?name=like%3ASparkmouse&pagination%3AitemsPerPage=100"] = 200 to
+            (newer + "old1-020").joinToString(",", "[", "]") { brief(it, it.substringAfter('-'), "Sparkmouse") }
+        newer.forEach { tcgdex.routes["cards/$it"] = 200 to printed(it, 90, "Quick Zap") }
+        tcgdex.routes["cards?name=like%3ASparkmouse&pagination%3AitemsPerPage=100&hp=eq%3A70"] = 200 to
+            "[" + brief("old1-020", "020", "Sparkmouse") + "]"
+        tcgdex.routes["cards/old1-020"] = 200 to printed("old1-020", 70, "Thunder Jolt")
+        val seen = ScanEvidence(listOf("Sparkmouse 70 HP k", "Thunder Jolt 30"))
+
+        val ids = (repo.lookup(ScanReading(null, "Sparkmouse"), seen) as LookupResult.Found).matches.map { it.card.id }
+
+        assertThat(ids).containsExactly("old1-020")
+    }
+
+    @Test
     fun `a set code read before the number finds the card when nothing else does`() = runTest {
         // "CRI EN 119/086" read as "JCRI19/086", no name: the number finds nothing, the set code does
         tcgdex.routes["sets"] = 200 to """[{"id":"me04","name":"Storm Set","cardCount":{"total":122,"official":86}}]"""

@@ -41,6 +41,11 @@ class ScanEvidence(
         return best.coerceAtLeast(0.0)
     }
 
+    /** HP figures read ("HP 60", "60 HP", "HP60"), most often read first. */
+    fun hpRead(): List<Int> = lines.flatMap { line -> HP.findAll(line).mapNotNull { m -> (m.groupValues[1] + m.groupValues[2]).toIntOrNull() } }
+        .filter { it in HP_RANGE && it % 10 == 0 }
+        .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
+
     /** True when [n] was read as a number on its own ("240", "HP240", "240HP"; HP on a card). */
     fun hasNumber(n: Int): Boolean {
         val s = n.toString()
@@ -60,6 +65,8 @@ class ScanEvidence(
         val EMPTY = ScanEvidence(emptyList())
         private const val MIN_FUZZY = 6
         private const val MIN_SHORT_PAIR = 4
+        private val HP = Regex("(?i)(?<![0-9])(\\d{2,3})\\s*HP\\b|\\bHP\\s*(\\d{2,3})(?![0-9])")
+        private val HP_RANGE = 30..400
         private val WORD_GAP = Regex("[\\s-]+")
         private const val CODE_LENGTH = 3
         private val NUMBER_LINE = Regex("[0-9]\\s*/\\s*[0-9OoIl]")

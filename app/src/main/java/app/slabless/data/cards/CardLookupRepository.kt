@@ -154,7 +154,8 @@ class CardLookupRepository @Inject constructor(
         var scored = scoreAll(pool, reading, evidence)
         if ((scored.maxOfOrNull { it.score } ?: 0.0) < CONFIDENT) {
             // the number (or the set code) may have found another card: also look by the set code and the name read
-            val more = physical(withReprints(bySetCode(reading, evidence) + nearTotalAnyName(reading) + byReadName(reading.name, evidence, reading.collectorNumber)))
+            val more = physical(withReprints(bySetCode(reading, evidence) + nearTotalAnyName(reading) + byNameAndHp(reading, evidence) +
+                byReadName(reading.name, evidence, reading.collectorNumber)))
                 .filter { m -> pool.none { it.id == m.id } }
             if (more.isNotEmpty()) {
                 pool = pool + more
@@ -179,6 +180,23 @@ class CardLookupRepository @Inject constructor(
             val original = scored.filter { o -> o.card.set.id !in classic && ClassicReprints.sameCard(s.card, o.card) }.maxByOrNull { it.score }
             if (original != null && original.score > s.score) s.copy(score = original.score, why = "reprint of ${original.card.id}: ${original.why}") else s
         }
+    }
+
+    /**
+     * With no number read, a common name has dozens of printings and only the newest few are fetched, so an old
+     * one is never among them: the printings with the name and the HP read (one search per HP, at most
+     * [MAX_HP_READ]) are fetched too, every one of them, for the text to tell apart.
+     */
+    private suspend fun byNameAndHp(reading: ScanReading, evidence: ScanEvidence): List<TcgdexCard> {
+        if (reading.collectorNumber != null) return emptyList()
+        val name = reading.name?.takeIf { it.isNotBlank() }?.let(CardNameGuesser::tidy) ?: return emptyList()
+        val spelling = CardNameGuesser.searchName(name) ?: name
+        return evidence.hpRead().take(MAX_HP_READ).flatMap { hp ->
+            notFoundAsNull { api.searchByName("like:$spelling", perPage = NAME_RESULTS, hp = "eq:$hp") }.orEmpty()
+        }.filterNot { TcgdexFilters.isPocketCard(it.id, it.image) }
+            .filter { NameSimilarity.score(name, it.name) >= NAME_AGREES }
+            .distinctBy { it.id }.take(MAX_HP_DETAILS)
+            .mapNotNull { notFoundAsNull { api.card(it.id) } }
     }
 
     /**
@@ -405,6 +423,8 @@ class CardLookupRepository @Inject constructor(
         private const val CLEARLY_READ = 0.95
         private const val MAX_NAMES = 3
         private const val MAX_TIED_NAMES = 5
+        private const val MAX_HP_READ = 2
+        private const val MAX_HP_DETAILS = 16
         private const val TIED = 0.01
         private const val LATIN_1_END = 0xFF
         /** A name's longest word is searched alone from this many letters. */

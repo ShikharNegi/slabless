@@ -18,6 +18,20 @@ class CardNameGuesserTest {
     }
 
     @Test
+    fun `older layouts, HP and an energy symbol after the name, stage text beside it`() {
+        val old = listOf(
+            TextLine("Basic Pokémon", top = 10, height = 40),
+            TextLine("Sparkmouse 60 HP k", top = 20, height = 34),
+        )
+        assertThat(CardNameGuesser.guess(old)).isEqualTo("Sparkmouse")
+        // the HP line alone, or a misread stage label, isn't a name
+        assertThat(CardNameGuesser.guess(listOf(TextLine("30 HP k", 20, 34), TextLine("Bolt Bite", 30, 20)))).isEqualTo("Bolt Bite")
+        assertThat(CardNameGuesser.guess(listOf(TextLine("EASIC", 20, 34), TextLine("Bolt Bite", 30, 20)))).isEqualTo("Bolt Bite")
+        // a name one letter from a label, in ordinary case, stays
+        assertThat(CardNameGuesser.guess(listOf(TextLine("Basil", 20, 34)))).isEqualTo("Basil")
+    }
+
+    @Test
     fun `trainer cards skip the TRAINER label`() {
         val lines = listOf(
             TextLine("TRAINER", top = 20, height = 30),

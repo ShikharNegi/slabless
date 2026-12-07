@@ -153,7 +153,11 @@ and "… GX" equally; "… EX"/"… ex" are one search; on a tie, names without 
 first, then the longest: "VelvetailX" fits the plain name a little better than "… ex"). A two-word short name ("Zap ex")
 counts as read when it appears squashed inside a line ("oAeZap eX"). A name's printings are ranked by how well their number fits a partly read one ("MEP05" → mep-057,
 `numberFit`). A number one digit shorter than the total ("50/128") also tries the cards above the total that end in it
-(150: special illustration rares; the first digit lost to the set code), at most 2 per set. Best below `MIN_SCORE` (2.75: a whole name alone is 3) → not found ("BASIC" read as "RASIG" found junk). A Classic Collection reprint scores as its
+(150: special illustration rares; the first digit lost to the set code), at most 2 per set. With no number read, the
+printings with the name and the HP read (`ScanEvidence.hpRead`, `cards?name=…&hp=eq:N`, up to 16) are fetched too:
+a common name's newest 8 never include an old printing. Older layouts print "60 HP" and an energy symbol after the
+name and "Basic Pokémon" beside it: `CardNameGuesser` drops HP figures anywhere, a lone small letter at the end and
+capital labels one letter off ("EASIC"). Best below `MIN_SCORE` (2.75: a whole name alone is 3) → not found ("BASIC" read as "RASIG" found junk). A Classic Collection reprint scores as its
 original (it prints the original's number), so the two stay together. Scores go to the debug log (NOTE). Lookups
 without text (tray retries, waiting scans, pre-grade link) work as before.
 Anniversary reprints (`ClassicReprints`): the "Classic Collection" sets (`SetDao.classicCollections`, by TCGdex set

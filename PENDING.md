@@ -25,10 +25,9 @@ Last tidied: 2 Dec 2026.
       version); the 2 misses are lookups made just after switching cards, scored with the previous card's text (the
       text window keeps 5 s): clear it when the number read changes? (5) picture comparison when the text can't decide.
       Picture test on older cards (Dec 7, 150 cards, 3 per set, series base…xy): 89% right (86% alone); with a steady
-      number 99% (102 cards); the misses are all cards whose number was never read (48, 60% right). Fixes found:
-      old layouts' name guess takes the HP or stage line ("30 HP k", "Basic …", "EASIC"); name-only lookups fetch the
-      newest 8 printings, so an old printing of a common name isn't among them (narrow by the HP read:
-      `cards?name=…&hp=eq:N`; attack names can't be searched); promos with no "/total" (basep, dpp, bwp) are rarely read. Request volume: replaying ~60
+      number 99% (102 cards); the misses are all cards whose number was never read (48, 60% right). Fixed (Dec 7): the
+      name guess on old layouts, and name-only lookups narrowed by the HP read; to re-run on the phone. Left: old promo
+      numbers (DP10, BW46, plain "11") are small and rarely read at all (the parser knows the prefixes). Request volume: replaying ~60
       scans in a row made TCGdex answer 503 to everything for a few minutes (Dec 6); the low-score fallbacks add name
       searches, so watch for "waiting" rows when scanning fast, and cache card details for the session if it shows.
       A full-art card whose number is never read (a short-named ex SIR in the 30th set) still offers every printing of its name

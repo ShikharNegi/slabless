@@ -42,6 +42,7 @@ interface TcgdexApi {
         @Query("name") filter: String,
         @Query("pagination:itemsPerPage") perPage: Int = 30,
         @Query("localId") localId: String? = null,
+        @Query("hp") hp: String? = null,
     ): List<TcgdexCardBrief>
 
     /** Sets by the code printed on their cards ([filter] e.g. "eq:CRI"). */

@@ -8,10 +8,29 @@ object CardNameGuesser {
 
     private val LABELS = Regex(
         "^(BASIC|STAGE\\s*[12I]|VSTAR|VMAX|TRAINER|SUPPORTER|ITEM|STADIUM|TOOL|ENERGY|" +
-            "SPECIAL ENERGY|POKEMON TOOL|TERA|ACE SPEC|RULE|EVOLVES FROM.*|PUT .*|HP\\s*\\d*)$",
+            "SPECIAL ENERGY|POKEMON TOOL|TERA|ACE SPEC|RULE|EVOLVES FROM.*|PUT .*|HP\\s*\\d*|" +
+            // older layouts: "Basic Pokémon", "Stage 1 Pokémon", "LV.X" printed by the name
+            "(BASIC|STAGE\\s*[12I])\\s+POK.MON|LV\\.?\\s*X)$",
         RegexOption.IGNORE_CASE,
     )
     private val TRAILING_HP = Regex("\\s*(HP)?\\s*\\d{2,3}\\s*(HP)?$", RegexOption.IGNORE_CASE)
+
+    /** An HP figure anywhere in a line: older cards print "60 HP" right after the name, then an energy symbol. */
+    private val HP_ANYWHERE = Regex("\\b\\d{2,3}\\s*HP\\b|\\bHP\\s*\\d{2,3}\\b", RegexOption.IGNORE_CASE)
+
+    /** An energy symbol read as one small letter after the name ("Lumineon w"). */
+    private val TRAILING_SYMBOL = Regex("\\s+[a-z]$")
+
+    /** "BASIC" or "STAGE" with a letter misread ("EASIC", "RASIG"): a label, not a name. */
+    private fun isMisreadLabel(text: String): Boolean {
+        val t = text.trim()
+        // the labels are printed in capitals; a name in ordinary case one letter from them stays a name
+        if (t != t.uppercase()) return false
+        return listOf("BASIC", "STAGE").any { label ->
+            kotlin.math.abs(label.length - t.length) <= 1 && ScanEvidence.substringDistance(label, t) <= 1 &&
+                ScanEvidence.substringDistance(t, label) <= 1
+        }
+    }
 
     fun guess(lines: List<TextLine>): String? {
         if (lines.isEmpty()) return null
@@ -20,10 +39,10 @@ object CardNameGuesser {
         val cutoff = top + (bottom - top) * 0.3
         return lines
             .filter { it.top <= cutoff }
-            .map { it.copy(text = it.text.replace(TRAILING_HP, "").trim()) }
+            .map { l -> l.copy(text = l.text.replace(TRAILING_HP, "").replace(HP_ANYWHERE, " ").trim().replace(TRAILING_SYMBOL, "").trim()) }
             .filter { line ->
                 line.text.count(Char::isLetter) >= 3 &&
-                    !LABELS.matches(line.text) &&
+                    !LABELS.matches(line.text) && !isMisreadLabel(line.text) &&
                     CollectorNumberParser.parse(line.text) == null
             }
             .maxByOrNull { it.height }
