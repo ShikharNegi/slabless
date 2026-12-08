@@ -121,8 +121,11 @@ Last tidied: 2 Dec 2026.
       - Card in a sleeve: the outline went round the sleeve, not the card. Detect a sleeve (a clear plastic edge a
         few mm outside the card) or tell the user to take it out (tutorial step 1, the Ready screen).
       - Same card out of the sleeve: the back always came out 10. Which part: centering, corners, Surface?
-      - Some cards: centering seemed to give only top/bottom, or a wrong left/right. Possibly full-art cards whose
-        art reaches the side borders (see "Centering on full-art cards whose art matches the border").
+      - Some cards: centering seemed to give only top/bottom, or a wrong left/right. The card was the 30th's
+        reprint of an e-Card-era card: that layout prints an e-Reader dot-code strip in the border, so the border
+        isn't one plain band and the "first colour change" can land on the strip instead of the frame line. Owner to
+        record one with the S24 debug build (front and back, outside the sleeve) so the note's per-frame readings
+        and `_w0-2.jpg` views show which line was taken.
       - A small dent on the back of two cards wasn't found. Expected today (shallow dents score at noise level, the
         page says so and points to Add a flaw), but check whether those pre-grades had a back surface check at all.
 - [ ] **Owner: try "Remember this spot" on the S24** (built Dec 8, mockup approved): answer Not a flaw on the
