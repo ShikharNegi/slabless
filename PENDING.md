@@ -113,7 +113,12 @@ Last tidied: 2 Dec 2026.
 - [ ] **Fewer frames in the bottom close-ups** (video3/4: 5–6 of 15 lined up, and the bottom-right matched the print
       in none): enough to grade, worth a look.
 - [ ] **Older recordings** (card-videos8–25) aren't on this PC, so the Nov 30 close-up changes weren't re-checked on
-      them; if they're still somewhere, put them in `D:\Slabless Videos`.
+      them; if they're still somewhere, put them in `D:\Slabless Videos`. Also needed to re-check the Dec 8 surface
+      print rule (along-print only): card-videos19's back scratch still found, c14 back damage, clean backs c16/c17
+      still clean.
+- [ ] **Owner: look at the surface marks on the worn card's back** (video5/video6, the same card): with the Dec 8 rule
+      they flag 42,35 / 44,62 / 54,31 mm (video5) and 6,5 / 45,40 / 49,9 / 44,62 mm (video6). Real wear or print?
+      The 44,62 one shows in both recordings.
 - [ ] **Centering on full-art cards whose art matches the border** (Dec 3, Pitch Black 089/084 front on a dark
       mat, `scan_1796326583907_front`): top read 4.0 mm (frames 3.9–4.8), real ≈2.5 mm (L 2.8, R 2.5, B 2.7 are
       right), so top/bottom showed 59/41. The light silver-white art along most of the top is within ~10 ΔE of the
@@ -128,7 +133,8 @@ Last tidied: 2 Dec 2026.
       lowers the video to 720p with the extra stream). Idea: run it on preview snapshots instead.
 - [ ] Maybe: **"N to check" on Grades rows** for pre-grades with unanswered possible marks.
 - [ ] Maybe: an **ML first step for finding the card** on busy surfaces.
-- [ ] Maybe: **checking busy print** in the surface check (today it covers ~10% of most cards). Research, not promised.
+- [ ] Maybe: **checking busy print** in the surface check (since Dec 8 it covers 42–65% of backs and 28–43% of fronts
+      on the test recordings; holo and strong print outlines are still left out). Research, not promised.
 - [ ] Proposed, not decided: **combined close-up pictures** for Corners/Edges/Findings (must fit the 1 MB budget).
 
 ### Dec 2: set progress, value over time, trade sheet, set-name search, Trade button, Grades search

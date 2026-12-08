@@ -29,7 +29,13 @@ class SurfaceCheckTest {
      * a printed hairline (the same in every view), a bright torch spot sweeping across, per-view noise,
      * and (if [dent]) a line that darkens only in the views where the spot passes next to it.
      */
-    private fun views(count: Int, dent: Boolean): List<Mat> {
+    private fun views(
+        count: Int,
+        dent: Boolean,
+        softStripes: Boolean = false,
+        from: Point = dentFrom,
+        to: Point = dentTo,
+    ): List<Mat> {
         val rng = java.util.Random(11)
         val base = Mat(CardGeometry.FRAMED_HEIGHT_PX, CardGeometry.FRAMED_WIDTH_PX, CvType.CV_8UC3, Scalar(40.0, 40.0, 45.0))
         Imgproc.rectangle(base, Point(px(0.0), px(0.0)), Point(px(63.0) - 1, px(88.0) - 1), Scalar(120.0, 125.0, 130.0), -1) // border
@@ -47,6 +53,19 @@ class SurfaceCheckTest {
             y += 2.6
         }
         Imgproc.line(base, Point(px(40.0), px(52.0)), Point(px(52.0), px(54.0)), Scalar(150.0, 160.0, 170.0), 1) // printed hairline
+        if (softStripes) {
+            // soft-edged printed bands, like the mottled swirls on a card back: their edges count as print,
+            // but aren't strong enough to be left out altogether
+            val ink = Mat.zeros(base.size(), CvType.CV_8UC3)
+            var sy = 47.0
+            while (sy < 58.0) {
+                Imgproc.rectangle(ink, Point(px(20.0), px(sy)), Point(px(36.0), px(sy + 1.5)), Scalar(40.0, 40.0, 40.0), -1)
+                sy += 3.0
+            }
+            Imgproc.GaussianBlur(ink, ink, org.opencv.core.Size(0.0, 0.0), 1.5)
+            Core.subtract(base, ink, base)
+            ink.release()
+        }
         val out = ArrayList<Mat>()
         for (i in 0 until count) {
             val f = Mat()
@@ -63,11 +82,11 @@ class SurfaceCheckTest {
             Core.merge(listOf(glow, glow, glow), glow3)
             Core.add(f, glow3, f)
             if (dent) {
-                val cx = (dentFrom.x + dentTo.x) / 2
-                val cy = (dentFrom.y + dentTo.y) / 2
+                val cx = (from.x + to.x) / 2
+                val cy = (from.y + to.y) / 2
                 val d = hypot(gx - cx, gy - cy)
                 val show = 45.0 * exp(-(d / 7.0) * (d / 7.0))
-                if (show > 1) Imgproc.line(f, Point(px(dentFrom.x), px(dentFrom.y)), Point(px(dentTo.x), px(dentTo.y)), Scalar(-show, -show, -show), 2)
+                if (show > 1) Imgproc.line(f, Point(px(from.x), px(from.y)), Point(px(to.x), px(to.y)), Scalar(-show, -show, -show), 2)
             }
             val noise = Mat(f.size(), f.type())
             Core.randn(noise, 0.0, 2.0)
@@ -81,8 +100,8 @@ class SurfaceCheckTest {
         return out
     }
 
-    private fun run(dent: Boolean): SurfaceResult {
-        val frames = views(24, dent)
+    private fun run(dent: Boolean, softStripes: Boolean = false, from: Point = dentFrom, to: Point = dentTo): SurfaceResult {
+        val frames = views(24, dent, softStripes, from, to)
         val picture = frames[0].clone()
         try {
             return SurfaceCheck.check(frames, picture)!!
@@ -129,8 +148,46 @@ class SurfaceCheckTest {
         try {
             fun unchecked(xMm: Int, yMm: Int) = r.unchecked[yMm * SurfaceResult.GRID_W + xMm]
             assertThat(unchecked(1, 40)).isTrue() // border
-            assertThat(unchecked(30, 5)).isTrue() // edge zone / name bar
+            assertThat(unchecked(30, 3)).isTrue() // edge zone
+            assertThat(unchecked(30, 6)).isFalse() // inside the name bar: flat print can hold a mark too
             assertThat(unchecked(30, 58)).isFalse() // plain face between the art and the text
+        } finally {
+            r.release()
+        }
+    }
+
+    @Test
+    fun `a line crossing soft print is found`() {
+        val from = Point(28.0, 46.0)
+        val to = Point(31.0, 56.0)
+        val r = run(dent = true, softStripes = true, from = from, to = to)
+        try {
+            val mark = r.marks.firstOrNull { hypot(it.xMm - 29.5, it.yMm - 51.0) < 4.0 }
+            assertThat(mark).isNotNull()
+            val angle = Math.toDegrees(atan2(to.y - from.y, to.x - from.x))
+            assertThat(abs(mark!!.angleDeg - angle).let { minOf(it, 180 - it) }).isAtMost(20.0)
+        } finally {
+            r.release()
+        }
+    }
+
+    @Test
+    fun `soft print is checked, a line running along its edge isn't taken for a mark`() {
+        // what wash-out and line-up residue look like: a line that comes and goes right on a printed edge
+        val r = run(dent = true, softStripes = true, from = Point(22.0, 50.0), to = Point(34.0, 50.0))
+        try {
+            assertThat(r.marks.filter { hypot(it.xMm - 28.0, it.yMm - 50.0) < 4.0 }).isEmpty()
+            assertThat(r.unchecked[51 * SurfaceResult.GRID_W + 28]).isFalse() // between the bands' edges
+        } finally {
+            r.release()
+        }
+    }
+
+    @Test
+    fun `soft print alone is not a mark`() {
+        val r = run(dent = false, softStripes = true)
+        try {
+            assertThat(r.marks).isEmpty()
         } finally {
             r.release()
         }

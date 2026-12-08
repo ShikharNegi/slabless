@@ -37,7 +37,7 @@ class SurfaceResult(
     val framesChecked: Int,
     /**
      * Card-sized grid of 1 mm cells (63 × 88, row by row): true where the surface wasn't checked
-     * (border, printed lines and their surroundings, holo or other surfaces that sparkle in most frames).
+     * (border, strong printed lines and their surroundings, holo or other surfaces that sparkle in most frames).
      */
     val unchecked: BooleanArray,
     /**
@@ -72,9 +72,10 @@ class SurfaceResult(
  * 4. Per angle, every frame adds what its response beats [Tuning.tau] by: a real mark repeats at one place
  *    and angle; noise peaks at random places and angles.
  *
- * Not checked: the border and outer edge (the close-ups' job), within [Tuning.nearPrintMm] of printed
- * edges (foil frame lines change with the light like a mark does; alignment residue), and surfaces that
- * sparkle in most frames (holo foil). On the test recordings the clear lines stand out; shallow dents often
+ * Not checked: the border and outer edge (the close-ups' job), strong printed edges and a little around them
+ * ([Tuning.strongPrintGradient]), and surfaces that sparkle in most frames (holo foil). Within
+ * [Tuning.nearPrintMm] of weaker printed edges, lines running along the edge are ignored (foil frame lines
+ * and washed-out print change with the light like a mark does; alignment residue); lines crossing it count. On the test recordings the clear lines stand out; shallow dents often
  * score no higher than noise, which is why possible marks are confirmed by the user.
  *
  * Input: framed views (card + [CardGeometry.MARGIN_PX]) at 10 px/mm, already lined up with the first.
@@ -96,6 +97,15 @@ object SurfaceCheck {
         val maxMarks: Int = 4,
         /** Typical-frame noise this many times the card's usual: a surface that sparkles (holo), not checked. */
         val busyRatio: Double = 2.5,
+        /**
+         * Printed edges this strong (outlines, lettering) aren't checked at all, nor [strongNearMm] around them.
+         * Around weaker ones (within [nearPrintMm] of [printGradient]) only lines running along the edge are
+         * ignored: the back's mottled background is full of them, and they took ~75% of the back (Dec 2026).
+         */
+        val strongPrintGradient: Double = 200.0,
+        val strongNearMm: Double = 0.3,
+        /** Angle steps (15° each) either side of a printed edge's direction counted as "along" it. */
+        val alongSteps: Int = 1,
     )
 
     const val CROP_MM = 14.0
@@ -130,6 +140,12 @@ object SurfaceCheck {
     /** Tuning aid (tests only): receives the score map (checked area only) before it is released. */
     @Volatile internal var onScore: ((Mat) -> Unit)? = null
 
+    /** Tuning aid (tests only): receives each mask by name (card-sized, 8-bit) before it is released. */
+    @Volatile internal var onMasks: ((Map<String, Mat>) -> Unit)? = null
+
+    /** Tuning aid (tests only): receives the inputs of each call (frame count, frame source, picture). */
+    @Volatile internal var onInput: ((Int, (Int) -> Mat, Mat) -> Unit)? = null
+
     fun check(frames: List<Mat>, picture: Mat, tuning: Tuning = Tuning()): SurfaceResult? =
         check(frames.size, { frames[it].clone() }, picture, tuning)
 
@@ -140,6 +156,7 @@ object SurfaceCheck {
      */
     fun check(count: Int, frame: (Int) -> Mat, picture: Mat, tuning: Tuning = Tuning(), workers: Int = Parallel.threads): SurfaceResult? {
         if (count < MIN_FRAMES) return null
+        onInput?.invoke(count, frame, picture)
         val m = CardGeometry.MARGIN_PX
         val w = CardGeometry.WIDTH_PX
         val h = CardGeometry.HEIGHT_PX
@@ -187,7 +204,8 @@ object SurfaceCheck {
                 keep(Mat()).also { Imgproc.Sobel(medDetail, it, CvType.CV_32F, 0, 1, 3, 1.0 / 8, 0.0) },
             )
             val faceF = keep(Mat()).also { face.convertTo(it, CvType.CV_32F, 1.0 / 255) }
-            val printedOrOut = keep(Mat()).also { Core.bitwise_not(face, it); Core.bitwise_or(it, printed, it) }
+            val strong = keep(printedEdges(picture.submat(area), tuning.strongPrintGradient))
+            val printedOrOut = keep(Mat()).also { Core.bitwise_not(face, it); Core.bitwise_or(it, strong, it) }
             Parallel.forEach(n, workers) { i ->
                 val r = toFloat(details[i]!!)
                 Core.subtract(r, medDetail, r)
@@ -227,18 +245,23 @@ object SurfaceCheck {
                 Imgproc.resize(small, noise, Size(w.toDouble(), h.toDouble()), 0.0, 0.0, Imgproc.INTER_LINEAR)
                 small.release()
             }
-            val plain = keep(Mat()).also { val near = dilate(printed, tuning.nearPrintMm); Core.bitwise_not(near, it); near.release(); Core.bitwise_and(it, scored, it) }
-            val floor = median(noise, plain).coerceAtLeast(0.5)
+            // the card's usual noise level is taken away from all print, as before
+            val quiet = keep(Mat()).also { val near = dilate(printed, tuning.nearPrintMm); Core.bitwise_not(near, it); near.release(); Core.bitwise_and(it, scored, it) }
+            val plain = keep(Mat()).also { val near = dilate(strong, tuning.strongNearMm); Core.bitwise_not(near, it); near.release(); Core.bitwise_and(it, scored, it) }
+            // near weaker print, per angle: where a line would run along it (left out of that angle's sum)
+            val along = alongPrint(picture.submat(area), printed, tuning).onEach { keep(it) }
+            val floor = median(noise, quiet).coerceAtLeast(0.5)
             val busy = keep(Mat()).also { val nb = smooth(noise, 2 * PX); Imgproc.threshold(nb, it, tuning.busyRatio * floor, 255.0, Imgproc.THRESH_BINARY); nb.release(); it.convertTo(it, CvType.CV_8U) }
             Core.max(noise, Scalar(floor), noise)
             Core.add(noise, Scalar(0.3), noise)
 
-            // Only the plain parts are scored; slivers narrower than 1.5 mm can't hold a mark either.
+            // Only away from strong print and outside busy parts; slivers narrower than 1.5 mm can't hold a mark either.
             val checkable = keep(Mat()).also {
                 Core.bitwise_not(busy, it)
                 Core.bitwise_and(it, plain, it)
                 Imgproc.morphologyEx(it, it, Imgproc.MORPH_OPEN, Imgproc.getStructuringElement(Imgproc.MORPH_RECT, Size(15.0, 15.0)))
             }
+            onMasks?.invoke(mapOf("printed" to printed, "scored" to scored, "plain" to plain, "busy" to busy, "checkable" to checkable))
             val score = keep(Mat.zeros(h, w, CvType.CV_32F))
             val angleOf = keep(Mat.zeros(h, w, CvType.CV_8U))
             val roi = paddedBounds(checkable, LINE_PX + 4)
@@ -248,6 +271,7 @@ object SurfaceCheck {
                 val kernels = ANGLES.map { keep(lineKernel(it)) }
                 val acc = ANGLES.map { keep(Mat.zeros(roi.height, roi.width, CvType.CV_32F)) }
                 val noiseRoi = noise.submat(roi)
+                val alongRoi = along.map { it.submat(roi) }
                 class Work { val z = Mat(); val responses = ANGLES.map { Mat() }; val tmp = Mat(); val r = Mat() }
                 Parallel.forEach(n, workers, resource = { Work() }, release = { wk -> (wk.responses + listOf(wk.z, wk.tmp, wk.r)).forEach { it.release() } }) { wk, i ->
                     details[i]!!.submat(roi).convertTo(wk.r, CvType.CV_32F, 1 / STORE)
@@ -261,6 +285,7 @@ object SurfaceCheck {
                         Core.subtract(wk.tmp, Scalar(tuning.tau), wk.tmp)
                         Imgproc.threshold(wk.tmp, wk.tmp, 0.0, 0.0, Imgproc.THRESH_TOZERO)
                         Core.min(wk.tmp, Scalar(tuning.cap), wk.tmp)
+                        wk.tmp.setTo(Scalar(0.0), alongRoi[a]) // along a printed edge: wash-out and line-up residue
                         synchronized(acc[a]) { Core.add(acc[a], wk.tmp, acc[a]) }
                     }
                 }
@@ -337,6 +362,40 @@ object SurfaceCheck {
         Imgproc.dilate(out, out, Imgproc.getStructuringElement(Imgproc.MORPH_RECT, Size(3.0, 3.0)))
         listOf(g, gx, gy).forEach { it.release() }
         return out
+    }
+
+    /**
+     * Per line angle, where a line at that angle would run along a printed edge (within [Tuning.nearPrintMm]
+     * of [printed]; the edge's direction from the picture's structure tensor, ±[Tuning.alongSteps] angle steps).
+     * A scratch crossing the print still counts; one running exactly along a printed edge is missed.
+     */
+    private fun alongPrint(m: Mat, printed: Mat, tuning: Tuning): List<Mat> {
+        val g = gray(m)
+        Imgproc.GaussianBlur(g, g, Size(0.0, 0.0), 0.7)
+        val gx = Mat(); val gy = Mat()
+        Imgproc.Sobel(g, gx, CvType.CV_32F, 1, 0)
+        Imgproc.Sobel(g, gy, CvType.CV_32F, 0, 1)
+        val xx = Mat(); val yy = Mat(); val xy = Mat()
+        Core.multiply(gx, gx, xx); Core.multiply(gy, gy, yy); Core.multiply(gx, gy, xy)
+        for (t in listOf(xx, yy, xy)) Imgproc.GaussianBlur(t, t, Size(0.0, 0.0), 2.0)
+        Core.subtract(xx, yy, xx)
+        Core.multiply(xy, Scalar(2.0), xy)
+        val phase = Mat()
+        Core.phase(xx, xy, phase, true)
+        val near = dilate(printed, tuning.nearPrintMm)
+        val w = m.cols(); val h = m.rows()
+        val ph = FloatArray(w * h).also { phase.get(0, 0, it) }
+        val nr = ByteArray(w * h).also { near.get(0, 0, it) }
+        listOf(g, gx, gy, xx, yy, xy, phase, near).forEach { it.release() }
+        val n = ANGLES.size
+        val out = List(n) { ByteArray(w * h) }
+        for (i in ph.indices) {
+            if (nr[i].toInt() == 0) continue
+            val edge = ((ph[i] / 2 + 90) % 180)
+            val idx = ((edge / 15).roundToInt()) % n
+            for (d in -tuning.alongSteps..tuning.alongSteps) out[(idx + d + n) % n][i] = -1
+        }
+        return out.map { b -> Mat(h, w, CvType.CV_8U).apply { put(0, 0, b) } }
     }
 
     private fun dilate(mask: Mat, mm: Double): Mat {

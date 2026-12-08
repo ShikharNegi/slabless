@@ -632,9 +632,15 @@ today).
   (1 mm window, worked out at quarter size: the median detail, its blur, its x/y slopes = glare wash-out,
   motion blur, sub-pixel shifts); noise = max(typical frame's local level, own local level); 2 mm line filter
   at 12 angles (along minus across); per angle the sum over frames of what beats τ=1 (capped 3), neighbours
-  ±15° half-weighted; score per 30 frames. Scored only ≥4.5 mm in from the edge, ≥0.8 mm from printed edges
-  (gradient of the glare-free picture), outside "busy" areas (typical-frame noise > 2.5× the card's: holo),
-  slivers < 1.5 mm opened away. Marks: score ≥ 4 grown to 40% for length, ≥1.5 mm, shown in ≥3 frames, ≤4 per
+  ±15° half-weighted; score per 30 frames. Scored only ≥4.5 mm in from the edge, ≥0.3 mm from strong printed
+  edges (gradient ≥200 in the glare-free picture: outlines, lettering), outside "busy" areas (typical-frame noise >
+  2.5× the card's: holo), slivers < 1.5 mm opened away. Within 0.8 mm of weaker printed edges (gradient ≥60) only
+  line responses running along the edge (its direction from the picture's structure tensor, ±15°) are left out
+  (wash-out and line-up residue run along print; a scratch crossing it still counts; one running exactly along a
+  printed edge is missed). Until Dec 8 all print ≥60 was left out with 0.8 mm around it: the back's mottled swirl
+  background passes that, so it took ~75% of the back (backs 13–22% checked, fronts 3–30%). Now backs 42–65%,
+  fronts 28–43% (video1/5/6 + spare-s24-nov23); marks the same places except video6 back +1; a synthetic line
+  injected at 10 spots of the video1 back is found at 8 (was 4). Not yet re-checked on card-videos14/16/17/19. Marks: score ≥ 4 grown to 40% for length, ≥1.5 mm, shown in ≥3 frames, ≤4 per
   side, with up to 6 crops (14 mm, 140 px) of the frames they showed best in. On the recordings (6 fps, app
   pipeline): card-videos19's front line (a knife scratch the owner made) and back scratch 4.7 each, clean fronts c16/c17 nothing; backs flag
   some print spots (~4–5; same places on different cards), c14 front 13.8. The two shallow dents pressed into
@@ -647,7 +653,7 @@ today).
   frame vs the glare-free picture of the spot, "Play the N frames", Scratch/Dent/Crease or bend + Light/Clear,
   Save as a flaw / Not a flaw / Not sure. Estimate card: "Surface: N possible marks to check". Shared files:
   `ReportContent.surfaceSummary`, method line, confirmed marks listed as "found in the video, confirmed by hand".
-  Coverage (owner-approved wording, Dec 2026): busy print leaves ~10% checkable on most cards (video4, a plain non-holo
+  Coverage (owner-approved wording, Dec 2026; numbers below are from before the Dec 8 print rule): busy print left ~10% checkable on most cards (video4, a plain non-holo
   card with textured art; video1 6–7%), and a mostly hatched picture read as "not scanned". The section and the PDF
   say "Checked N% of the front (and M% of the back). The rest is busy print or close to the edge, where a scratch can't
   be told from the picture" (+ ": look over the hatched parts yourself" on the page): `ReportContent.surfaceCoverage`,
