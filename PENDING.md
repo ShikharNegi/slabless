@@ -126,9 +126,18 @@ Last tidied: 2 Dec 2026.
         printed (front L 7.25 / R 3.20 / T 3.10 / B 6.50 mm; by eye on the saved picture ≈7 / 3.2 / 3.4 / 8). The
         layout itself is lopsided: the e-Reader dot-code strip widens the left and bottom borders, so "69/31" is the
         design, not a miscut. Collectors judge these by the top and right borders against the official template
-        (forum, not grader policy). To do if wanted: recognise the layout (ridged strip down the left, dot band along
-        the bottom) and grade front centering from top + right against the template's proportions (measure them on
-        several catalogue pictures), with a line saying so.
+        (forum, not grader policy).
+- [ ] **e-Card layout centering** (owner: "plan it", Dec 8; needs a mockup for the wording before building). Template
+      from 24 TCGdex catalogue pictures of the three e-Card sets (cropped to the card, scale from 63 mm): standard
+      layout L 6.6 / R 2.2 / T 2.0 / B 5.35 mm, design offsets L−R 4.5 and B−T 3.4 mm (differences hold even if the
+      crop is a little off). Trainer/energy and some holo layouts differ (R ≈ 5.8, or all wider): leave those as today.
+      Plan: (1) recognise the layout: a periodic dot/ridge strip in the left border band and a dot band in the
+      bottom band of the flattened front (pure, JVM-tested on the catalogue pictures + the tester's photo), confirmed
+      by the linked card where known (set series e-Card, or a Classic Collection reprint of one). (2) Centering for
+      such a front = the measured borders less half the design offset each way (left − 2.25, right + 2.25; top + 1.7,
+      bottom − 1.7), then the usual ratio and grade; the tester's card goes from 69/31 · 32/68 to 48/52 · 50/50.
+      (3) Result page, PDF and summary image say the ratio allows for the e-Reader strip (mockup first); Adjust lines
+      unchanged. Backs are standard and untouched. Not covered: the other dot-code layouts of that era.
       - A small dent on the back of two cards wasn't found. Expected today (shallow dents score at noise level, the
         page says so and points to Add a flaw), but check whether those pre-grades had a back surface check at all.
 - [ ] **Owner: try "Remember this spot" on the S24** (built Dec 8, mockup approved): answer Not a flaw on the
