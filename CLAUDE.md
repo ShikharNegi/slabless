@@ -640,7 +640,13 @@ today).
   printed edge is missed). Until Dec 8 all print ≥60 was left out with 0.8 mm around it: the back's mottled swirl
   background passes that, so it took ~75% of the back (backs 13–22% checked, fronts 3–30%). Now backs 42–65%,
   fronts 28–43% (video1/5/6 + spare-s24-nov23); marks the same places except video6 back +1; a synthetic line
-  injected at 10 spots of the video1 back is found at 8 (was 4). Not yet re-checked on card-videos14/16/17/19. Marks: score ≥ 4 grown to 40% for length, ≥1.5 mm, shown in ≥3 frames, ≤4 per
+  injected at 10 spots of the video1 back is found at 8 (was 4). Not yet re-checked on card-videos14/16/17/19.
+  Lines parallel to the card's edge in the first 1.5 mm of the checked area (4.5–6 mm in) are ignored too
+  (`edgeParallelMm`): the back's border inner edge left such lines on the S24 backs (video7, Dec 8). Still flagged on
+  every standard back so far (old rule too): 2–3 spots on its soft white swirl streaks (phone coords ≈ 12,39 90°;
+  21,53 45–60°; 7.5,81 45°, or the same turned 180°), scoring 5–16, as high as the owner's confirmed crease (card 8,
+  39.6,35.5, 11.4). Tried and dropped: ignoring lines on printed lines of the typical frame (also hides a crease that
+  shows in every frame), wider along-edge zones (finds 0–3 of 10 injected lines instead of 5–8). Marks: score ≥ 4 grown to 40% for length, ≥1.5 mm, shown in ≥3 frames, ≤4 per
   side, with up to 6 crops (14 mm, 140 px) of the frames they showed best in. On the recordings (6 fps, app
   pipeline): card-videos19's front line (a knife scratch the owner made) and back scratch 4.7 each, clean fronts c16/c17 nothing; backs flag
   some print spots (~4–5; same places on different cards), c14 front 13.8. The two shallow dents pressed into

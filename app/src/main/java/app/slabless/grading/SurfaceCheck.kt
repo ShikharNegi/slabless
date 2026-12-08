@@ -106,6 +106,11 @@ object SurfaceCheck {
         val strongNearMm: Double = 0.3,
         /** Angle steps (15° each) either side of a printed edge's direction counted as "along" it. */
         val alongSteps: Int = 1,
+        /**
+         * Lines parallel to the card's edge in this first stretch of the checked area are ignored: the border's
+         * inner edge (3–4 mm in on a card back) leaves a line beside it as the light moves (Dec 8, S24 backs).
+         */
+        val edgeParallelMm: Double = 1.5,
     )
 
     const val CROP_MM = 14.0
@@ -250,6 +255,21 @@ object SurfaceCheck {
             val plain = keep(Mat()).also { val near = dilate(strong, tuning.strongNearMm); Core.bitwise_not(near, it); near.release(); Core.bitwise_and(it, scored, it) }
             // near weaker print, per angle: where a line would run along it (left out of that angle's sum)
             val along = alongPrint(picture.submat(area), printed, tuning).onEach { keep(it) }
+            // near the checked area's outer edge: lines parallel to the card's edge
+            if (tuning.edgeParallelMm > 0) {
+                val a0 = (tuning.insetMm * PX).roundToInt(); val a1 = ((tuning.insetMm + tuning.edgeParallelMm) * PX).roundToInt()
+                for (a in ANGLES.indices) {
+                    val deg = ANGLES[a]
+                    if (minOf(deg, 180 - deg) <= 15.0) { // across the card: top and bottom stretches
+                        Imgproc.rectangle(along[a], Point(0.0, (a0 - 3).toDouble()), Point((w - 1).toDouble(), a1.toDouble()), Scalar(255.0), -1)
+                        Imgproc.rectangle(along[a], Point(0.0, (h - 1 - a1).toDouble()), Point((w - 1).toDouble(), (h - 1 - a0 + 3).toDouble()), Scalar(255.0), -1)
+                    }
+                    if (abs(deg - 90.0) <= 15.0) {
+                        Imgproc.rectangle(along[a], Point((a0 - 3).toDouble(), 0.0), Point(a1.toDouble(), (h - 1).toDouble()), Scalar(255.0), -1)
+                        Imgproc.rectangle(along[a], Point((w - 1 - a1).toDouble(), 0.0), Point((w - 1 - a0 + 3).toDouble(), (h - 1).toDouble()), Scalar(255.0), -1)
+                    }
+                }
+            }
             val floor = median(noise, quiet).coerceAtLeast(0.5)
             val busy = keep(Mat()).also { val nb = smooth(noise, 2 * PX); Imgproc.threshold(nb, it, tuning.busyRatio * floor, 255.0, Imgproc.THRESH_BINARY); nb.release(); it.convertTo(it, CvType.CV_8U) }
             Core.max(noise, Scalar(floor), noise)

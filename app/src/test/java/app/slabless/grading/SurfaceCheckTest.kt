@@ -35,6 +35,9 @@ class SurfaceCheckTest {
         softStripes: Boolean = false,
         from: Point = dentFrom,
         to: Point = dentTo,
+        glareFrom: Point = Point(10.0, 30.0),
+        glareTo: Point = Point(55.0, 70.0),
+        glarePeak: Double = 90.0,
     ): List<Mat> {
         val rng = java.util.Random(11)
         val base = Mat(CardGeometry.FRAMED_HEIGHT_PX, CardGeometry.FRAMED_WIDTH_PX, CvType.CV_8UC3, Scalar(40.0, 40.0, 45.0))
@@ -72,12 +75,12 @@ class SurfaceCheckTest {
             base.convertTo(f, CvType.CV_32FC3)
             // the torch's bright spot: sweeps down the card and across the text box
             val t = i / (count - 1.0)
-            val gx = 10.0 + 45.0 * t
-            val gy = 30.0 + 40.0 * t
+            val gx = glareFrom.x + (glareTo.x - glareFrom.x) * t
+            val gy = glareFrom.y + (glareTo.y - glareFrom.y) * t
             val glow = Mat(f.rows(), f.cols(), CvType.CV_32F, Scalar(0.0))
             Imgproc.circle(glow, Point(px(gx), px(gy)), 1, Scalar(1.0), -1)
             Imgproc.GaussianBlur(glow, glow, org.opencv.core.Size(0.0, 0.0), 60.0)
-            Core.normalize(glow, glow, 0.0, 90.0, Core.NORM_MINMAX)
+            Core.normalize(glow, glow, 0.0, glarePeak, Core.NORM_MINMAX)
             val glow3 = Mat()
             Core.merge(listOf(glow, glow, glow), glow3)
             Core.add(f, glow3, f)
@@ -190,6 +193,21 @@ class SurfaceCheckTest {
             assertThat(r.marks).isEmpty()
         } finally {
             r.release()
+        }
+    }
+
+    @Test
+    fun `a line beside the checked area's outer edge, parallel to the card's edge, isn't a mark`() {
+        // what the border's inner edge leaves as the light moves past it (the S24 backs, Dec 8)
+        val frames = views(24, dent = true, from = Point(5.4, 50.0), to = Point(5.4, 60.0), glareFrom = Point(11.0, 15.0), glareTo = Point(11.0, 95.0), glarePeak = 30.0)
+        try {
+            fun found(t: SurfaceCheck.Tuning) = SurfaceCheck.check(frames, frames[0], t)!!.let { r ->
+                r.marks.any { hypot(it.xMm - 5.4, it.yMm - 55.0) < 3.0 }.also { r.release() }
+            }
+            assertThat(found(SurfaceCheck.Tuning(edgeParallelMm = 0.0))).isTrue() // it does show
+            assertThat(found(SurfaceCheck.Tuning())).isFalse()
+        } finally {
+            frames.forEach { it.release() }
         }
     }
 
