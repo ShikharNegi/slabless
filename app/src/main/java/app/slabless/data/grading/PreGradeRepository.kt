@@ -4,12 +4,14 @@ import android.content.Context
 import app.slabless.data.db.SlablessDatabase
 import app.slabless.data.db.dao.PreGradeWithCard
 import app.slabless.data.db.entity.PreGradeEntity
+import app.slabless.data.db.entity.FrontLayout
 import app.slabless.data.db.entity.PreGradeStatus
 import app.slabless.di.IoDispatcher
 import app.slabless.grading.CardCorner
 import app.slabless.grading.CardFace
 import app.slabless.grading.CardGeometry
 import app.slabless.grading.DismissedMark
+import app.slabless.grading.ECardLayout
 import app.slabless.grading.UserFlaw
 import app.slabless.grading.Centering
 import app.slabless.grading.EdgeLines
@@ -145,6 +147,7 @@ class PreGradeRepository internal constructor(
             frontRight = front.centering?.rightMm?.hundredths(),
             frontTop = front.centering?.topMm?.hundredths(),
             frontBottom = front.centering?.bottomMm?.hundredths(),
+            frontLayout = front.centering?.let { c -> front.image?.let { layoutOf(it, c, CardGeometry.MARGIN_PX) } },
             backLeft = back?.centering?.leftMm?.hundredths(),
             backRight = back?.centering?.rightMm?.hundredths(),
             backTop = back?.centering?.topMm?.hundredths(),
@@ -157,6 +160,39 @@ class PreGradeRepository internal constructor(
             surface = surface?.encode(),
             userEdits = rememberedAnswers(surface, spots).takeIf { it.isNotEmpty() }?.let { StoredUserEdits(surface = it).encode() },
         )
+    }
+
+    private fun layoutOf(framed: Mat, c: Centering, margin: Int): FrontLayout =
+        if (ECardLayout.detect(framed, c, margin)) FrontLayout.ECARD else FrontLayout.STANDARD
+
+    /**
+     * Looks at the front picture of a pre-grade saved before layouts were recognised ([PreGradeEntity.frontLayout]
+     * null) and stores what it shows, with the estimate brought up to date.
+     */
+    suspend fun checkLayout(id: Long) = withContext(io) {
+        val row = dao.getById(id) ?: return@withContext
+        if (row.frontLayout != null) return@withContext
+        val c = row.frontCentering() ?: return@withContext
+        val image = sideImage(row, back = false)
+        val layout = if (image == null || !image.file.exists()) {
+            FrontLayout.STANDARD
+        } else {
+            ensureOpenCv()
+            val framed = Imgcodecs.imread(image.file.absolutePath)
+            try {
+                if (framed.empty()) FrontLayout.STANDARD else layoutOf(framed, c, image.margin)
+            } finally {
+                framed.release()
+            }
+        }
+        dao.update(dao.getById(id)?.copy(frontLayout = layout)?.withEstimate() ?: return@withContext)
+    }
+
+    /** The user's choice of front layout (null: as recognised). */
+    suspend fun setFrontLayout(id: Long, layout: FrontLayout?) = withContext(io) {
+        val row = dao.getById(id) ?: return@withContext
+        val edits = StoredUserEdits.decode(row.userEdits).copy(layout = layout?.name)
+        dao.update(row.copy(userEdits = edits.encode()).withEstimate())
     }
 
     /** Saves the crops of one side's possible marks as small JPEGs; returns the bytes written. */
@@ -341,7 +377,7 @@ class PreGradeRepository internal constructor(
  * nothing else is left once centering the outline check doubts is left out.
  */
 fun estimateOf(row: PreGradeEntity): GradeEstimate? {
-    val front = row.frontCentering() ?: return null
+    val front = row.frontCenteringGraded() ?: return null
     val maps = StoredCloseUps.decode(row.closeUps)?.toMaps().orEmpty()
     fun quarters(face: CardFace) = maps.filterKeys { it.first == face }.mapKeys { it.key.second }
     val back = row.backCentering()?.takeIf { row.hasBack }
@@ -399,6 +435,14 @@ fun Int.mmFromHundredths(): Double = this / 100.0
 /** Centering of one side from the stored columns, or null if not measured. */
 fun PreGradeEntity.frontCentering(): Centering? =
     centering(frontLeft, frontRight, frontTop, frontBottom)
+
+/** The front's layout in use: the user's choice, else what its picture showed (null: not looked at yet). */
+fun PreGradeEntity.frontLayoutInUse(): FrontLayout? =
+    StoredUserEdits.decode(userEdits).layout?.let { enumValueOrNull<FrontLayout>(it) } ?: frontLayout
+
+/** The front's centering as graded: against the e-Card template ([ECardLayout.allowFor]) when that layout is in use. */
+fun PreGradeEntity.frontCenteringGraded(): Centering? =
+    frontCentering()?.let { if (frontLayoutInUse() == FrontLayout.ECARD) ECardLayout.allowFor(it) else it }
 
 fun PreGradeEntity.backCentering(): Centering? =
     centering(backLeft, backRight, backTop, backBottom)

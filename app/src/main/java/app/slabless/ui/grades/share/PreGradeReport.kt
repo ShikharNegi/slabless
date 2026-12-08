@@ -45,7 +45,17 @@ import kotlin.math.roundToInt
  * One side as it goes into a shared report: its saved picture (with [margin] units of table) and
  * centering; [edgesUnclear] when that centering isn't counted (the card's edges were unclear).
  */
-class ReportSide(val face: CardFace, val picture: Bitmap?, val margin: Int, val centering: Centering?, val edgesUnclear: OutlineCheck? = null)
+class ReportSide(
+    val face: CardFace,
+    val picture: Bitmap?,
+    val margin: Int,
+    /** The borders as measured (the lines drawn). */
+    val centering: Centering?,
+    val edgesUnclear: OutlineCheck? = null,
+    /** What the ratio and grade come from: against the e-Card template when [eCard]. */
+    val graded: Centering? = centering,
+    val eCard: Boolean = false,
+)
 
 /**
  * What the share image and PDF are made from: a snapshot of the result page. Shared files are
@@ -78,7 +88,10 @@ class PreGradeReport(
         fun of(ui: PreGradeResultUi): PreGradeReport {
             val p = ui.row.preGrade
             fun side(face: CardFace, s: app.slabless.ui.grades.SideUi?) =
-                s?.let { ReportSide(face, it.bitmap?.asAndroidBitmap(), it.image?.margin ?: 0, it.centering, it.edgesUnclear) }
+                s?.let { ReportSide(
+                    face, it.bitmap?.asAndroidBitmap(), it.image?.margin ?: 0, it.centering, it.edgesUnclear,
+                    it.graded, it.layout == app.slabless.ui.grades.LayoutNote.ECARD,
+                ) }
             return PreGradeReport(
                 title = ui.row.card?.name ?: "Pre-grade",
                 date = Instant.ofEpochMilli(p.createdAt).atZone(ZoneId.systemDefault()).toLocalDate()
@@ -324,9 +337,10 @@ object SummaryImage {
             cy += p.text("Most likely ${e.likely}", colX, cy, colW, 44f, bold = true) + 8f
             cy += p.text("On a 1–10 scale", colX, cy, colW, 30f, Ink.MUTED)
             cy += p.text("Confidence ${e.confidence.label.lowercase()}", colX, cy, colW, 30f, Ink.MUTED) + 20f
-            front?.centering?.let { c ->
+            front?.graded?.let { c ->
                 cy += p.text("Front centering", colX, cy, colW, 28f, Ink.MUTED)
                 cy += p.text("${ratioText(c.leftRightPercent)} · ${ratioText(c.topBottomPercent)}", colX, cy, colW, 36f, bold = true)
+                if (front.eCard) cy += p.text(ReportContent.ECARD_SUMMARY, colX, cy, colW, 26f, Ink.MUTED)
                 front.edgesUnclear?.let { cy += p.text(ReportContent.edgesUnclearShort(it), colX, cy, colW, 26f, Ink.MUTED) }
             }
         }
@@ -440,17 +454,20 @@ object ReportPages {
             val tw = colW - picW - 10f
             var ty = y
             val c = side.centering
-            val grade = c?.takeIf { side.edgesUnclear == null }?.let { GradeEstimator.centeringGrade(it, side.face) }
+            val g = side.graded ?: c
+            val grade = g?.takeIf { side.edgesUnclear == null }?.let { GradeEstimator.centeringGrade(it, side.face) }
             ty += p.text(grade?.let { "${side.face.label} · $it" } ?: side.face.label, tx, ty, tw, 11.5f, bold = true) + 4f
             if (c == null) {
                 ty += p.text("Centering couldn't be measured.", tx, ty, tw, 9f, Ink.MUTED)
             } else {
                 ty += p.text("Left/right", tx, ty, tw, 8.5f, Ink.MUTED)
-                ty += p.text(ratioText(c.leftRightPercent), tx, ty, tw, 13f, bold = true) + 3f
+                ty += p.text(ratioText(g!!.leftRightPercent), tx, ty, tw, 13f, bold = true) + 3f
                 ty += p.text("Top/bottom", tx, ty, tw, 8.5f, Ink.MUTED)
-                ty += p.text(ratioText(c.topBottomPercent), tx, ty, tw, 13f, bold = true) + 5f
+                ty += p.text(ratioText(g.topBottomPercent), tx, ty, tw, 13f, bold = true) + 5f
+                if (side.eCard) ty += p.text(ReportContent.ECARD_REPORT, tx, ty, tw, 8.5f) + 4f
                 ty += p.text(
-                    "Borders (mm)\nleft %.1f · right %.1f\ntop %.1f · bottom %.1f".format(c.leftMm, c.rightMm, c.topMm, c.bottomMm),
+                    (if (side.eCard) "Borders as measured (mm)" else "Borders (mm)") +
+                        "\nleft %.1f · right %.1f\ntop %.1f · bottom %.1f".format(c.leftMm, c.rightMm, c.topMm, c.bottomMm),
                     tx, ty, tw, 8.5f, Ink.MUTED,
                 )
                 side.edgesUnclear?.let { ty += 4f + p.text(ReportContent.edgesUnclearShort(it), tx, ty + 4f, tw, 8.5f, Ink.MUTED) }

@@ -123,4 +123,17 @@ data class PreGradeEntity(
      * corners, edges and surface aren't graded and the estimate is the centering grade alone.
      */
     @ColumnInfo(name = "from_photo", defaultValue = "0") val fromPhoto: Boolean = false,
+    /**
+     * v18: the front's print layout as recognised in its picture ([app.slabless.grading.ECardLayout]); null = not
+     * looked at yet (older rows: looked at when the result is opened). The user's own choice is in [userEdits].
+     */
+    @ColumnInfo(name = "front_layout") val frontLayout: FrontLayout? = null,
 )
+
+/** How a front's borders are printed, as far as centering is concerned. */
+enum class FrontLayout {
+    /** Equal borders by design: the usual card. */
+    STANDARD,
+    /** The e-Card era's: wider left (and bottom) borders holding the e-Reader strip. */
+    ECARD,
+}

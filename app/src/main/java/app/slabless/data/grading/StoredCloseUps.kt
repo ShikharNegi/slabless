@@ -81,6 +81,8 @@ data class StoredUserEdits(
     val dismissed: List<StoredDismissed> = emptyList(),
     /** Answers about the surface check's possible marks (one per mark at most). */
     val surface: List<StoredSurfaceAnswer> = emptyList(),
+    /** The user's choice of front layout ([app.slabless.data.db.entity.FrontLayout] name), overriding what was recognised. */
+    val layout: String? = null,
 ) {
     fun flaws(): List<UserFlaw> = added.mapNotNull { it.toFlaw() }
     fun dismissedMarks(): List<DismissedMark> = dismissed.mapNotNull { it.toMark() }

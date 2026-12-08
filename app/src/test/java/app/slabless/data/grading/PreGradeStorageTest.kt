@@ -13,6 +13,9 @@ import app.slabless.grading.GradeCategory
 import app.slabless.grading.UserFlaw
 import app.slabless.grading.CardFace
 import app.slabless.grading.Centering
+import app.slabless.grading.ECardPictures
+import app.slabless.data.db.entity.FrontLayout
+import kotlin.math.roundToInt
 import app.slabless.grading.FlawMap
 import app.slabless.grading.FlawMark
 import app.slabless.grading.MarkKind
@@ -196,6 +199,55 @@ class PreGradeStorageTest {
         val restored = repo.observeAll().first().single()
         assertThat(restored.card!!.id).isEqualTo("s1-7")
         assertThat(restored.preGrade.frontCentering()!!.leftMm).isWithin(0.001).of(3.6)
+    }
+
+    @Test
+    fun `an e-Card front is recognised on save, graded against its template, and the user can measure it as usual`() = runTest {
+        val measured = Centering(7.3, 3.2, 3.1, 6.5, 0.9)
+        val id = repo.save(SideResult(measured, ECardPictures.front(7.3, 3.2, 3.1, 6.5)), back = null)
+        var row = repo.observe(id).first()!!.preGrade
+        assertThat(row.frontLayout).isEqualTo(FrontLayout.ECARD)
+        assertThat(row.frontCentering()!!.leftMm).isEqualTo(7.3)
+        assertThat(row.frontCenteringGraded()!!.leftRightPercent.roundToInt()).isEqualTo(48)
+        assertThat(estimateOf(row)!!.categories[GradeCategory.CENTERING]).isEqualTo(10)
+
+        repo.setFrontLayout(id, FrontLayout.STANDARD)
+        row = repo.observe(id).first()!!.preGrade
+        assertThat(row.frontLayout).isEqualTo(FrontLayout.ECARD)
+        assertThat(row.frontLayoutInUse()).isEqualTo(FrontLayout.STANDARD)
+        assertThat(row.frontCenteringGraded()!!.leftRightPercent.roundToInt()).isEqualTo(70)
+        assertThat(estimateOf(row)!!.categories[GradeCategory.CENTERING]).isEqualTo(7)
+        assertThat(row.gradeLikely).isEqualTo(estimateOf(row)!!.likely)
+
+        repo.setFrontLayout(id, FrontLayout.ECARD)
+        assertThat(estimateOf(repo.observe(id).first()!!.preGrade)!!.categories[GradeCategory.CENTERING]).isEqualTo(10)
+
+        val backups = BackupRepository(ApplicationProvider.getApplicationContext(), db, clock, Dispatchers.Unconfined)
+        backups.restore(backups.decode(backups.encode(backups.build())))
+        assertThat(repo.observeAll().first().single().preGrade.frontLayout).isEqualTo(FrontLayout.ECARD)
+    }
+
+    @Test
+    fun `a usual front stays usual, and older pre-grades are looked at once when opened`() = runTest {
+        val usual = repo.save(SideResult(Centering(2.5, 2.4, 2.5, 2.3, 0.9), framed()), back = null)
+        assertThat(repo.observe(usual).first()!!.preGrade.frontLayout).isEqualTo(FrontLayout.STANDARD)
+
+        // saved before layouts were recognised: picture on disk, no layout yet
+        val id = repo.save(SideResult(Centering(7.3, 3.2, 3.1, 6.5, 0.9), ECardPictures.front(7.3, 3.2, 3.1, 6.5)), back = null)
+        val old = repo.observe(id).first()!!.preGrade.copy(frontLayout = null)
+        db.preGradeDao().update(old.withEstimate())
+        assertThat(estimateOf(repo.observe(id).first()!!.preGrade)!!.categories[GradeCategory.CENTERING]).isEqualTo(7)
+        repo.checkLayout(id)
+        val row = repo.observe(id).first()!!.preGrade
+        assertThat(row.frontLayout).isEqualTo(FrontLayout.ECARD)
+        assertThat(row.gradeLikely).isEqualTo(estimateOf(row)!!.likely)
+        assertThat(estimateOf(row)!!.categories[GradeCategory.CENTERING]).isEqualTo(10)
+
+        // no picture to look at: usual
+        val bare = repo.save(SideResult(Centering(7.3, 3.2, 3.1, 6.5, 0.9), null), back = null)
+        assertThat(repo.observe(bare).first()!!.preGrade.frontLayout).isNull()
+        repo.checkLayout(bare)
+        assertThat(repo.observe(bare).first()!!.preGrade.frontLayout).isEqualTo(FrontLayout.STANDARD)
     }
 
     @Test

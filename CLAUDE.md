@@ -680,6 +680,17 @@ today).
 - OpenCV: Android 4.x AAR in the app; `org.openpnp:opencv` (desktop) in unit tests, with
   the Android AAR excluded from unit-test runtime classpaths. Load natives in tests with
   `OpenCvTestSupport.load()`. Release builds ship ARM ABIs only (x86 is emulator-only).
+- e-Card layout fronts (`ECardLayout`, mockup approved Dec 2026): cards printed for the e-Reader (and their reprints) have
+  a dot-code strip in the left border and a dot band along the bottom, so left/bottom are wider by design (catalogue
+  pictures: L 6.6 / R 2.2 mm). Recognised on save when left − right is 2–7 mm and the left border's rows repeat
+  (`stripScore`, autocorrelation of the row profile at 0.4–2.5 mm lags ≥ 0.35: catalogue fronts 0.81–0.88, the
+  tester's photo 0.49, ordinary fronts ≤ 0.20); stored in `pre_grades.front_layout` (v18, `FrontLayout`; null = not
+  looked at: `PreGradeRepository.checkLayout` looks at the saved picture when the result opens; backup v12). Graded
+  centering (`frontCenteringGraded`) = left − 2.25, right + 2.25 mm, and top + 1.7 / bottom − 1.7 only when the
+  bottom reads ≥ 1.5 mm wider than the top (most catalogue fronts' border measures to the dot band, ~2.3 mm).
+  The measured borders stay stored and drawn. Result page: a note under the ratio with "Measure it as a usual card"
+  / "Allow for the e-Reader strip" (`StoredUserEdits.layout`, the user's choice wins); PDF and summary picture say the
+  e-Card layout was allowed for. Trainer/energy layouts of the era (right border as wide) aren't matched.
 - Check a photo (mockup approved; Grades → "Check a photo instead", `PhotoCheckRoute(cardId)`/`PhotoCheckScreen`; also
   "Use photos instead · centering only" on the pre-grade camera (mockup approved Dec 2026: a pill under the front's
   instructions, above the outline; and under "Allow camera" when camera

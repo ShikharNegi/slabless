@@ -2,7 +2,7 @@ package app.slabless.ui.home
 
 import app.slabless.data.db.dao.PreGradeWithCard
 import app.slabless.data.db.entity.PreGradeStatus
-import app.slabless.data.grading.frontCentering
+import app.slabless.data.grading.frontCenteringGraded
 import app.slabless.grading.GradeEstimate
 import app.slabless.grading.ReportContent
 import app.slabless.ui.grades.ratioText
@@ -65,7 +65,7 @@ data class PreGradeUi(
  */
 fun PreGradeWithCard.toHomeUi(estimate: GradeEstimate?): PreGradeUi {
     val p = preGrade
-    val centering = p.frontCentering()?.let { "${ratioText(it.leftRightPercent)} L/R · ${ratioText(it.topBottomPercent)} T/B" }
+    val centering = p.frontCenteringGraded()?.let { "${ratioText(it.leftRightPercent)} L/R · ${ratioText(it.topBottomPercent)} T/B" }
     return when (p.status) {
         PreGradeStatus.ANALYSING -> PreGradeUi(
             p.id, "…", 0f, "Analysing close-ups", centering,

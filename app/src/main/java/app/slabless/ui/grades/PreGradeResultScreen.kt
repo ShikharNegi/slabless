@@ -61,6 +61,10 @@ import app.slabless.ui.grades.share.PreGradeSharer
 import app.slabless.ui.grades.share.ShareFormat
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -110,6 +114,9 @@ import app.slabless.data.grading.closeUpCorners
 import app.slabless.data.grading.backCentering
 import app.slabless.data.grading.edgesUnclear
 import app.slabless.data.grading.frontCentering
+import app.slabless.data.grading.frontCenteringGraded
+import app.slabless.data.grading.frontLayoutInUse
+import app.slabless.data.db.entity.FrontLayout
 import app.slabless.grading.Centering
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.components.CardShape
@@ -139,7 +146,24 @@ import kotlinx.coroutines.withContext
 
 /** Everything the result screen shows for one side. */
 /** [edgesUnclear]: set when the outline check doubted this side's centering (it isn't in the estimate). */
-data class SideUi(val image: SideImage?, val centering: Centering?, val bitmap: ImageBitmap? = null, val edgesUnclear: OutlineCheck? = null)
+data class SideUi(
+    val image: SideImage?,
+    /** The borders as measured (the lines drawn on the picture). */
+    val centering: Centering?,
+    val bitmap: ImageBitmap? = null,
+    val edgesUnclear: OutlineCheck? = null,
+    /** The centering the ratio and grade come from: [centering] against the e-Card template when [layout] says so. */
+    val graded: Centering? = centering,
+    val layout: LayoutNote? = null,
+)
+
+/** What the front's centering says about an e-Card layout (approved mockup, Dec 2026). */
+enum class LayoutNote {
+    /** Recognised (or chosen): the ratio allows for the e-Reader strip. */
+    ECARD,
+    /** Recognised, but the user chose to measure it as a usual card. */
+    MEASURED_AS_USUAL,
+}
 
 data class PreGradeResultUi(
     val row: PreGradeWithCard,
@@ -167,6 +191,8 @@ class ResultActions(
     val onZoom: (ZoomTarget) -> Unit = {},
     /** "Remember this spot?" → Remember: a back mark's spot, so later backs' marks there start as Seen before. */
     val onRememberSpot: (CardFace, Int) -> Unit = { _, _ -> },
+    /** "Measure it as a usual card" / "Allow for the e-Reader strip" on the front's centering. */
+    val onFrontLayout: (FrontLayout) -> Unit = {},
 )
 
 sealed interface PreGradeResultState {
@@ -202,6 +228,8 @@ class PreGradeResultViewModel @Inject constructor(
         // opened: no longer "NEW", and its "ready" notification has done its job
         viewModelScope.launch { repository.markSeen(id) }
         notifications.dismiss(id)
+        // saved before layouts were recognised: look at the front picture once
+        viewModelScope.launch { repository.checkLayout(id) }
     }
 
     val state: StateFlow<PreGradeResultState> = repository.observe(id).combine(spots.spots) { row, remembered -> row to remembered }.map { (row, remembered) ->
@@ -236,7 +264,15 @@ class PreGradeResultViewModel @Inject constructor(
             PreGradeResultState.Loaded(
                 PreGradeResultUi(
                     row = row,
-                    front = repository.sideImage(p, back = false).let { SideUi(it, p.frontCentering(), bitmap(it), p.edgesUnclear(CardFace.FRONT)) },
+                    front = repository.sideImage(p, back = false).let {
+                        val inUse = p.frontLayoutInUse()
+                        val note = when {
+                            inUse == FrontLayout.ECARD -> LayoutNote.ECARD
+                            p.frontLayout == FrontLayout.ECARD -> LayoutNote.MEASURED_AS_USUAL
+                            else -> null
+                        }
+                        SideUi(it, p.frontCentering(), bitmap(it), p.edgesUnclear(CardFace.FRONT), p.frontCenteringGraded(), note)
+                    },
                     back = if (p.hasBack) repository.sideImage(p, back = true).let { SideUi(it, p.backCentering(), bitmap(it), p.edgesUnclear(CardFace.BACK)) } else null,
                     estimate = repository.estimate(p),
                     userFlaws = edits.flaws(),
@@ -284,6 +320,7 @@ class PreGradeResultViewModel @Inject constructor(
         },
         onRememberSpot = { face, mark -> surfaceMark(face, mark)?.let { m -> viewModelScope.launch { spots.remember(m.mark) } } },
         onClearAnswer = { face, mark -> viewModelScope.launch { repository.clearSurfaceAnswer(id, face, mark) } },
+        onFrontLayout = { layout -> viewModelScope.launch { repository.setFrontLayout(id, layout) } },
     )
 }
 
@@ -337,6 +374,7 @@ fun PreGradeResultScreen(
                     onAddFlaw, viewModel.actions.onNotAFlaw, viewModel.actions.onRestore, viewModel.actions.onRemoveFlaw,
                     viewModel.actions.onAnswer, viewModel.actions.onClearAnswer,
                     onRememberSpot = viewModel.actions.onRememberSpot,
+                    onFrontLayout = viewModel.actions.onFrontLayout,
                 ),
                 link = link,
                 linkActions = LinkActions(
@@ -456,6 +494,7 @@ fun PreGradeResultContent(
             actions.onAddFlaw, actions.onNotAFlaw, actions.onRestore, actions.onRemoveFlaw, actions.onAnswer, actions.onClearAnswer,
             onZoom = { zoom = it; actions.onZoom(it) },
             onRememberSpot = actions.onRememberSpot,
+            onFrontLayout = actions.onFrontLayout,
         )
     }
     zoom?.let { target ->
@@ -513,7 +552,7 @@ fun PreGradeResultContent(
                 style = MaterialTheme.typography.bodyMedium, color = colors.text,
             )
         } else if (photo) {
-            PhotoEstimateCard(e, ui.front.centering, ui.back?.centering)
+            PhotoEstimateCard(e, ui.front.graded, ui.back?.graded)
         } else {
             EstimateCard(e, sides.filter { it.second.edgesUnclear != null }.map { it.first }, ui.surface?.toCheck ?: 0, { jump(Anchor.SURFACE) }) { reason ->
                 val spot = reason.corner?.name ?: reason.edge?.name
@@ -525,8 +564,8 @@ fun PreGradeResultContent(
 
         SectionTitle("Centering", e?.categories?.get(GradeCategory.CENTERING), Modifier.anchor(Anchor.CENTERING))
         sides.forEach { (face, side) ->
-            val grade = e?.takeIf { side.edgesUnclear == null }?.let { GradeEstimator.centeringGrade(side.centering ?: return@let null, face) }
-            SideSection(face.label, side, grade, onZoom = { actions.onZoom(ZoomTarget(face)) }) { onAdjust(face == CardFace.BACK) }
+            val grade = e?.takeIf { side.edgesUnclear == null }?.let { GradeEstimator.centeringGrade(side.graded ?: return@let null, face) }
+            SideSection(face.label, side, grade, onZoom = { actions.onZoom(ZoomTarget(face)) }, onLayout = actions.onFrontLayout) { onAdjust(face == CardFace.BACK) }
         }
 
         val withPictures = sides.filter { it.second.bitmap != null }
@@ -882,7 +921,7 @@ fun EstimateWarning(fromPhoto: Boolean = false) {
 }
 
 @Composable
-private fun SideSection(title: String, side: SideUi, grade: Int?, onZoom: () -> Unit, onAdjust: () -> Unit) {
+private fun SideSection(title: String, side: SideUi, grade: Int?, onZoom: () -> Unit, onLayout: (FrontLayout) -> Unit, onAdjust: () -> Unit) {
     val colors = SlablessTheme.colors
     SlablessCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -905,12 +944,15 @@ private fun SideSection(title: String, side: SideUi, grade: Int?, onZoom: () -> 
                 Text("Centering couldn't be measured.", style = MaterialTheme.typography.bodyMedium, color = colors.mutedText)
             } else {
                 Text("Centering", style = MaterialTheme.typography.labelLarge, color = colors.mutedText)
+                val g = side.graded ?: c
                 Text(
-                    "Left/right ${ratioText(c.leftRightPercent)} · Top/bottom ${ratioText(c.topBottomPercent)}",
+                    "Left/right ${ratioText(g.leftRightPercent)} · Top/bottom ${ratioText(g.topBottomPercent)}",
                     style = MaterialTheme.typography.titleMedium, color = colors.text,
                 )
+                side.layout?.let { LayoutNoteBox(it, onLayout) }
                 Text(
-                    "Borders: left %.1f mm · right %.1f mm · top %.1f mm · bottom %.1f mm".format(c.leftMm, c.rightMm, c.topMm, c.bottomMm),
+                    (if (side.layout == LayoutNote.ECARD) "Borders as measured" else "Borders") +
+                        ": left %.1f mm · right %.1f mm · top %.1f mm · bottom %.1f mm".format(c.leftMm, c.rightMm, c.topMm, c.bottomMm),
                     style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
                 )
                 Text(
@@ -923,6 +965,39 @@ private fun SideSection(title: String, side: SideUi, grade: Int?, onZoom: () -> 
                     Icon(Icons.Filled.Edit, contentDescription = null, tint = colors.accentText)
                     Spacer(Modifier.width(8.dp))
                     Text("Adjust lines", color = colors.accentText)
+                }
+            }
+        }
+    }
+}
+
+/** The e-Card note under the front's ratio (approved mockup), with the switch between the two ways of measuring. */
+@Composable
+private fun LayoutNoteBox(note: LayoutNote, onLayout: (FrontLayout) -> Unit) {
+    val colors = SlablessTheme.colors
+    val ecard = note == LayoutNote.ECARD
+    Surface(shape = ControlShape, color = colors.background, border = BorderStroke(1.dp, colors.border)) {
+        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.Top) {
+            Icon(Icons.Outlined.Info, contentDescription = null, tint = colors.text, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    if (ecard) ReportContent.ECARD_TITLE else ReportContent.USUAL_TITLE,
+                    style = MaterialTheme.typography.titleSmall, color = colors.text,
+                )
+                Text(
+                    if (ecard) ReportContent.ECARD_TEXT else ReportContent.USUAL_TEXT,
+                    style = MaterialTheme.typography.bodySmall, color = colors.text,
+                )
+                TextButton(
+                    onClick = { onLayout(if (ecard) FrontLayout.STANDARD else FrontLayout.ECARD) },
+                    contentPadding = PaddingValues(horizontal = 0.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(
+                        if (ecard) ReportContent.ECARD_MEASURE_USUAL else ReportContent.USUAL_ALLOW,
+                        color = colors.accentText, textDecoration = TextDecoration.Underline,
+                    )
                 }
             }
         }

@@ -69,7 +69,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.slabless.data.grading.PreGradeRepository
 import app.slabless.data.grading.backCentering
-import app.slabless.data.grading.frontCentering
+import app.slabless.data.grading.frontCenteringGraded
 import app.slabless.grading.CardFace
 import app.slabless.data.grading.edgesUnclear
 import app.slabless.theme.SlablessTheme
@@ -133,7 +133,7 @@ class GradesViewModel @Inject constructor(
     val items: StateFlow<List<PreGradeListItem>?> = repository.observeAll().map { rows ->
         rows.map { row ->
             val p = row.preGrade
-            val front = p.frontCentering()
+            val front = p.frontCenteringGraded()
             val back = p.backCentering()
             val card = row.card
             val range = if (p.gradeLow != null && p.gradeHigh != null) {

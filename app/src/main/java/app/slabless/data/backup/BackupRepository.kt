@@ -16,6 +16,7 @@ import app.slabless.data.db.entity.CollectionItemEntity
 import app.slabless.data.db.entity.PendingScanEntity
 import app.slabless.data.db.entity.PendingScanStatus
 import app.slabless.data.db.entity.CardLinkStatus
+import app.slabless.data.db.entity.FrontLayout
 import app.slabless.data.db.entity.PreGradeEntity
 import app.slabless.data.db.entity.PreGradeStatus
 import app.slabless.data.grading.candidateIds
@@ -94,6 +95,7 @@ class BackupRepository @Inject constructor(
                         surface = it.surface,
                         copyId = it.collectionItemId,
                         fromPhoto = it.fromPhoto,
+                        frontLayout = it.frontLayout?.name,
                         link = it.linkStatus?.let { status ->
                             BackupCardLink(status.name, it.linkNumber, it.linkTotal, it.linkName, it.linkCandidates)
                         },
@@ -337,6 +339,7 @@ class BackupRepository @Inject constructor(
                         surface = p.surface,
                         collectionItemId = p.copyId?.takeIf { it in knownCopies },
                         fromPhoto = p.fromPhoto,
+                        frontLayout = p.frontLayout?.let { l -> FrontLayout.entries.firstOrNull { it.name == l } },
                         linkStatus = p.link?.status?.let { s -> CardLinkStatus.entries.firstOrNull { it.name == s } },
                         linkNumber = p.link?.number, linkTotal = p.link?.total, linkName = p.link?.name,
                         linkCandidates = p.link?.candidates

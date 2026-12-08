@@ -36,6 +36,22 @@ object ReportContent {
             "Check the lines with Adjust lines under Centering."
 
     const val WARNING_TITLE = "Estimate only, not an official grade"
+
+    // e-Card layout fronts ([ECardLayout], approved mockup Dec 2026)
+    const val ECARD_TITLE = "e-Card layout"
+    const val ECARD_TEXT = "This card prints the e-Reader strip in its left and bottom borders, so they're wider by design. " +
+        "The ratio allows for that."
+    const val ECARD_MEASURE_USUAL = "Measure it as a usual card"
+    const val USUAL_TITLE = "Measured as a usual card"
+    const val USUAL_TEXT = "The left and bottom borders look like an e-Card layout's, which are wider by design. " +
+        "You chose to measure it like any other card."
+    const val USUAL_ALLOW = "Allow for the e-Reader strip"
+    /** The summary picture's centering line ends with this when the e-Card layout was allowed for. */
+    const val ECARD_SUMMARY = "(e-Card layout allowed for)"
+
+    /** The PDF's line under the front's ratio (the borders as measured are listed below it). */
+    const val ECARD_REPORT = "e-Card layout: the left and bottom borders hold the e-Reader strip and are wider by design; " +
+        "the ratio allows for that."
     const val WARNING_TEXT = "Measured from a phone video, so lighting and camera quality affect it. Professional grading can differ."
     const val WARNING_TEXT_PHOTO = "Measured from a photo, so lighting, angle and camera quality affect it. Professional grading can differ."
 

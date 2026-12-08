@@ -324,4 +324,23 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun `v17 to v18 keeps pre-grades and leaves their front layout to be looked at`() = runTest {
+        helper.createDatabase(dbName, 17).apply {
+            execSQL("INSERT INTO pre_grades (id, image_key, created_at, front_left, front_right, front_top, front_bottom) VALUES (1, 'k', 5, 730, 320, 310, 650)")
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 18, true).close()
+        val db = Room.databaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext, SlablessDatabase::class.java, dbName,
+        ).allowMainThreadQueries().build()
+        try {
+            val row = db.preGradeDao().getById(1)!!
+            assertThat(row.frontLeft).isEqualTo(730)
+            assertThat(row.frontLayout).isNull()
+        } finally {
+            db.close()
+        }
+    }
 }

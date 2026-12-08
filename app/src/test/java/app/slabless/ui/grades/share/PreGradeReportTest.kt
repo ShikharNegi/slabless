@@ -105,6 +105,21 @@ class PreGradeReportTest {
     }
 
     @Test
+    fun `an e-Card front's ratio allows for its strip on the page and the summary`() {
+        val measured = Centering(7.3, 3.2, 3.1, 6.5, 1.0)
+        val base = report(detailed = false)
+        val r = PreGradeReport(
+            base.title, base.date, base.estimate,
+            listOf(ReportSide(CardFace.FRONT, picture(), CardGeometry.MARGIN_PX, measured, graded = app.slabless.grading.ECardLayout.allowFor(measured), eCard = true)),
+            emptyList(), measured = null,
+        )
+        save(SummaryImage.render(r), "share_summary_ecard.png")
+        val b = Bitmap.createBitmap((ReportPages.WIDTH * 2).toInt(), (ReportPages.HEIGHT * 2).toInt(), Bitmap.Config.ARGB_8888)
+        Canvas(b).apply { scale(2f, 2f) }.also { ReportPages.draw(it, r, 0) }
+        save(b, "share_report_ecard_p1.png")
+    }
+
+    @Test
     fun `share files are written and named safely`() {
         val dir = SharerFiles.dir(tmp.root)
         val image = SharerFiles.write(dir, report(), ShareFormat.IMAGE)
