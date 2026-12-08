@@ -116,6 +116,15 @@ Last tidied: 2 Dec 2026.
       them; if they're still somewhere, put them in `D:\Slabless Videos`. Also needed to re-check the Dec 8 surface
       print rule (along-print only): card-videos19's back scratch still found, c14 back damage, clean backs c16/c17
       still clean.
+- [ ] **A tester's feedback (voice note, Dec 8): get their pre-grades first** (share → Full report (PDF), plus
+      which build). Nothing to replay without videos: a Play build keeps none.
+      - Card in a sleeve: the outline went round the sleeve, not the card. Detect a sleeve (a clear plastic edge a
+        few mm outside the card) or tell the user to take it out (tutorial step 1, the Ready screen).
+      - Same card out of the sleeve: the back always came out 10. Which part: centering, corners, Surface?
+      - Some cards: centering seemed to give only top/bottom, or a wrong left/right. Possibly full-art cards whose
+        art reaches the side borders (see "Centering on full-art cards whose art matches the border").
+      - A small dent on the back of two cards wasn't found. Expected today (shallow dents score at noise level, the
+        page says so and points to Add a flaw), but check whether those pre-grades had a back surface check at all.
 - [ ] **Owner: try "Remember this spot" on the S24** (built Dec 8, mockup approved): answer Not a flaw on the
       recurring back spots once (≈12,39 / 21,53 / 7.5,81 mm or turned round), tap Remember, then pre-grade another back:
       those marks should show under "Seen before". Check that a real crease (card 8's back, 39.6,35.5 mm) isn't on a
