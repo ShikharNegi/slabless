@@ -121,11 +121,14 @@ Last tidied: 2 Dec 2026.
       - Card in a sleeve: the outline went round the sleeve, not the card. Detect a sleeve (a clear plastic edge a
         few mm outside the card) or tell the user to take it out (tutorial step 1, the Ready screen).
       - Same card out of the sleeve: the back always came out 10. Which part: centering, corners, Surface?
-      - Some cards: centering seemed to give only top/bottom, or a wrong left/right. The card was the 30th's
-        reprint of an e-Card-era card: that layout prints an e-Reader dot-code strip in the border, so the border
-        isn't one plain band and the "first colour change" can land on the strip instead of the frame line. Owner to
-        record one with the S24 debug build (front and back, outside the sleeve) so the note's per-frame readings
-        and `_w0-2.jpg` views show which line was taken.
+      - Some cards: left/right centering looked wrong. The card is the 30th's reprint of an e-Card-era card. Checked
+        Dec 8 (owner ran the tester's photo through Check a photo on the S24, pre-grade 12): the app measured what's
+        printed (front L 7.25 / R 3.20 / T 3.10 / B 6.50 mm; by eye on the saved picture ≈7 / 3.2 / 3.4 / 8). The
+        layout itself is lopsided: the e-Reader dot-code strip widens the left and bottom borders, so "69/31" is the
+        design, not a miscut. Collectors judge these by the top and right borders against the official template
+        (forum, not grader policy). To do if wanted: recognise the layout (ridged strip down the left, dot band along
+        the bottom) and grade front centering from top + right against the template's proportions (measure them on
+        several catalogue pictures), with a line saying so.
       - A small dent on the back of two cards wasn't found. Expected today (shallow dents score at noise level, the
         page says so and points to Add a flaw), but check whether those pre-grades had a back surface check at all.
 - [ ] **Owner: try "Remember this spot" on the S24** (built Dec 8, mockup approved): answer Not a flaw on the
