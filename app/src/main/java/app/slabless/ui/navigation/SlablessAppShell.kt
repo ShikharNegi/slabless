@@ -51,6 +51,7 @@ import app.slabless.ui.components.rememberHaptics
 import androidx.compose.runtime.CompositionLocalProvider
 import app.slabless.ui.search.SearchScreen
 import app.slabless.ui.settings.SettingsScreen
+import app.slabless.ui.settings.RememberedSpotsScreen
 import androidx.compose.runtime.getValue
 
 /** Top-level layout: the bottom bar plus a NavHost that swaps the screen above it. */
@@ -178,7 +179,8 @@ fun SlablessAppShell(
             composable<LinkCardRoute> { LinkCardScreen(onClose = { navController.popBackStack() }) }
             composable<PreGradeAddFlawRoute> { AddFlawScreen(onClose = { navController.popBackStack() }) }
             composable<PreGradeAdjustRoute> { PreGradeAdjustScreen(onClose = { navController.popBackStack() }) }
-            composable<SettingsRoute> { SettingsScreen() }
+            composable<SettingsRoute> { SettingsScreen(onRememberedSpots = { navController.navigate(RememberedSpotsRoute) }) }
+            composable<RememberedSpotsRoute> { RememberedSpotsScreen(onBack = { navController.popBackStack() }) }
             composable<ScanRoute> {
                 ScanScreen(
                     onBack = { navController.popBackStack() },

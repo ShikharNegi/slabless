@@ -119,6 +119,9 @@ import app.slabless.ui.components.SlablessIcons
 import app.slabless.ui.navigation.PreGradeResultRoute
 import app.slabless.data.grading.StoredSurface
 import app.slabless.grading.SurfaceAnswer
+import app.slabless.grading.SurfaceVerdict
+import app.slabless.grading.RememberedSpots
+import app.slabless.data.grading.RememberedSpotsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.time.ZoneId
@@ -128,6 +131,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -161,6 +165,8 @@ class ResultActions(
     val onClearAnswer: (CardFace, Int) -> Unit = { _, _ -> },
     /** Open a side's picture full screen ([PictureViewer]); the page shows it itself unless a test listens. */
     val onZoom: (ZoomTarget) -> Unit = {},
+    /** "Remember this spot?" → Remember: a back mark's spot, so later backs' marks there start as Seen before. */
+    val onRememberSpot: (CardFace, Int) -> Unit = { _, _ -> },
 )
 
 sealed interface PreGradeResultState {
@@ -176,6 +182,7 @@ class PreGradeResultViewModel @Inject constructor(
     private val sharer: PreGradeSharer,
     notifications: PreGradeNotifications,
     private val linker: PreGradeCardLinker,
+    private val spots: RememberedSpotsRepository,
 ) : ViewModel() {
     private val id = savedStateHandle.toRoute<PreGradeResultRoute>().id
 
@@ -197,7 +204,7 @@ class PreGradeResultViewModel @Inject constructor(
         notifications.dismiss(id)
     }
 
-    val state: StateFlow<PreGradeResultState> = repository.observe(id).map { row ->
+    val state: StateFlow<PreGradeResultState> = repository.observe(id).combine(spots.spots) { row, remembered -> row to remembered }.map { (row, remembered) ->
         // Decoded once per change, off the main thread, for the corner and edge close-ups.
         suspend fun bitmap(image: SideImage?): ImageBitmap? = image?.let {
             withContext(Dispatchers.IO) { BitmapFactory.decodeFile(it.file.absolutePath)?.asImageBitmap() }
@@ -213,10 +220,15 @@ class PreGradeResultViewModel @Inject constructor(
                 val marks = CardFace.entries.flatMap { face ->
                     val side = stored.side(face) ?: return@flatMap emptyList()
                     side.marks().mapIndexed { i, m ->
+                        val answer = answers.firstOrNull { it.face == face && it.mark == i }
                         val crops = withContext(Dispatchers.IO) {
                             repository.surfaceCrops(p, face, i).mapNotNull { BitmapFactory.decodeFile(it.absolutePath)?.asImageBitmap() }
                         }
-                        SurfaceMarkUi(++number, face, i, m, side.frames, crops, answers.firstOrNull { it.face == face && it.mark == i })
+                        SurfaceMarkUi(
+                            // "Seen before" marks go unnumbered: the numbers are for the marks to look at
+                            if (answer?.remembered == true) 0 else ++number, face, i, m, side.frames, crops, answer,
+                            seenOn = if (face == CardFace.BACK) RememberedSpots.matching(remembered, m)?.cards else null,
+                        )
                     }
                 }
                 SurfaceUi(CardFace.entries.mapNotNull { f -> stored.side(f)?.let { f to it.uncheckedCells() } }.toMap(), marks)
@@ -256,11 +268,21 @@ class PreGradeResultViewModel @Inject constructor(
         viewModelScope.launch { repository.delete(id); onDone() }
     }
 
+    private fun surfaceMark(face: CardFace, mark: Int) = ((state.value as? PreGradeResultState.Loaded)?.ui?.surface)?.mark(face, mark)
+
     val actions = ResultActions(
         onNotAFlaw = { m -> viewModelScope.launch { repository.dismissMark(id, m) } },
         onRestore = { m -> viewModelScope.launch { repository.restoreMark(id, m) } },
         onRemoveFlaw = { f -> viewModelScope.launch { repository.removeFlaw(id, f) } },
-        onAnswer = { a -> viewModelScope.launch { repository.answerSurfaceMark(id, a) } },
+        onAnswer = { a ->
+            viewModelScope.launch {
+                repository.answerSurfaceMark(id, a)
+                // Not a flaw again on a remembered spot: counted for it (a new spot is only remembered when asked)
+                val m = surfaceMark(a.face, a.mark)
+                if (a.verdict == SurfaceVerdict.NOT_A_FLAW && m?.seenOn != null) spots.remember(m.mark)
+            }
+        },
+        onRememberSpot = { face, mark -> surfaceMark(face, mark)?.let { m -> viewModelScope.launch { spots.remember(m.mark) } } },
         onClearAnswer = { face, mark -> viewModelScope.launch { repository.clearSurfaceAnswer(id, face, mark) } },
     )
 }
@@ -314,6 +336,7 @@ fun PreGradeResultScreen(
                 ResultActions(
                     onAddFlaw, viewModel.actions.onNotAFlaw, viewModel.actions.onRestore, viewModel.actions.onRemoveFlaw,
                     viewModel.actions.onAnswer, viewModel.actions.onClearAnswer,
+                    onRememberSpot = viewModel.actions.onRememberSpot,
                 ),
                 link = link,
                 linkActions = LinkActions(
@@ -432,6 +455,7 @@ fun PreGradeResultContent(
         ResultActions(
             actions.onAddFlaw, actions.onNotAFlaw, actions.onRestore, actions.onRemoveFlaw, actions.onAnswer, actions.onClearAnswer,
             onZoom = { zoom = it; actions.onZoom(it) },
+            onRememberSpot = actions.onRememberSpot,
         )
     }
     zoom?.let { target ->

@@ -646,7 +646,16 @@ today).
   every standard back so far (old rule too): 2–3 spots on its soft white swirl streaks (phone coords ≈ 12,39 90°;
   21,53 45–60°; 7.5,81 45°, or the same turned 180°), scoring 5–16, as high as the owner's confirmed crease (card 8,
   39.6,35.5, 11.4). Tried and dropped: ignoring lines on printed lines of the typical frame (also hides a crease that
-  shows in every frame), wider along-edge zones (finds 0–3 of 10 injected lines instead of 5–8). Marks: score ≥ 4 grown to 40% for length, ≥1.5 mm, shown in ≥3 frames, ≤4 per
+  shows in every frame), wider along-edge zones (finds 0–3 of 10 injected lines instead of 5–8). So instead the
+  user's answers are remembered (mockup approved Dec 2026, `RememberedSpots`): after "Not a flaw" on a back mark whose
+  spot isn't known, its row asks "Remember this spot?" (Remember / Only this card). Spots (centre, direction, cards,
+  last day) are JSON in DataStore (`RememberedSpotsRepository`, key `remembered_back_spots`; not in backups). On save
+  (`PreGradeRepository.newRow`, `rememberedAnswers`) a back mark within 1.5 mm and 20° of one, also with the card turned
+  180°, gets a NOT_A_FLAW answer flagged `remembered`: shown unnumbered under "Seen before" with a dashed ring, left
+  out of "to check", with "Check it anyway" (an answer there replaces it). Not a flaw again on a known spot counts it
+  (`cards`). Fronts are never remembered. Settings → Your data → Remembered back spots (`RememberedSpotsScreen`) lists
+  them with Forget / Forget all; forgetting doesn't touch saved pre-grades. Risk: a real flaw on a remembered spot
+  starts uncounted. Marks: score ≥ 4 grown to 40% for length, ≥1.5 mm, shown in ≥3 frames, ≤4 per
   side, with up to 6 crops (14 mm, 140 px) of the frames they showed best in. On the recordings (6 fps, app
   pipeline): card-videos19's front line (a knife scratch the owner made) and back scratch 4.7 each, clean fronts c16/c17 nothing; backs flag
   some print spots (~4–5; same places on different cards), c14 front 13.8. The two shallow dents pressed into

@@ -33,6 +33,8 @@ import kotlinx.serialization.Serializable
 @Serializable data class PreGradeAdjustRoute(val id: Long, val back: Boolean)
 
 @Serializable data class PreGradeAddFlawRoute(val id: Long)
+/** Settings → Your data → the card-back spots the user called Not a flaw. */
+@Serializable data object RememberedSpotsRoute
 /** Create, rename, recolour, reorder and delete binders. */
 @Serializable data object ManageBindersRoute
 /**

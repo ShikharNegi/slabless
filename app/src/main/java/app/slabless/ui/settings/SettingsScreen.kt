@@ -3,6 +3,7 @@ package app.slabless.ui.settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,6 +66,7 @@ import androidx.compose.runtime.getValue
 
 @Composable
 fun SettingsScreen(
+    onRememberedSpots: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
     backupViewModel: BackupViewModel = hiltViewModel(),
 ) {
@@ -87,6 +89,7 @@ fun SettingsScreen(
             SettingsContent(
                 it, viewModel::selectTheme, viewModel::setAppearance, onVibration = viewModel::setVibration,
                 onAnalysisVideo = viewModel::setAnalysisVideo.takeIf { app.slabless.BuildConfig.DEBUG },
+                onRememberedSpots = onRememberedSpots,
             ) {
                 BackupSection(
                     state = backupState,
@@ -114,6 +117,7 @@ fun SettingsContent(
     onVibration: (Boolean) -> Unit = {},
     /** Debug builds only (null hides the Debug section). */
     onAnalysisVideo: ((Boolean) -> Unit)? = null,
+    onRememberedSpots: () -> Unit = {},
     dataSection: @Composable () -> Unit = {},
 ) {
     val colors = SlablessTheme.colors
@@ -184,6 +188,7 @@ fun SettingsContent(
         }
         item { SectionTitle("Your data") }
         item { dataSection() }
+        item { RememberedSpotsRow(state.rememberedSpots, onRememberedSpots) }
         item { SectionTitle("About") }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -216,6 +221,23 @@ fun SettingsContent(
  */
 internal fun versionLine(version: String, commit: String): String =
     "Version $version" + if (commit.isNotEmpty()) " · test build $commit" else ""
+
+/** Opens the remembered card-back spots (count on the right). */
+@Composable
+private fun RememberedSpotsRow(count: Int, onClick: () -> Unit) {
+    val colors = SlablessTheme.colors
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = "Open", role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Remembered back spots", style = MaterialTheme.typography.bodyLarge, color = colors.text)
+            Text("Spots on card backs you called Not a flaw in a pre-grade", style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
+        }
+        Text("$count", style = MaterialTheme.typography.bodyLarge, color = colors.mutedText)
+    }
+}
 
 /** The whole row toggles (a large touch target), and screen readers announce it as one switch. */
 @Composable

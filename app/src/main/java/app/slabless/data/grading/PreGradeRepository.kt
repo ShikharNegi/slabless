@@ -22,6 +22,7 @@ import app.slabless.grading.OutlineCheck
 import app.slabless.grading.SideInput
 import app.slabless.grading.ResultImages
 import app.slabless.grading.SurfaceAnswer
+import app.slabless.grading.RememberedSpot
 import app.slabless.grading.SurfaceResult
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -58,13 +59,16 @@ class PreGradeRepository internal constructor(
     private val clock: Clock,
     private val io: CoroutineDispatcher,
     private val ensureOpenCv: () -> Unit = {},
+    /** Spots on card backs the user called Not a flaw: a new back's marks there start as "Seen before". */
+    private val rememberedSpots: suspend () -> List<RememberedSpot> = { emptyList() },
 ) {
     @Inject constructor(
         @ApplicationContext context: Context,
         db: SlablessDatabase,
         clock: Clock,
         @IoDispatcher io: CoroutineDispatcher,
-    ) : this(db, File(context.filesDir, DIR), clock, io, { check(OpenCVLoader.initLocal()) { "Couldn't load OpenCV" } })
+        spots: RememberedSpotsRepository,
+    ) : this(db, File(context.filesDir, DIR), clock, io, { check(OpenCVLoader.initLocal()) { "Couldn't load OpenCV" } }, spots::current)
 
     private val dao = db.preGradeDao()
 
@@ -88,7 +92,7 @@ class PreGradeRepository internal constructor(
         fromPhoto: Boolean = false,
     ): Long = withContext(io) {
         dao.insert(
-            newRow(front, back, cardId).copy(closeUps = closeUps?.let { StoredCloseUps.of(it).encode() }, fromPhoto = fromPhoto).withEstimate(),
+            newRow(front, back, cardId, rememberedSpots()).copy(closeUps = closeUps?.let { StoredCloseUps.of(it).encode() }, fromPhoto = fromPhoto).withEstimate(),
         )
     }
 
@@ -100,7 +104,7 @@ class PreGradeRepository internal constructor(
      */
     suspend fun saveForAnalysis(front: SideResult, back: SideResult?, closeUps: List<PendingCloseUp>, cardId: String? = null): Long =
         withContext(io) {
-            val row = newRow(front, back, cardId)
+            val row = newRow(front, back, cardId, rememberedSpots())
             val dir = videoDir(row.imageKey).apply { mkdirs() }
             for (c in closeUps) {
                 // the recording's own name (scan_<time>_<side>_q<n>.mp4) is kept: debug copies are named after it
@@ -122,7 +126,7 @@ class PreGradeRepository internal constructor(
             )
         }
 
-    private fun newRow(front: SideResult, back: SideResult?, cardId: String?): PreGradeEntity {
+    private fun newRow(front: SideResult, back: SideResult?, cardId: String?, spots: List<RememberedSpot>): PreGradeEntity {
         val key = UUID.randomUUID().toString()
         val images = buildMap {
             front.image?.let { put(ResultImages.FRONT, it) }
@@ -132,6 +136,7 @@ class PreGradeRepository internal constructor(
         val cropBytes = writeSurfaceCrops(File(baseDir, key), CardFace.FRONT, front.surface) +
             writeSurfaceCrops(File(baseDir, key), CardFace.BACK, back?.surface)
         if (images.isNotEmpty()) ResultImages(budgetBytes = ResultImages.BUDGET_BYTES - cropBytes).write(File(baseDir, key), images)
+        val surface = StoredSurface.of(front.surface, back?.surface)
         return PreGradeEntity(
             imageKey = key,
             createdAt = clock.millis(),
@@ -149,7 +154,8 @@ class PreGradeRepository internal constructor(
             frontOutlineAgree = front.outline?.agreeing,
             backOutlineViews = back?.outline?.compared,
             backOutlineAgree = back?.outline?.agreeing,
-            surface = StoredSurface.of(front.surface, back?.surface)?.encode(),
+            surface = surface?.encode(),
+            userEdits = rememberedAnswers(surface, spots).takeIf { it.isNotEmpty() }?.let { StoredUserEdits(surface = it).encode() },
         )
     }
 

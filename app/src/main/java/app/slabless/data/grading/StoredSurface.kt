@@ -98,15 +98,17 @@ data class StoredSurfaceAnswer(
     val verdict: String,
     val type: String? = null,
     val severity: String? = null,
+    /** Answered by the app from a remembered spot ("Seen before"), not by the user. */
+    val remembered: Boolean = false,
 ) {
     fun toAnswer(): SurfaceAnswer? {
         val f = enumValueOrNull<CardFace>(face) ?: return null
         val v = enumValueOrNull<SurfaceVerdict>(verdict) ?: return null
-        return SurfaceAnswer(f, mark, v, type?.let { enumValueOrNull<FlawType>(it) }, severity?.let { enumValueOrNull<FlawSeverity>(it) })
+        return SurfaceAnswer(f, mark, v, type?.let { enumValueOrNull<FlawType>(it) }, severity?.let { enumValueOrNull<FlawSeverity>(it) }, remembered)
     }
 
     companion object {
-        fun of(a: SurfaceAnswer) = StoredSurfaceAnswer(a.face.name, a.mark, a.verdict.name, a.type?.name, a.severity?.name)
+        fun of(a: SurfaceAnswer) = StoredSurfaceAnswer(a.face.name, a.mark, a.verdict.name, a.type?.name, a.severity?.name, a.remembered)
     }
 }
 
@@ -120,5 +122,19 @@ fun confirmedFlaws(surface: StoredSurface?, answers: List<SurfaceAnswer>): List<
         if (a.verdict != SurfaceVerdict.FLAW) return@mapNotNull null
         val mark = surface.side(a.face)?.marks?.getOrNull(a.mark) ?: return@mapNotNull null
         UserFlaw(a.face, a.type ?: FlawType.SCRATCH, a.severity ?: FlawSeverity.LIGHT, mark.x, mark.y, confirmed = true)
+    }
+}
+
+/**
+ * The back's possible marks that fall on a spot the user called Not a flaw on earlier cards: answered for them as
+ * "Seen before, not a flaw" ([SurfaceAnswer.remembered]). They can still check one.
+ */
+fun rememberedAnswers(surface: StoredSurface?, spots: List<app.slabless.grading.RememberedSpot>): List<StoredSurfaceAnswer> {
+    val back = surface?.back ?: return emptyList()
+    if (spots.isEmpty()) return emptyList()
+    return back.marks().mapIndexedNotNull { i, m ->
+        app.slabless.grading.RememberedSpots.matching(spots, m)?.let {
+            StoredSurfaceAnswer(CardFace.BACK.name, i, SurfaceVerdict.NOT_A_FLAW.name, remembered = true)
+        }
     }
 }

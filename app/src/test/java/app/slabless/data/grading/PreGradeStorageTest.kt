@@ -365,6 +365,27 @@ class PreGradeStorageTest {
     }
 
     @Test
+    fun `a new back's marks on remembered spots are saved as seen before, the rest wait to be checked`() = runTest {
+        // the back was recorded upside down: its first mark sits on the remembered spot turned round
+        val spots = listOf(app.slabless.grading.RememberedSpot(63.0 - 24.0, 88.0 - 53.0, 160.0, 3, 1L))
+        val remembering = PreGradeRepository(db, tmp.newFolder("pregrades-remembered"), clock, Dispatchers.Unconfined, rememberedSpots = { spots })
+        val found = surface()
+        val onFront = surface()
+        val id = remembering.save(SideResult(front, noisy(), surface = onFront), SideResult(Centering(2.0, 2.0, 2.5, 1.5, 0.9), noisy(), surface = found))
+        found.release(); onFront.release()
+        val row = remembering.observe(id).first()!!.preGrade
+        val answers = StoredUserEdits.decode(row.userEdits).surfaceAnswers()
+        // fronts are never matched
+        assertThat(answers).containsExactly(SurfaceAnswer(CardFace.BACK, 0, SurfaceVerdict.NOT_A_FLAW, remembered = true))
+        assertThat(remembering.estimate(row)!!.categories[GradeCategory.SURFACE]).isEqualTo(9)
+        // checking it anyway replaces the app's answer
+        remembering.answerSurfaceMark(id, SurfaceAnswer(CardFace.BACK, 0, SurfaceVerdict.FLAW, FlawType.SCRATCH, FlawSeverity.LIGHT))
+        val checked = remembering.observe(id).first()!!.preGrade
+        assertThat(StoredUserEdits.decode(checked.userEdits).surfaceAnswers().single().remembered).isFalse()
+        assertThat(remembering.estimate(checked)!!.categories[GradeCategory.SURFACE]).isEqualTo(8)
+    }
+
+    @Test
     fun `pre-grades from before the surface check have no Surface grade, and backups keep the marks`() = runTest {
         val old = repo.save(SideResult(front, noisy()), back = null)
         assertThat(repo.estimate(repo.observe(old).first()!!.preGrade)!!.categories[GradeCategory.SURFACE]).isNull()

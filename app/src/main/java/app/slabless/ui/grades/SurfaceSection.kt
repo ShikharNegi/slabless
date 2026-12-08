@@ -90,7 +90,7 @@ import app.slabless.ui.components.ControlShape
 
 /** One of the surface check's possible marks: where, the frames it showed best in, and the user's answer. */
 data class SurfaceMarkUi(
-    /** Shown as "1", "2"… across both sides. */
+    /** Shown as "1", "2"… across both sides; 0 for a [seenBefore] mark. */
     val number: Int,
     val face: CardFace,
     /** Its index among that side's marks (how answers refer to it). */
@@ -99,7 +99,12 @@ data class SurfaceMarkUi(
     val framesChecked: Int,
     val crops: List<ImageBitmap>,
     val answer: SurfaceAnswer?,
-)
+    /** A back mark on a spot the user remembered ([app.slabless.grading.RememberedSpots]): on how many cards. */
+    val seenOn: Int? = null,
+) {
+    /** Answered by the app from a remembered spot: shown apart, as "Seen before". */
+    val seenBefore: Boolean get() = answer?.remembered == true && answer.verdict == SurfaceVerdict.NOT_A_FLAW
+}
 
 /** What the surface check found: which parts of each side it checked, and the possible marks. */
 class SurfaceUi(val unchecked: Map<CardFace, BooleanArray>, val marks: List<SurfaceMarkUi>) {
@@ -152,7 +157,8 @@ fun SurfaceSection(ui: PreGradeResultUi, grade: Int?, actions: ResultActions, mo
                         SurfacePicture(
                             side.bitmap!!, side.image!!.margin, surface.unchecked.getValue(face),
                             surface.marks.filter { it.face == face && it.answer?.verdict != SurfaceVerdict.NOT_A_FLAW },
-                            Modifier.width(104.dp).clickable(onClickLabel = "Zoom in", role = Role.Button) {
+                            seen = surface.marks.filter { it.face == face && it.seenBefore },
+                            modifier = Modifier.width(104.dp).clickable(onClickLabel = "Zoom in", role = Role.Button) {
                                 val m = side.image!!.margin
                                 val r = CardGeometry.PX_PER_MM * 1.5
                                 // the marks, ringed in the full-screen picture too (their centres, mm on the card)
@@ -182,6 +188,13 @@ fun SurfaceSection(ui: PreGradeResultUi, grade: Int?, actions: ResultActions, mo
                             },
                             style = MaterialTheme.typography.titleSmall, color = colors.text,
                         )
+                        val seen = surface.marks.count { it.face == face && it.seenBefore }
+                        if (seen > 0) {
+                            Text(
+                                "+ $seen seen before at spots you called Not a flaw (dashed rings)",
+                                style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
+                            )
+                        }
                     }
                     ReportContent.surfaceCoverage(surface.unchecked.mapValues { ReportContent.checkedPercent(it.value) })?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, color = colors.text)
@@ -211,14 +224,26 @@ fun SurfaceSection(ui: PreGradeResultUi, grade: Int?, actions: ResultActions, mo
             }
         }
     }
-    surface.marks.forEach { m ->
+    // after Not a flaw on a back mark whose spot isn't remembered yet: "Remember this spot?" in its row
+    var asking by rememberSaveable { mutableStateOf<String?>(null) }
+    fun notAFlaw(m: SurfaceMarkUi) {
+        actions.onAnswer(SurfaceAnswer(m.face, m.index, SurfaceVerdict.NOT_A_FLAW))
+        asking = if (m.face == CardFace.BACK && m.seenOn == null) "${m.face.name}:${m.index}" else null
+    }
+    surface.marks.filterNot { it.seenBefore }.forEach { m ->
+        val key = "${m.face.name}:${m.index}"
         MarkRow(
             m,
-            onCheck = { checking = "${m.face.name}:${m.index}" },
-            onNotAFlaw = { actions.onAnswer(SurfaceAnswer(m.face, m.index, SurfaceVerdict.NOT_A_FLAW)) },
-            onUndo = { actions.onClearAnswer(m.face, m.index) },
+            onCheck = { checking = key },
+            onNotAFlaw = { notAFlaw(m) },
+            onUndo = { if (asking == key) asking = null; actions.onClearAnswer(m.face, m.index) },
+            asking = asking == key && m.seenOn == null,
+            onRemember = { asking = null; actions.onRememberSpot(m.face, m.index) },
+            onOnlyThisCard = { asking = null },
         )
     }
+    val seen = surface.marks.filter { it.seenBefore }
+    if (seen.isNotEmpty()) SeenBefore(seen, onCheck = { m -> checking = "${m.face.name}:${m.index}" })
     SlablessCard(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(SlablessIcons.Lamp, contentDescription = null, tint = colors.text)
@@ -240,7 +265,7 @@ fun SurfaceSection(ui: PreGradeResultUi, grade: Int?, actions: ResultActions, mo
             CheckMarkSheet(
                 m, if (m.face == CardFace.FRONT) ui.front else ui.back,
                 onDismiss = { checking = null },
-                onAnswer = { a -> checking = null; actions.onAnswer(a) },
+                onAnswer = { a -> checking = null; if (a.verdict == SurfaceVerdict.NOT_A_FLAW) notAFlaw(m) else actions.onAnswer(a) },
             )
         }
     }
@@ -278,7 +303,10 @@ private fun DrawScope.hatch(color: Color) {
  * as numbered rings.
  */
 @Composable
-private fun SurfacePicture(image: ImageBitmap, margin: Int, unchecked: BooleanArray, marks: List<SurfaceMarkUi>, modifier: Modifier = Modifier) {
+private fun SurfacePicture(
+    image: ImageBitmap, margin: Int, unchecked: BooleanArray, marks: List<SurfaceMarkUi>,
+    seen: List<SurfaceMarkUi> = emptyList(), modifier: Modifier = Modifier,
+) {
     val scale = image.width / (CardGeometry.WIDTH_PX + 2.0 * margin)
     val src = IntOffset((margin * scale).roundToInt(), (margin * scale).roundToInt())
     val srcSize = IntSize(
@@ -286,7 +314,7 @@ private fun SurfacePicture(image: ImageBitmap, margin: Int, unchecked: BooleanAr
         (CardGeometry.HEIGHT_PX * scale).roundToInt().coerceAtMost(image.height - src.y),
     )
     val describe = "Card picture: " + (if (marks.isEmpty()) "no possible marks" else "possible marks ${marks.joinToString { "${it.number}" }}") +
-        "; hatched parts weren't checked"
+        (if (seen.isEmpty()) "" else "; ${seen.size} seen before, dashed") + "; hatched parts weren't checked"
     BoxWithConstraints(modifier.aspectRatio((CardGeometry.WIDTH_MM / CardGeometry.HEIGHT_MM).toFloat()).clip(RoundedCornerShape(6.dp)).semantics { contentDescription = describe }) {
         Canvas(Modifier.matchParentSize()) {
             drawImage(image, src, srcSize, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
@@ -303,6 +331,13 @@ private fun SurfacePicture(image: ImageBitmap, margin: Int, unchecked: BooleanAr
                 }
             }
             clipPath(path) { hatch(HatchColor) }
+            // marks on remembered spots: a dashed ring, no number
+            val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.5.dp.toPx()))
+            seen.forEach { m ->
+                val c = Offset(size.width * (m.mark.xMm / CardGeometry.WIDTH_MM).toFloat(), size.height * (m.mark.yMm / CardGeometry.HEIGHT_MM).toFloat())
+                drawCircle(Color.Black.copy(alpha = 0.45f), radius = 9.dp.toPx(), center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.dp.toPx()))
+                drawCircle(Color.White, radius = 9.dp.toPx(), center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx(), pathEffect = dash))
+            }
         }
         val ring = 22.dp
         marks.forEach { m ->
@@ -319,7 +354,10 @@ private fun SurfacePicture(image: ImageBitmap, margin: Int, unchecked: BooleanAr
 }
 
 @Composable
-private fun MarkRow(m: SurfaceMarkUi, onCheck: () -> Unit, onNotAFlaw: () -> Unit, onUndo: () -> Unit) {
+private fun MarkRow(
+    m: SurfaceMarkUi, onCheck: () -> Unit, onNotAFlaw: () -> Unit, onUndo: () -> Unit,
+    asking: Boolean = false, onRemember: () -> Unit = {}, onOnlyThisCard: () -> Unit = {},
+) {
     val colors = SlablessTheme.colors
     val answer = m.answer
     val where = "${m.face.label}, ${ReportContent.surfaceWhere(m.mark)}"
@@ -364,11 +402,15 @@ private fun MarkRow(m: SurfaceMarkUi, onCheck: () -> Unit, onNotAFlaw: () -> Uni
                     SurfaceVerdict.NOT_A_FLAW, SurfaceVerdict.UNSURE -> {
                         val unsure = answer.verdict == SurfaceVerdict.UNSURE
                         Text("${m.number} · ${if (unsure) "Not sure" else "Not a flaw"}", style = MaterialTheme.typography.titleSmall, color = colors.text)
-                        Text("$where · left out of the estimate", style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
+                        Text(
+                            "$where · left out of the estimate" + if (!unsure && m.seenOn != null) " · remembered for later backs" else "",
+                            style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
+                        )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (unsure) OutlinedButton(shape = ControlShape, onClick = onCheck, modifier = Modifier.heightIn(min = 48.dp)) { Text("Check again", color = colors.accentText) }
                             OutlinedButton(shape = ControlShape, onClick = onUndo, modifier = Modifier.heightIn(min = 48.dp)) { Text("Undo", color = colors.accentText) }
                         }
+                        if (asking && !unsure) RememberSpotAsk(onRemember, onOnlyThisCard)
                     }
                 }
             }
@@ -407,7 +449,7 @@ fun CheckMarkContent(m: SurfaceMarkUi, side: SideUi?, onAnswer: (SurfaceAnswer) 
     )
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Possible mark ${m.number}", style = MaterialTheme.typography.titleLarge, color = colors.text, modifier = Modifier.semantics { heading() })
+            Text(if (m.number > 0) "Possible mark ${m.number}" else "Seen before", style = MaterialTheme.typography.titleLarge, color = colors.text, modifier = Modifier.semantics { heading() })
             Text(
                 "${m.face.label}, ${ReportContent.surfaceWhere(m.mark)} · ${ReportContent.surfaceLine(m.mark).lowercase()}",
                 style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
@@ -488,3 +530,72 @@ fun CheckMarkContent(m: SurfaceMarkUi, side: SideUi?, onAnswer: (SurfaceAnswer) 
 }
 
 private const val FRAME_MILLIS = 400L
+
+/** Asked after Not a flaw on a back mark (mockup approved Dec 2026): remember the spot for later backs? */
+@Composable
+private fun RememberSpotAsk(onRemember: () -> Unit, onOnlyThisCard: () -> Unit) {
+    val colors = SlablessTheme.colors
+    Surface(shape = RoundedCornerShape(10.dp), color = colors.background, border = BorderStroke(1.dp, colors.border), modifier = Modifier.padding(top = 4.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Remember this spot?", style = MaterialTheme.typography.titleSmall, color = colors.text)
+            Text(
+                "Card backs share one design, so the same print can look like a mark on every card. If you remember it, a " +
+                    "mark found here on later backs starts as Seen before, not a flaw. You can still check it.",
+                style = MaterialTheme.typography.bodySmall, color = colors.text,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    shape = ControlShape, onClick = onRemember, modifier = Modifier.heightIn(min = 48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
+                ) { Text("Remember") }
+                OutlinedButton(shape = ControlShape, onClick = onOnlyThisCard, modifier = Modifier.heightIn(min = 48.dp)) { Text("Only this card", color = colors.accentText) }
+            }
+        }
+    }
+}
+
+/** Back marks on spots the user called Not a flaw on other cards: left out of the estimate, still open to check. */
+@Composable
+private fun SeenBefore(marks: List<SurfaceMarkUi>, onCheck: (SurfaceMarkUi) -> Unit) {
+    val colors = SlablessTheme.colors
+    Column(Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text("Seen before · ${marks.size}", style = MaterialTheme.typography.titleSmall, color = colors.text, modifier = Modifier.semantics { heading() })
+        Text(
+            "Marks at spots you called Not a flaw on other cards' backs. Left out of the estimate.",
+            style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
+        )
+    }
+    SlablessCard(Modifier.fillMaxWidth()) {
+        Column {
+            marks.forEachIndexed { i, m ->
+                if (i > 0) HorizontalDivider(color = colors.border, modifier = Modifier.padding(start = 80.dp))
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val crop = m.crops.firstOrNull()
+                    if (crop != null) {
+                        Image(
+                            crop, contentDescription = "Frame where it caught the light",
+                            modifier = Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop,
+                        )
+                    } else {
+                        Box(Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)).background(colors.background))
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.Filled.Check, contentDescription = null, tint = colors.successText, modifier = Modifier.size(16.dp))
+                            Text(ReportContent.surfaceLine(m.mark), style = MaterialTheme.typography.titleSmall, color = colors.text)
+                        }
+                        val cards = m.seenOn
+                        Text(
+                            "${m.face.label}, ${ReportContent.surfaceWhere(m.mark)} · " +
+                                if (cards != null) "Not a flaw on $cards other ${if (cards == 1) "card" else "cards"}" else "a spot you called Not a flaw",
+                            style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
+                        )
+                        TextButton(onClick = { onCheck(m) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text("Check it anyway", color = colors.accentText)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

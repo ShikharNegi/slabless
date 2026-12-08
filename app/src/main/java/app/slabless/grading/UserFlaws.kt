@@ -28,13 +28,17 @@ data class UserFlaw(
 /** The user's answer about a possible mark from the surface check. */
 enum class SurfaceVerdict { FLAW, NOT_A_FLAW, UNSURE }
 
-/** [mark]: its index in that side's possible marks; [type]/[severity] for a [SurfaceVerdict.FLAW]. */
+/**
+ * [mark]: its index in that side's possible marks; [type]/[severity] for a [SurfaceVerdict.FLAW]. [remembered]: given
+ * by the app, not the user: a back mark on a spot the user called Not a flaw on earlier cards ([RememberedSpots]).
+ */
 data class SurfaceAnswer(
     val face: CardFace,
     val mark: Int,
     val verdict: SurfaceVerdict,
     val type: FlawType? = null,
     val severity: FlawSeverity? = null,
+    val remembered: Boolean = false,
 )
 
 /** A detected mark the user said is not a flaw: which close-up it came from and where in it. */

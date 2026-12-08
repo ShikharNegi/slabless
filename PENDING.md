@@ -116,12 +116,12 @@ Last tidied: 2 Dec 2026.
       them; if they're still somewhere, put them in `D:\Slabless Videos`. Also needed to re-check the Dec 8 surface
       print rule (along-print only): card-videos19's back scratch still found, c14 back damage, clean backs c16/c17
       still clean.
-- [ ] **Recurring false marks on card backs** (Dec 8, S24, 3 cards + video1/5/6/spare): the same 2–3 spots on the
-      back's white swirl streaks are flagged on every back, score 5–16, as high as a real crease. No image rule found
-      that drops them and keeps creases (see CLAUDE.md, surface check). Idea for the owner to decide: remember back
-      marks answered "Not a flaw" (position ±1.5 mm, angle ±20°, also turned 180°) and show matching ones later as
-      "seen before, not a flaw" (needs a mockup). Test case: card 8's back crease (S24 pre-grade, 39.6,35.5 mm);
-      re-record it so it can be replayed (`video7` holds only card 11's back).
+- [ ] **Owner: try "Remember this spot" on the S24** (built Dec 8, mockup approved): answer Not a flaw on the
+      recurring back spots once (≈12,39 / 21,53 / 7.5,81 mm or turned round), tap Remember, then pre-grade another back:
+      those marks should show under "Seen before". Check that a real crease (card 8's back, 39.6,35.5 mm) isn't on a
+      remembered spot; re-record it so it can be replayed (`video7` holds only card 11's back).
+- [ ] **Remembered back spots aren't in backups** (DataStore only): add them to the backup file if the owner wants them
+      to move to a new phone.
 - [ ] **Owner: look at the surface marks on the worn card's back** (video5/video6, the same card): with the Dec 8 rule
       they flag 42,35 / 44,62 / 54,31 mm (video5) and 6,5 / 45,40 / 49,9 / 44,62 mm (video6). Real wear or print?
       The 44,62 one shows in both recordings.

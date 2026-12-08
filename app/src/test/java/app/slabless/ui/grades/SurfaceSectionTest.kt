@@ -5,6 +5,8 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.assertIsDisplayed
@@ -132,6 +134,73 @@ class SurfaceSectionTest {
         compose.onNodeWithText("Dent").performClick()
         compose.onNodeWithText("Save as a flaw (holds it to 7)").performClick()
         assertThat(events).containsExactly("1 NOT_A_FLAW null null", "0 FLAW DENT LIGHT").inOrder()
+    }
+
+    /** The same two marks on the back; the first on a spot remembered from [seenOn] cards and already answered for it. */
+    private fun backUi(seenOn: Int?, rememberedAnswer: Boolean): PreGradeResultUi {
+        val stored = StoredSurface(back = StoredSurfaceSide(32, StoredSurfaceSide.packBits(unchecked()), marks.map { app.slabless.data.grading.StoredSurfaceMark.of(it, 2) }))
+        val answers = if (rememberedAnswer) listOf(SurfaceAnswer(CardFace.BACK, 0, SurfaceVerdict.NOT_A_FLAW, remembered = true)) else emptyList()
+        val entity = PreGradeEntity(
+            id = 1, imageKey = "k", createdAt = 1_790_000_000_000, frontLeft = 250, frontRight = 250, frontTop = 250, frontBottom = 250,
+            backLeft = 250, backRight = 250, backTop = 250, backBottom = 250, hasBack = true,
+            surface = stored.encode(), userEdits = StoredUserEdits(surface = answers.map(StoredSurfaceAnswer::of)).encode(),
+        )
+        val pic = picture().asImageBitmap()
+        val side = SideUi(SideImage(File("side.jpg"), CardGeometry.MARGIN_PX), centred, pic)
+        var number = 0
+        val surface = SurfaceUi(
+            mapOf(CardFace.BACK to unchecked()),
+            marks.mapIndexed { i, m ->
+                val a = answers.firstOrNull { it.mark == i }
+                SurfaceMarkUi(if (a?.remembered == true) 0 else ++number, CardFace.BACK, i, m, 32, listOf(crop(60), crop(140)), a, seenOn = if (i == 0) seenOn else null)
+            },
+        )
+        return PreGradeResultUi(PreGradeWithCard(entity, card = null), side, side, estimate = estimateOf(entity), surface = surface)
+    }
+
+    @Test
+    fun `a back mark on a remembered spot shows as seen before and can still be checked`() {
+        show(backUi(seenOn = 3, rememberedAnswer = true))
+        compose.onNodeWithText("1 to check").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Back · 1 possible mark").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("+ 1 seen before at spots you called Not a flaw (dashed rings)").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Seen before · 1").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Not a flaw on 3 other cards", substring = true).performScrollTo().assertIsDisplayed()
+        // only the other mark is numbered
+        compose.onNodeWithText("2 · ", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Seen before · 1").performScrollTo()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/surface_seen_before_light.png")
+        compose.onNodeWithText("Check it anyway").performScrollTo().performClick()
+        compose.onNodeWithText("Seen before").assertIsDisplayed()
+        compose.onNodeWithText("Can you see a mark there on the card?").assertIsDisplayed()
+    }
+
+    @Test
+    fun `not a flaw on a back mark asks whether to remember its spot`() {
+        val events = mutableListOf<String>()
+        var current by androidx.compose.runtime.mutableStateOf(backUi(seenOn = null, rememberedAnswer = false))
+        compose.setContent {
+            SlablessTheme(catalog.default.light!!) {
+                Box(Modifier.background(SlablessTheme.colors.background)) {
+                    PreGradeResultContent(
+                        current,
+                        actions = ResultActions(
+                            onAnswer = { a ->
+                                events += "answer ${a.mark} ${a.verdict}"
+                                current = current.copy(surface = SurfaceUi(current.surface!!.unchecked, current.surface!!.marks.map { if (it.index == a.mark) it.copy(answer = a) else it }))
+                            },
+                            onRememberSpot = { face, mark -> events += "remember $face $mark" },
+                        ),
+                    )
+                }
+            }
+        }
+        compose.onAllNodesWithText("Not a flaw").onFirst().performScrollTo().performClick()
+        compose.onNodeWithText("Remember this spot?").performScrollTo().assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/surface_remember_ask_light.png")
+        compose.onNodeWithText("Remember").performScrollTo().performClick()
+        compose.onNodeWithText("Remember this spot?").assertDoesNotExist()
+        assertThat(events).containsExactly("answer 0 NOT_A_FLAW", "remember BACK 0").inOrder()
     }
 
     @Test
