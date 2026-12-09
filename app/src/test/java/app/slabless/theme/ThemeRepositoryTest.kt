@@ -85,7 +85,7 @@ class ThemeRepositoryTest {
     @Test
     fun `forced appearance overrides the system setting for two-variant themes`() = runTest {
         val (repo, _) = repo()
-        repo.selectTheme("tidepool")
+        repo.selectTheme("ribbon")
         repo.setAppearance(Appearance.DARK)
         assertThat(repo.selection.first().palette(systemInDarkTheme = false).isDark).isTrue()
     }

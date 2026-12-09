@@ -5,6 +5,7 @@ history). Updated with every change that adds or finishes an item (see the rule 
 Last tidied: 2 Dec 2026.
 
 ## Waiting on the owner
+- [ ] Look over the new default theme (logo blue + orange, light and dark) and #700 Ribbon on the phone.
 
 - [ ] **Worn-corner card, full result:** re-graded on the spare (video6, Dec 5): the big bottom-right chip was found
       but the small bottom-left fleck wasn't; now fixed (back corners 10 / 10 / 9 / 7 from that recording). Pre-grade it
@@ -87,6 +88,8 @@ Last tidied: 2 Dec 2026.
       (3× the file) showed no clear gain in the experiment (card-videos23/24). The switch in Settings → Debug stays.
 
 ## App work
+- [ ] Play Store graphics and README screenshots still show the old amber Classic default: regenerate them in the
+      blue logo-colour default (`StoreGraphicsTest` + `scripts/store_graphics.py`) before the next store update.
 
 ### Pre-grade
 

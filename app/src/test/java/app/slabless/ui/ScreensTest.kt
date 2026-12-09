@@ -145,7 +145,7 @@ class ScreensTest {
     @Test
     fun `screenshot settings`() {
         setThemed(catalog.default.dark!!) {
-            SettingsContent(settingsState("tidepool", Appearance.DARK), onSelectTheme = {}, onAppearance = {})
+            SettingsContent(settingsState("ribbon", Appearance.DARK), onSelectTheme = {}, onAppearance = {})
         }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/settings_dark.png")
     }

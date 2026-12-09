@@ -1,24 +1,24 @@
 package app.slabless.theme
 
 /**
- * Classic palettes duplicated in code for Compose @Preview only (previews can't read assets
+ * Default ("Slabless", logo colours) palettes duplicated in code for Compose @Preview only (previews can't read assets
  * through Hilt). The real app always uses assets/themes.json.
  */
 object PreviewPalettes {
     val ClassicLight: ThemePalette = ThemeCatalogParser.parse(
-        """{"schemaVersion":1,"themes":[{"id":"classic","name":"Classic","tier":"base","variants":{
-        "light":{"background":"#F6F5F1","surface":"#FFFFFF","border":"#E4E2DC","text":"#17181C",
-        "mutedText":"#5F6168","primary":"#F2C14E","onPrimary":"#15130D","accent":"#8A5A00",
-        "success":"#15803D","warning":"#B42318"},
-        "dark":{"background":"#0F1115","surface":"#1A1D24","border":"#2A2E37","text":"#F4F4F5",
-        "mutedText":"#A1A1AA","primary":"#F2C14E","onPrimary":"#15130D","accent":"#F2C14E",
-        "success":"#6EE7A8","warning":"#FF8A80"}}}]}""",
+        """{"schemaVersion":1,"themes":[{"id":"classic","name":"Slabless","tier":"base","variants":{
+        "light":{"background":"#D6EBFA","surface":"#F4FAFE","border":"#B3D3EC","text":"#0E1C28",
+        "mutedText":"#405A6E","primary":"#2B8FD6","onPrimary":"#0E1C28","accent":"#F28A2E",
+        "success":"#127437","warning":"#C8174A"},
+        "dark":{"background":"#0A1420","surface":"#122233","border":"#22384E","text":"#F1F6FA",
+        "mutedText":"#AFC1D1","primary":"#2B8FD6","onPrimary":"#0B0F14","accent":"#F28A2E",
+        "success":"#6EE7A8","warning":"#EC517A"}}}]}""",
     ).default.light!!
 
     val ClassicDark: ThemePalette get() = ThemeCatalogParser.parse(
-        """{"schemaVersion":1,"themes":[{"id":"classic","name":"Classic","tier":"base","variants":{
-        "dark":{"background":"#0F1115","surface":"#1A1D24","border":"#2A2E37","text":"#F4F4F5",
-        "mutedText":"#A1A1AA","primary":"#F2C14E","onPrimary":"#15130D","accent":"#F2C14E",
-        "success":"#6EE7A8","warning":"#FF8A80"}}}]}""",
+        """{"schemaVersion":1,"themes":[{"id":"classic","name":"Slabless","tier":"base","variants":{
+        "dark":{"background":"#0A1420","surface":"#122233","border":"#22384E","text":"#F1F6FA",
+        "mutedText":"#AFC1D1","primary":"#2B8FD6","onPrimary":"#0B0F14","accent":"#F28A2E",
+        "success":"#6EE7A8","warning":"#EC517A"}}}]}""",
     ).default.dark!!
 }
