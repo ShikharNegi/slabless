@@ -5,8 +5,6 @@ history). Updated with every change that adds or finishes an item (see the rule 
 Last tidied: 2 Dec 2026.
 
 ## Waiting on the owner
-- [ ] Try the floating glass bar, the grid-only Collection with its Sets page, the Binders grid with cover cards
-      and the Grades grid on the S24 (blur needs Android 12+), in a light and a dark theme.
 - [ ] Look over the new default theme (logo blue + orange, light and dark) and #700 Ribbon on the phone.
 
 - [ ] **Worn-corner card, full result:** re-graded on the spare (video6, Dec 5): the big bottom-right chip was found
@@ -224,7 +222,9 @@ is public, the privacy policy is live at https://shikharnegi.github.io/slabless/
       now. Ideas: card groups, collectors' communities, tester-swap groups. Add testers' countries to the track (only
       India and Ireland were set). Then "Apply for production" (asks how testing went and what changed).
 - [ ] Each new upload needs a higher `versionCode` (`app/build.gradle.kts`).
-- [ ] **Owner: upload 0.1.1 (version code 2)** to closed testing: `build/play/slabless-0.1.1-code2.aab` (Dec 7, from
+- [ ] **Owner: upload 0.2.0 (version code 3)** to closed testing: `D:/Slabless-release/slabless-0.2.0-3.aab` (Dec 9,
+      main at 3779d71, upload key; the new look checked on the S24 by the owner). It includes everything in 0.1.1.
+- [ ] (Superseded by 0.2.0 if not uploaded yet) **Owner: upload 0.1.1 (version code 2)** to closed testing: `build/play/slabless-0.1.1-code2.aab` (Dec 7, from
       main at the scanner fixes; signed with the upload key). Release notes idea: "Better card scanning: misread
       numbers, cards in top loaders, and a picture list when only the name can be read." Phones: the S24 Ultra
       keeps debug builds (adb), the S26 Ultra only Play builds: once Google delivers 0.1.1, scan a few cards on the S26
