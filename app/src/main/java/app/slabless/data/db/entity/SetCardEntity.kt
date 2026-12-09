@@ -22,4 +22,12 @@ data class SetCardEntity(
     val image: String?,
     /** Order in TCGdex's list (by number). */
     val position: Int,
-)
+    /** A reprint's stand-in: its original printing's picture base URL ([ReprintPictureEntity], v21). */
+    @ColumnInfo(name = "stand_in_picture") val standInPicture: String? = null,
+) {
+    /** The picture to show: TCGdex's, else the original printing's for a reprint. */
+    val picture: String? get() = (image ?: standInPicture)?.let { "$it/low.webp" }
+
+    /** Shown with its original printing's picture (named as a reprint). */
+    val showsStandIn: Boolean get() = image == null && standInPicture != null
+}

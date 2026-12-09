@@ -1,0 +1,109 @@
+package app.slabless.data.cards
+
+import app.slabless.data.db.SlablessDatabase
+import app.slabless.data.db.entity.ReprintPictureEntity
+import app.slabless.data.remote.TcgdexApi
+import app.slabless.data.remote.TcgdexCard
+import java.io.IOException
+import java.time.Clock
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import retrofit2.HttpException
+
+/**
+ * Pictures for Classic Collection reprints TCGdex has none of (30th Classic Collection, Dec 2026): each is a reprint of
+ * an older card with the same art, and TCGdex has that one's picture. The original is found as [ClassicReprints]
+ * matches them the other way round (same name, artist, HP, attacks and text), and its picture is shown for the
+ * reprint, which is then called "Name (reprint)" ([app.slabless.data.db.entity.CardEntity.displayName]).
+ * Each reprint is looked up once (a few requests, paced); the answer, found or not, is kept in `reprint_pictures`.
+ */
+@Singleton
+class ReprintPictures @Inject constructor(
+    private val api: TcgdexApi,
+    private val db: SlablessDatabase,
+    private val clock: Clock,
+) {
+    /** Looks up every card of a Classic Collection set's list that has no picture and wasn't looked up yet. */
+    suspend fun resolveSet(setId: String) {
+        if (db.setDao().classicCollections().none { it.id == setId }) return
+        val missing = db.setCardDao().forSet(setId).filter { it.image == null }.map { it.cardId }
+        if (missing.isEmpty()) return
+        val checked = db.reprintPictureDao().checkedOf(missing).toSet()
+        for ((i, id) in missing.filterNot { it in checked }.withIndex()) {
+            if (i > 0) delay(PACING_MS)
+            if (!resolve(id)) return // offline: try again next time
+        }
+    }
+
+    /** One card (its page opened): looked up if it's a Classic Collection reprint with no picture. False when offline. */
+    suspend fun resolveCard(cardId: String): Boolean {
+        val card = db.cardDao().getById(cardId) ?: return true
+        if (card.imageSmallUrl != null || db.reprintPictureDao().get(cardId) != null) return true
+        if (db.setDao().classicCollections().none { it.id == card.setId }) return true
+        return resolve(cardId)
+    }
+
+    private suspend fun resolve(cardId: String): Boolean = try {
+        val reprint = api.card(cardId)
+        val original = if (reprint.image != null) null else findOriginal(reprint)
+        db.reprintPictureDao().upsert(ReprintPictureEntity(cardId, original?.id, original?.image, clock.millis()))
+        db.reprintPictureDao().applyToCards()
+        db.reprintPictureDao().applyToSetCards()
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: IOException) {
+        false
+    } catch (e: HttpException) {
+        if (e.code() == 404) {
+            db.reprintPictureDao().upsert(ReprintPictureEntity(cardId, null, null, clock.millis()))
+            true
+        } else {
+            false
+        }
+    }
+
+    /**
+     * The original: the same name by the same artist first, else the same name and HP (an artist's name can be written
+     * differently); of those with a picture and outside the classic sets, the first whose text matches exactly
+     * ([ClassicReprints.sameCard]), else one with the same artist, HP and attack names.
+     */
+    private suspend fun findOriginal(reprint: TcgdexCard): TcgdexCard? {
+        val classic = db.setDao().classicCollections().map { it.id }.toSet()
+        val queries = listOfNotNull(
+            reprint.illustrator?.let { suspend { api.searchByName("eq:${reprint.name}", perPage = 50, illustrator = "eq:$it") } },
+            reprint.hp?.let { suspend { api.searchByName("eq:${reprint.name}", perPage = 50, hp = "eq:$it") } },
+        )
+        val seen = HashSet<String>()
+        var fallback: TcgdexCard? = null
+        var fetched = 0
+        for (query in queries) {
+            val candidates = query().filter {
+                it.image != null && it.id !in seen && it.id.substringBeforeLast('-') !in classic &&
+                    !TcgdexFilters.isPocketCard(it.id, it.image)
+            }
+            for (brief in candidates) {
+                if (fetched >= MAX_DETAILS) return fallback
+                seen += brief.id
+                delay(PACING_MS)
+                fetched++
+                val card = try { api.card(brief.id) } catch (e: HttpException) { if (e.code() == 404) continue else throw e }
+                if (ClassicReprints.sameCard(card, reprint)) return card
+                if (fallback == null && looselySame(card, reprint)) fallback = card
+            }
+        }
+        return fallback
+    }
+
+    private fun looselySame(a: TcgdexCard, b: TcgdexCard): Boolean =
+        a.name.equals(b.name, ignoreCase = true) && a.hp == b.hp && a.category == b.category &&
+            a.attacks.map { it.name?.lowercase() } == b.attacks.map { it.name?.lowercase() }
+
+    companion object {
+        private const val PACING_MS = 300L
+        /** At most this many printings' details per reprint (a common name has dozens). */
+        private const val MAX_DETAILS = 8
+    }
+}

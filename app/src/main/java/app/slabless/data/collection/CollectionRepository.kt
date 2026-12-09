@@ -270,7 +270,7 @@ class CollectionRepository @Inject constructor(
     private fun CollectionItemWithCard.toOwnedCard() = OwnedCard(
         itemId = item.id,
         cardId = card.id,
-        name = card.name,
+        name = card.displayName,
         setName = card.setName,
         setCode = card.setCode,
         displayNumber = CollectorNumberFormat.display(card.number, card.setPrintedTotal),

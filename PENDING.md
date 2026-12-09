@@ -91,6 +91,10 @@ Last tidied: 2 Dec 2026.
 - [x] **Offline: a set page's card you don't own couldn't be added** (owner, Dec 9: "You're offline"). Now stored from the
       set's card list (name, number, picture, no prices) so the page opens and + adds it; prices and versions come with the
       next refresh online. The copy stays "Variant not set" until changed with ⋮.
+- [x] **Classic Collection reprints show their original's picture** (owner, Dec 9), named "(reprint)".
+- [ ] **Owner: check the 30th Classic Collection on the S24**: open the set (pictures fill in over ~30 s the first time),
+      then a card page; say if any shows the wrong original. MEP promos and the Mega Evolution Energies still have no
+      pictures (TCGdex has none, no permitted source): name tiles or TCGplayer pictures still to decide.
 - [ ] **Owner: check it on the S24**: flight mode → Collection → Sets → a set → a card you don't own → +.
 - [ ] **Back/forward screen transitions look wonky** (owner, Dec 9): going back to a previous screen animates
       oddly. Look at the NavHost's enter/exit/pop transitions (and the floating bar during them). Later.

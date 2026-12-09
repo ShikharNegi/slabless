@@ -10,6 +10,7 @@ import app.slabless.data.cards.OwnCardPictures
 import app.slabless.data.cards.PreparedPicture
 import app.slabless.data.collection.CardPageData
 import app.slabless.data.collection.CardPageRepository
+import app.slabless.data.cards.ReprintPictures
 import app.slabless.data.collection.CollectionRepository
 import app.slabless.data.collection.RecentlyRemoved
 import app.slabless.data.collection.RemovedCopy
@@ -94,6 +95,7 @@ class CardPageViewModel @Inject constructor(
     private val preGradeRepository: PreGradeRepository,
     private val pictures: OwnCardPictures,
     private val trades: TradeRepository,
+    private val reprintPictures: ReprintPictures,
 ) : ViewModel() {
 
     private val cardId = savedStateHandle.toRoute<CardPageRoute>().cardId
@@ -162,7 +164,11 @@ class CardPageViewModel @Inject constructor(
 
     init {
         // Loads the card if it came from search, and refreshes prices older than a day.
-        viewModelScope.launch { fetch.value = refresh.ensureFresh(cardId) }
+        viewModelScope.launch {
+            fetch.value = refresh.ensureFresh(cardId)
+            // a Classic Collection reprint with no picture: its original's stands in (looked up once)
+            reprintPictures.resolveCard(cardId)
+        }
     }
 
     fun plus(row: CopyRow) {

@@ -105,6 +105,7 @@ class CardCache @Inject constructor(
                 db.collectionDao().clearVariant(card.id, TcgdexVariants.PLACEHOLDER_ID)
                 db.scanBatchDao().clearVariant(card.id, TcgdexVariants.PLACEHOLDER_ID)
             }
+            db.reprintPictureDao().applyToCards() // a reprint stored again keeps its original's picture
         }
         return stored
     }
@@ -143,6 +144,6 @@ class CardCache @Inject constructor(
                 dao.insertIfAbsent(card)
                 CardMatch(card, null, null, emptyList())
             }
-        }
+        }.also { db.reprintPictureDao().applyToCards() }
     }
 }

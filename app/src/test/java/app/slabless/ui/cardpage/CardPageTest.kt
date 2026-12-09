@@ -125,6 +125,7 @@ class CardPageViewModelTest {
                 kotlinx.coroutines.Dispatchers.Unconfined,
             ),
             app.slabless.data.trade.TradeRepository(db, collection, clock),
+            app.slabless.data.cards.ReprintPictures(api, db, clock),
         )
 
     private val preGrades = PreGradeRepository(db, java.io.File("build/tmp/cardpage-pregrades"), clock, kotlinx.coroutines.Dispatchers.Unconfined)

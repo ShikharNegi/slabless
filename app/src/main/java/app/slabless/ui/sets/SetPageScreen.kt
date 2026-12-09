@@ -68,6 +68,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import app.slabless.data.cards.ReprintPictures
 import app.slabless.data.sets.SetPageModel
 import app.slabless.data.sets.SetProgressRepository
 import app.slabless.data.sets.SetTile
@@ -93,6 +94,7 @@ enum class SetShow { ALL, HAVE, MISSING }
 class SetPageViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: SetProgressRepository,
+    private val reprintPictures: ReprintPictures,
 ) : ViewModel() {
     private val setId = savedStateHandle.toRoute<SetPageRoute>().setId
 
@@ -103,7 +105,11 @@ class SetPageViewModel @Inject constructor(
     val load: StateFlow<SetProgressRepository.ListLoad?> = _load.asStateFlow()
 
     init {
-        viewModelScope.launch { _load.value = repository.ensureCards(setId) }
+        viewModelScope.launch {
+            _load.value = repository.ensureCards(setId)
+            // a Classic Collection set: its reprints with no picture borrow their original's (looked up once)
+            reprintPictures.resolveSet(setId)
+        }
     }
 }
 

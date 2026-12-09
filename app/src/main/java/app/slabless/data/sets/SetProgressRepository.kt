@@ -52,6 +52,7 @@ class SetProgressRepository @Inject constructor(
                 .filterNot { TcgdexFilters.isPocketCard(it.id, it.image) }
                 .mapIndexed { i, c -> SetCardEntity(c.id, setId, c.localId, c.name, c.image, i) }
             db.setCardDao().replaceForSet(setId, cards)
+            db.reprintPictureDao().applyToSetCards()
             db.setDao().upsert(
                 (set ?: SetEntity(remote.id, remote.name, remote.cardCount.official, remote.cardCount.total, listedAt = 0)).copy(
                     serieId = remote.serie?.id,

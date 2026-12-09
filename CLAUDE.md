@@ -243,6 +243,12 @@ Data model (Room, schema JSON exported to `app/schemas/`):
   backups. The card page's Prices card (`PricesCard`, `priceBlocks`, mockup A approved Dec 2026) lists each printing's
   Cardmarket trend and TCGplayer market price, a tap opening the listing (`PriceLinks`; Cardmarket's address needs its
   game folder, tried on the owner's phone).
+- `reprint_pictures` + `cards`/`set_cards.stand_in_picture` (v21, owner Dec 9): Classic Collection reprints TCGdex has
+  no picture of (all of 30th-c, Dec 2026) show their original printing's TCGdex picture, found once per card by
+  `ReprintPictures` (same name by the same artist, else same name and HP; `ClassicReprints.sameCard`, else same HP and
+  attack names; ≤8 detail requests, 300 ms apart) when a classic set's page or the card's page opens. Shown after
+  TCGdex's own and the user's own picture; while shown, the name reads "Name (reprint)" (`CardEntity.displayName`,
+  `reprintName`) and the card page says "Original printing's picture" with "Add yours". Not in backups.
 - `cards.own_picture` (v15): the user's own picture where TCGdex has none (see Card pictures under Status).
 - `set_cards` (v16): each set's card list from TCGdex (`sets/{id}` → `cards`: id, number, name, picture, order), for set
   progress; `sets.cards_fetched_at` says when it was loaded (refreshed weekly). Not in backups (reloaded on demand).

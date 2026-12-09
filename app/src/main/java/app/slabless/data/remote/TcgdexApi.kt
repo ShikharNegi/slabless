@@ -45,6 +45,8 @@ interface TcgdexApi {
         @Query("hp") hp: String? = null,
         /** Only cards in sets with this printed total ("eq:64", the "/64" on the card). */
         @Query("set.cardCount.official") setTotal: String? = null,
+        /** Only cards drawn by this artist ("eq:Mitsuhiro Arita"). */
+        @Query("illustrator") illustrator: String? = null,
     ): List<TcgdexCardBrief>
 
     /** Sets by the code printed on their cards ([filter] e.g. "eq:CRI"). */

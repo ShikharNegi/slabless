@@ -231,12 +231,27 @@ fun CardPageContent(
                     CardPicture(
                         url = url,
                         shape = RoundedCornerShape(8.dp),
-                        contentDescription = if (card.showsOwnPicture) "Your picture of the card. Tap to enlarge" else "Card image. Tap to enlarge",
+                        contentDescription = when {
+                            card.showsOwnPicture -> "Your picture of the card. Tap to enlarge"
+                            card.showsStandIn -> "Picture of the original printing. Tap to enlarge"
+                            else -> "Card image. Tap to enlarge"
+                        },
                         contentScale = ContentScale.Fit,
                         label = true,
                         onAdd = onAddPicture?.takeIf { url == null },
                         modifier = if (url != null) image.clickable(role = Role.Button) { zoomed = true } else image,
                     )
+                    if (card.showsStandIn) {
+                        // a reprint shown with its original's picture: say so, and let the user add their own
+                        Text("Original printing's picture", style = MaterialTheme.typography.labelMedium, color = colors.mutedText, modifier = Modifier.padding(top = 4.dp))
+                        if (onAddPicture != null) {
+                            TextButton(
+                                onClick = onAddPicture,
+                                contentPadding = PaddingValues(horizontal = 4.dp),
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) { Text("Add yours", color = colors.text, style = MaterialTheme.typography.labelLarge) }
+                        }
+                    }
                     if (card.showsOwnPicture && onAddPicture != null) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text("Your picture", style = MaterialTheme.typography.labelMedium, color = colors.mutedText, modifier = Modifier.weight(1f))
@@ -250,7 +265,7 @@ fun CardPageContent(
                 }
                 Spacer(Modifier.width(16.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(card.name, style = MaterialTheme.typography.headlineSmall, color = colors.text, modifier = Modifier.semantics { heading() })
+                    Text(card.displayName, style = MaterialTheme.typography.headlineSmall, color = colors.text, modifier = Modifier.semantics { heading() })
                     Text(
                         listOfNotNull(card.setName, card.setCode).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium.copy(

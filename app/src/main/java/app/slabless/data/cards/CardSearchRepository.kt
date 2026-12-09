@@ -1,6 +1,7 @@
 package app.slabless.data.cards
 
 import app.slabless.data.db.SlablessDatabase
+import app.slabless.data.db.entity.reprintName
 import app.slabless.data.remote.TcgdexApi
 import app.slabless.data.remote.TcgdexCardBrief
 import app.slabless.data.sets.SetProgressRepository
@@ -59,7 +60,7 @@ class CardSearchRepository @Inject constructor(
             rows.map { row ->
                 val c = row.card
                 SearchHit(
-                    cardId = c.id, name = c.name, setName = c.setName, setCode = c.setCode,
+                    cardId = c.id, name = c.displayName, setName = c.setName, setCode = c.setCode,
                     number = CollectorNumberFormat.display(c.number, c.setPrintedTotal),
                     imageUrl = c.smallPicture, priceCents = c.latestPriceCents, priceCurrency = c.latestPriceCurrency,
                     ownedQuantity = row.ownedQuantity,
@@ -134,9 +135,9 @@ class CardSearchRepository @Inject constructor(
             val total = set.printedTotal?.takeUnless { set.id in CollectorNumberFormat.PROMO_SETS }
             val stored = cached[c.cardId]
             SearchHit(
-                cardId = c.cardId, name = c.name, setName = set.name, setCode = set.abbreviation,
+                cardId = c.cardId, name = if (c.showsStandIn) reprintName(c.name) else c.name, setName = set.name, setCode = set.abbreviation,
                 number = CollectorNumberFormat.display(c.localId, total),
-                imageUrl = c.image?.let { "$it/low.webp" },
+                imageUrl = c.picture,
                 priceCents = stored?.latestPriceCents, priceCurrency = stored?.latestPriceCurrency,
                 ownedQuantity = owned[c.cardId] ?: 0,
             )
@@ -156,7 +157,7 @@ class CardSearchRepository @Inject constructor(
                     result.matches.map { m ->
                         val c = m.card
                         SearchHit(
-                            cardId = c.id, name = c.name, setName = c.setName, setCode = c.setCode,
+                            cardId = c.id, name = c.displayName, setName = c.setName, setCode = c.setCode,
                             number = CollectorNumberFormat.display(c.number, c.setPrintedTotal),
                             imageUrl = c.smallPicture, priceCents = c.latestPriceCents,
                             priceCurrency = c.latestPriceCurrency, ownedQuantity = owned[c.id] ?: 0,

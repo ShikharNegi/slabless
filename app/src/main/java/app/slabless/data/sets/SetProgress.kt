@@ -3,6 +3,7 @@ package app.slabless.data.sets
 import app.slabless.data.collection.OwnedCard
 import app.slabless.data.db.entity.SetCardEntity
 import app.slabless.data.db.entity.SetEntity
+import app.slabless.data.db.entity.reprintName
 
 /**
  * One set on Collection's "By set" view (approved mockup, Dec 2026). Progress counts different numbers owned, any
@@ -134,8 +135,8 @@ object SetProgress {
             list.forEach { c ->
                 val mine = byCard[c.cardId].orEmpty()
                 tiles += SetTile(
-                    c.cardId, label(c.localId, total), c.name,
-                    mine.firstOrNull()?.imageUrl ?: c.image?.let { "$it/low.webp" },
+                    c.cardId, label(c.localId, total), if (c.showsStandIn) reprintName(c.name) else c.name,
+                    mine.firstOrNull()?.imageUrl ?: c.picture,
                     mine.sumOf { it.quantity }, total == null || numberInSet(c.localId, total) != null,
                 )
             }

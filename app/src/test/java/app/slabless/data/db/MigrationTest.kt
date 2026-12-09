@@ -383,4 +383,24 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun `v20 to v21 keeps cards and set lists, with no stand-in pictures yet`() = runTest {
+        helper.createDatabase(dbName, 20).apply {
+            execSQL("INSERT INTO cards (id, name, set_id, set_name, number) VALUES ('c-1', 'Card', 'c', 'Set', '1')")
+            execSQL("INSERT INTO set_cards (card_id, set_id, local_id, name, image, position) VALUES ('c-1', 'c', '1', 'Card', NULL, 0)")
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 21, true).close()
+        val db = Room.databaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext, SlablessDatabase::class.java, dbName,
+        ).allowMainThreadQueries().build()
+        try {
+            assertThat(db.cardDao().getById("c-1")!!.standInPicture).isNull()
+            assertThat(db.setCardDao().getById("c-1")!!.standInPicture).isNull()
+            assertThat(db.reprintPictureDao().get("c-1")).isNull()
+        } finally {
+            db.close()
+        }
+    }
 }

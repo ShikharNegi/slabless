@@ -153,7 +153,7 @@ private fun MatchRow(match: CardMatch, selected: Boolean, showSelection: Boolean
             CardPicture(card.smallPicture, RoundedCornerShape(6.dp), Modifier.width(64.dp).aspectRatio(63f / 88f))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(card.name, style = MaterialTheme.typography.titleMedium, color = colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(card.displayName, style = MaterialTheme.typography.titleMedium, color = colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
                     listOfNotNull(card.setName, card.setCode).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = colors.mutedText,

@@ -1,0 +1,33 @@
+package app.slabless.data.db.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import app.slabless.data.db.entity.ReprintPictureEntity
+
+@Dao
+interface ReprintPictureDao {
+    @Query("SELECT * FROM reprint_pictures WHERE card_id = :cardId")
+    suspend fun get(cardId: String): ReprintPictureEntity?
+
+    @Query("SELECT card_id FROM reprint_pictures WHERE card_id IN (:cardIds)")
+    suspend fun checkedOf(cardIds: List<String>): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(row: ReprintPictureEntity)
+
+    /** Copies the stand-in pictures onto the stored cards (after cards are written, or a picture is found). */
+    @Query(
+        "UPDATE cards SET stand_in_picture = (SELECT image FROM reprint_pictures r WHERE r.card_id = cards.id) " +
+            "WHERE id IN (SELECT card_id FROM reprint_pictures)",
+    )
+    suspend fun applyToCards()
+
+    /** Same for the set pages' card lists (replaced weekly). */
+    @Query(
+        "UPDATE set_cards SET stand_in_picture = (SELECT image FROM reprint_pictures r WHERE r.card_id = set_cards.card_id) " +
+            "WHERE card_id IN (SELECT card_id FROM reprint_pictures)",
+    )
+    suspend fun applyToSetCards()
+}

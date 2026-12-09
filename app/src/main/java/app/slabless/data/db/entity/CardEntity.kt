@@ -42,12 +42,23 @@ data class CardEntity(
      * ([OwnCardPictures.REMOVED]): a pre-grade's picture isn't taken for it again.
      */
     @ColumnInfo(name = "own_picture") val ownPicture: String? = null,
+    /**
+     * A Classic Collection reprint with no TCGdex picture: its original printing's picture base URL (v21, from
+     * [ReprintPictureEntity]). Not part of [CardDetails], so refreshing details keeps it. Shown last, after the user's own.
+     */
+    @ColumnInfo(name = "stand_in_picture") val standInPicture: String? = null,
 ) {
-    /** The picture for small places (lists, tiles): TCGdex's, else the user's own (see [OwnPictureRef]). */
-    val smallPicture: String? get() = imageSmallUrl ?: ownPictureFile?.let(OwnPictureRef::of)
+    /** The picture for small places (lists, tiles): TCGdex's, else the user's own (see [OwnPictureRef]), else a reprint's original. */
+    val smallPicture: String? get() = imageSmallUrl ?: ownPictureFile?.let(OwnPictureRef::of) ?: standInPicture?.let { "$it/low.webp" }
 
-    /** The picture for the card page: TCGdex's large one, else its small one, else the user's own. */
-    val largePicture: String? get() = imageLargeUrl ?: imageSmallUrl ?: ownPictureFile?.let(OwnPictureRef::of)
+    /** The picture for the card page: TCGdex's large one, else its small one, else the user's own, else the original's. */
+    val largePicture: String? get() = imageLargeUrl ?: imageSmallUrl ?: ownPictureFile?.let(OwnPictureRef::of) ?: standInPicture?.let { "$it/high.webp" }
+
+    /** Shows its original printing's picture (a reprint TCGdex has no picture of): named as a reprint. */
+    val showsStandIn: Boolean get() = imageSmallUrl == null && imageLargeUrl == null && ownPictureFile == null && standInPicture != null
+
+    /** The name as shown: "(reprint)" added while the original's picture stands in, so the two aren't mistaken. */
+    val displayName: String get() = if (showsStandIn) reprintName(name) else name
 
     /** True while the card shows the user's own picture (TCGdex has none). */
     val showsOwnPicture: Boolean get() = imageSmallUrl == null && imageLargeUrl == null && ownPictureFile != null
@@ -84,3 +95,6 @@ data class CardDetails(
 fun CardEntity.details() = CardDetails(
     id, name, setId, setName, setCode, number, setPrintedTotal, rarity, imageSmallUrl, imageLargeUrl,
 )
+
+/** "Charizard (reprint)": a reprint shown with its original printing's picture. */
+fun reprintName(name: String): String = "$name (reprint)"

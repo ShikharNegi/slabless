@@ -11,6 +11,7 @@ import app.slabless.data.db.dao.CollectionDao
 import app.slabless.data.db.dao.PendingScanDao
 import app.slabless.data.db.dao.PreGradeDao
 import app.slabless.data.db.dao.PriceHistoryDao
+import app.slabless.data.db.dao.ReprintPictureDao
 import app.slabless.data.db.dao.ScanBatchDao
 import app.slabless.data.db.dao.SetCardDao
 import app.slabless.data.db.dao.SetDao
@@ -22,6 +23,7 @@ import app.slabless.data.db.entity.CollectionItemEntity
 import app.slabless.data.db.entity.PendingScanEntity
 import app.slabless.data.db.entity.PreGradeEntity
 import app.slabless.data.db.entity.PriceHistoryEntity
+import app.slabless.data.db.entity.ReprintPictureEntity
 import app.slabless.data.db.entity.ScanBatchItemEntity
 import app.slabless.data.db.entity.SetCardEntity
 import app.slabless.data.db.entity.SetEntity
@@ -49,6 +51,8 @@ import app.slabless.data.db.entity.TradeWantEntity
  * (which copy; a new foreign key, so Room rebuilds the table during the auto-migration).
  * v14: `pre_grades.from_photo`. v15: `cards.own_picture` (the user's own picture where TCGdex has none).
  * v16: `set_cards` (each set's card list, for set progress) and `sets.cards_fetched_at`.
+ * v21: `reprint_pictures` and `cards`/`set_cards.stand_in_picture` (a Classic Collection reprint shows its original's
+ * picture). v20: `card_variants` marketplace product numbers.
  * v17: the trade sheet: `trade_offers` (copies offered, FK CASCADE) and `trade_wants` (cards looked for).
  */
 @Database(
@@ -63,10 +67,11 @@ import app.slabless.data.db.entity.TradeWantEntity
         PreGradeEntity::class,
         ScanBatchItemEntity::class,
         SetCardEntity::class,
+        ReprintPictureEntity::class,
         TradeOfferEntity::class,
         TradeWantEntity::class,
     ],
-    version = 20,
+    version = 21,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -88,6 +93,7 @@ import app.slabless.data.db.entity.TradeWantEntity
         AutoMigration(from = 17, to = 18),
         AutoMigration(from = 18, to = 19),
         AutoMigration(from = 19, to = 20),
+        AutoMigration(from = 20, to = 21),
     ],
 )
 abstract class SlablessDatabase : RoomDatabase() {
@@ -102,6 +108,7 @@ abstract class SlablessDatabase : RoomDatabase() {
     abstract fun pendingScanDao(): PendingScanDao
     abstract fun scanBatchDao(): ScanBatchDao
     abstract fun setCardDao(): SetCardDao
+    abstract fun reprintPictureDao(): ReprintPictureDao
     abstract fun tradeDao(): TradeDao
 
     companion object {
