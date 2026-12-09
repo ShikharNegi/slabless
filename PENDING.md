@@ -129,9 +129,8 @@ Last tidied: 2 Dec 2026.
         (forum, not grader policy).
 - [x] **e-Card layout centering** (built Dec 8, mockup approved; see CLAUDE.md "e-Card layout fronts"). The tester's
       card reads 52/48 · 50/50 (Front 10) instead of 70/30 · 68/32.
-- [ ] **Owner: re-check the tester's e-Card card** on the S24: open its photo check (it is looked at again when
-      opened) or ask the tester to redo it; the front should show the e-Card note. Also try "Measure it as a usual
-      card" and back. Not covered: the era's trainer/energy layouts and other dot-code layouts.
+- [x] **Owner: re-check the tester's e-Card card** on the S24 (Dec 9: works). Not covered: the era's
+      trainer/energy layouts and other dot-code layouts.
 - [ ] **Tester feedback, still open:**
       - A small dent on the back of two cards wasn't found. Expected today (shallow dents score at noise level, the
         page says so and points to Add a flaw), but check whether those pre-grades had a back surface check at all.
