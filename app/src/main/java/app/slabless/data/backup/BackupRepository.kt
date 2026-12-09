@@ -83,7 +83,7 @@ class BackupRepository @Inject constructor(
                 copies = copies.map { it.toBackup() },
                 history = copies.map { it.cardId }.distinct().chunked(CHUNK).flatMap { dao.history(it) }.map { it.toBackup() },
                 pending = pending.map { it.toBackup() },
-                binders = dao.allBinders().map { BackupBinder(it.id, it.name, it.color, it.sortOrder, it.createdAt) },
+                binders = dao.allBinders().map { BackupBinder(it.id, it.name, it.color, it.sortOrder, it.createdAt, it.coverCardId) },
                 preGrades = preGrades.map {
                     BackupPreGrade(
                         it.imageKey, it.createdAt, it.cardId,
@@ -309,7 +309,7 @@ class BackupRepository @Inject constructor(
             dao.deleteAllBinders()
             dao.insertBinders(
                 backup.binders.map {
-                    BinderEntity(it.id, it.name, it.color.takeIf(BinderColors::isValid) ?: BinderColors.DEFAULT, it.sortOrder, it.createdAt)
+                    BinderEntity(it.id, it.name, it.color.takeIf(BinderColors::isValid) ?: BinderColors.DEFAULT, it.sortOrder, it.createdAt, it.coverCardId)
                 },
             )
             // a backup made before own pictures (or without one for a card) keeps the picture the phone has

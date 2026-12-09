@@ -16,6 +16,11 @@ data class BinderEntity(
     val color: String,
     @ColumnInfo(name = "sort_order") val sortOrder: Int,
     @ColumnInfo(name = "created_at") val createdAt: Long,
+    /**
+     * The card shown on the binder's tile (v19, "Choose cover card"); null = automatic, the binder's most valuable
+     * card. A card no longer in the binder falls back to automatic too (`BinderCovers`).
+     */
+    @ColumnInfo(name = "cover_card_id") val coverCardId: String? = null,
 )
 
 /**

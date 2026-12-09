@@ -105,15 +105,18 @@ class BackupRepositoryTest {
         val binders = app.slabless.data.collection.BinderRepository(db, clock)
         val trade = binders.create("Trade", "teal")
         collection.addToCollection(card("b-1", name = "Binder card"), quantity = 2, binderId = trade)
+        binders.setCover(trade, "b-1")
         val backup = backups.build()
         assertThat(backup.version).isEqualTo(BackupFile.CURRENT_VERSION)
         assertThat(backup.binders.single().name).isEqualTo("Trade")
+        assertThat(backup.binders.single().coverCardId).isEqualTo("b-1")
 
         binders.delete(trade)
         backups.restore(backups.decode(backups.encode(backup)))
         val owned = collection.observeCollection().first().single()
         assertThat(owned.binderName).isEqualTo("Trade")
         assertThat(owned.binderColor).isEqualTo("teal")
+        assertThat(binders.all().single().coverCardId).isEqualTo("b-1") // the chosen cover comes back too
 
         // A version-1 file has no binders: everything goes to Unsorted.
         val v1 = backups.encode(backup).replace("\"version\": 3", "\"version\": 1")

@@ -343,4 +343,23 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun `v18 to v19 keeps binders, with their cover left automatic`() = runTest {
+        helper.createDatabase(dbName, 18).apply {
+            execSQL("INSERT INTO binders (id, name, color, sort_order, created_at) VALUES (1, 'Holo', 'blue', 0, 5)")
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 19, true).close()
+        val db = Room.databaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext, SlablessDatabase::class.java, dbName,
+        ).allowMainThreadQueries().build()
+        try {
+            val binder = db.binderDao().getById(1)!!
+            assertThat(binder.name).isEqualTo("Holo")
+            assertThat(binder.coverCardId).isNull()
+        } finally {
+            db.close()
+        }
+    }
 }

@@ -29,7 +29,7 @@ data class BackupFile(
     companion object {
         const val FORMAT = "slabless-backup"
         /** 2: binders. 3: pre-grades. 4: pre-grade close-up marks. 5: hand edits. 6: outline checks. 7: surface check. 8: card link and copy. 9: photo checks. 10: own card pictures. 11: trade sheet. 12: front layout. Older versions still restore (missing fields default). */
-        const val CURRENT_VERSION = 12
+        const val CURRENT_VERSION = 13
     }
 }
 
@@ -97,6 +97,8 @@ data class BackupBinder(
     val color: String,
     val sortOrder: Int,
     val createdAt: Long,
+    /** Version 13: the card shown on the binder's tile; null = automatic (and in older files). */
+    val coverCardId: String? = null,
 )
 
 @Serializable

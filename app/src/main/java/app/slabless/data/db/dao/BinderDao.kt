@@ -34,6 +34,9 @@ interface BinderDao {
     @Update
     suspend fun updateAll(binders: List<BinderEntity>)
 
+    @Query("UPDATE binders SET cover_card_id = :cardId WHERE id = :id")
+    suspend fun setCover(id: Long, cardId: String?)
+
     /** Copies in the binder become Unsorted (foreign key ON DELETE SET NULL). */
     @Query("DELETE FROM binders WHERE id = :id")
     suspend fun delete(id: Long)

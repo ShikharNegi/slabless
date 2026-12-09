@@ -54,6 +54,9 @@ class BinderRepository @Inject constructor(
         dao.update(binder.copy(name = name.trim(), color = color.takeIf(BinderColors::isValid) ?: binder.color))
     }
 
+    /** Shows [cardId] on the binder's tile; null = automatic (its most valuable card). */
+    suspend fun setCover(id: Long, cardId: String?) = dao.setCover(id, cardId)
+
     /** Deletes the binder; its copies become Unsorted. */
     suspend fun delete(id: Long) = dao.delete(id)
 
