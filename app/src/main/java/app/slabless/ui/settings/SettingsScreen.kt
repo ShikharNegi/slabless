@@ -124,7 +124,7 @@ fun SettingsContent(
     val systemDark = isSystemInDarkTheme()
     LazyColumn(
         Modifier.fillMaxSize().selectableGroup(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + app.slabless.ui.components.LocalBottomBarSpace.current),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {

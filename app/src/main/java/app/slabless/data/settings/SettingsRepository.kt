@@ -7,7 +7,6 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.slabless.data.collection.CollectionSort
-import app.slabless.data.collection.CollectionView
 import app.slabless.data.trade.TradeLook
 import app.slabless.data.trade.TradeSize
 import app.slabless.data.trade.TradeStyle
@@ -26,7 +25,6 @@ data class AppSettings(
     val appearance: Appearance = Appearance.SYSTEM,
     val collectionSort: CollectionSort = CollectionSort.RECENT,
     /** List or grid on the Collection tab (the last one chosen). */
-    val collectionView: CollectionView = CollectionView.LIST,
     /** Short vibrations when a card is recognised and while recording a pre-grade. */
     val vibration: Boolean = true,
     /** "How to scan" opens by itself on the first pre-grade only. */
@@ -56,9 +54,6 @@ class SettingsRepository @Inject constructor(
                 collectionSort = prefs[COLLECTION_SORT]
                     ?.let { stored -> CollectionSort.entries.firstOrNull { it.name == stored } }
                     ?: CollectionSort.RECENT,
-                collectionView = prefs[COLLECTION_VIEW]
-                    ?.let { stored -> CollectionView.entries.firstOrNull { it.name == stored } }
-                    ?: CollectionView.LIST,
                 vibration = prefs[VIBRATION] ?: true,
                 analysisVideo = prefs[ANALYSIS_VIDEO] ?: true,
                 preGradeTutorialSeen = prefs[PREGRADE_TUTORIAL_SEEN] ?: false,
@@ -105,10 +100,6 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[COLLECTION_SORT] = sort.name }
     }
 
-    suspend fun setCollectionView(view: CollectionView) {
-        dataStore.edit { it[COLLECTION_VIEW] = view.name }
-    }
-
     suspend fun setVibration(on: Boolean) {
         dataStore.edit { it[VIBRATION] = on }
     }
@@ -129,7 +120,6 @@ class SettingsRepository @Inject constructor(
         val THEME_ID = stringPreferencesKey("theme_id")
         val APPEARANCE = stringPreferencesKey("appearance")
         val COLLECTION_SORT = stringPreferencesKey("collection_sort")
-        val COLLECTION_VIEW = stringPreferencesKey("collection_view")
         val VIBRATION = booleanPreferencesKey("vibration")
         val PREGRADE_TUTORIAL_SEEN = booleanPreferencesKey("pregrade_tutorial_seen")
         val NOTIFICATIONS_ASKED = booleanPreferencesKey("notifications_asked")

@@ -11,13 +11,31 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import app.slabless.data.collection.BinderCovers
+import app.slabless.ui.components.CardPicture
+import app.slabless.ui.components.LocalBottomBarSpace
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -64,7 +82,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import app.slabless.ui.components.ControlShape
 
-data class BinderRow(val binder: BinderEntity, val copies: Int, val valueEurCents: Long)
+/** One binder's tile: totals and its cover picture ([cover]: the card shown, null = an empty binder). */
+data class BinderRow(val binder: BinderEntity, val copies: Int, val valueEurCents: Long, val cover: String? = null)
 
 /** Which sheet is open: none, "new", or editing a binder id. */
 sealed interface BinderEditing {
@@ -83,7 +102,7 @@ class ManageBindersViewModel @Inject constructor(
         val chips = CollectionViewModel.chips(cards, list).associateBy { it.filter }
         list.map { b ->
             val chip: BinderChip? = chips[BinderFilter.Binder(b.id)]
-            BinderRow(b, chip?.copies ?: 0, chip?.valueEurCents ?: 0)
+            BinderRow(b, chip?.copies ?: 0, chip?.valueEurCents ?: 0, BinderCovers.cover(b, cards)?.imageUrl)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -127,7 +146,7 @@ class ManageBindersViewModel @Inject constructor(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ManageBindersScreen(onBack: () -> Unit, viewModel: ManageBindersViewModel = hiltViewModel()) {
+fun ManageBindersScreen(onBack: () -> Unit, onChooseCover: (Long) -> Unit = {}, viewModel: ManageBindersViewModel = hiltViewModel()) {
     val colors = SlablessTheme.colors
     val rows by viewModel.rows.collectAsStateWithLifecycle()
     val editing by viewModel.editing.collectAsStateWithLifecycle()
@@ -159,6 +178,7 @@ fun ManageBindersScreen(onBack: () -> Unit, viewModel: ManageBindersViewModel = 
                 onSave = viewModel::save,
                 onDelete = viewModel::delete,
                 onClose = viewModel::close,
+                onChooseCover = onChooseCover,
                 modifier = Modifier.padding(padding),
             )
         }
@@ -176,23 +196,26 @@ fun ManageBindersContent(
     onSave: (name: String, color: String) -> Unit,
     onDelete: (Long) -> Unit,
     onClose: () -> Unit,
+    onChooseCover: (Long) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = SlablessTheme.colors
     var confirmDelete by rememberSaveable { mutableStateOf<Long?>(null) }
-    LazyColumn(
-        modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+    // Two binders a row (approved mockup, Dec 2026): each tile shows its cover card on a wash of the binder's colour.
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp + LocalBottomBarSpace.current),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
+        item(span = { GridItemSpan(maxLineSpan) }) {
             Text(
-                "Sort your cards into binders. A card can be in one binder; cards without one are Unsorted. " +
-                    "Deleting a binder never deletes cards.",
+                "A card can be in one binder. Deleting a binder never deletes cards.",
                 style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
             )
         }
-        item {
+        item(span = { GridItemSpan(maxLineSpan) }) {
             Button(
                 shape = ControlShape,
                 onClick = onNew,
@@ -205,31 +228,20 @@ fun ManageBindersContent(
             }
         }
         if (rows.isEmpty()) {
-            item { Text("No binders yet.", style = MaterialTheme.typography.bodyMedium, color = colors.mutedText) }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text("No binders yet.", style = MaterialTheme.typography.bodyMedium, color = colors.mutedText)
+            }
         }
         itemsIndexed(rows, key = { _, r -> r.binder.id }) { index, row ->
-            SlablessCard(Modifier.fillMaxWidth(), onClick = { onEdit(row.binder.id) }) {
-                Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    BinderDot(row.binder.color, size = 16.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(row.binder.name, style = MaterialTheme.typography.titleMedium, color = colors.text)
-                        Text(
-                            "${row.copies} ${if (row.copies == 1) "card" else "cards"} · ${formatMoney(row.valueEurCents, "EUR")}",
-                            style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
-                        )
-                    }
-                    IconButton(onClick = { onMove(row.binder.id, -1) }, enabled = index > 0) {
-                        Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Move ${row.binder.name} up", tint = if (index > 0) colors.text else colors.border)
-                    }
-                    IconButton(onClick = { onMove(row.binder.id, 1) }, enabled = index < rows.lastIndex) {
-                        Icon(
-                            Icons.Filled.KeyboardArrowDown, contentDescription = "Move ${row.binder.name} down",
-                            tint = if (index < rows.lastIndex) colors.text else colors.border,
-                        )
-                    }
-                }
-            }
+            BinderTile(
+                row = row,
+                canMoveEarlier = index > 0,
+                canMoveLater = index < rows.lastIndex,
+                onOpen = { onEdit(row.binder.id) },
+                onChooseCover = { onChooseCover(row.binder.id) },
+                onEdit = { onEdit(row.binder.id) },
+                onMove = { direction -> onMove(row.binder.id, direction) },
+            )
         }
     }
 
@@ -264,5 +276,75 @@ fun ManageBindersContent(
             },
             dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Cancel", color = colors.accentText) } },
         )
+    }
+}
+
+/** One binder in the grid: cover on its colour, colour strip, name with its dot, cards and value, and a ⋮ menu. */
+@Composable
+private fun BinderTile(
+    row: BinderRow,
+    canMoveEarlier: Boolean,
+    canMoveLater: Boolean,
+    onOpen: () -> Unit,
+    onChooseCover: () -> Unit,
+    onEdit: () -> Unit,
+    onMove: (Int) -> Unit,
+) {
+    val colors = SlablessTheme.colors
+    val binderColor = Color(0xFF000000 or BinderColors.rgb(row.binder.color).toLong())
+    var menu by rememberSaveable { mutableStateOf(false) }
+    SlablessCard(Modifier.fillMaxWidth(), onClick = onOpen) {
+        Box {
+            Column {
+                Box(
+                    Modifier.fillMaxWidth().height(150.dp).background(binderColor.copy(alpha = if (colors.isDark) 0.24f else 0.18f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(Modifier.align(Alignment.CenterStart).width(6.dp).fillMaxHeight().background(binderColor))
+                    if (row.cover != null) {
+                        CardPicture(row.cover, RoundedCornerShape(5.dp), Modifier.width(88.dp).aspectRatio(63f / 88f))
+                    } else {
+                        Box(
+                            Modifier.width(88.dp).aspectRatio(63f / 88f)
+                                .border(1.5.dp, colors.mutedText, RoundedCornerShape(6.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("No cards yet", style = MaterialTheme.typography.bodySmall, color = colors.mutedText, textAlign = TextAlign.Center)
+                        }
+                    }
+                }
+                Column(Modifier.padding(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        BinderDot(row.binder.color, size = 12.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            row.binder.name, style = MaterialTheme.typography.titleSmall, color = colors.text,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Text(
+                        "${row.copies} ${if (row.copies == 1) "card" else "cards"} · ${formatMoney(row.valueEurCents, "EUR")}",
+                        style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+            Box(Modifier.align(Alignment.TopEnd).padding(4.dp)) {
+                IconButton(
+                    onClick = { menu = true },
+                    modifier = Modifier.size(40.dp).padding(2.dp).background(colors.surface, CircleShape).border(1.dp, colors.border, CircleShape),
+                ) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "More for ${row.binder.name}", tint = colors.text)
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = colors.surface) {
+                    if (row.copies > 0) {
+                        DropdownMenuItem(text = { Text("Choose cover card", color = colors.text) }, onClick = { menu = false; onChooseCover() })
+                    }
+                    DropdownMenuItem(text = { Text("Rename or recolour", color = colors.text) }, onClick = { menu = false; onEdit() })
+                    if (canMoveEarlier) DropdownMenuItem(text = { Text("Move earlier", color = colors.text) }, onClick = { menu = false; onMove(-1) })
+                    if (canMoveLater) DropdownMenuItem(text = { Text("Move later", color = colors.text) }, onClick = { menu = false; onMove(1) })
+                }
+            }
+        }
     }
 }

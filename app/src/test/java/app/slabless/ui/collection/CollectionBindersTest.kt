@@ -211,7 +211,7 @@ class CollectionBindersScreenTest {
     }
 
     @Test
-    fun `manage binders lists, reorders and confirms delete`() {
+    fun `manage binders shows a grid of tiles, reorders and chooses covers from the menu, and confirms delete`() {
         val events = mutableListOf<String>()
         var editing by androidx.compose.runtime.mutableStateOf<BinderEditing>(BinderEditing.None)
         compose.setContent {
@@ -227,17 +227,22 @@ class CollectionBindersScreenTest {
                         onSave = { n, c -> events += "save:$n:$c" },
                         onDelete = { events += "delete:$it" },
                         onClose = { editing = BinderEditing.None },
+                        onChooseCover = { events += "cover:$it" },
                     )
                 }
             }
         }
         compose.onNodeWithText("2 cards · €3.00").assertIsDisplayed()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/manage_binders_light.png")
-        compose.onNodeWithContentDescription("Move Main up").performClick()
+        compose.onNodeWithContentDescription("More for Main").performClick()
+        compose.onNodeWithText("Move later").assertDoesNotExist() // already last
+        compose.onNodeWithText("Move earlier").performClick()
+        compose.onNodeWithContentDescription("More for Trade").performClick()
+        compose.onNodeWithText("Choose cover card").performClick()
         compose.onNodeWithText("Trade").performClick()
         compose.onNodeWithText("Delete binder (cards move to Unsorted)").performClick()
         compose.onNodeWithText("Its 2 cards move to Unsorted. No cards are deleted.").assertIsDisplayed()
         compose.onNodeWithText("Delete").performClick()
-        assertThat(events).containsExactly("move:2:-1", "edit:1", "delete:1").inOrder()
+        assertThat(events).containsExactly("move:2:-1", "cover:1", "edit:1", "delete:1").inOrder()
     }
 }

@@ -5,6 +5,8 @@ history). Updated with every change that adds or finishes an item (see the rule 
 Last tidied: 2 Dec 2026.
 
 ## Waiting on the owner
+- [ ] Try the floating glass bar, the grid-only Collection with its Sets page, the Binders grid with cover cards
+      and the Grades grid on the S24 (blur needs Android 12+), in a light and a dark theme.
 - [ ] Look over the new default theme (logo blue + orange, light and dark) and #700 Ribbon on the phone.
 
 - [ ] **Worn-corner card, full result:** re-graded on the spare (video6, Dec 5): the big bottom-right chip was found

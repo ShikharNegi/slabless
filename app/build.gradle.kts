@@ -164,6 +164,9 @@ dependencies {
     implementation(libs.opencv)
     implementation(libs.mlkit.text.recognition)
 
+    // the floating bar's frosted glass: blurs the screen behind it (Android 12+)
+    implementation(libs.haze)
+    implementation(libs.haze.blur)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
 

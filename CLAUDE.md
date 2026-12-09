@@ -13,6 +13,7 @@ Android-specific decisions when making them.
 - OpenCV for image processing (later phases)
 - Retrofit/OkHttp + kotlinx.serialization
 - Hilt for DI, coroutines/Flow throughout
+- Haze (`dev.chrisbanes.haze` + `haze-blur`) for the floating bar's frosted glass (blur on Android 12+)
 - Min SDK 26, Gradle version catalog (`gradle/libs.versions.toml`)
 
 ## Rules
@@ -117,7 +118,7 @@ app/src/main/java/app/slabless/
   data/grading/         pre-grade storage, video frame extraction, analyzer (deletes video in finally),
                         background close-up analysis (PreGradeAnalysisWorker) + notifications
   theme/                theme JSON model, loader, contrast math, M3 mapping, SlablessTheme
-  ui/navigation/        NavHost + bottom bar (Home, Collection, Grades, Settings)
+  ui/navigation/        NavHost + floating bottom bar (Home, Collection, Grades, Settings)
   ui/home|collection|cardpage|search|grades|settings|scan|pending|sets|value|trade/   screens + ViewModels
 ```
 
@@ -263,6 +264,9 @@ Data model (Room, schema JSON exported to `app/schemas/`):
   theme-independent palette (`BinderColors`); dots always have an outline and the name
   next to them. Merging happens only within one binder; `moveCopies` splits a row when
   moving some copies and merges into an identical row (incl. price paid) in the target.
+  `binders.cover_card_id` (v19, backup v13): the card shown on the binder's tile; null = automatic
+  (`BinderCovers`: the binder's most valuable card in EUR, newest on a tie; a chosen card that left the binder falls
+  back to automatic).
 - Schema changes: bump the version, add a migration, extend `MigrationTest`. Exported
   schemas are also added to debug assets so Robolectric migration tests can read them.
 - Money is stored as `Long` cents plus a currency code; never floating point.
@@ -273,13 +277,22 @@ Shapes: `ControlShape` (10 dp) for buttons, search box, chips and segmented cont
 shapes 8/10/12/16. Prices and links are text/muted colours, not the accent; the accent is for the primary button,
 the active tab and the slab label. Signature: `GradeSlab` (a framed strip with "Est." and the range in figures, accent
 frame for the latest/chosen result) wherever a grade range shows; the result page's estimate card is a large slab.
-Lists are flat rows with hairlines (Collection, Your data), selection = a step lighter surface. "New" results get
+Lists are flat rows with hairlines (Your data, Sets), selection = a step lighter surface; Collection, Binders and
+Grades are grids of pictures (mockup approved Dec 2026). "New" results get
 `NewMark` (dot + "New"). Settings themes are a 3-column grid of `ThemeTile`s (a small card in the theme's colours;
 a moon icon = dark only); the mockup's separate live preview was left out because the whole app repaints on a pick.
 Logo "Open slab" (owner's pick from the logo canvas): a card stepping out of a grading case. Home-screen icon is fixed
 (blue tile, white lines, orange label strip: `ic_launcher_*`, `brand_*` colours; the splash shows it on its blue tile);
 the monochrome layer feeds Android 13+ themed icons. In the app `SlablessLogo` draws it in the theme's colours (text
 lines, accent strip). Icons that swap with the theme were ruled out (launchers restart the app / drop shortcuts).
+Floating bottom bar (mockup approved Dec 2026, "Option B" over a tinted-glass option): `FloatingNavBar`, a 68 dp bar
+with 22 dp corners, 16 dp in from the sides and 12 dp above Android's navigation area, of clear frosted glass (no theme
+tint: white-ish on light themes, smoky grey on dark ones, bright rim). Only the open tab has colour: a block in
+`primary` with icon and label in `onPrimary`; the others use `text` (muted grey wasn't readable on glass). The screen
+scrolls on under it: the shell's NavHost is the Haze source and the bar blurs it (Android 12+; older phones get a
+more solid frost, no blur). The frost never drops below ~55% white / ~65% dark so labels keep 4.5:1 over anything.
+Screens under the bar (the four tabs, Sets, Binders) add `LocalBottomBarSpace` as bottom content padding so their
+last item scrolls fully above it; the snackbar sits above the bar.
 Launch animation (Android 12+): the splash plays `splash_logo_animated.xml` (an animated vector: the case starts centred
 with the card in it for 400 ms, then the card pops out to the logo's 14° with an overshoot while the case slides 4
 units left to its logo place, both in 450 ms; `values-v31/themes.xml`). `MainActivity` keeps
@@ -370,9 +383,10 @@ today).
   FAILED + "couldn't finish" notification, videos kept; Try again = `startAnalysis` + enqueue; after 2 days
   `expireFailed` (app start) deletes the videos and keeps the row as detailed-with-no-close-ups. App start
   also re-queues ANALYSING rows. Screens: `PreGradeAnalysingScreen` (route `PreGradeAnalysingRoute`; Done →
-  Grades, Stay and watch, opens the result itself when READY, Try again/Delete when FAILED), Grades rows
-  "Analysing…" (progress, minutes left from time per close-up so far) / NEW badge / "Couldn't finish"
-  (Try again, Delete). Opening a result marks it seen and clears its notification. Notification taps open
+  Grades, Stay and watch, opens the result itself when READY, Try again/Delete when FAILED), Grades tiles
+  (`GradeTile`, 2 per row, mockup approved Dec 2026: the saved front picture with the `GradeSlab` in its corner,
+  accent frame on the latest; name + NEW, date, kind of check) "Analysing…" over the picture (close-ups done, minutes
+  left from time per close-up so far) / "Couldn't finish" faded with Try again (Delete on the screen it opens). Opening a result marks it seen and clears its notification. Notification taps open
   `MainActivity` (singleTop, extra `PRE_GRADE_ID`) → shell → analysing route (→ result if done).
   Notification permission (Android 13+): asked once with `NotificationAskSheet` when Detailed check is first
   switched on (DataStore `notifications_asked`), then Android's prompt; "Not now" → results under Grades.
@@ -730,13 +744,15 @@ today).
   `pre_grades.close_ups` is null for a quick check and kept (possibly with no quarters) after a detailed
   one, so "detailed but no close-up lined up" is known (`closeUpCorners()`); corner labels on the page
   and in the PDF come from `ReportContent.cornerGrades` (quick check: only hand-added grades, no "–").
-- Collection: grouped by card with one line per owned variant/condition; sort by recent,
-  value, name or set (saved in DataStore). List / Grid switch in the header (mockup approved Dec 2026; DataStore
-  `collection_view`, `CollectionView`): the grid is 3 pictures per row (`CardTile`: picture, name, value, ×N on the
-  picture when owned more than once; variant/condition/binder on the card page), rows of the same LazyColumn so search,
-  binder chips and waiting scans stay above it; long-press selection works the same in both. Tapping a card opens `CardPageScreen`.
-- Set progress (mockup approved Dec 2026; `data/sets`, `ui/sets`): Collection's third view, "By set"
-  (`CollectionView.SETS`): one row per set you own cards from (code, name, value, bar, "34 / 197 · 17%", "+2 above
+- Collection: grouped by card; sort by recent, value, name or set (saved in DataStore). A grid only (mockup approved
+  Dec 2026; the List view and its switch went, the old `collection_view` DataStore key is no longer read): 3 pictures
+  per row (`CardTile`: picture, name, value, ×N on the picture when owned more than once; variant/condition/binder on
+  the card page), rows of the same LazyColumn so search, binder chips and waiting scans stay above it; long-press
+  selects. Header: title and totals, then Sort with two labelled outlined buttons, Sets and Trade (badge), in a
+  FlowRow so they wrap at large text sizes. Tapping a card opens `CardPageScreen`.
+- Set progress (mockup approved Dec 2026; `data/sets`, `ui/sets`): Collection's "Sets" button opens the
+  sets list (`SetsScreen`, `SetsRoute(binderId, unsorted)`: starts with Collection's binder filter; its own copy of
+  `CollectionViewModel`, which works out set rows only after `openAsSetsPage`): one row per set you own cards from (code, name, value, bar, "34 / 197 · 17%", "+2 above
   197"), filtered by the binder chips, sorted Most complete / Name / Newest set (`SetSort`, not saved). Counting rule
   (owner's pick): different numbers, any version; numbers outside 1..printed total (secret rares, subsets) are counted
   apart, so a set is complete without them; promos (no printed total) show a count. `SetProgress` (pure, tested) does
@@ -802,8 +818,11 @@ today).
 - Binders UI: binder drop-down (default Unsorted, "New binder…") in the add form
   (`BinderField`, passed to forms as a `BinderSlot` so forms stay Hilt-free in tests);
   card page rows show their binder and ⋮ → "Move to binder…" (how many); Collection has
-  binder filter chips with totals, a pinned "Binders" button (`ManageBindersScreen`:
-  create/rename/recolour/reorder/delete), and long-press multi-select → "Move to binder".
+  binder filter chips with totals, a pinned "Binders" button (`ManageBindersScreen`, mockup approved Dec 2026: a
+  2-column grid of tiles, each the cover card on a wash of the binder's colour with a colour strip, name with its dot,
+  cards and value; tap = rename/recolour/delete sheet; ⋮ = Choose cover card, Rename or recolour, Move earlier/later),
+  and long-press multi-select → "Move to binder". Choose cover card (`BinderCoverScreen`, `BinderCoverRoute`): the
+  binder's cards (search box past 6), "Automatic · the most valuable card" (default), Use as cover.
 - Vibration (`ui/components/Haptics.kt`): `LocalHaptics` provided by the app shell, `Buzz` TICK /
   CONFIRM / DOUBLE / REJECT played on the vibration motor (`MotorHaptics`: Android's predefined click /
   heavy click / double click on Android 10+, short waveforms before, `BuzzPattern`; VIBRATE permission, a

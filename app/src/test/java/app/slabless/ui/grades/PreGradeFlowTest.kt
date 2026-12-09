@@ -768,7 +768,8 @@ class PreGradeScreensTest {
             }
         }
         compose.onNodeWithText("Analysing…").assertIsDisplayed()
-        compose.onNodeWithText("Close-ups 5 of 8 · about 1 min left").assertIsDisplayed()
+        compose.onNodeWithText("Close-ups 5 of 8").assertIsDisplayed()
+        compose.onNodeWithText("about 1 min left").assertIsDisplayed()
         compose.onNodeWithContentDescription("New result").assertIsDisplayed()
         compose.onNodeWithText("Couldn't finish").assertIsDisplayed()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_grades_background_dark.png")

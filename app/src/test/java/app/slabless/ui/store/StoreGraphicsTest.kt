@@ -82,7 +82,6 @@ import kotlinx.coroutines.Dispatchers
 import app.slabless.data.collection.CardPageData
 import app.slabless.data.collection.CollectionGrouping
 import app.slabless.data.collection.CollectionSort
-import app.slabless.data.collection.CollectionView
 import app.slabless.data.collection.OwnedCard
 import app.slabless.data.db.dao.PreGradeWithCard
 import app.slabless.data.db.entity.BinderEntity
@@ -132,7 +131,9 @@ import app.slabless.ui.home.HomeUiState
 import app.slabless.ui.home.PreGradeUi
 import app.slabless.ui.home.RecentCardUi
 import app.slabless.ui.home.SummaryUi
-import app.slabless.ui.navigation.SlablessBottomBarContent
+import app.slabless.ui.navigation.FloatingBar
+import app.slabless.ui.navigation.FloatingNavBar
+import app.slabless.ui.components.LocalBottomBarSpace
 import app.slabless.ui.navigation.TopLevelDestination
 import app.slabless.ui.settings.SettingsContent
 import app.slabless.ui.settings.SettingsUiState
@@ -297,9 +298,17 @@ class StoreGraphicsTest {
         val colors = SlablessTheme.colors
         Column(Modifier.fillMaxSize().background(colors.background)) {
             StatusBar(statusColor ?: colors.background, light = true)
-            Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-            if (tab != null) SlablessBottomBarContent(isSelected = { it == tab }, onSelect = {})
-            GestureBar(if (tab != null) colors.surface else statusColor ?: colors.background, light = true)
+            // the floating bar over the screen, which runs on under it (as in the app)
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalBottomBarSpace provides if (tab != null) FloatingBar.space(0.dp) else 0.dp) { content() }
+                if (tab != null) {
+                    FloatingNavBar(
+                        isSelected = { it == tab }, onSelect = {}, hazeState = null,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(start = FloatingBar.SideMargin, end = FloatingBar.SideMargin, bottom = FloatingBar.BottomMargin),
+                    )
+                }
+            }
+            GestureBar(statusColor ?: colors.background, light = true)
         }
     }
 
@@ -385,7 +394,7 @@ class StoreGraphicsTest {
             CollectionContent(
                 CollectionUiState(
                     CollectionGrouping.group(collection, CollectionSort.VALUE), emptyList(), sort = CollectionSort.VALUE,
-                    view = CollectionView.GRID, pricesUpdatedAt = now - 3 * 3_600_000L, chips = chips, binders = binders, tradeCount = 7,
+                    pricesUpdatedAt = now - 3 * 3_600_000L, chips = chips, binders = binders, tradeCount = 7,
                 ),
                 onScan = {}, onSearch = {}, onOpenPending = {}, onOpenCard = {}, onSort = {}, onRetry = {}, onDiscard = {},
             )

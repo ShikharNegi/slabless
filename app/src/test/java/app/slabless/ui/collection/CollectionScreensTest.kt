@@ -84,12 +84,8 @@ class CollectionScreensTest {
         compose.onNodeWithText("Found 2 matches · tap to choose").performClick()
         compose.onNodeWithText("Waiting for a connection").assertIsDisplayed()
         compose.onNodeWithText("Try again").performClick()
-        compose.onNodeWithText("OBF 125/197").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Reverse holo · Near mint").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Flarebeast ex").performClick()
-        compose.onNodeWithText("×2 · €3.88 each").assertIsDisplayed()
-        compose.onNodeWithText("Variant not set · Played").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("No price").assertIsDisplayed()
+        compose.onNodeWithText("Flarebeast ex").performScrollTo().performClick()
+        compose.onNodeWithText("No price").performScrollTo().assertIsDisplayed()
         assertThat(cards2).containsExactly("a-1")
         assertThat(opened).containsExactly(10L)
         assertThat(retried).containsExactly(12L)
@@ -97,17 +93,17 @@ class CollectionScreensTest {
     }
 
     @Test
-    fun `the grid shows each card's picture, name and value, with copies on the picture, and switches back to the list`() {
+    fun `the grid shows each card's picture, name and value, with copies on the picture, and opens Sets and Trade`() {
         val opened = mutableListOf<String>()
-        val views = mutableListOf<app.slabless.data.collection.CollectionView>()
+        var sets = 0
         var trades = 0
         compose.setContent {
             SlablessTheme(catalog.default.dark!!) {
                 Box(Modifier.background(SlablessTheme.colors.background)) {
                     CollectionContent(
-                        CollectionUiState(CollectionGrouping.group(cards, CollectionSort.RECENT), emptyList(), view = app.slabless.data.collection.CollectionView.GRID, tradeCount = 9),
+                        CollectionUiState(CollectionGrouping.group(cards, CollectionSort.RECENT), emptyList(), tradeCount = 9),
                         onScan = {}, onSearch = {}, onOpenPending = {}, onOpenCard = { opened += it },
-                        onSort = {}, onRetry = {}, onDiscard = {}, onView = { views += it }, onOpenTrade = { trades++ },
+                        onSort = {}, onRetry = {}, onDiscard = {}, onOpenSets = { sets++ }, onOpenTrade = { trades++ },
                     )
                 }
             }
@@ -119,8 +115,8 @@ class CollectionScreensTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/collection_grid_dark.png")
         compose.onNodeWithText("Flarebeast ex").performClick()
         assertThat(opened).containsExactly("a-1")
-        compose.onNodeWithContentDescription("Show as a list").performClick()
-        assertThat(views).containsExactly(app.slabless.data.collection.CollectionView.LIST)
+        compose.onNodeWithContentDescription("Sets: how complete each set is").performClick()
+        assertThat(sets).isEqualTo(1)
         // the labelled Trade button, with the count of cards on the sheet
         compose.onNodeWithContentDescription("Trade sheet, 9 cards on it").performClick()
         assertThat(trades).isEqualTo(1)

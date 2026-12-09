@@ -5,10 +5,18 @@ import app.slabless.ui.trade.TradeSheetScreen
 import app.slabless.ui.value.ValueScreen
 import app.slabless.ui.sets.SetPageScreen
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import app.slabless.ui.binders.BinderCoverScreen
+import app.slabless.ui.components.LocalBottomBarSpace
+import app.slabless.ui.sets.SetsScreen
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -18,11 +26,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.slabless.ui.binders.ManageBindersScreen
 import app.slabless.ui.cardpage.CardPageScreen
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -86,19 +92,36 @@ fun SlablessAppShell(
     }
 
     val backStackEntry by navController.currentBackStackEntryAsState()
-    // Full-screen flows (camera) hide the bottom bar; only the four tabs show it.
-    val onTopLevel = backStackEntry?.destination?.let { dest ->
-        TopLevelDestination.entries.any { dest.hasRoute(it.route::class) }
+    // Full-screen flows (camera) hide the bottom bar; the four tabs and the Collection pages it leads to show it.
+    val showBar = backStackEntry?.destination?.let { dest ->
+        TopLevelDestination.entries.any { dest.hasRoute(it.route::class) } ||
+            dest.hasRoute(SetsRoute::class) || dest.hasRoute(ManageBindersRoute::class)
     } ?: true
+    val hazeState = rememberHazeState()
 
     val vibration by shellViewModel.vibration.collectAsStateWithLifecycle()
     CompositionLocalProvider(LocalHaptics provides rememberHaptics(vibration)) {
+    // The bar floats over the screens (approved mockup, Dec 2026): Scaffold's padding still keeps screens clear of the
+    // status bar and of Android's navigation area, but under the bar the screen runs on to the bottom edge and each
+    // scrolling screen leaves LocalBottomBarSpace free at the end of its list.
+    var systemNavigation by remember { mutableStateOf(0.dp) }
+    val barSpace = if (showBar) FloatingBar.space(systemNavigation) else 0.dp
     Scaffold(
         containerColor = SlablessTheme.colors.background,
-        bottomBar = { if (onTopLevel) SlablessBottomBar(navController) },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = if (showBar) barSpace - systemNavigation else 0.dp)) },
     ) { padding ->
-        NavHost(navController, startDestination = HomeRoute, modifier = Modifier.padding(padding)) {
+        systemNavigation = padding.calculateBottomPadding()
+        Box(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalBottomBarSpace provides barSpace) {
+        NavHost(
+            navController,
+            startDestination = HomeRoute,
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(hazeState)
+                .background(SlablessTheme.colors.background)
+                .padding(top = padding.calculateTopPadding(), bottom = if (showBar) 0.dp else systemNavigation),
+        ) {
             composable<HomeRoute> {
                 HomeScreen(
                     onSearch = { navController.navigate(SearchRoute()) },
@@ -120,8 +143,18 @@ fun SlablessAppShell(
                     onOpenPending = { id -> navController.navigate(PendingScanRoute(id)) },
                     onOpenCard = { id -> navController.navigate(CardPageRoute(id)) },
                     onManageBinders = { navController.navigate(ManageBindersRoute) },
-                    onOpenSet = { id -> navController.navigate(SetPageRoute(id)) },
+                    onOpenSets = { binderId, unsorted -> navController.navigate(SetsRoute(binderId, unsorted)) },
                     onOpenTrade = { navController.navigate(TradeSheetRoute) },
+                )
+            }
+            composable<SetsRoute> { entry ->
+                val route = entry.toRoute<SetsRoute>()
+                SetsScreen(
+                    binderId = route.binderId,
+                    unsorted = route.unsorted,
+                    onBack = { navController.popBackStack() },
+                    onManageBinders = { navController.navigate(ManageBindersRoute) },
+                    onOpenSet = { id -> navController.navigate(SetPageRoute(id)) },
                 )
             }
             composable<GradesRoute> {
@@ -221,7 +254,13 @@ fun SlablessAppShell(
             composable<SetPageRoute> {
                 SetPageScreen(onBack = { navController.popBackStack() }, onOpenCard = { id -> navController.navigate(CardPageRoute(id)) })
             }
-            composable<ManageBindersRoute> { ManageBindersScreen(onBack = { navController.popBackStack() }) }
+            composable<ManageBindersRoute> {
+                ManageBindersScreen(
+                    onBack = { navController.popBackStack() },
+                    onChooseCover = { id -> navController.navigate(BinderCoverRoute(id)) },
+                )
+            }
+            composable<BinderCoverRoute> { BinderCoverScreen(onClose = { navController.popBackStack() }) }
             composable<TradeSheetRoute> {
                 TradeSheetScreen(
                     onBack = { navController.popBackStack() },
@@ -229,42 +268,24 @@ fun SlablessAppShell(
                 )
             }
         }
-    }
-    }
-}
-
-@Composable
-private fun SlablessBottomBar(navController: NavHostController) {
-    val colors = SlablessTheme.colors
-    val backStackEntry by navController.currentBackStackEntryAsState()
-    val current = backStackEntry?.destination
-    SlablessBottomBarContent(
-        isSelected = { destination -> current?.hierarchy?.any { it.hasRoute(destination.route::class) } == true },
-        onSelect = { navController.navigateTopLevel(it) },
-    )
-}
-
-/** The bottom bar itself, without navigation (also drawn by the store screenshots). */
-@Composable
-internal fun SlablessBottomBarContent(isSelected: (TopLevelDestination) -> Boolean, onSelect: (TopLevelDestination) -> Unit) {
-    val colors = SlablessTheme.colors
-    NavigationBar(containerColor = colors.surface) {
-        TopLevelDestination.entries.forEach { destination ->
-            NavigationBarItem(
-                selected = isSelected(destination),
-                onClick = { onSelect(destination) },
-                icon = { Icon(destination.icon, contentDescription = null) },
-                label = { Text(destination.label) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = colors.accentText,
-                    selectedTextColor = colors.text,
-                    // no pill behind the active tab: the accent icon is enough
-                    indicatorColor = Color.Transparent,
-                    unselectedIconColor = colors.mutedText,
-                    unselectedTextColor = colors.mutedText,
-                ),
+        }
+        if (showBar) {
+            val current = backStackEntry?.destination
+            FloatingNavBar(
+                isSelected = { destination ->
+                    current?.hierarchy?.any { it.hasRoute(destination.route::class) } == true ||
+                        // the Collection pages it leads to keep Collection lit
+                        (destination == TopLevelDestination.COLLECTION && (current?.hasRoute(SetsRoute::class) == true || current?.hasRoute(ManageBindersRoute::class) == true))
+                },
+                onSelect = { navController.navigateTopLevel(it) },
+                hazeState = hazeState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(start = FloatingBar.SideMargin, end = FloatingBar.SideMargin, bottom = systemNavigation + FloatingBar.BottomMargin),
             )
         }
+        }
+    }
     }
 }
 

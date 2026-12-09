@@ -37,6 +37,13 @@ import kotlinx.serialization.Serializable
 @Serializable data object RememberedSpotsRoute
 /** Create, rename, recolour, reorder and delete binders. */
 @Serializable data object ManageBindersRoute
+/** Pick the card shown on a binder's tile ("Choose cover card"). */
+@Serializable data class BinderCoverRoute(val binderId: Long)
+/**
+ * The sets list ("Sets" on Collection): progress per set, opened with Collection's binder filter ([binderId], or
+ * [unsorted]; neither = All).
+ */
+@Serializable data class SetsRoute(val binderId: Long? = null, val unsorted: Boolean = false)
 /**
  * Find a card by name or number to add it manually; [query] is searched for straight away. [forTrade]: from the trade
  * sheet, a tap puts the card on its "Looking for" list.

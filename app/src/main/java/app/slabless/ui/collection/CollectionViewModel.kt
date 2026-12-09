@@ -8,7 +8,6 @@ import app.slabless.data.collection.CardGroup
 import app.slabless.data.collection.CollectionGrouping
 import app.slabless.data.collection.CollectionRepository
 import app.slabless.data.collection.CollectionSort
-import app.slabless.data.collection.CollectionView
 import app.slabless.data.collection.OwnedCard
 import app.slabless.data.db.entity.BinderEntity
 import app.slabless.data.db.entity.SetEntity
@@ -61,14 +60,13 @@ data class CollectionUiState(
     val groups: List<CardGroup>,
     val pending: List<PendingScanEntity>,
     val sort: CollectionSort = CollectionSort.RECENT,
-    val view: CollectionView = CollectionView.LIST,
     val pricesUpdatedAt: Long? = null,
     val chips: List<BinderChip> = emptyList(),
     val filter: BinderFilter = BinderFilter.All,
     /** Card ids selected for a bulk move; empty = not in selection mode. */
     val selected: Set<String> = emptySet(),
     val binders: List<BinderEntity> = emptyList(),
-    /** The "By set" view: sets the shown cards come from, sorted by [setSort]. */
+    /** The sets list (only filled on the Sets page): sets the shown cards come from, sorted by [setSort]. */
     val setRows: List<SetProgressRow> = emptyList(),
     val setSort: SetSort = SetSort.COMPLETE,
     /** Cards on the trade sheet (copies offered + cards looked for), shown on the Trade button. */
@@ -94,6 +92,8 @@ class CollectionViewModel @Inject constructor(
     private val filter = MutableStateFlow<BinderFilter>(BinderFilter.All)
     private val setSort = MutableStateFlow(SetSort.COMPLETE)
     private val selection = MutableStateFlow<Set<String>>(emptySet())
+    /** True on the Sets page, which uses its own copy of this ViewModel; only then are set rows worked out. */
+    private val setsPage = MutableStateFlow(false)
 
     private val _refreshing = MutableStateFlow(false)
     /** True while a pull-to-refresh is running. */
@@ -106,7 +106,6 @@ class CollectionViewModel @Inject constructor(
         val cards: List<OwnedCard>,
         val pending: List<PendingScanEntity>,
         val sort: CollectionSort,
-        val view: CollectionView,
         val updated: Long?,
         val binders: List<BinderEntity>,
         val sets: Map<String, SetEntity> = emptyMap(),
@@ -116,14 +115,14 @@ class CollectionViewModel @Inject constructor(
     private val inputs = combine(
         collection.observeCollection(),
         pendingScans.observe(),
-        settings.settings.map { it.collectionSort to it.collectionView },
+        settings.settings.map { it.collectionSort },
         collection.observeLastPriceUpdate(),
         binderRepository.observe(),
-    ) { cards, pending, (sort, view), updated, binders -> Inputs(cards, pending, sort, view, updated, binders) }
+    ) { cards, pending, sort, updated, binders -> Inputs(cards, pending, sort, updated, binders) }
         .combine(setProgress.observeSets()) { input, sets -> input.copy(sets = sets) }
         .combine(trades.observeSheet()) { input, sheet -> input.copy(tradeCount = sheet.offers.sumOf { it.quantity } + sheet.wants.size) }
 
-    val state: StateFlow<CollectionUiState?> = combine(inputs, filter, selection, setSort) { input, rawFilter, selected, sortSets ->
+    val state: StateFlow<CollectionUiState?> = combine(inputs, filter, selection, setSort, setsPage) { input, rawFilter, selected, sortSets, sets ->
         // A deleted binder's filter falls back to All.
         val activeFilter = if (rawFilter is BinderFilter.Binder && input.binders.none { it.id == rawFilter.id }) BinderFilter.All else rawFilter
         val visible = input.cards.filter(activeFilter::matches)
@@ -132,13 +131,12 @@ class CollectionViewModel @Inject constructor(
             groups = groups,
             pending = if (activeFilter == BinderFilter.All) input.pending else emptyList(),
             sort = input.sort,
-            view = input.view,
             pricesUpdatedAt = input.updated,
             chips = chips(input.cards, input.binders),
             filter = activeFilter,
             selected = selected.intersect(groups.map { it.cardId }.toSet()),
             binders = input.binders,
-            setRows = if (input.view == CollectionView.SETS) SetProgress.sort(SetProgress.rows(visible, input.sets), sortSets) else emptyList(),
+            setRows = if (sets) SetProgress.sort(SetProgress.rows(visible, input.sets), sortSets) else emptyList(),
             setSort = sortSets,
             tradeCount = input.tradeCount,
         )
@@ -159,8 +157,15 @@ class CollectionViewModel @Inject constructor(
 
     // ---- Selection & bulk move ----------------------------------------------------------
 
-    fun setView(view: CollectionView) {
-        viewModelScope.launch { settings.setCollectionView(view) }
+    /** Used as the Sets page: work out set rows, starting from the binder filter Collection had. Once only. */
+    fun openAsSetsPage(binderId: Long?, unsorted: Boolean) {
+        if (setsPage.value) return
+        filter.value = when {
+            binderId != null -> BinderFilter.Binder(binderId)
+            unsorted -> BinderFilter.Unsorted
+            else -> BinderFilter.All
+        }
+        setsPage.value = true
     }
 
     fun toggleSelected(cardId: String) {

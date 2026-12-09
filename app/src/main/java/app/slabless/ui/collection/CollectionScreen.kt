@@ -86,10 +86,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.slabless.data.collection.CardGroup
 import app.slabless.data.collection.CollectionSort
-import app.slabless.data.collection.CollectionView
-import app.slabless.data.collection.OwnedCard
 import app.slabless.data.sets.SetSort
-import app.slabless.ui.sets.SetProgressRowItem
 import app.slabless.data.db.entity.PendingScanEntity
 import app.slabless.data.db.entity.PendingScanStatus
 import app.slabless.theme.SlablessTheme
@@ -107,6 +104,9 @@ import app.slabless.ui.components.formatMoney
 import app.slabless.ui.components.formatUpdated
 import app.slabless.ui.scan.label
 import app.slabless.ui.components.ControlShape
+import app.slabless.ui.components.LocalBottomBarSpace
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -116,7 +116,8 @@ fun CollectionScreen(
     onOpenPending: (Long) -> Unit,
     onOpenCard: (String) -> Unit,
     onManageBinders: () -> Unit,
-    onOpenSet: (String) -> Unit = {},
+    /** The sets list, with the binder filter shown here (binder id, or unsorted; neither = All). */
+    onOpenSets: (binderId: Long?, unsorted: Boolean) -> Unit = { _, _ -> },
     onOpenTrade: () -> Unit = {},
     viewModel: CollectionViewModel = hiltViewModel(),
 ) {
@@ -139,7 +140,6 @@ fun CollectionScreen(
                 onOpenPending = onOpenPending,
                 onOpenCard = onOpenCard,
                 onSort = viewModel::setSort,
-                onView = viewModel::setView,
                 onRetry = viewModel::retryPending,
                 onDiscard = viewModel::discardPending,
                 onFilter = viewModel::setFilter,
@@ -149,13 +149,15 @@ fun CollectionScreen(
                 onClearSelection = viewModel::clearSelection,
                 onMoveSelected = viewModel::moveSelected,
                 binderSlot = { selected, onSelect -> BinderField(selected, onSelect, label = "Move to") },
-                onOpenSet = onOpenSet,
-                onSetSort = viewModel::setSetSort,
+                onOpenSets = {
+                    val filter = it.filter
+                    onOpenSets((filter as? BinderFilter.Binder)?.id, filter == BinderFilter.Unsorted)
+                },
                 onOpenTrade = onOpenTrade,
                 onTradeSelected = viewModel::addSelectedToTrade,
             )
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalBottomBarSpace.current))
     }
 }
 
@@ -177,9 +179,7 @@ fun CollectionContent(
     onClearSelection: () -> Unit = {},
     onMoveSelected: (Long?) -> Unit = {},
     binderSlot: BinderSlot? = null,
-    onView: (CollectionView) -> Unit = {},
-    onOpenSet: (String) -> Unit = {},
-    onSetSort: (SetSort) -> Unit = {},
+    onOpenSets: (CollectionUiState) -> Unit = {},
     onOpenTrade: () -> Unit = {},
     onTradeSelected: () -> Unit = {},
 ) {
@@ -189,7 +189,7 @@ fun CollectionContent(
 
     if (nothingAtAll || (state.chips.isEmpty() && state.groups.isEmpty() && state.pending.isEmpty())) {
         // verticalScroll keeps pull-to-refresh working on the empty screen too.
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = LocalBottomBarSpace.current), horizontalAlignment = Alignment.CenterHorizontally) {
             SearchBox(onClick = onSearch, modifier = Modifier.padding(16.dp))
             EmptyState(
                 icon = SlablessIcons.Collection,
@@ -209,7 +209,7 @@ fun CollectionContent(
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + LocalBottomBarSpace.current),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (state.selecting) {
@@ -217,7 +217,7 @@ fun CollectionContent(
         } else {
             item { SearchBox(onClick = onSearch) }
             item { BinderChips(state, onFilter, onManageBinders) }
-            item { Header(state, onSort, onView, onSetSort, onOpenTrade) }
+            item { Header(state, onSort, { onOpenSets(state) }, onOpenTrade) }
         }
         if (state.pending.isNotEmpty() && !state.selecting) {
             item { SectionTitle("Waiting (${state.pending.size})") }
@@ -232,35 +232,21 @@ fun CollectionContent(
                 )
             }
         }
-        if (state.view == CollectionView.SETS && !state.selecting) {
-            items(state.setRows, key = { "s${it.setId}" }) { row -> SetProgressRowItem(row) { onOpenSet(row.setId) } }
-        } else if (state.view == CollectionView.GRID) {
-            // rows of GRID_COLUMNS pictures, inside the same list so search, binders and waiting scans scroll with them
-            items(state.groups.chunked(GRID_COLUMNS), key = { row -> "r${row.first().cardId}" }) { row ->
-                Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { group ->
-                        CardTile(
-                            group = group,
-                            selecting = state.selecting,
-                            selected = group.cardId in state.selected,
-                            onClick = { if (state.selecting) onToggleSelected(group.cardId) else onOpenCard(group.cardId) },
-                            onLongClick = { onToggleSelected(group.cardId) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    repeat(GRID_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
+        // the grid is the only card view (approved mockup, Dec 2026: the list went); rows of GRID_COLUMNS pictures,
+        // inside the same list so search, binders and waiting scans scroll with them
+        items(state.groups.chunked(GRID_COLUMNS), key = { row -> "r${row.first().cardId}" }) { row ->
+            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { group ->
+                    CardTile(
+                        group = group,
+                        selecting = state.selecting,
+                        selected = group.cardId in state.selected,
+                        onClick = { if (state.selecting) onToggleSelected(group.cardId) else onOpenCard(group.cardId) },
+                        onLongClick = { onToggleSelected(group.cardId) },
+                        modifier = Modifier.weight(1f),
+                    )
                 }
-            }
-        } else {
-            items(state.groups, key = { "g${it.cardId}" }) { group ->
-                CardGroupRow(
-                    group = group,
-                    selecting = state.selecting,
-                    selected = group.cardId in state.selected,
-                    showBinder = state.filter == BinderFilter.All,
-                    onClick = { if (state.selecting) onToggleSelected(group.cardId) else onOpenCard(group.cardId) },
-                    onLongClick = { onToggleSelected(group.cardId) },
-                )
+                repeat(GRID_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -279,7 +265,7 @@ fun CollectionContent(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BinderChips(state: CollectionUiState, onFilter: (BinderFilter) -> Unit, onManage: () -> Unit) {
+internal fun BinderChips(state: CollectionUiState, onFilter: (BinderFilter) -> Unit, onManage: () -> Unit) {
     val colors = SlablessTheme.colors
     Row(verticalAlignment = Alignment.CenterVertically) {
         LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -321,109 +307,79 @@ private fun BinderChips(state: CollectionUiState, onFilter: (BinderFilter) -> Un
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Header(
     state: CollectionUiState,
     onSort: (CollectionSort) -> Unit,
-    onView: (CollectionView) -> Unit,
-    onSetSort: (SetSort) -> Unit,
+    onOpenSets: () -> Unit,
     onOpenTrade: () -> Unit,
 ) {
     val colors = SlablessTheme.colors
-    // Title and totals with the Trade button beside them; Sort and List / Grid go on a row of their own under them
-    // (beside the title they squeezed it to two letters a line at Android's largest text size; Trade beside Sort
-    // pushed "Recently added" onto three lines).
-    Column {
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (state.filter is BinderFilter.Binder) {
-                        BinderDot(state.currentChip?.colorKey, size = 14.dp)
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Text(
-                        when (state.filter) {
-                            BinderFilter.All -> "Collection"
-                            else -> state.currentChip?.label ?: "Collection"
-                        },
-                        style = MaterialTheme.typography.headlineSmall, color = colors.text,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                }
-                Text(
-                    if (state.view == CollectionView.SETS) {
-                        "${state.setRows.size} ${if (state.setRows.size == 1) "set" else "sets"} · tap one to see what’s missing"
-                    } else {
-                        "${state.copyCount} ${if (state.copyCount == 1) "card" else "cards"} · ${formatMoney(state.valueEurCents, "EUR")}" +
-                            (state.pricesUpdatedAt?.let { " · prices updated ${formatUpdated(it)}" } ?: "")
-                    },
-                    style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            // the trade sheet (approved mockups): a labelled button, the bare icon wasn't noticed; the badge counts
-            // the cards on the sheet (copies offered + cards looked for)
-            OutlinedButton(
-                onClick = onOpenTrade,
-                shape = ControlShape,
-                border = BorderStroke(1.dp, colors.mutedText),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.text),
-                contentPadding = PaddingValues(horizontal = 14.dp),
-                modifier = Modifier.heightIn(min = 48.dp).clearAndSetSemantics {
-                    contentDescription = if (state.tradeCount > 0) "Trade sheet, ${state.tradeCount} ${if (state.tradeCount == 1) "card" else "cards"} on it" else "Trade sheet"
-                    role = Role.Button
-                },
-            ) {
-                Icon(SlablessIcons.Trade, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+    // Approved mockup (Dec 2026): title and totals on their own, then one row with Sort and two labelled buttons,
+    // Sets and Trade. A FlowRow, so at Android's largest text sizes the buttons wrap under Sort instead of squeezing it.
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (state.filter is BinderFilter.Binder) {
+                BinderDot(state.currentChip?.colorKey, size = 14.dp)
                 Spacer(Modifier.width(8.dp))
-                Text("Trade")
-                if (state.tradeCount > 0) {
-                    Spacer(Modifier.width(8.dp))
-                    Box(
-                        Modifier.heightIn(min = 22.dp).widthIn(min = 22.dp).background(colors.primary, CircleShape).padding(horizontal = 6.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("${state.tradeCount}", style = MaterialTheme.typography.labelMedium.mono(), color = colors.onPrimary)
-                    }
-                }
             }
+            Text(
+                when (state.filter) {
+                    BinderFilter.All -> "Collection"
+                    else -> state.currentChip?.label ?: "Collection"
+                },
+                style = MaterialTheme.typography.headlineSmall, color = colors.text,
+                modifier = Modifier.semantics { heading() },
+            )
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
-                when {
-                    state.view == CollectionView.SETS -> if (state.setRows.size > 1) SetSortMenu(state.setSort, onSetSort)
-                    state.groups.size > 1 -> SortMenu(state.sort, onSort)
-                }
-            }
-            ViewSwitch(state.view, onView)
+        Text(
+            "${state.copyCount} ${if (state.copyCount == 1) "card" else "cards"} · ${formatMoney(state.valueEurCents, "EUR")}" +
+                (state.pricesUpdatedAt?.let { " · prices updated ${formatUpdated(it)}" } ?: ""),
+            style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
+        )
+        FlowRow(
+            Modifier.fillMaxWidth().padding(top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(1f)) { if (state.groups.size > 1) SortMenu(state.sort, onSort) }
+            HeaderButton(onClick = onOpenSets, icon = SlablessIcons.Sets, label = "Sets", description = "Sets: how complete each set is")
+            HeaderButton(
+                onClick = onOpenTrade, icon = SlablessIcons.Trade, label = "Trade",
+                description = if (state.tradeCount > 0) "Trade sheet, ${state.tradeCount} ${if (state.tradeCount == 1) "card" else "cards"} on it" else "Trade sheet",
+                badge = state.tradeCount.takeIf { it > 0 },
+            )
         }
     }
 }
 
-/** List / Grid (approved mockup): a two-button segmented control; the choice is remembered. */
+/** Sets / Trade beside Sort: outlined, labelled (the trade sheet's bare icon wasn't noticed), Trade with a badge. */
 @Composable
-private fun ViewSwitch(view: CollectionView, onView: (CollectionView) -> Unit) {
+private fun HeaderButton(onClick: () -> Unit, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, description: String, badge: Int? = null) {
     val colors = SlablessTheme.colors
-    Row(
-        Modifier.border(1.dp, colors.border, ControlShape).padding(2.dp).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    OutlinedButton(
+        onClick = onClick,
+        shape = ControlShape,
+        border = BorderStroke(1.dp, colors.border),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.surface, contentColor = colors.text),
+        contentPadding = PaddingValues(start = 14.dp, end = if (badge != null) 10.dp else 14.dp),
+        modifier = Modifier.heightIn(min = 48.dp).clearAndSetSemantics {
+            contentDescription = description
+            role = Role.Button
+        },
     ) {
-        listOf(
-            Triple(CollectionView.LIST, SlablessIcons.ListView, "Show as a list"),
-            Triple(CollectionView.GRID, SlablessIcons.GridView, "Show as a grid"),
-            Triple(CollectionView.SETS, SlablessIcons.Sets, "Show by set"),
-        ).forEach { (option, icon, label) ->
-            val on = view == option
+        Icon(icon, contentDescription = null, tint = colors.text, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label, fontWeight = FontWeight.SemiBold)
+        if (badge != null) {
+            Spacer(Modifier.width(8.dp))
             Box(
-                Modifier
-                    .size(48.dp) // the touch target guideline's minimum
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (on) colors.surface else Color.Transparent)
-                    .selectable(selected = on, role = Role.RadioButton, onClick = { onView(option) })
-                    .semantics { contentDescription = label },
+                Modifier.heightIn(min = 22.dp).widthIn(min = 22.dp).background(colors.primary, CircleShape).padding(horizontal = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(icon, contentDescription = null, tint = if (on) colors.accent else colors.mutedText, modifier = Modifier.size(20.dp))
+                Text("$badge", style = MaterialTheme.typography.labelMedium.mono(), color = colors.onPrimary)
             }
         }
     }
@@ -563,7 +519,7 @@ private fun MoveSelectedForm(
 }
 
 @Composable
-private fun SortMenu(sort: CollectionSort, onSort: (CollectionSort) -> Unit) {
+internal fun SortMenu(sort: CollectionSort, onSort: (CollectionSort) -> Unit) {
     val colors = SlablessTheme.colors
     var open by rememberSaveable { mutableStateOf(false) }
     Box {
@@ -583,7 +539,7 @@ private fun SortMenu(sort: CollectionSort, onSort: (CollectionSort) -> Unit) {
 }
 
 @Composable
-private fun SetSortMenu(sort: SetSort, onSort: (SetSort) -> Unit) {
+internal fun SetSortMenu(sort: SetSort, onSort: (SetSort) -> Unit) {
     val colors = SlablessTheme.colors
     var open by rememberSaveable { mutableStateOf(false) }
     Box {
@@ -605,100 +561,6 @@ private fun SectionTitle(text: String) {
         text, style = MaterialTheme.typography.titleMedium, color = SlablessTheme.colors.text,
         modifier = Modifier.padding(top = 8.dp).semantics { heading() },
     )
-}
-
-/**
- * One card with each owned variant/condition beneath it. Tap opens the card page; long-press
- * starts selecting (then taps toggle selection).
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun CardGroupRow(
-    group: CardGroup,
-    selecting: Boolean,
-    selected: Boolean,
-    showBinder: Boolean,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-) {
-    val colors = SlablessTheme.colors
-    Surface(
-        color = if (selected) colors.surface else Color.Transparent,
-        modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(
-                role = if (selecting) Role.Checkbox else Role.Button,
-                onClickLabel = if (selecting) "Select" else "Open",
-                onLongClickLabel = "Select",
-                onClick = onClick,
-                onLongClick = onLongClick,
-            )
-            .semantics { if (selecting) this.selected = selected },
-    ) {
-        Column {
-            Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                CardPicture(group.imageUrl, RoundedCornerShape(5.dp), Modifier.width(48.dp).aspectRatio(63f / 88f))
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        group.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = colors.text,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        listOfNotNull(group.setCode ?: group.setName, group.displayNumber).joinToString(" "),
-                        style = MaterialTheme.typography.bodySmall.mono(), color = colors.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        if (group.hasAnyEurPrice) formatMoney(group.valueEurCents, "EUR") else "No price",
-                        style = if (group.hasAnyEurPrice) MaterialTheme.typography.bodyLarge.mono().copy(fontWeight = FontWeight.Medium)
-                        else MaterialTheme.typography.bodyMedium,
-                        color = if (group.hasAnyEurPrice) colors.text else colors.mutedText,
-                    )
-                    Text("×${group.totalQuantity}", style = MaterialTheme.typography.bodySmall.mono(), color = colors.mutedText)
-                }
-                if (selecting) {
-                    Spacer(Modifier.width(8.dp))
-                    if (selected) {
-                        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = colors.accent)
-                    } else {
-                        Box(Modifier.size(22.dp).clip(RoundedCornerShape(11.dp)).background(colors.border))
-                    }
-                }
-            }
-            group.entries.forEach { entry -> CopyLine(entry, showBinder) }
-            HorizontalDivider(color = colors.border)
-        }
-    }
-}
-
-@Composable
-private fun CopyLine(entry: OwnedCard, showBinder: Boolean) {
-    val colors = SlablessTheme.colors
-    Row(
-        Modifier.fillMaxWidth().padding(start = 60.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                listOf(entry.variantLabel ?: "Variant not set", entry.condition.label).joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium, color = colors.text,
-            )
-            Text(
-                buildString {
-                    append("×${entry.quantity}")
-                    entry.latestPriceCents?.let { append(" · ${formatMoney(it, entry.latestPriceCurrency ?: "EUR")} each") }
-                },
-                style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
-            )
-        }
-        if (showBinder) {
-            BinderDot(entry.binderColor, size = 10.dp)
-            Spacer(Modifier.width(6.dp))
-            Text(entry.binderName ?: UNSORTED_LABEL, style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
-        }
-    }
 }
 
 @Composable

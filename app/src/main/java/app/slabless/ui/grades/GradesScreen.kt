@@ -91,6 +91,19 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import app.slabless.ui.components.ControlShape
+import app.slabless.ui.components.LocalBottomBarSpace
+import app.slabless.theme.mono
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.widthIn
 
 data class PreGradeListItem(
     val id: Long,
@@ -104,6 +117,8 @@ data class PreGradeListItem(
     val isNew: Boolean = false,
     /** While analysing: "Close-ups 5 of 8 · about 1 min left". */
     val progress: String? = null,
+    /** The kind of check, under the date on its tile: "Detailed check", "Quick check", "Photo · centering only". */
+    val kind: String = "",
     /** What Grades search looks in ([GradeSearch]): card, set, number, grade, date, kind of check, reasons. */
     val searchText: String = "",
 )
@@ -152,6 +167,11 @@ class GradesViewModel @Inject constructor(
                     back?.let { "Back ${ratioText(it.leftRightPercent)} · ${ratioText(it.topBottomPercent)}" + unclear(p, CardFace.BACK) },
                 ).joinToString("\n").ifBlank { "Centering not measured" } + if (p.fromPhoto) "\nPhoto check: centering only" else "",
                 gradeRange = range,
+                kind = when {
+                    p.fromPhoto -> "Photo · centering only"
+                    p.closeUps != null -> "Detailed check"
+                    else -> "Quick check"
+                },
                 status = p.status,
                 isNew = p.status == PreGradeStatus.READY && !p.seen,
                 progress = if (p.status != PreGradeStatus.ANALYSING) null else buildString {
@@ -189,6 +209,7 @@ fun GradesScreen(
     items?.let { GradesContent(it, onNew, onOpen, onOpenAnalysis, viewModel::retry, viewModel::delete, onPhotoCheck) }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GradesContent(
     items: List<PreGradeListItem>,
@@ -205,41 +226,54 @@ fun GradesContent(
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     val shown = remember(items, query) { GradeSearch.filter(items, query) }
     val focus = LocalFocusManager.current
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            Text("Pre-grades", style = MaterialTheme.typography.headlineSmall, color = colors.text, modifier = Modifier.semantics { heading() })
-            Text(
-                "Record a short video of a card to estimate its centering and condition. Estimates only, never an official grade.",
-                style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
-            )
-        }
-        item {
-            Button(
-                shape = ControlShape,
-                onClick = onNew,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("New pre-grade")
+    // Two pre-grades a row (approved mockup, Dec 2026): your picture of the card with its estimate in the corner.
+    val latestReady = items.firstOrNull { it.status == PreGradeStatus.READY && it.gradeRange != null }?.id
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + LocalBottomBarSpace.current),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column {
+                Text("Pre-grades", style = MaterialTheme.typography.headlineSmall, color = colors.text, modifier = Modifier.semantics { heading() })
+                Text(
+                    "Estimates only, never an official grade.",
+                    style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
+                )
             }
         }
-        item {
-            OutlinedButton(
-                shape = ControlShape,
-                onClick = onPhotoCheck,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                border = BorderStroke(1.dp, colors.border),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.text),
-            ) { Text("Check a photo instead") }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            // side by side; under each other at the largest text sizes
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    shape = ControlShape,
+                    onClick = onNew,
+                    modifier = Modifier.weight(1f).widthIn(min = 150.dp).heightIn(min = 48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("New pre-grade")
+                }
+                OutlinedButton(
+                    shape = ControlShape,
+                    onClick = onPhotoCheck,
+                    modifier = Modifier.weight(1f).widthIn(min = 150.dp).heightIn(min = 48.dp),
+                    border = BorderStroke(1.dp, colors.border),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.text),
+                ) { Text("Check a photo") }
+            }
         }
         if (items.isEmpty()) {
-            item { EmptyState(SlablessIcons.Grade, "No pre-grades yet", "Your results will appear here.", Modifier.heightIn(max = 320.dp)) }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                EmptyState(SlablessIcons.Grade, "No pre-grades yet", "Your results will appear here.", Modifier.heightIn(max = 320.dp))
+            }
         }
         // Grades search (approved mockup): filters as you type, on the phone; shown once the list is long enough
         if (items.size >= GradeSearch.SHOW_FROM || query.isNotEmpty()) {
-            item(key = "search") {
+            item(key = "search", span = { GridItemSpan(maxLineSpan) }) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
@@ -263,11 +297,11 @@ fun GradesContent(
                         focusedPlaceholderColor = colors.mutedText, unfocusedPlaceholderColor = colors.mutedText,
                         cursorColor = colors.text,
                     ),
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp).semantics { contentDescription = "Search your pre-grades" },
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Search your pre-grades" },
                 )
             }
             if (query.isNotBlank()) {
-                item(key = "count") {
+                item(key = "count", span = { GridItemSpan(maxLineSpan) }) {
                     Text(
                         "${shown.size} of ${items.size} pre-grades",
                         style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
@@ -275,7 +309,7 @@ fun GradesContent(
                     )
                 }
                 if (shown.isEmpty()) {
-                    item(key = "none") {
+                    item(key = "none", span = { GridItemSpan(maxLineSpan) }) {
                         Column(Modifier.fillMaxWidth().padding(vertical = 24.dp, horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("No pre-grades match “${query.trim()}”", style = MaterialTheme.typography.titleSmall, color = colors.text, textAlign = TextAlign.Center)
                             Text(
@@ -288,92 +322,88 @@ fun GradesContent(
             }
         }
         items(shown, key = { it.id }) { item ->
-            when (item.status) {
-                PreGradeStatus.READY -> GradeRow(item, onClick = { onOpen(item.id) })
-                PreGradeStatus.ANALYSING -> AnalysingRow(item, onClick = { onOpenAnalysis(item.id) })
-                PreGradeStatus.FAILED -> FailedRow(onClick = { onOpenAnalysis(item.id) }, onRetry = { onRetry(item.id) }, onDelete = { onDelete(item.id) })
+            GradeTile(
+                item = item,
+                latest = item.id == latestReady,
+                onClick = { if (item.status == PreGradeStatus.READY) onOpen(item.id) else onOpenAnalysis(item.id) },
+                onRetry = { onRetry(item.id) },
+            )
+        }
+    }
+}
+
+/**
+ * One pre-grade in the grid: the saved picture of the card (on the table it was filmed on), the estimate's slab in the
+ * corner (accent frame on the latest), name with New, date and kind of check. Analysing: progress over the picture;
+ * failed: faded, with Try again (Delete is on the screen it opens).
+ */
+@Composable
+private fun GradeTile(item: PreGradeListItem, latest: Boolean, onClick: () -> Unit, onRetry: () -> Unit) {
+    val colors = SlablessTheme.colors
+    val failed = item.status == PreGradeStatus.FAILED
+    val analysing = item.status == PreGradeStatus.ANALYSING
+    SlablessCard(Modifier.fillMaxWidth(), onClick = onClick) {
+        Column {
+            Box(Modifier.fillMaxWidth().height(176.dp).background(PICTURE_GROUND), contentAlignment = Alignment.Center) {
+                if (item.thumbnail != null) {
+                    coil3.compose.AsyncImage(
+                        item.thumbnail, contentDescription = null, contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize().alpha(if (failed) 0.45f else 1f),
+                    )
+                }
+                if (analysing) {
+                    Column(
+                        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.62f)),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        CircularProgressIndicator(Modifier.size(36.dp), color = Color.White, trackColor = Color.White.copy(alpha = 0.3f), strokeWidth = 4.dp)
+                        Spacer(Modifier.height(8.dp))
+                        Text("Analysing…", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                        item.progress?.let {
+                            Text(
+                                it.substringBefore(" · "), style = MaterialTheme.typography.bodySmall.mono(), color = Color.White,
+                                textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 8.dp),
+                            )
+                        }
+                    }
+                }
+                if (item.status == PreGradeStatus.READY) {
+                    item.gradeRange?.let { GradeSlab(it, Modifier.align(Alignment.BottomEnd).padding(8.dp), highlighted = latest) }
+                }
+            }
+            Column(Modifier.padding(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        item.title, style = MaterialTheme.typography.titleSmall, color = colors.text,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (item.isNew) NewBadge()
+                }
+                Text(listDate(item.createdAt), style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
+                when {
+                    failed -> {
+                        Text("Couldn't finish", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = colors.warningText)
+                        TextButton(onClick = onRetry, contentPadding = PaddingValues(0.dp), modifier = Modifier.heightIn(min = 40.dp)) {
+                            Text("Try again", color = colors.accentText)
+                        }
+                    }
+                    analysing -> item.progress?.substringAfter(" · ", "")?.takeIf { it.isNotEmpty() }?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
+                    }
+                    else -> Text(item.kind, style = MaterialTheme.typography.bodySmall, color = colors.mutedText, maxLines = 2)
+                }
             }
         }
     }
 }
 
-@Composable
-private fun GradeRow(item: PreGradeListItem, onClick: () -> Unit) {
-    val colors = SlablessTheme.colors
-    SlablessCard(Modifier.fillMaxWidth(), onClick = onClick) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            val thumb = Modifier.width(52.dp).aspectRatio(63f / 88f).clip(RoundedCornerShape(5.dp))
-            if (item.thumbnail != null) {
-                coil3.compose.AsyncImage(item.thumbnail, contentDescription = null, contentScale = ContentScale.Crop, modifier = thumb)
-            } else {
-                Box(thumb.background(colors.border))
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(item.title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = colors.text)
-                    if (item.isNew) NewBadge()
-                }
-                Text(
-                    listDate(item.createdAt),
-                    style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
-                )
-                Text(item.summary, style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
-            }
-            item.gradeRange?.let {
-                Spacer(Modifier.width(12.dp))
-                GradeSlab(it)
-            }
-        }
-    }
-}
+/** Behind a tile's picture (letterboxing a picture that isn't the tile's shape): dark, like the mats cards are filmed on. */
+private val PICTURE_GROUND = Color(0xFF2B2D33)
 
 /** "New": a result that finished in the background and hasn't been opened yet. */
 @Composable
 private fun NewBadge() = NewMark(Modifier.semantics { contentDescription = "New result" })
-
-@Composable
-private fun AnalysingRow(item: PreGradeListItem, onClick: () -> Unit) {
-    val colors = SlablessTheme.colors
-    SlablessCard(Modifier.fillMaxWidth(), onClick = onClick) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(52.dp).aspectRatio(63f / 88f).clip(RoundedCornerShape(5.dp)).background(colors.border), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(Modifier.size(22.dp), color = colors.accent, strokeWidth = 2.5.dp)
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Analysing…", style = MaterialTheme.typography.titleMedium, color = colors.text)
-                Text(
-                    Instant.ofEpochMilli(item.createdAt).atZone(ZoneId.systemDefault())
-                        .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)),
-                    style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
-                )
-                item.progress?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.text) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FailedRow(onClick: () -> Unit, onRetry: () -> Unit, onDelete: () -> Unit) {
-    val colors = SlablessTheme.colors
-    Surface(onClick = onClick, shape = CardShape, color = colors.surface, border = BorderStroke(1.dp, colors.warning), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Filled.Warning, contentDescription = null, tint = colors.warning)
-                Text("Couldn't finish", style = MaterialTheme.typography.titleMedium, color = colors.text)
-            }
-            Text(
-                "Tried 3 times. The videos are kept for 2 days so you can try again.",
-                style = MaterialTheme.typography.bodySmall, color = colors.text,
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDelete, modifier = Modifier.heightIn(min = 48.dp)) { Text("Delete", color = colors.accentText) }
-                TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) { Text("Try again", color = colors.accentText) }
-            }
-        }
-    }
-}
 
 /** Marks a side whose centering isn't counted because its edges were unclear against the surface. */
 private fun unclear(p: app.slabless.data.db.entity.PreGradeEntity, face: CardFace) =

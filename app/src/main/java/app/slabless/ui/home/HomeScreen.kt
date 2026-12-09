@@ -99,7 +99,8 @@ fun HomeContent(
         ActionButtons(onScan, onPreGrade)
         if (state.recentlyAdded.isEmpty()) EmptyCollectionHint() else RecentlyAdded(state.recentlyAdded, onSeeAll, onOpenCard)
         state.lastPreGrade?.let { grade -> LastPreGrade(grade, onSeeAll = onOpenGrades, onOpen = { onOpenPreGrade(grade.id, grade.inProgress) }) }
-        Spacer(Modifier.padding(4.dp))
+        // room for the floating bar, so the last card can scroll fully above it
+        Spacer(Modifier.padding(bottom = app.slabless.ui.components.LocalBottomBarSpace.current).padding(4.dp))
     }
 }
 
