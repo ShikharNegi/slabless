@@ -245,7 +245,8 @@ Data model (Room, schema JSON exported to `app/schemas/`):
   game folder, tried on the owner's phone).
 - `reprint_pictures` + `cards`/`set_cards.stand_in_picture` (v21, owner Dec 9): Classic Collection reprints TCGdex has
   no picture of (all of 30th-c, Dec 2026) show their original printing's TCGdex picture, found once per card by
-  `ReprintPictures` (same name by the same artist, else same name and HP; `ClassicReprints.sameCard`, else same HP and
+  `ReprintPictures` (the name's first word by the same artist, names compared by letters only since older sets write
+  "Name-EX", else same name and HP; 28 of the 30th's 30 found (a two-part card and one whose artist differs don't); `ClassicReprints.sameCard`, else same HP and
   attack names; ≤8 detail requests, 300 ms apart) when a classic set's page or the card's page opens. Shown after
   TCGdex's own and the user's own picture; while shown, the name reads "Name (reprint)" (`CardEntity.displayName`,
   `reprintName`) and the card page says "Original printing's picture" with "Add yours". Not in backups.

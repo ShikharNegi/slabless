@@ -14,7 +14,7 @@ import retrofit2.HttpException
 
 /**
  * Pictures for Classic Collection reprints TCGdex has none of (30th Classic Collection, Dec 2026): each is a reprint of
- * an older card with the same art, and TCGdex has that one's picture. The original is found as [ClassicReprints]
+ * an older card with the same art, and TCGdex has that one's picture. The original (names compared by letters and digits only) is found as [ClassicReprints]
  * matches them the other way round (same name, artist, HP, attacks and text), and its picture is shown for the
  * reprint, which is then called "Name (reprint)" ([app.slabless.data.db.entity.CardEntity.displayName]).
  * Each reprint is looked up once (a few requests, paced); the answer, found or not, is kept in `reprint_pictures`.
@@ -73,7 +73,8 @@ class ReprintPictures @Inject constructor(
     private suspend fun findOriginal(reprint: TcgdexCard): TcgdexCard? {
         val classic = db.setDao().classicCollections().map { it.id }.toSet()
         val queries = listOfNotNull(
-            reprint.illustrator?.let { suspend { api.searchByName("eq:${reprint.name}", perPage = 50, illustrator = "eq:$it") } },
+            // first word only: older sets spell "Genesect-EX" where the reprint has "Genesect EX"
+            reprint.illustrator?.let { suspend { api.searchByName("like:${reprint.name.substringBefore(' ')}", perPage = 50, illustrator = "eq:$it") } },
             reprint.hp?.let { suspend { api.searchByName("eq:${reprint.name}", perPage = 50, hp = "eq:$it") } },
         )
         val seen = HashSet<String>()
@@ -81,7 +82,7 @@ class ReprintPictures @Inject constructor(
         var fetched = 0
         for (query in queries) {
             val candidates = query().filter {
-                it.image != null && it.id !in seen && it.id.substringBeforeLast('-') !in classic &&
+                plain(it.name) == plain(reprint.name) && it.image != null && it.id !in seen && it.id.substringBeforeLast('-') !in classic &&
                     !TcgdexFilters.isPocketCard(it.id, it.image)
             }
             for (brief in candidates) {
@@ -90,7 +91,7 @@ class ReprintPictures @Inject constructor(
                 delay(PACING_MS)
                 fetched++
                 val card = try { api.card(brief.id) } catch (e: HttpException) { if (e.code() == 404) continue else throw e }
-                if (ClassicReprints.sameCard(card, reprint)) return card
+                if (ClassicReprints.sameCard(card.copy(name = reprint.name), reprint)) return card
                 if (fallback == null && looselySame(card, reprint)) fallback = card
             }
         }
@@ -98,10 +99,13 @@ class ReprintPictures @Inject constructor(
     }
 
     private fun looselySame(a: TcgdexCard, b: TcgdexCard): Boolean =
-        a.name.equals(b.name, ignoreCase = true) && a.hp == b.hp && a.category == b.category &&
+        plain(a.name) == plain(b.name) && a.hp == b.hp && a.category == b.category &&
             a.attacks.map { it.name?.lowercase() } == b.attacks.map { it.name?.lowercase() }
 
     companion object {
+        /** Letters and digits only: "Genesect-EX" = "Genesect EX". */
+        private fun plain(name: String) = name.filter(Char::isLetterOrDigit).lowercase()
+
         private const val PACING_MS = 300L
         /** At most this many printings' details per reprint (a common name has dozens). */
         private const val MAX_DETAILS = 8
