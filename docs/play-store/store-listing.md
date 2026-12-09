@@ -77,7 +77,7 @@ Alternatives: "Slabless – Card Tracker" (23), "Slabless: Cards & Pre-grade" (2
 
 ## Graphics needed
 
-Ready in [graphics/](graphics/) (mockup approved Dec 2026). The screens are the real app in the Classic dark theme with
+Ready in [graphics/](graphics/) (mockup approved Dec 2026). The screens are the real app in the default theme (Classic dark until Dec 2026; regenerate for the blue default) with
 a made-up collection: invented card names and plain drawn card pictures, no card artwork.
 
 | Asset | File | Notes |

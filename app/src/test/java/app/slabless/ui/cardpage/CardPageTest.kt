@@ -209,7 +209,7 @@ class CardPageScreenTest {
 
     private fun show(dark: Boolean = false) {
         compose.setContent {
-            SlablessTheme(if (dark) catalog.byId("tidepool")!!.dark!! else catalog.default.light!!) {
+            SlablessTheme(if (dark) catalog.byId("ribbon")!!.dark!! else catalog.default.light!!) {
                 Box(Modifier.background(SlablessTheme.colors.background)) {
                     CardPageContent(
                         data = data,
@@ -306,8 +306,8 @@ class CardPageScreenTest {
     @Test
     fun `screenshots`() {
         show(dark = true)
-        compose.onRoot().captureRoboImage("build/outputs/roborazzi/card_page_tidepool_dark.png")
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/card_page_ribbon_dark.png")
         compose.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Add one Reverse holo · Starburst pattern"))
-        compose.onRoot().captureRoboImage("build/outputs/roborazzi/card_page_tidepool_dark_rows.png")
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/card_page_ribbon_dark_rows.png")
     }
 }

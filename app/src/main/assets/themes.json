@@ -4,32 +4,32 @@
     {
       "id": "classic",
       "number": null,
-      "name": "Classic",
+      "name": "Slabless",
       "tier": "base",
       "variants": {
         "light": {
-          "background": "#F6F5F1",
-          "surface": "#FFFFFF",
-          "border": "#E4E2DC",
-          "text": "#17181C",
-          "mutedText": "#5F6168",
-          "primary": "#F2C14E",
-          "onPrimary": "#15130D",
-          "accent": "#8A5A00",
-          "success": "#15803D",
-          "warning": "#B42318"
+          "background": "#D6EBFA",
+          "surface": "#F4FAFE",
+          "border": "#B3D3EC",
+          "text": "#0E1C28",
+          "mutedText": "#405A6E",
+          "primary": "#2B8FD6",
+          "onPrimary": "#0E1C28",
+          "accent": "#F28A2E",
+          "success": "#127437",
+          "warning": "#C8174A"
         },
         "dark": {
-          "background": "#0F1115",
-          "surface": "#1A1D24",
-          "border": "#2A2E37",
-          "text": "#F4F4F5",
-          "mutedText": "#A1A1AA",
-          "primary": "#F2C14E",
-          "onPrimary": "#15130D",
-          "accent": "#F2C14E",
+          "background": "#0A1420",
+          "surface": "#122233",
+          "border": "#22384E",
+          "text": "#F1F6FA",
+          "mutedText": "#AFC1D1",
+          "primary": "#2B8FD6",
+          "onPrimary": "#0B0F14",
+          "accent": "#F28A2E",
           "success": "#6EE7A8",
-          "warning": "#FF8A80"
+          "warning": "#EC517A"
         }
       }
     },
@@ -330,38 +330,6 @@
       }
     },
     {
-      "id": "tidepool",
-      "number": "258",
-      "name": "Tidepool",
-      "tier": "fun",
-      "variants": {
-        "light": {
-          "background": "#D2ECFB",
-          "surface": "#F3FAFE",
-          "border": "#B0D2E8",
-          "text": "#0F1F29",
-          "mutedText": "#415C6C",
-          "primary": "#38A8E8",
-          "onPrimary": "#0F1F29",
-          "accent": "#9B520D",
-          "success": "#127437",
-          "warning": "#C8174A"
-        },
-        "dark": {
-          "background": "#09131E",
-          "surface": "#12202E",
-          "border": "#21364A",
-          "text": "#F1F6F9",
-          "mutedText": "#AEBDCB",
-          "primary": "#38A8E8",
-          "onPrimary": "#111111",
-          "accent": "#F28A2E",
-          "success": "#6EE7A8",
-          "warning": "#EC517A"
-        }
-      }
-    },
-    {
       "id": "abyss",
       "number": "382",
       "name": "Abyss",
@@ -430,6 +398,38 @@
           "accent": "#E8C870",
           "success": "#6EE7A8",
           "warning": "#E35C6A"
+        }
+      }
+    },
+    {
+      "id": "ribbon",
+      "number": "700",
+      "name": "Ribbon",
+      "tier": "fun",
+      "variants": {
+        "light": {
+          "background": "#FCE4EF",
+          "surface": "#FFF7FB",
+          "border": "#F2C6DA",
+          "text": "#2A1220",
+          "mutedText": "#6E4A5E",
+          "primary": "#F48FBF",
+          "onPrimary": "#2A1220",
+          "accent": "#1F64A8",
+          "success": "#137839",
+          "warning": "#B4400C"
+        },
+        "dark": {
+          "background": "#1C0F17",
+          "surface": "#2D1926",
+          "border": "#4A2A3E",
+          "text": "#FBF1F6",
+          "mutedText": "#D3B5C5",
+          "primary": "#F48FBF",
+          "onPrimary": "#1C0F17",
+          "accent": "#8CCBF2",
+          "success": "#6EE7A8",
+          "warning": "#F59E5B"
         }
       }
     }

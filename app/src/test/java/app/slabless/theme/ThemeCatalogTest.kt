@@ -23,12 +23,12 @@ class ThemeCatalogTest {
     fun `ships the base theme first, then the fourteen fun themes in number order`() {
         assertThat(catalog.themes.map { it.id }).containsExactly(
             "classic", "sprout", "ember", "ripple", "spark", "phantom", "fluff", "psyche", "moonlight",
-            "canopy", "wildfire", "tidepool", "abyss", "skyward", "aura",
+            "canopy", "wildfire", "abyss", "skyward", "aura", "ribbon",
         ).inOrder()
         assertThat(catalog.default.tier).isEqualTo(ThemeTier.BASE)
         val numbers = catalog.themes.filter { it.tier == ThemeTier.FUN }.map { it.number!!.toInt() }
         assertThat(numbers).isInStrictOrder()
-        assertThat(numbers).containsExactly(1, 6, 7, 25, 94, 133, 150, 197, 252, 257, 258, 382, 384, 448).inOrder()
+        assertThat(numbers).containsExactly(1, 6, 7, 25, 94, 133, 150, 197, 252, 257, 382, 384, 448, 700).inOrder()
     }
 
     @Test

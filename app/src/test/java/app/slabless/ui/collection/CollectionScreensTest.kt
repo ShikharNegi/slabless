@@ -130,7 +130,7 @@ class CollectionScreensTest {
     fun `empty collection offers to scan`() {
         var scans = 0
         compose.setContent {
-            SlablessTheme(catalog.byId("tidepool")!!.dark!!) {
+            SlablessTheme(catalog.byId("ribbon")!!.dark!!) {
                 Box(Modifier.background(SlablessTheme.colors.background)) {
                     CollectionContent(
                         CollectionUiState(emptyList(), emptyList()),
@@ -142,7 +142,7 @@ class CollectionScreensTest {
         compose.onNodeWithText("Your collection is empty").assertIsDisplayed()
         compose.onNodeWithText("Scan a card").performClick()
         assertThat(scans).isEqualTo(1)
-        compose.onRoot().captureRoboImage("build/outputs/roborazzi/collection_empty_tidepool_dark.png")
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/collection_empty_ribbon_dark.png")
     }
 
     @Test

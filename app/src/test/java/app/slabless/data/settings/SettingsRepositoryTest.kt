@@ -25,10 +25,10 @@ class SettingsRepositoryTest {
         val repo = SettingsRepository(testPreferencesDataStore(tmp.root, backgroundScope))
         repo.settings.test {
             assertThat(awaitItem().themeId).isEqualTo("classic")
-            repo.setThemeId("tidepool")
-            assertThat(awaitItem().themeId).isEqualTo("tidepool")
+            repo.setThemeId("ribbon")
+            assertThat(awaitItem().themeId).isEqualTo("ribbon")
             repo.setAppearance(Appearance.DARK)
-            assertThat(awaitItem()).isEqualTo(AppSettings("tidepool", Appearance.DARK))
+            assertThat(awaitItem()).isEqualTo(AppSettings("ribbon", Appearance.DARK))
         }
     }
 

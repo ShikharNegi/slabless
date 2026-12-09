@@ -62,8 +62,11 @@ contrast as text, a darker/lighter text shade is used (explicit
 theme's warning colour must not clash with its own accent (OKLCH hue
 distance >= 30°). `ThemeCatalogTest` enforces all of this for every variant.
 
-Base theme: **Classic** (light + dark; warning changed from amber to red so it
-no longer clashes with the amber accent).
+Base theme: **Slabless** (id still `classic`, so saved choices carry over; light + dark): the logo's colours, built
+like the fun themes: blue (`brand_blue` #2B8FD6) buttons on a blue-tinted background, the logo's orange (#F28A2E) as
+accent in both variants (light derives a darker orange for text), crimson warning. Until Dec 2026 it was an amber
+"Classic"; #258 Tidepool was removed then because the default became its near twin (a saved Tidepool falls back to
+the default).
 
 Fun themes, shown in the picker as number + name + colour swatches, in number order (`ThemeCatalogTest`
 checks it). Each palette was chosen by the owner (only colour values are stored: no artwork or names), made a little
@@ -79,10 +82,10 @@ dull):
 - #197 Moonlight: gold, red, pure black (dark only, OLED-friendly; only cards and lines tinted); orange warning
 - #252 Canopy: lime green, pink-red; amber warning
 - #257 Wildfire: red, gold, cream; violet warning (red is the main colour)
-- #258 Tidepool: light blue, orange, navy; crimson warning
 - #382 Abyss: deep indigo, pale yellow (dark only)
 - #384 Skyward: emerald, orange, black (dark only)
 - #448 Aura: blue, cream gold, charcoal
+- #700 Ribbon: pink, ribbon blue, cream white; amber-brown warning
 
 ## Card data API
 TCGdex (`https://api.tcgdex.net/v2/en/...`): free, open source, no API key.
@@ -859,8 +862,8 @@ today).
 - Unit tests (JVM + Robolectric, no emulator needed): `./gradlew testDebugUnitTest`
 - Lint: `./gradlew lintDebug`
 - Release build (checks R8 rules): `./gradlew assembleRelease`
-- Play Store graphics (`StoreGraphicsTest`, 8 screenshots, mockup approved Dec 2026: the real screens in a captioned phone frame, Classic
-  dark, invented card names and `AbstractCards` pictures): `./gradlew testDebugUnitTest -Pscreenshots --tests
+- Play Store graphics (`StoreGraphicsTest`, 8 screenshots, mockup approved Dec 2026: the real screens in a captioned phone frame, the
+  default theme dark (amber Classic until Dec 2026: regenerate), invented card names and `AbstractCards` pictures): `./gradlew testDebugUnitTest -Pscreenshots --tests
   "app.slabless.ui.store.*"`, then `python scripts/store_graphics.py` → `docs/play-store/graphics/` (24-bit PNGs)
 - Screenshots of Home in every theme + Settings (Robolectric/Roborazzi, no emulator):
   `./gradlew testDebugUnitTest -Pscreenshots` → `app/build/outputs/roborazzi/`

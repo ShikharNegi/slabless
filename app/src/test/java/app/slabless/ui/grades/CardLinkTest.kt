@@ -71,7 +71,7 @@ class CardLinkTest {
 
     private fun show(link: CardLink, dark: Boolean = false) {
         compose.setContent {
-            SlablessTheme(if (dark) catalog.byId("tidepool")!!.dark!! else catalog.default.light!!) {
+            SlablessTheme(if (dark) catalog.byId("ribbon")!!.dark!! else catalog.default.light!!) {
                 Box(Modifier.background(SlablessTheme.colors.background).verticalScroll(rememberScrollState()).padding(16.dp)) {
                     CardLinkSection(link, actions)
                 }
