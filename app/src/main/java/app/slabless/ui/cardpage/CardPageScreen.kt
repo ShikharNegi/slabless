@@ -282,6 +282,7 @@ fun CardPageContent(
             }
         }
         item { TotalCard(data) }
+        priceBlocks(data.variants).takeIf { it.isNotEmpty() }?.let { blocks -> item { PricesCard(blocks) } }
         if (onToggleWant != null) {
             item {
                 OutlinedButton(

@@ -66,7 +66,7 @@ import app.slabless.data.db.entity.TradeWantEntity
         TradeOfferEntity::class,
         TradeWantEntity::class,
     ],
-    version = 19,
+    version = 20,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -87,6 +87,7 @@ import app.slabless.data.db.entity.TradeWantEntity
         AutoMigration(from = 16, to = 17),
         AutoMigration(from = 17, to = 18),
         AutoMigration(from = 18, to = 19),
+        AutoMigration(from = 19, to = 20),
     ],
 )
 abstract class SlablessDatabase : RoomDatabase() {

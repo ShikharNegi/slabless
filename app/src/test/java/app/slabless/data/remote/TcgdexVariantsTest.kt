@@ -100,4 +100,25 @@ class TcgdexVariantsTest {
         ).single()
         assertThat(TcgdexVariants.cardmarketEurCents(reverse)).isNull()
     }
+
+    @Test
+    fun `listing numbers come from thirdParty, else from the pricing block the price comes from`() {
+        val parsed = TcgdexVariants.parse(
+            variants(
+                """
+                {"type":"normal","variantId":"n","thirdParty":{"cardmarket":733620,"tcgplayer":517033,"cardtrader":1},
+                  "pricing":{"cardmarket":{"idProduct":1,"trend":0.18},"tcgplayer":{"normal":{"productId":2,"marketPrice":0.27}}}},
+                {"type":"reverse","variantId":"r",
+                  "pricing":{"cardmarket":{"idProduct":733620,"trend-holo":0.61},"tcgplayer":{"normal":{"productId":9},"reverse-holofoil":{"productId":517034,"marketPrice":0.65}}}},
+                {"type":"holo","variantId":"h"}
+                """,
+            ),
+        ).associateBy { it.key }
+        assertThat(parsed.getValue("n").cardmarketProductId).isEqualTo(733620)
+        assertThat(parsed.getValue("n").tcgplayerProductId).isEqualTo(517033)
+        assertThat(parsed.getValue("r").cardmarketProductId).isEqualTo(733620)
+        assertThat(parsed.getValue("r").tcgplayerProductId).isEqualTo(517034) // the reverse's own entry, not "normal"
+        assertThat(parsed.getValue("h").cardmarketProductId).isNull()
+        assertThat(parsed.getValue("h").tcgplayerProductId).isNull()
+    }
 }

@@ -1,6 +1,8 @@
 package app.slabless.data.remote
 
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.longOrNull
 
 /** A variant as the app uses it: a readable label and its own prices (cents). */
 data class VariantInfo(
@@ -14,6 +16,9 @@ data class VariantInfo(
     /** Cardmarket 7- and 30-day average sale prices (EUR cents), when known. */
     val cardmarketAvg7Cents: Long? = null,
     val cardmarketAvg30Cents: Long? = null,
+    /** The marketplaces' product numbers, for links to the listing ([PriceLinks]). */
+    val cardmarketProductId: Long? = null,
+    val tcgplayerProductId: Long? = null,
 )
 
 /**
@@ -52,6 +57,8 @@ object TcgdexVariants {
                     sortOrder = sortOrder(v),
                     cardmarketAvg7Cents = cardmarketAverage(v, "avg7"),
                     cardmarketAvg30Cents = cardmarketAverage(v, "avg30"),
+                    cardmarketProductId = cardmarketProductId(v),
+                    tcgplayerProductId = tcgplayerProductId(v),
                 )
             }
             .sortedBy { it.sortOrder }
@@ -86,6 +93,17 @@ object TcgdexVariants {
         return keys.firstNotNullOfOrNull { TcgdexPrices.cents(cm[it]) }
     }
 
+    /** `thirdParty.cardmarket`, else the pricing block's `idProduct`. */
+    fun cardmarketProductId(v: TcgdexVariant): Long? =
+        v.thirdParty?.cardmarket ?: ((v.pricing?.get("cardmarket") as? JsonObject)?.get("idProduct") as? JsonPrimitive)?.longOrNull
+
+    /** `thirdParty.tcgplayer`, else the `productId` of the TCGplayer entry its price comes from. */
+    fun tcgplayerProductId(v: TcgdexVariant): Long? {
+        v.thirdParty?.tcgplayer?.let { return it }
+        val tp = v.pricing?.get("tcgplayer") as? JsonObject ?: return null
+        return tcgplayerKeys(v).firstNotNullOfOrNull { ((tp[it] as? JsonObject)?.get("productId") as? JsonPrimitive)?.longOrNull }
+    }
+
     /** Same product/field logic as [cardmarketEurCents], for the "avg7"/"avg30" fields. */
     fun cardmarketAverage(v: TcgdexVariant, field: String): Long? {
         val cm = v.pricing?.get("cardmarket") as? JsonObject ?: return null
@@ -99,15 +117,18 @@ object TcgdexVariants {
 
     fun tcgplayerUsdCents(v: TcgdexVariant): Long? {
         val tp = v.pricing?.get("tcgplayer") as? JsonObject ?: return null
+        return tcgplayerKeys(v).firstNotNullOfOrNull { key ->
+            (tp[key] as? JsonObject)?.let { TcgdexPrices.cents(it["marketPrice"]) ?: TcgdexPrices.cents(it["midPrice"]) }
+        }
+    }
+
+    private fun tcgplayerKeys(v: TcgdexVariant): List<String> {
         val firstEdition = "1st-edition" in v.stamp
-        val keys = when (v.type) {
+        return when (v.type) {
             "normal" -> if (firstEdition) listOf("1st-edition", "1st-edition-normal") else listOf("normal", "unlimited")
             "reverse" -> if (v.foil != null) listOf("reverse-holofoil", "holofoil") else listOf("reverse-holofoil")
             "holo" -> if (firstEdition) listOf("1st-edition-holofoil") else listOf("holofoil", "unlimited-holofoil")
             else -> emptyList()
-        }
-        return keys.firstNotNullOfOrNull { key ->
-            (tp[key] as? JsonObject)?.let { TcgdexPrices.cents(it["marketPrice"]) ?: TcgdexPrices.cents(it["midPrice"]) }
         }
     }
 

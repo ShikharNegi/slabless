@@ -50,6 +50,12 @@ object SlablessIcons {
         "M12,2a7,7 0 0 0 -4,12.7v2.3a1,1 0 0 0 1,1h6a1,1 0 0 0 1,-1v-2.3a7,7 0 0 0 -4,-12.7z " +
             "M12,4a5,5 0 0 1 2.9,9.1l-0.9,0.6v2.3h-4v-2.3l-0.9,-0.6a5,5 0 0 1 2.9,-9.1z M9,19h6v2h-6z",
     )
+    /** A box with an arrow out of its corner: opens a web page. */
+    val OpenInNew: ImageVector = icon(
+        "OpenInNew",
+        "M14,3h7v7h-2v-3.6l-8.3,8.3l-1.4,-1.4l8.3,-8.3h-3.6z" +
+            "M5,5h6v2h-6v12h12v-6h2v6a2,2 0 0 1 -2,2h-12a2,2 0 0 1 -2,-2v-12a2,2 0 0 1 2,-2z",
+    )
     val Stop: ImageVector = icon("Stop", "M6,6h12v12h-12z")
     /** A question mark in a circle: How to scan. */
     val Help: ImageVector = icon(

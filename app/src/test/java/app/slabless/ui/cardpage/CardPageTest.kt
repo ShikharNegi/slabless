@@ -248,8 +248,11 @@ class CardPageScreenTest {
                 }
             }
         }
+        // the Prices card sits above the pre-grades
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Light whitening, back top-left corner"))
         compose.onNodeWithText("Your copy in Trade").assertIsDisplayed()
         compose.onNodeWithText("Light whitening, back top-left corner").assertIsDisplayed()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Earlier check of your copy in Trade"))
         compose.onNodeWithText("Earlier check of your copy in Trade").performClick()
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Pre-grade it again"))
         compose.onNodeWithText("Pre-grade it again").performClick()

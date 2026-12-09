@@ -362,4 +362,25 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun `v19 to v20 keeps printings, with no listing numbers until the next refresh`() = runTest {
+        helper.createDatabase(dbName, 19).apply {
+            execSQL("INSERT INTO cards (id, name, set_id, set_name, number) VALUES ('s1-1', 'Card', 's1', 'Set', '1')")
+            execSQL("INSERT INTO card_variants (card_id, variant_id, type, label, sort_order, cardmarket_eur_cents) VALUES ('s1-1', 'n', 'normal', 'Normal', 0, 18)")
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 20, true).close()
+        val db = Room.databaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext, SlablessDatabase::class.java, dbName,
+        ).allowMainThreadQueries().build()
+        try {
+            val v = db.cardVariantDao().get("s1-1", "n")!!
+            assertThat(v.cardmarketEurCents).isEqualTo(18)
+            assertThat(v.cardmarketProductId).isNull()
+            assertThat(v.tcgplayerProductId).isNull()
+        } finally {
+            db.close()
+        }
+    }
 }

@@ -238,6 +238,11 @@ Data model (Room, schema JSON exported to `app/schemas/`):
   and `collection_item_id` (which copy; FK SET NULL). A pre-graded copy keeps its own row: `findMergeTarget` /
   `findIdentical` skip copies a pre-grade points at, `increment` on one adds a new row, moving one never merges it.
   Backup v8 carries the link and the copy (`BackupPreGrade.copyId`, `link`).
+- `card_variants.cardmarket_product_id` / `tcgplayer_product_id` (v20): each printing's marketplace product numbers
+  (TCGdex `thirdParty`, else the pricing block's `idProduct`/`productId`), filled by the next price refresh; not in
+  backups. The card page's Prices card (`PricesCard`, `priceBlocks`, mockup A approved Dec 2026) lists each printing's
+  Cardmarket trend and TCGplayer market price, a tap opening the listing (`PriceLinks`; Cardmarket's address needs its
+  game folder, tried on the owner's phone).
 - `cards.own_picture` (v15): the user's own picture where TCGdex has none (see Card pictures under Status).
 - `set_cards` (v16): each set's card list from TCGdex (`sets/{id}` → `cards`: id, number, name, picture, order), for set
   progress; `sets.cards_fetched_at` says when it was loaded (refreshed weekly). Not in backups (reloaded on demand).

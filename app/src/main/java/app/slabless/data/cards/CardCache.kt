@@ -53,6 +53,8 @@ class CardCache @Inject constructor(
                     pricesUpdatedAt = now,
                     cardmarketAvg7Cents = it.cardmarketAvg7Cents,
                     cardmarketAvg30Cents = it.cardmarketAvg30Cents,
+                    cardmarketProductId = it.cardmarketProductId,
+                    tcgplayerProductId = it.tcgplayerProductId,
                 )
             }
             val card = CardEntity(

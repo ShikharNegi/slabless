@@ -181,7 +181,8 @@ Last tidied: 2 Dec 2026.
 
 ### Card data
 
-- [ ] **Links to the price sources' listings** (owner, Dec 6): so a price can be checked against real listings.
+- [x] **Links to the price sources' listings** (owner, Dec 6; built Dec 9, mockup A): Prices card on the card page.
+      Both links opened the right product on the S24. Old notes:
       TCGdex gives each printing's Cardmarket `idProduct` and TCGplayer `productId`; `tcgplayer.com/product/<id>`
       works, Cardmarket's id link couldn't be checked from the PC (bot check). Mockup Dec 9 (claude.ai/artifact/8Jv6z3gES2RgDWPLhA8F8r):
       A = a Prices card on the card page (per printing, a tappable row per source), B = buttons in the ⋮ sheet. Waiting

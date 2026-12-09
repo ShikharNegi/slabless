@@ -127,7 +127,12 @@ data class TcgdexVariant(
     val stamp: List<String> = emptyList(),
     val variantId: String,
     val pricing: JsonObject? = null,
+    /** The marketplaces' own product numbers for this printing (for links to their listings). */
+    val thirdParty: TcgdexThirdParty? = null,
 )
+
+@Serializable
+data class TcgdexThirdParty(val cardmarket: Long? = null, val tcgplayer: Long? = null)
 
 @Serializable
 data class TcgdexCard(
