@@ -11,6 +11,7 @@ import app.slabless.data.cards.CardCache
 import app.slabless.data.cards.SetRepository
 import app.slabless.data.collection.CollectionRepository
 import app.slabless.data.db.entity.PriceSource
+import app.slabless.data.prices.PriceRefreshRepository.CardFetch
 import app.slabless.testing.FakeTcgdex
 import app.slabless.testing.FakeTcgdex.Companion.card
 import app.slabless.testing.MutableClock
@@ -114,6 +115,35 @@ class PriceRefreshRepositoryTest {
         assertThat(refresh.refreshStale()).isEqualTo(RefreshResult(0, 2, RefreshResult.Outcome.SERVER_UNAVAILABLE))
         tcgdex.server.close()
         assertThat(refresh.refreshStale().outcome).isEqualTo(RefreshResult.Outcome.OFFLINE)
+    }
+
+    @Test
+    fun `offline, a card from a set's list on the phone is stored without prices so it can be added`() = runTest {
+        db.setCardDao().insertAll(listOf(app.slabless.data.db.entity.SetCardEntity("s1-7", "s1", "007", "Leafling", "https://img/s1/7", 6)))
+        tcgdex.server.close()
+
+        assertThat(refresh.ensureFresh("s1-7")).isEqualTo(CardFetch.OFFLINE)
+        val stored = db.cardDao().getById("s1-7")!!
+        assertThat(stored.name).isEqualTo("Leafling")
+        assertThat(stored.number).isEqualTo("007")
+        assertThat(stored.imageSmallUrl).isEqualTo("https://img/s1/7/low.webp")
+        assertThat(stored.priceUpdatedAt).isNull()
+        // a card in no list stays unavailable
+        assertThat(refresh.ensureFresh("s9-1")).isEqualTo(CardFetch.OFFLINE)
+        assertThat(db.cardDao().getById("s9-1")).isNull()
+    }
+
+    @Test
+    fun `once added offline, the next refresh online fills in its prices`() = runTest {
+        db.setCardDao().insertAll(listOf(app.slabless.data.db.entity.SetCardEntity("a", "s1", "1", "Card a", null, 0)))
+        tcgdex.failAll = 503
+        assertThat(refresh.ensureFresh("a")).isEqualTo(CardFetch.FAILED)
+        collection.addOneOfVariant("a", "")
+        tcgdex.failAll = null
+        tcgdex.routes["cards/a"] = 200 to remoteCard("a", "1.00", "5.00")
+
+        assertThat(refresh.refreshStale().refreshed).isEqualTo(1)
+        assertThat(db.cardDao().getById("a")!!.latestPriceCents).isEqualTo(100)
     }
 
     @Test

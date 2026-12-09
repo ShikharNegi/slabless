@@ -16,6 +16,9 @@ interface SetCardDao {
     @Query("SELECT * FROM set_cards WHERE set_id = :setId ORDER BY position")
     suspend fun forSet(setId: String): List<SetCardEntity>
 
+    @Query("SELECT * FROM set_cards WHERE card_id = :cardId")
+    suspend fun getById(cardId: String): SetCardEntity?
+
     @Query("DELETE FROM set_cards WHERE set_id = :setId")
     suspend fun deleteForSet(setId: String)
 

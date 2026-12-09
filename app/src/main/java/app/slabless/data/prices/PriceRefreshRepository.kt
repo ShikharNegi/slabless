@@ -4,6 +4,7 @@ import app.slabless.data.cards.CardCache
 import app.slabless.data.db.SlablessDatabase
 import app.slabless.data.db.entity.PriceSource
 import app.slabless.data.remote.TcgdexApi
+import app.slabless.data.remote.TcgdexCardBrief
 import java.io.IOException
 import java.time.Clock
 import java.time.Duration
@@ -85,10 +86,26 @@ class PriceRefreshRepository @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
+            if (cached == null) storeFromSetList(cardId)
             CardFetch.OFFLINE
         } catch (e: HttpException) {
-            if (e.code() == 404) CardFetch.NOT_FOUND else CardFetch.FAILED
+            if (e.code() == 404) {
+                CardFetch.NOT_FOUND
+            } else {
+                if (cached == null) storeFromSetList(cardId)
+                CardFetch.FAILED
+            }
         }
+    }
+
+    /**
+     * Offline (or TCGdex down) and the card isn't stored: if a set's card list on the phone has it (set page), keep
+     * its name, number and picture so the page opens and it can be added. No prices or versions yet: those come
+     * with the next refresh online (a stored card with no price check counts as stale).
+     */
+    private suspend fun storeFromSetList(cardId: String) {
+        val listed = db.setCardDao().getById(cardId) ?: return
+        cache.storeBriefs(listOf(TcgdexCardBrief(listed.cardId, listed.localId, listed.name, listed.image)))
     }
 
     /** Today's history entries for each owned variant (and card-level for unset variants). */

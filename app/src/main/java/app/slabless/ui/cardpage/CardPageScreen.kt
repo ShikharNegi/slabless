@@ -270,7 +270,8 @@ fun CardPageContent(
                     Text(
                         when (fetch) {
                             null -> "Updating prices…"
-                            CardFetch.OFFLINE -> "Offline · prices from ${card.priceUpdatedAt?.let { formatUpdated(it, now) } ?: "earlier"}"
+                            CardFetch.OFFLINE -> card.priceUpdatedAt?.let { "Offline · prices from ${formatUpdated(it, now)}" }
+                                ?: "Offline · prices load once you're online"
                             else -> card.priceUpdatedAt?.let { "Prices updated ${formatUpdated(it, now)}" } ?: "No prices yet"
                         },
                         style = MaterialTheme.typography.bodySmall,

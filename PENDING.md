@@ -88,6 +88,10 @@ Last tidied: 2 Dec 2026.
       (3× the file) showed no clear gain in the experiment (card-videos23/24). The switch in Settings → Debug stays.
 
 ## App work
+- [x] **Offline: a set page's card you don't own couldn't be added** (owner, Dec 9: "You're offline"). Now stored from the
+      set's card list (name, number, picture, no prices) so the page opens and + adds it; prices and versions come with the
+      next refresh online. The copy stays "Variant not set" until changed with ⋮.
+- [ ] **Owner: check it on the S24**: flight mode → Collection → Sets → a set → a card you don't own → +.
 - [ ] **Back/forward screen transitions look wonky** (owner, Dec 9): going back to a previous screen animates
       oddly. Look at the NavHost's enter/exit/pop transitions (and the floating bar during them). Later.
 - [x] Play Store graphics regenerated (Dec 9) in the default theme and the new look (floating bar, grid Collection).
