@@ -384,7 +384,7 @@ class StoreGraphicsTest {
     }
 
     @Test
-    fun `2 collection`() = shot("screenshot-2-collection", "Every card, sorted into binders", "List, grid or by set, sorted by value") {
+    fun `2 collection`() = shot("screenshot-2-collection", "Every card, sorted into binders", "Card pictures, a page per set, sorted by value") {
         fun chip(filter: BinderFilter, label: String, color: String?, cards: List<OwnedCard>) =
             BinderChip(filter, label, color, cards.sumOf { it.quantity }, cards.sumOf { (it.latestPriceCents ?: 0) * it.quantity })
         val chips = listOf(chip(BinderFilter.All, "All", null, collection)) +

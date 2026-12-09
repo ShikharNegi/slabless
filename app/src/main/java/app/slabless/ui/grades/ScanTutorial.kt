@@ -75,9 +75,9 @@ import app.slabless.ui.components.ControlShape
 enum class TutorialStep(val title: String, val body: String, val good: String, val avoid: String, val picture: String) {
     SURFACE(
         "Pick a plain surface",
-        "A matte, plain surface makes the card's edges easy to find. Put the card in the middle, with a hand's width of surface all around.",
+        "Take the card out of its sleeve or top loader first. A matte, plain surface makes the card's edges easy to find. Put the card in the middle, with a hand's width of surface all around.",
         "desk mat, plain cloth, smooth board in one colour",
-        "textured or patterned mats, strong wood grain, the table's edge in view",
+        "a sleeve or top loader, textured or patterned mats, strong wood grain, the table's edge in view",
         "A card in the middle of a plain table, with space all around it",
     ),
     LIGHT(

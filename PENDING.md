@@ -88,8 +88,10 @@ Last tidied: 2 Dec 2026.
       (3× the file) showed no clear gain in the experiment (card-videos23/24). The switch in Settings → Debug stays.
 
 ## App work
-- [ ] Play Store graphics and README screenshots still show the old amber Classic default: regenerate them in the
-      blue logo-colour default (`StoreGraphicsTest` + `scripts/store_graphics.py`) before the next store update.
+- [ ] **Back/forward screen transitions look wonky** (owner, Dec 9): going back to a previous screen animates
+      oddly. Look at the NavHost's enter/exit/pop transitions (and the floating bar during them). Later.
+- [x] Play Store graphics regenerated (Dec 9) in the default theme and the new look (floating bar, grid Collection).
+- [ ] **Owner: upload the 8 new screenshots** (`docs/play-store/graphics/`) to the store listing with 0.2.0.
 
 ### Pre-grade
 
@@ -121,9 +123,14 @@ Last tidied: 2 Dec 2026.
       still clean.
 - [ ] **A tester's feedback (voice note, Dec 8): get their pre-grades first** (share → Full report (PDF), plus
       which build). Nothing to replay without videos: a Play build keeps none.
-      - Card in a sleeve: the outline went round the sleeve, not the card. Detect a sleeve (a clear plastic edge a
-        few mm outside the card) or tell the user to take it out (tutorial step 1, the Ready screen).
-      - Same card out of the sleeve: the back always came out 10. Which part: centering, corners, Surface?
+      - Card in a sleeve: the outline went round the sleeve, not the card. Owner (Dec 9): no sleeve detection, set the
+        expectation instead: the tutorial's first step now says to take the card out of its sleeve or top loader.
+      - Same card out of the sleeve: the back always came out 10. Looked into Dec 9 (no tester files, so the owner's
+        12 pre-grades on the S24): it's the back's centering. Backs are allowed up to 75/25 for a 10 (grading
+        convention), and every back measured 51–56% (lines checked on the saved back pictures: on the border's inner
+        edge, right). The back's corners and edges are only graded in a Detailed check (owner's: back corners 7–8 in 5
+        of 7); in a quick check the back gives only centering (10) and Surface (9). Not a bug. Possible: say on the
+        result page that backs are allowed up to 75/25, and that a quick check doesn't look at corners and edges.
       - Some cards: left/right centering looked wrong. The card is the 30th's reprint of an e-Card-era card. Checked
         Dec 8 (owner ran the tester's photo through Check a photo on the S24, pre-grade 12): the app measured what's
         printed (front L 7.25 / R 3.20 / T 3.10 / B 6.50 mm; by eye on the saved picture ≈7 / 3.2 / 3.4 / 8). The
@@ -172,8 +179,9 @@ Last tidied: 2 Dec 2026.
 
 - [ ] **Links to the price sources' listings** (owner, Dec 6): so a price can be checked against real listings.
       TCGdex gives each printing's Cardmarket `idProduct` and TCGplayer `productId`; `tcgplayer.com/product/<id>`
-      works, Cardmarket's id link couldn't be checked from the PC (bot check). Needs a mockup (card page, maybe the
-      scan review), then a phone check of both links.
+      works, Cardmarket's id link couldn't be checked from the PC (bot check). Mockup Dec 9 (claude.ai/artifact/8Jv6z3gES2RgDWPLhA8F8r):
+      A = a Prices card on the card page (per printing, a tappable row per source), B = buttons in the ⋮ sheet. Waiting
+      for the owner's pick, then a phone check of both links.
 
 - [ ] **Owner: send TCGdex the MEP scans** (optional): TCGdex has no picture for any of the 112 MEP Black Star Promos
       (Dec 2026). Their FAQ (tcgdex.dev/faq) says pictures go through their Discord. Once added, they replace your own
