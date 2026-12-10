@@ -11,8 +11,9 @@ interface ReprintPictureDao {
     @Query("SELECT * FROM reprint_pictures WHERE card_id = :cardId")
     suspend fun get(cardId: String): ReprintPictureEntity?
 
-    @Query("SELECT card_id FROM reprint_pictures WHERE card_id IN (:cardIds)")
-    suspend fun checkedOf(cardIds: List<String>): List<String>
+    /** Cards looked up already: found, or not found since [notFoundSince] (older "not found" answers are asked again). */
+    @Query("SELECT card_id FROM reprint_pictures WHERE card_id IN (:cardIds) AND (image IS NOT NULL OR checked_at >= :notFoundSince)")
+    suspend fun checkedOf(cardIds: List<String>, notFoundSince: Long): List<String>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(row: ReprintPictureEntity)

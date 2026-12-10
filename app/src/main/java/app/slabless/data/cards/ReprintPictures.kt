@@ -30,7 +30,7 @@ class ReprintPictures @Inject constructor(
         if (db.setDao().classicCollections().none { it.id == setId }) return
         val missing = db.setCardDao().forSet(setId).filter { it.image == null }.map { it.cardId }
         if (missing.isEmpty()) return
-        val checked = db.reprintPictureDao().checkedOf(missing).toSet()
+        val checked = db.reprintPictureDao().checkedOf(missing, notFoundSince()).toSet()
         for ((i, id) in missing.filterNot { it in checked }.withIndex()) {
             if (i > 0) delay(PACING_MS)
             if (!resolve(id)) return // offline: try again next time
@@ -40,10 +40,13 @@ class ReprintPictures @Inject constructor(
     /** One card (its page opened): looked up if it's a Classic Collection reprint with no picture. False when offline. */
     suspend fun resolveCard(cardId: String): Boolean {
         val card = db.cardDao().getById(cardId) ?: return true
-        if (card.imageSmallUrl != null || db.reprintPictureDao().get(cardId) != null) return true
+        if (card.imageSmallUrl != null || db.reprintPictureDao().checkedOf(listOf(cardId), notFoundSince()).isNotEmpty()) return true
         if (db.setDao().classicCollections().none { it.id == card.setId }) return true
         return resolve(cardId)
     }
+
+    /** "Not found" answers older than a week, or from before the matching last changed, are asked again. */
+    private fun notFoundSince(): Long = maxOf(clock.millis() - RETRY_NOT_FOUND_MS, MATCHING_CHANGED_AT)
 
     private suspend fun resolve(cardId: String): Boolean = try {
         val reprint = api.card(cardId)
@@ -73,8 +76,12 @@ class ReprintPictures @Inject constructor(
     private suspend fun findOriginal(reprint: TcgdexCard): TcgdexCard? {
         val classic = db.setDao().classicCollections().map { it.id }.toSet()
         val queries = listOfNotNull(
-            // first word only: older sets spell "Genesect-EX" where the reprint has "Genesect EX"
-            reprint.illustrator?.let { suspend { api.searchByName("like:${reprint.name.substringBefore(' ')}", perPage = 50, illustrator = "eq:$it") } },
+            // a name of several words by its first word only: older sets spell "Genesect-EX" where the reprint has
+            // "Genesect EX"; a one-word name exactly ("like:N" would find every name with an n in it)
+            reprint.illustrator?.let {
+                val name = if (' ' in reprint.name) "like:${reprint.name.substringBefore(' ')}" else "eq:${reprint.name}"
+                suspend { api.searchByName(name, perPage = 50, illustrator = "eq:$it") }
+            },
             reprint.hp?.let { suspend { api.searchByName("eq:${reprint.name}", perPage = 50, hp = "eq:$it") } },
         )
         val seen = HashSet<String>()
@@ -107,6 +114,9 @@ class ReprintPictures @Inject constructor(
         private fun plain(name: String) = name.filter(Char::isLetterOrDigit).lowercase()
 
         private const val PACING_MS = 300L
+        private const val RETRY_NOT_FOUND_MS = 7L * 24 * 60 * 60 * 1000
+        /** Bump when the matching improves, so cards it failed on before are tried again: Dec 10 2026 (one-word names). */
+        private const val MATCHING_CHANGED_AT = 1796860980000L
         /** At most this many printings' details per reprint (a common name has dozens). */
         private const val MAX_DETAILS = 8
     }

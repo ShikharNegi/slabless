@@ -16,7 +16,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ReprintPicturesTest {
     private val db = inMemoryDatabase()
-    private val clock = MutableClock()
+    private val clock = MutableClock(java.time.Instant.parse("2026-12-20T10:00:00Z"))
     private val tcgdex = FakeTcgdex()
     private val api = tcgdex.api()
     private val pictures = ReprintPictures(api, db, clock)
@@ -39,7 +39,7 @@ class ReprintPicturesTest {
     @Test
     fun `a reprint with no picture borrows its original's and is called a reprint`() = runTest {
         classicSet()
-        tcgdex.routes["cards?name=like%3AFlareon&pagination%3AitemsPerPage=50&illustrator=eq%3AA.%20Artist"] = 200 to
+        tcgdex.routes["cards?name=eq%3AFlareon&pagination%3AitemsPerPage=50&illustrator=eq%3AA.%20Artist"] = 200 to
             "[" + brief("other-2", "2", "Flareon", "https://img/other/2") + "," + brief("old-4", "4", "Flareon", "https://img/old/4") + "," +
             brief("anni-c-001", "001", "Flareon", null) + "]"
         tcgdex.routes["cards/other-2"] = 200 to printed("other-2", "other", "https://img/other/2", attack = "Quick Attack")
@@ -72,7 +72,7 @@ class ReprintPicturesTest {
     @Test
     fun `no original found is remembered, and the card keeps no picture`() = runTest {
         classicSet()
-        tcgdex.routes["cards?name=like%3AFlareon&pagination%3AitemsPerPage=50&illustrator=eq%3AA.%20Artist"] = 200 to "[]"
+        tcgdex.routes["cards?name=eq%3AFlareon&pagination%3AitemsPerPage=50&illustrator=eq%3AA.%20Artist"] = 200 to "[]"
         tcgdex.routes["cards?name=eq%3AFlareon&pagination%3AitemsPerPage=50&hp=eq%3A120"] = 200 to "[]"
         pictures.resolveSet("anni-c")
         assertThat(db.reprintPictureDao().get("anni-c-001")!!.image).isNull()
@@ -80,6 +80,9 @@ class ReprintPicturesTest {
         tcgdex.routes.clear()
         pictures.resolveSet("anni-c") // not asked again
         assertThat(tcgdex.unmapped).isEmpty()
+        clock.advanceDays(8) // but a week on it is
+        pictures.resolveSet("anni-c")
+        assertThat(tcgdex.unmapped).contains("cards/anni-c-001")
     }
 
     @Test
