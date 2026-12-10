@@ -68,7 +68,7 @@ def self_check():
 def main():
     self_check()
     args = [a for a in sys.argv[1:] if a != "--once"]
-    folder = Path(args[0] if args else "D:/Slabless-recordings")
+    folder = Path(args[0] if args else "F:/Slabless/recordings")
     folder.mkdir(parents=True, exist_ok=True)
     print(f"Copying the S24's recordings to {folder}", flush=True)
     seen, problem = {}, None

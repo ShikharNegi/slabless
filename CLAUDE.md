@@ -898,7 +898,7 @@ today).
 - Play Store graphics (`StoreGraphicsTest`, 8 screenshots, mockup approved Dec 2026: the real screens in a captioned phone frame, the
   default theme dark, floating bar (regenerated Dec 9), invented card names and `AbstractCards` pictures): `./gradlew testDebugUnitTest -Pscreenshots --tests
   "app.slabless.ui.store.*"`, then `python scripts/store_graphics.py` → `docs/play-store/graphics/` (24-bit PNGs)
-- Copy the S24's debug recordings to `D:/Slabless-recordings` as they're made (the phone keeps the newest 12 videos):
+- Copy the S24's debug recordings to `F:/Slabless/recordings` as they're made (the phone keeps the newest 12 videos):
   `python scripts/pull_recordings.py` (leave it running; `--once` for what's there now)
 - Screenshots of Home in every theme + Settings (Robolectric/Roborazzi, no emulator):
   `./gradlew testDebugUnitTest -Pscreenshots` → `app/build/outputs/roborazzi/`
