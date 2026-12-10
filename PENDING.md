@@ -99,6 +99,7 @@ Last tidied: 2 Dec 2026.
       ~1.7 mm frame) and measure the print's shift; screenshot prototype agreed within 0.14 mm left/right, 0.9 mm
       top/bottom (not good enough yet). **Owner: record 6–8 full-art cards on the S24, each on the dark and the light
       mat, Detailed check on, linked to the right card; note which look off-centre and which way.**
+      Run `python scripts/pull_recordings.py` meanwhile (the phone keeps only 12 videos, a detailed check makes 10).
 - [ ] **TCGdex: the 30th's B/G/R cards' pictures are missing on their server** (the list points to them, 404): tell
       TCGdex with the MEP pictures; the app shows its empty frame meanwhile.
 - [ ] **Owner: check the 30th Classic Collection on the S24**: open the set (pictures fill in over ~30 s the first time),
