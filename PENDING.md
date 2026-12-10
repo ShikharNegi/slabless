@@ -21,7 +21,7 @@ Last tidied: 2 Dec 2026.
       scanner, to measure how often the right card wins (harness written, not committed: `ZzCardPictureBench`, an
       instrumented test started with `adb shell am instrument`, never `connectedAndroidTest`, which uninstalls the app
       and its data; results in the app's `files/scan-bench/`); (4) replay corpus of the owner's logged scans
-      (`D:/Slabless Videos/scan-corpus/cases.tsv`: log, the phone's LOOKUP time, right card; `ZzScanCorpus`, not
+      (`F:/Slabless/Test Videos/scan-corpus/cases.tsv`: log, the phone's LOOKUP time, right card; `ZzScanCorpus`, not
       committed, TCGdex answers kept in `http/`, compared with the last run). Dec 7: 66 of 68 right (alone or in Pick
       version); the 2 misses are lookups made just after switching cards, scored with the previous card's text (the
       text window keeps 5 s): clear it when the number read changes? (5) picture comparison when the text can't decide.
