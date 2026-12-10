@@ -109,6 +109,11 @@ class SetPageViewModel @Inject constructor(
             _load.value = repository.ensureCards(setId)
             // a Classic Collection set: its reprints with no picture borrow their original's (looked up once)
             reprintPictures.resolveSet(setId)
+            // a set with its own Classic Collection shows it at the end of its page
+            repository.classicOf(setId)?.let { classic ->
+                repository.ensureCards(classic.id)
+                reprintPictures.resolveSet(classic.id)
+            }
         }
     }
 }
@@ -145,13 +150,16 @@ fun SetPageContent(page: SetPageModel?, load: SetProgressRepository.ListLoad?, o
         },
     ) { padding ->
         if (page == null) return@Scaffold
-        val tiles = page.tiles.filter {
+        fun List<SetTile>.shown() = filter {
             when (show) {
                 SetShow.ALL -> true
                 SetShow.HAVE -> it.owned > 0
                 SetShow.MISSING -> it.owned == 0
             }
         }
+        val tiles = page.tiles.shown()
+        val classic = page.classic?.takeIf { it.tiles.isNotEmpty() }
+        val classicTiles = classic?.tiles?.shown().orEmpty()
         LazyVerticalGrid(
             columns = GridCells.Fixed(4),
             modifier = Modifier.fillMaxSize().padding(padding),
@@ -165,6 +173,10 @@ fun SetPageContent(page: SetPageModel?, load: SetProgressRepository.ListLoad?, o
                 item(span = { GridItemSpan(maxLineSpan) }) { ShowSwitch(page, show) { show = it } }
             }
             items(tiles, key = { it.cardId ?: "slot-${it.label}" }) { tile -> Tile(tile, onOpenCard) }
+            if (classic != null) {
+                item(span = { GridItemSpan(maxLineSpan) }) { ClassicHeader(classic) }
+                items(classicTiles, key = { it.cardId ?: "classic-slot-${it.label}" }) { tile -> Tile(tile, onOpenCard) }
+            }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Text(
                     when {
@@ -179,6 +191,27 @@ fun SetPageContent(page: SetPageModel?, load: SetProgressRepository.ListLoad?, o
                 )
             }
         }
+    }
+}
+
+/** The set's own Classic Collection, after its cards: its name and how many of it you have. */
+@Composable
+private fun ClassicHeader(classic: SetPageModel) {
+    val colors = SlablessTheme.colors
+    Column(Modifier.padding(top = 16.dp)) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                classic.name, style = MaterialTheme.typography.titleMedium, color = colors.text,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
+            classic.printedTotal?.let {
+                Text("${classic.owned} / $it", style = MaterialTheme.typography.bodyMedium.mono(), color = colors.mutedText)
+            }
+        }
+        Text(
+            "Reprints in the same packs, numbered on their own",
+            style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
+        )
     }
 }
 
@@ -252,9 +285,9 @@ private fun ShowSwitch(page: SetPageModel, show: SetShow, onShow: (SetShow) -> U
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         listOf(
-            SetShow.ALL to "All ${page.tiles.size}",
-            SetShow.HAVE to "Have ${page.haveCount}",
-            SetShow.MISSING to "Missing ${page.missingCount}",
+            SetShow.ALL to "All ${page.tiles.size + (page.classic?.tiles?.size ?: 0)}",
+            SetShow.HAVE to "Have ${page.haveCount + (page.classic?.haveCount ?: 0)}",
+            SetShow.MISSING to "Missing ${page.missingCount + (page.classic?.missingCount ?: 0)}",
         ).forEach { (option, label) ->
             val on = show == option
             Box(

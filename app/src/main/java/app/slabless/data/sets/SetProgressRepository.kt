@@ -13,7 +13,10 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import retrofit2.HttpException
 
@@ -34,11 +37,24 @@ class SetProgressRepository @Inject constructor(
     /** Every set in the local set list, by id (names, codes, release dates). */
     fun observeSets(): Flow<Map<String, SetEntity>> = db.setDao().observeAll().map { sets -> sets.associateBy { it.id } }
 
-    fun observePage(setId: String): Flow<SetPageModel> = combine(
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observePage(setId: String): Flow<SetPageModel> =
+        db.setDao().observeAll().map { SetProgress.classicOf(setId, it)?.id }.distinctUntilChanged().flatMapLatest { classicId ->
+            if (classicId == null) {
+                observeOne(setId)
+            } else {
+                combine(observeOne(setId), observeOne(classicId)) { page, classic -> page.copy(classic = classic) }
+            }
+        }
+
+    private fun observeOne(setId: String): Flow<SetPageModel> = combine(
         db.setDao().observe(setId),
         db.setCardDao().observeForSet(setId),
         collection.observeCollection().map { cards -> cards.filter { it.setId == setId } },
     ) { set, list, owned -> SetProgress.page(setId, set, list, owned) }
+
+    /** The set's Classic Collection, if it has one (from the local set list). */
+    suspend fun classicOf(setId: String): SetEntity? = SetProgress.classicOf(setId, db.setDao().classicCollections())
 
     /** Loads the set's card list (and its details) if it was never loaded or is over a week old. One request at most. */
     suspend fun ensureCards(setId: String): ListLoad {

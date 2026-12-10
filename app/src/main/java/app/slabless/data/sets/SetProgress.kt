@@ -64,6 +64,11 @@ data class SetPageModel(
     val tiles: List<SetTile>,
     /** The card list has been loaded at least once. */
     val listKnown: Boolean,
+    /**
+     * The set's own Classic Collection (30th Celebration → 30th Classic Collection), shown at the end of its page:
+     * sold in the same packs, but TCGdex files it as a set of its own. Null when the set has none.
+     */
+    val classic: SetPageModel? = null,
 ) {
     val hasTotal: Boolean get() = (printedTotal ?: 0) > 0
     val complete: Boolean get() = hasTotal && owned >= printedTotal!!
@@ -74,6 +79,13 @@ data class SetPageModel(
 
 /** Pure set-progress maths, so it's tested without a database. */
 object SetProgress {
+
+    /**
+     * A set's Classic Collection: one named "… Classic Collection" whose TCGdex id starts with the set's own
+     * ("30th" → "30th-c", "cel25" → "cel25cc").
+     */
+    fun classicOf(setId: String, sets: Collection<SetEntity>): SetEntity? =
+        sets.firstOrNull { it.id != setId && it.id.startsWith(setId) && it.name.endsWith("Classic Collection") }
 
     /** The number within the set, or null when outside 1..[printedTotal] (or not a plain number). */
     fun numberInSet(number: String, printedTotal: Int?): Int? {

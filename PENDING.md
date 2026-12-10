@@ -92,6 +92,9 @@ Last tidied: 2 Dec 2026.
       set's card list (name, number, picture, no prices) so the page opens and + adds it; prices and versions come with the
       next refresh online. The copy stays "Variant not set" until changed with ⋮.
 - [x] **Classic Collection reprints show their original's picture** (owner, Dec 9), named "(reprint)".
+- [x] **30th Celebration's page shows its Classic Collection at the end** (owner, Dec 10).
+- [ ] **TCGdex: the 30th's B/G/R cards' pictures are missing on their server** (the list points to them, 404): tell
+      TCGdex with the MEP pictures; the app shows its empty frame meanwhile.
 - [ ] **Owner: check the 30th Classic Collection on the S24**: open the set (pictures fill in over ~30 s the first time),
       then a card page; say if any shows the wrong original. MEP promos and the Mega Evolution Energies still have no
       pictures (TCGdex has none, no permitted source): name tiles or TCGplayer pictures still to decide.

@@ -100,4 +100,14 @@ class SetProgressTest {
         assertThat(page.extraInList).isNull()
         assertThat(page.listKnown).isFalse()
     }
+
+    @Test
+    fun `a set's own Classic Collection is found by id and name`() {
+        fun set(id: String, name: String) = app.slabless.data.db.entity.SetEntity(id, name, 30, 30, listedAt = 0)
+        val sets = listOf(set("30th", "30th Celebration"), set("30th-c", "30th Classic Collection"), set("cel25", "Celebrations"), set("cel25cc", "Celebrations Classic Collection"), set("sv01", "Starter"))
+        assertThat(SetProgress.classicOf("30th", sets)?.id).isEqualTo("30th-c")
+        assertThat(SetProgress.classicOf("cel25", sets)?.id).isEqualTo("cel25cc")
+        assertThat(SetProgress.classicOf("sv01", sets)).isNull()
+        assertThat(SetProgress.classicOf("30th-c", sets)).isNull()
+    }
 }

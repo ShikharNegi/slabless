@@ -770,7 +770,9 @@ today).
   apart, so a set is complete without them; promos (no printed total) show a count. `SetProgress` (pure, tested) does
   the maths. Tap a set → `SetPageScreen` (`SetPageRoute(setId)`; also from the set line on a card page): progress card,
   All / Have / Missing, a 4-column grid of every card by number (yours in colour, ×N; missing faded with a dashed
-  outline; tap opens the card page, which fetches an unowned card). `SetProgressRepository.ensureCards` loads the list
+  outline; tap opens the card page, which fetches an unowned card). A set with its own Classic Collection (TCGdex files
+  it apart: "30th" → "30th-c", `SetProgress.classicOf`) shows it at the end of its page under its name, with its own
+  count (`SetPageModel.classic`; All/Have/Missing count both). `SetProgressRepository.ensureCards` loads the list
   on first open (one request), weekly after; offline before that the page shows numbered slots 1..total.
 - Collection value over time (mockup approved Dec 2026; `data/value`, `ui/value`): Home's value card draws a 30-day
   line (`ValueLine`, accent with a fading fill) and opens the Collection value page (`ValueRoute`): value, change over
