@@ -136,7 +136,7 @@ Last tidied: 2 Dec 2026.
 - [ ] **Fewer frames in the bottom close-ups** (video3/4: 5–6 of 15 lined up, and the bottom-right matched the print
       in none): enough to grade, worth a look.
 - [ ] **Older recordings** (card-videos8–25) aren't on this PC, so the Nov 30 close-up changes weren't re-checked on
-      them; if they're still somewhere, put them in `D:\Slabless Videos`. Also needed to re-check the Dec 8 surface
+      them; if they're still somewhere, put them in `F:\Slabless\Test Videos`. Also needed to re-check the Dec 8 surface
       print rule (along-print only): card-videos19's back scratch still found, c14 back damage, clean backs c16/c17
       still clean.
 - [ ] **A tester's feedback (voice note, Dec 8): get their pre-grades first** (share → Full report (PDF), plus
