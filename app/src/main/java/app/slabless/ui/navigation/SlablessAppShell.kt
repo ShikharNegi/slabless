@@ -38,6 +38,15 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.collection.CollectionScreen
 import app.slabless.ui.grades.GradesScreen
@@ -116,13 +125,19 @@ fun SlablessAppShell(
         NavHost(
             navController,
             startDestination = HomeRoute,
+            // forward: the new screen slides in over the old one; back: the reverse; tabs: a quick fade (Android's
+            // default is a slow cross-fade of see-through screens, which read as two screens on top of each other)
+            enterTransition = { if (switchesTab()) fadeIn(tween(TAB_MS)) else slideInHorizontally(tween(SLIDE_MS)) { it } },
+            exitTransition = { if (switchesTab()) fadeOut(tween(TAB_MS)) else slideOutHorizontally(tween(SLIDE_MS)) { -it / 4 } },
+            popEnterTransition = { if (switchesTab()) fadeIn(tween(TAB_MS)) else slideInHorizontally(tween(SLIDE_MS)) { -it / 4 } },
+            popExitTransition = { if (switchesTab()) fadeOut(tween(TAB_MS)) else slideOutHorizontally(tween(SLIDE_MS)) { it } },
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(hazeState)
                 .background(SlablessTheme.colors.background)
                 .padding(top = padding.calculateTopPadding(), bottom = if (showBar) 0.dp else systemNavigation),
         ) {
-            composable<HomeRoute> {
+            screen<HomeRoute> {
                 HomeScreen(
                     onSearch = { navController.navigate(SearchRoute()) },
                     onScan = { navController.navigate(ScanRoute) },
@@ -136,7 +151,7 @@ fun SlablessAppShell(
                     },
                 )
             }
-            composable<CollectionRoute> {
+            screen<CollectionRoute> {
                 CollectionScreen(
                     onScan = { navController.navigate(ScanRoute) },
                     onSearch = { navController.navigate(SearchRoute()) },
@@ -147,7 +162,7 @@ fun SlablessAppShell(
                     onOpenTrade = { navController.navigate(TradeSheetRoute) },
                 )
             }
-            composable<SetsRoute> { entry ->
+            screen<SetsRoute> { entry ->
                 val route = entry.toRoute<SetsRoute>()
                 SetsScreen(
                     binderId = route.binderId,
@@ -157,7 +172,7 @@ fun SlablessAppShell(
                     onOpenSet = { id -> navController.navigate(SetPageRoute(id)) },
                 )
             }
-            composable<GradesRoute> {
+            screen<GradesRoute> {
                 GradesScreen(
                     onNew = { navController.navigate(PreGradeFlowRoute()) },
                     onOpen = { id -> navController.navigate(PreGradeResultRoute(id)) },
@@ -165,14 +180,14 @@ fun SlablessAppShell(
                     onPhotoCheck = { navController.navigate(PhotoCheckRoute()) },
                 )
             }
-            composable<PhotoCheckRoute> {
+            screen<PhotoCheckRoute> {
                 PhotoCheckScreen(
                     onClose = { navController.popBackStack() },
                     // like the video flow: Back from the result goes to Grades, not to the photo picker
                     onDone = { id -> navController.navigate(PreGradeResultRoute(id)) { popUpTo<PhotoCheckRoute> { inclusive = true } } },
                 )
             }
-            composable<PreGradeFlowRoute> { entry ->
+            screen<PreGradeFlowRoute> { entry ->
                 val cardId = entry.toRoute<PreGradeFlowRoute>().cardId
                 PreGradeFlowScreen(
                     onClose = { navController.popBackStack() },
@@ -189,7 +204,7 @@ fun SlablessAppShell(
                     },
                 )
             }
-            composable<PreGradeAnalysingRoute> {
+            screen<PreGradeAnalysingRoute> {
                 PreGradeAnalysingScreen(
                     onDone = { navController.leaveAnalysis() },
                     onResult = { id ->
@@ -198,7 +213,7 @@ fun SlablessAppShell(
                     onDeleted = { navController.popBackStack() },
                 )
             }
-            composable<PreGradeResultRoute> { entry ->
+            screen<PreGradeResultRoute> { entry ->
                 val id = entry.toRoute<PreGradeResultRoute>().id
                 PreGradeResultScreen(
                     onClose = { navController.popBackStack() },
@@ -209,12 +224,12 @@ fun SlablessAppShell(
                     onVideoCheck = { cardId -> navController.navigate(PreGradeFlowRoute(cardId)) },
                 )
             }
-            composable<LinkCardRoute> { LinkCardScreen(onClose = { navController.popBackStack() }) }
-            composable<PreGradeAddFlawRoute> { AddFlawScreen(onClose = { navController.popBackStack() }) }
-            composable<PreGradeAdjustRoute> { PreGradeAdjustScreen(onClose = { navController.popBackStack() }) }
-            composable<SettingsRoute> { SettingsScreen(onRememberedSpots = { navController.navigate(RememberedSpotsRoute) }) }
-            composable<RememberedSpotsRoute> { RememberedSpotsScreen(onBack = { navController.popBackStack() }) }
-            composable<ScanRoute> {
+            screen<LinkCardRoute> { LinkCardScreen(onClose = { navController.popBackStack() }) }
+            screen<PreGradeAddFlawRoute> { AddFlawScreen(onClose = { navController.popBackStack() }) }
+            screen<PreGradeAdjustRoute> { PreGradeAdjustScreen(onClose = { navController.popBackStack() }) }
+            screen<SettingsRoute> { SettingsScreen(onRememberedSpots = { navController.navigate(RememberedSpotsRoute) }) }
+            screen<RememberedSpotsRoute> { RememberedSpotsScreen(onBack = { navController.popBackStack() }) }
+            screen<ScanRoute> {
                 ScanScreen(
                     onBack = { navController.popBackStack() },
                     onTypeIt = { navController.navigate(SearchRoute()) },
@@ -222,7 +237,7 @@ fun SlablessAppShell(
                     onReview = { navController.navigate(ScanReviewRoute) },
                 )
             }
-            composable<ScanReviewRoute> {
+            screen<ScanReviewRoute> {
                 ScanReviewScreen(
                     onBack = { navController.popBackStack() },
                     onSearch = { query -> navController.navigate(SearchRoute(query)) },
@@ -230,14 +245,14 @@ fun SlablessAppShell(
                     onDone = { navController.popBackStack<ScanRoute>(inclusive = true) },
                 )
             }
-            composable<SearchRoute> {
+            screen<SearchRoute> {
                 SearchScreen(
                     onBack = { navController.popBackStack() },
                     onOpenCard = { id -> navController.navigate(CardPageRoute(id)) },
                 )
             }
-            composable<PendingScanRoute> { PendingScanScreen(onClose = { navController.popBackStack() }) }
-            composable<CardPageRoute> { entry ->
+            screen<PendingScanRoute> { PendingScanScreen(onClose = { navController.popBackStack() }) }
+            screen<CardPageRoute> { entry ->
                 val cardId = entry.toRoute<CardPageRoute>().cardId
                 CardPageScreen(
                     onClose = { navController.popBackStack() },
@@ -248,20 +263,20 @@ fun SlablessAppShell(
                     onOpenSet = { setId -> navController.navigate(SetPageRoute(setId)) },
                 )
             }
-            composable<ValueRoute> {
+            screen<ValueRoute> {
                 ValueScreen(onBack = { navController.popBackStack() }, onOpenCard = { id -> navController.navigate(CardPageRoute(id)) })
             }
-            composable<SetPageRoute> {
+            screen<SetPageRoute> {
                 SetPageScreen(onBack = { navController.popBackStack() }, onOpenCard = { id -> navController.navigate(CardPageRoute(id)) })
             }
-            composable<ManageBindersRoute> {
+            screen<ManageBindersRoute> {
                 ManageBindersScreen(
                     onBack = { navController.popBackStack() },
                     onChooseCover = { id -> navController.navigate(BinderCoverRoute(id)) },
                 )
             }
-            composable<BinderCoverRoute> { BinderCoverScreen(onClose = { navController.popBackStack() }) }
-            composable<TradeSheetRoute> {
+            screen<BinderCoverRoute> { BinderCoverScreen(onClose = { navController.popBackStack() }) }
+            screen<TradeSheetRoute> {
                 TradeSheetScreen(
                     onBack = { navController.popBackStack() },
                     onFindCard = { navController.navigate(SearchRoute(forTrade = true)) },
@@ -302,6 +317,17 @@ internal fun NavHostController.leaveAnalysis() {
     popBackStack<PreGradeAnalysingRoute>(inclusive = true)
     navigateTopLevel(TopLevelDestination.GRADES)
 }
+
+private const val SLIDE_MS = 300
+private const val TAB_MS = 150
+
+/** Both ends of the move are tabs of the bottom bar. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.switchesTab() =
+    listOf(initialState, targetState).all { e -> TopLevelDestination.entries.any { e.destination.hasRoute(it.route::class) } }
+
+/** A destination drawn on the theme's background, so the screen under it doesn't show through while it slides. */
+private inline fun <reified T : Any> NavGraphBuilder.screen(noinline content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit) =
+    composable<T> { entry -> Box(Modifier.fillMaxSize().background(SlablessTheme.colors.background)) { content(entry) } }
 
 fun NavHostController.navigateTopLevel(destination: TopLevelDestination) {
     navigate(destination.route) {

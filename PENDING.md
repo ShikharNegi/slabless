@@ -111,8 +111,9 @@ Last tidied: 2 Dec 2026.
       then a card page; say if any shows the wrong original. MEP promos and the Mega Evolution Energies still have no
       pictures (TCGdex has none, no permitted source): name tiles or TCGplayer pictures still to decide.
 - [ ] **Owner: check it on the S24**: flight mode → Collection → Sets → a set → a card you don't own → +.
-- [ ] **Back/forward screen transitions look wonky** (owner, Dec 9): going back to a previous screen animates
-      oddly. Look at the NavHost's enter/exit/pop transitions (and the floating bar during them). Later.
+- [ ] **Owner: check the screen transitions on the S24** (Dec 11): opening a screen slides it in from the right, Back
+      slides it out, tabs fade quickly. Was: **Back/forward screen transitions look wonky** (owner, Dec 9): going back to a previous screen animates
+      oddly. Fixed: Android's default 700 ms cross-fade of see-through screens.
 - [x] Play Store graphics regenerated (Dec 9) in the default theme and the new look (floating bar, grid Collection).
 - [ ] **Owner: upload the 8 new screenshots** (`docs/play-store/graphics/`) to the store listing with 0.2.0.
 

@@ -896,6 +896,9 @@ today).
   new" once (`RELEASES` in `WhatsNew.kt`, last one seen in DataStore `whats_new_seen`; not on a fresh install); also
   Settings → About → What's new. Every new `versionCode` needs its `RELEASES` entry (`WhatsNewTest`); its `playNotes`
   go in Play Console's release notes.
+- Screen transitions (`SlablessAppShell`, owner Dec 11): a screen opened slides in from the right over the last one, Back
+  slides it out; switching tabs is a 150 ms fade. Destinations use `screen<T>` (a `composable<T>` on the theme's
+  background, so the screen beneath doesn't show through while one slides).
 - `README.md` is the public overview (features, privacy, build commands); keep it in step with big
   features. No trademarked names in it (same rule as the app).
 - Camera/OCR can only be verified on a real device (no emulator in CI/cloud sessions).
