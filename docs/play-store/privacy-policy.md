@@ -1,6 +1,6 @@
 # Slabless privacy policy
 
-_Last updated: 2 December 2026_
+_Last updated: 11 December 2026_
 
 Slabless is a free app for trading card collectors, made by Shikhar Singh Negi ("I"). This policy explains what happens to
 your information when you use it. The short version: there are no accounts, no ads and no analytics of my own.

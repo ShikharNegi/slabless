@@ -101,7 +101,7 @@ Last tidied: 2 Dec 2026.
 - [x] **"Update available" on Home and "What's new" after an update** (owner, Dec 11). Version raised to 0.3.0 (code 4).
 - [ ] **Owner: check the update banner** on the S26 at the release after 0.3.0 (Play only shows it for a newer version
       than the one installed, and 0.3.0 is the first that asks).
-- [ ] **Publish the privacy page again** (stills kept up to 2 days, Play update check) before uploading 0.3.0, and check
+- [ ] **Owner: before uploading 0.3.0**, check the Data safety form in Play Console against
       `docs/play-store/data-safety.md` covers the update check (Play: device metadata, app version).
 - [x] **Picking the card comes first on the pre-grade report**, with why it matters for full-art cards, and Grades says "Pick your card" (owner, Dec 11).
 - [x] **Pre-grade report: why a corner or edge lost points is said in its own section** (owner, Dec 11), not at the top.
