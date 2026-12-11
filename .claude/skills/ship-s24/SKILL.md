@@ -8,6 +8,6 @@ Work in `D:/Slabless-ui` (branch `ui/floating-bar`).
 1. Update `PENDING.md` (and `CLAUDE.md` if behaviour changed) for this change. Remove scratch tests (`Zz*.kt`).
 2. Commit only this work's files with a clear message, ending with the attribution lines from the system reminder.
 3. Run `python -u scripts/ship.py` in the background. It runs the tests, builds, pushes to main and installs on the S24
-   only. It stops before pushing if a test fails for any reason other than the known Windows ones.
+   only. It stops before pushing if any test fails.
 4. Report what it printed: pushed commit, installed or not, anything that stopped it. Fix a stop and run it again;
    never work around it with a direct push or install.

@@ -2,6 +2,8 @@ package app.slabless.data.db
 
 import androidx.room.Room
 import androidx.room.testing.MigrationTestHelper
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.slabless.data.db.entity.PendingScanEntity
@@ -18,7 +20,13 @@ class MigrationTest {
     private val dbName = "migration-test.db"
 
     @get:Rule
-    val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), SlablessDatabase::class.java)
+    val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), SlablessDatabase::class.java, emptyList()) { config ->
+        // Room compares this name with what follows the last "/" of the file's path, which on Windows is the whole path
+        val path = config.context.getDatabasePath(config.name).path
+        object : SupportSQLiteOpenHelper by FrameworkSQLiteOpenHelperFactory().create(config) {
+            override val databaseName = path.substringAfterLast('/')
+        }
+    }
 
     @Test
     fun `v1 to v3 keeps the collection and adds the new tables`() = runTest {
@@ -328,7 +336,7 @@ class MigrationTest {
     @Test
     fun `v17 to v18 keeps pre-grades and leaves their front layout to be looked at`() = runTest {
         helper.createDatabase(dbName, 17).apply {
-            execSQL("INSERT INTO pre_grades (id, image_key, created_at, front_left, front_right, front_top, front_bottom) VALUES (1, 'k', 5, 730, 320, 310, 650)")
+            execSQL("INSERT INTO pre_grades (id, image_key, created_at, front_left, front_right, front_top, front_bottom, has_back) VALUES (1, 'k', 5, 730, 320, 310, 650, 0)")
             close()
         }
         helper.runMigrationsAndValidate(dbName, 18, true).close()
