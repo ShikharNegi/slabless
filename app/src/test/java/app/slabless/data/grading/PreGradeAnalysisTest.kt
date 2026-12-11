@@ -102,7 +102,7 @@ class PreGradeAnalysisTest {
         }
         .setWorkerFactory(object : WorkerFactory() {
             override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker =
-                PreGradeAnalysisWorker(appContext, workerParameters, repo, fakeCloseUps, notifications, clock)
+                PreGradeAnalysisWorker(appContext, workerParameters, repo, fakeCloseUps, notifications, clock) {}
         })
         .build()
 

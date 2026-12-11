@@ -715,7 +715,8 @@ today).
   `PreGradePrintCentering`: picture → view by SIFT, the official frame's inner edge (`frame`: a clear jump of the share
   of the side that isn't its colour; hand-read values matched within ~1 px, 0.1 mm) minus the card's cut edge
   (12 pieces per side, best-fit step, median of ≥ 4 views) = the border. Stored via `adjust()`: lines and picture
-  moved, outline doubt cleared, views deleted (also by a hand adjustment or after 2 days). Unsure → unchanged.
+  moved, outline doubt cleared, views deleted (after any finished attempt, a hand adjustment or 2 days). Unsure → unchanged. While a
+  detailed check's close-ups are analysed it waits (`PreGradeAnalysisWorker` schedules it at the end).
 - e-Card layout fronts (`ECardLayout`, mockup approved Dec 2026): cards printed for the e-Reader (and their reprints) have
   a dot-code strip in the left border and a dot band along the bottom, so left/bottom are wider by design (catalogue
   pictures: L 6.6 / R 2.2 mm). Recognised on save when left − right is 2–7 mm and the left border's rows repeat

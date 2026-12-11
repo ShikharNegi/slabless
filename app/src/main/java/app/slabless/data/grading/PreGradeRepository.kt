@@ -229,6 +229,8 @@ class PreGradeRepository internal constructor(
      */
     private fun viewsDir(key: String) = File(viewsBase, key)
 
+    fun dropViews(row: PreGradeEntity) = viewsDir(row.imageKey).deleteRecursively()
+
     fun hasViews(row: PreGradeEntity) = viewsDir(row.imageKey).exists()
 
     /**

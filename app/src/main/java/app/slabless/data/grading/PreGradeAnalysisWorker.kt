@@ -46,6 +46,7 @@ class PreGradeAnalysisWorker @AssistedInject constructor(
     private val closeUps: CloseUpVideos,
     private val notifications: PreGradeNotifications,
     private val clock: Clock,
+    private val linkScheduler: PreGradeLinkScheduler,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
@@ -59,7 +60,7 @@ class PreGradeAnalysisWorker @AssistedInject constructor(
         return try {
             val maps = HashMap<Pair<CardFace, CardCorner>, FlawMap>()
             for ((i, p) in pending.withIndex()) {
-                val centering = (if (p.face == CardFace.FRONT) (repository.get(id) ?: row).frontCentering() else row.backCentering()) ?: continue
+                val centering = (if (p.face == CardFace.FRONT) row.frontCentering() else row.backCentering()) ?: continue
                 // the side's saved picture, to place each frame by the card's print (only the current framing)
                 val picture = repository.sideImage(row, back = p.face == CardFace.BACK)?.takeIf { it.margin == CardGeometry.MARGIN_PX }?.file
                 closeUps.analyze(p.video, p.quarter, centering, picture)?.let { maps[p.face to p.quarter] = it }
@@ -67,6 +68,7 @@ class PreGradeAnalysisWorker @AssistedInject constructor(
                 foreground(id, i + 1, pending.size, started)
             }
             repository.finishAnalysis(id, maps)
+            linkScheduler.scheduleLink() // a full-art front can now be measured on its print
             repository.get(id)?.let { done ->
                 val e = repository.estimate(done)
                 notifications.ready(id, e?.let { ReportContent.range(it) }, e?.let { readyDetail(it) })

@@ -1,6 +1,9 @@
 package app.slabless.data.grading
 
+import android.util.Log
+import app.slabless.BuildConfig
 import app.slabless.data.db.SlablessDatabase
+import app.slabless.data.db.entity.PreGradeStatus
 import app.slabless.data.db.entity.CardEntity
 import app.slabless.di.IoDispatcher
 import java.io.IOException
@@ -20,17 +23,22 @@ class PreGradePrintCentering @Inject constructor(
     /** False: a picture couldn't be fetched, try again later. */
     suspend fun measureLinked(): Boolean = withContext(io) {
         for (row in db.preGradeDao().all()) {
-            val card = row.cardId?.takeIf { repository.hasViews(row) }?.let { db.cardDao().getById(it) } ?: continue
+            // close-ups are lined up against the saved picture: not changed under them (their worker schedules this again)
+            if (row.status == PreGradeStatus.ANALYSING || !repository.hasViews(row)) continue
+            val card = row.cardId?.let { db.cardDao().getById(it) } ?: continue
             // TCGdex's own picture only: the app's other fallbacks are the user's photo or another printing's picture
-            val url = card.imageLargeUrl?.takeIf { card.isFullArt } ?: continue
+            val url = card.imageLargeUrl?.takeIf { card.isFullArt }
             val official = try {
-                http.newCall(Request.Builder().url(url).build()).execute().use { r ->
+                if (url == null) null else http.newCall(Request.Builder().url(url).build()).execute().use { r ->
                     if (r.isSuccessful) r.body?.bytes() else if (r.code >= 500 || r.code == 429) return@withContext false else null
                 }
             } catch (e: IOException) {
                 return@withContext false
             }
+            val before = row.frontCentering()
             if (official != null) repository.measureOnPrint(row.id, official)
+            repository.dropViews(row)
+            if (BuildConfig.DEBUG) Log.d("PrintCentering", "${card.id}: url $url, ${official?.size} bytes, $before -> ${repository.get(row.id)?.frontCentering()}")
         }
         true
     }

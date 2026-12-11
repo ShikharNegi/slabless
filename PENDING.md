@@ -96,8 +96,8 @@ Last tidied: 2 Dec 2026.
 - [x] **Full-art fronts: centering from the print** (Dec 11; see CLAUDE.md "Full-art centering"). Over the owner's 4
       cards on a dark and a light mat the two now agree within 3 points (top/bottom had differed by up to 18).
 - [ ] **Owner: pre-grade a full-art card on the S24 with this build**, online and linked to its card; a few seconds after
-      it's linked the lines should sit on the printed border. Pre-grades made before can't be measured again.
-      Limit: a picture whose outline was off by several mm (the Mew on the dark mat) still shows the card cut off.
+      it's linked (Detailed check: after its close-ups are analysed) the lines should sit on the printed border. Pre-grades made before can't be measured again.
+      Limit: a picture whose outline was off by several mm still shows the card cut off.
 - [ ] **TCGdex: the 30th's B/G/R cards' pictures are missing on their server** (the list points to them, 404): tell
       TCGdex with the MEP pictures; the app shows its empty frame meanwhile.
 - [ ] **Owner: check the 30th Classic Collection on the S24**: open the set (pictures fill in over ~30 s the first time),
