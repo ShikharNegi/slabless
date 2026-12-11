@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.slabless.data.collection.CollectionSort
 import app.slabless.data.trade.TradeLook
@@ -77,6 +78,16 @@ class SettingsRepository @Inject constructor(
         }
         .distinctUntilChanged()
 
+    /** The newest version code whose "What's new" was shown; null before the first time. */
+    val whatsNewSeen: Flow<Int?> = dataStore.data
+        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+        .map { it[WHATS_NEW_SEEN] }
+        .distinctUntilChanged()
+
+    suspend fun setWhatsNewSeen(versionCode: Int) {
+        dataStore.edit { it[WHATS_NEW_SEEN] = versionCode }
+    }
+
     suspend fun setTradeLook(look: TradeLook) {
         dataStore.edit {
             it[TRADE_TITLE] = look.title
@@ -124,6 +135,7 @@ class SettingsRepository @Inject constructor(
         val PREGRADE_TUTORIAL_SEEN = booleanPreferencesKey("pregrade_tutorial_seen")
         val NOTIFICATIONS_ASKED = booleanPreferencesKey("notifications_asked")
         val ANALYSIS_VIDEO = booleanPreferencesKey("debug_analysis_video")
+        val WHATS_NEW_SEEN = intPreferencesKey("whats_new_seen")
         val TRADE_TITLE = stringPreferencesKey("trade_title")
         val TRADE_NOTE = stringPreferencesKey("trade_note")
         val TRADE_STYLE = stringPreferencesKey("trade_style")

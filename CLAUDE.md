@@ -890,6 +890,12 @@ today).
   under it on the card page only. `CardCache.store` clears the column once TCGdex has a picture; `cleanUp` (app start)
   deletes files nothing points at and forgets pictures whose file is gone. Backup v10 carries the name, zip backups
   the file (`card-pictures/<file>`).
+- App updates (mockup approved Dec 2026; `ui/updates`): Home shows "Update available" when Google Play says a newer
+  version is out (Play Core `app-update`, asked each time Home opens; only copies installed from Play, so never debug
+  builds); Update opens the Play listing, Later hides it until the app restarts. After an update Home shows "What's
+  new" once (`RELEASES` in `WhatsNew.kt`, last one seen in DataStore `whats_new_seen`; not on a fresh install); also
+  Settings → About → What's new. Every new `versionCode` needs its `RELEASES` entry (`WhatsNewTest`); its `playNotes`
+  go in Play Console's release notes.
 - `README.md` is the public overview (features, privacy, build commands); keep it in step with big
   features. No trademarked names in it (same rule as the app).
 - Camera/OCR can only be verified on a real device (no emulator in CI/cloud sessions).

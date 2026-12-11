@@ -36,6 +36,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.compose.ui.platform.LocalContext
+import app.slabless.ui.updates.UpdateBanner
+import app.slabless.ui.updates.UpdatesViewModel
+import app.slabless.ui.updates.WhatsNewSheet
+import app.slabless.ui.updates.openPlayStore
 import app.slabless.theme.PreviewPalettes
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.components.SlablessCard
@@ -68,10 +74,23 @@ fun HomeScreen(
     onOpenPreGrade: (id: Long, inProgress: Boolean) -> Unit,
     onOpenValue: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
+    updates: UpdatesViewModel = hiltViewModel(),
 ) {
     // collectAsStateWithLifecycle stops collecting while the app is in the background.
     val state by viewModel.state.collectAsStateWithLifecycle()
-    state?.let { HomeContent(it, onSearch, onScan, onPreGrade, onSeeAll, onOpenGrades, onOpenCard, onOpenPreGrade, onOpenValue) }
+    val updateAvailable by updates.updateAvailable.collectAsStateWithLifecycle()
+    val news by updates.news.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    LifecycleResumeEffect(updates) {
+        updates.check()
+        onPauseOrDispose {}
+    }
+    state?.let {
+        HomeContent(it, onSearch, onScan, onPreGrade, onSeeAll, onOpenGrades, onOpenCard, onOpenPreGrade, onOpenValue) {
+            if (updateAvailable) UpdateBanner(onUpdate = { openPlayStore(context) }, onLater = updates::later)
+        }
+    }
+    if (news.isNotEmpty()) WhatsNewSheet(news, onDismiss = updates::newsSeen)
 }
 
 /** Stateless UI: easy to preview and test because it only takes data and callbacks. */
@@ -86,6 +105,7 @@ fun HomeContent(
     onOpenCard: (String) -> Unit = {},
     onOpenPreGrade: (id: Long, inProgress: Boolean) -> Unit = { _, _ -> },
     onOpenValue: () -> Unit = {},
+    banner: @Composable () -> Unit = {},
 ) {
     Column(
         Modifier
@@ -94,6 +114,7 @@ fun HomeContent(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         SlablessLogo()
+        banner()
         SearchBox(onClick = onSearch)
         ValueCard(state.summary, onOpenValue)
         ActionButtons(onScan, onPreGrade)

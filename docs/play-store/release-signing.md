@@ -73,3 +73,7 @@ The first upload is where Play App Signing is set up: keep "Let Google manage an
 
 Raise `versionCode` (and usually `versionName`) in `app/build.gradle.kts`: Play refuses an upload whose `versionCode`
 it has already seen.
+
+Then add the version to `RELEASES` in `ui/updates/WhatsNew.kt` (a test fails until you do): the app shows it as
+"What's new" after the update. Put the same list in Play Console's release notes, which is what the app's "Update
+available" banner leads to.

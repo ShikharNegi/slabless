@@ -44,6 +44,9 @@ model and app version) and an identifier for this installation of the app. This 
 and to improve ML Kit; it doesn't include your pictures or the text read from them. See Google's
 [ML Kit terms](https://developers.google.com/ml-kit/terms) and [privacy policy](https://policies.google.com/privacy).
 
+**Update check (Google Play).** If you installed Slabless from Google Play, it asks the Play Store app on your phone
+whether a newer version is out. Google Play handles that check, using device details and the app's version.
+
 **Backups you make.** "Export backup" and "Export as spreadsheet" save a file wherever you choose (for example your
 Downloads folder or Google Drive). Nothing is uploaded unless you choose a cloud location yourself.
 

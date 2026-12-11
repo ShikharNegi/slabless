@@ -20,8 +20,8 @@ android {
         applicationId = "app.slabless"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.2.0"
+        versionCode = 4
+        versionName = "0.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -167,6 +167,8 @@ dependencies {
     // the floating bar's frosted glass: blurs the screen behind it (Android 12+)
     implementation(libs.haze)
     implementation(libs.haze.blur)
+    // asks Google Play whether a newer version is out (copies installed from Play only)
+    implementation(libs.play.app.update)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
 

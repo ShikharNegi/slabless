@@ -63,6 +63,13 @@ import app.slabless.theme.SlablessTheme
 import app.slabless.theme.ThemePalette
 import app.slabless.theme.toColor
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.TextButton
+import app.slabless.ui.updates.RELEASES
+import app.slabless.ui.updates.WhatsNewSheet
 
 @Composable
 fun SettingsScreen(
@@ -210,6 +217,11 @@ fun SettingsContent(
                     versionLine(app.slabless.BuildConfig.VERSION_NAME, app.slabless.BuildConfig.GIT_COMMIT),
                     style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
                 )
+                var showNews by rememberSaveable { mutableStateOf(false) }
+                TextButton(onClick = { showNews = true }, contentPadding = PaddingValues(0.dp), modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("What's new", color = colors.accentText)
+                }
+                if (showNews) WhatsNewSheet(RELEASES) { showNews = false }
             }
         }
     }
