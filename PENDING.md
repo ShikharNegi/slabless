@@ -215,9 +215,7 @@ Last tidied: 2 Dec 2026.
 - [ ] Maybe: **smaller install** (feedback, Dec 4: ~45 MB installed, ~20 MB download): a slimmer OpenCV build. Not
       before launch; see `docs/feedback.md`.
 - [ ] Lint: 6 "use the KTX function" suggestions in `ui/grades/share/PreGradeReport.kt`.
-- [ ] **`MigrationTest` fails on this Windows PC** (all of them, also before v16): Room's `MigrationTestHelper`
-      refuses the full database path Robolectric gives it ("This driver is configured to open a database named …").
-      Worth a fix (or a check that it passes elsewhere) so the migration tests run again.
+- [x] **Unit tests on Windows**: the 19 that always failed (`MigrationTest`, DataStore) pass.
 - [ ] **3 DataStore tests fail on this PC** (`SettingsRepositoryTest`, `ThemeRepositoryTest`; also before Dec 2's
       changes): "Unable to rename … test.preferences_pb.tmp", a Windows file-locking problem in the tests' DataStore.
 
