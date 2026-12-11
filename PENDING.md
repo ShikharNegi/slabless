@@ -216,8 +216,6 @@ Last tidied: 2 Dec 2026.
       before launch; see `docs/feedback.md`.
 - [ ] Lint: 6 "use the KTX function" suggestions in `ui/grades/share/PreGradeReport.kt`.
 - [x] **Unit tests on Windows**: the 19 that always failed (`MigrationTest`, DataStore) pass.
-- [ ] **3 DataStore tests fail on this PC** (`SettingsRepositoryTest`, `ThemeRepositoryTest`; also before Dec 2's
-      changes): "Unable to rename … test.preferences_pb.tmp", a Windows file-locking problem in the tests' DataStore.
 
 ## Showcase (for the resume)
 
