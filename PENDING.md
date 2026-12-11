@@ -101,7 +101,7 @@ Last tidied: 2 Dec 2026.
 - [x] **"Update available" on Home and "What's new" after an update** (owner, Dec 11). Version raised to 0.3.0 (code 4).
 - [ ] **Owner: check the update banner** on the S26 at the release after 0.3.0 (Play only shows it for a newer version
       than the one installed, and 0.3.0 is the first that asks).
-- [ ] **Owner: before uploading 0.3.0**, check the Data safety form in Play Console against
+- [x] **Owner: before uploading 0.3.0**, check the Data safety form in Play Console against
       `docs/play-store/data-safety.md` covers the update check (Play: device metadata, app version).
 - [x] **Picking the card comes first on the pre-grade report**, with why it matters for full-art cards, and Grades says "Pick your card" (owner, Dec 11).
 - [x] **Pre-grade report: why a corner or edge lost points is said in its own section** (owner, Dec 11), not at the top.
@@ -250,11 +250,11 @@ is public, the privacy policy is live at https://shikharnegi.github.io/slabless/
       now. Ideas: card groups, collectors' communities, tester-swap groups. Add testers' countries to the track (only
       India and Ireland were set). Then "Apply for production" (asks how testing went and what changed).
 - [ ] Each new upload needs a higher `versionCode` (`app/build.gradle.kts`).
-- [ ] **Owner: upload 0.3.0 (version code 4)** to closed testing: `D:/Slabless-release/slabless-0.3.0-4.aab` (Dec 11, main at
+- [x] **Owner: upload 0.3.0 (version code 4)** (on the S26 from Play, Dec 11) to closed testing: `D:/Slabless-release/slabless-0.3.0-4.aab` (Dec 11, main at
       c43367d, upload key). Includes everything in 0.2.0.
-- [ ] **Owner: upload 0.2.0 (version code 3)** to closed testing: `D:/Slabless-release/slabless-0.2.0-3.aab` (Dec 9,
+- [x] **Owner: upload 0.2.0 (version code 3)** to closed testing: `D:/Slabless-release/slabless-0.2.0-3.aab` (Dec 9,
       main at 3779d71, upload key; the new look checked on the S24 by the owner). It includes everything in 0.1.1.
-- [ ] (Superseded by 0.2.0 if not uploaded yet) **Owner: upload 0.1.1 (version code 2)** to closed testing: `build/play/slabless-0.1.1-code2.aab` (Dec 7, from
+- [x] (Superseded by 0.2.0 if not uploaded yet) **Owner: upload 0.1.1 (version code 2)** to closed testing: `build/play/slabless-0.1.1-code2.aab` (Dec 7, from
       main at the scanner fixes; signed with the upload key). Release notes idea: "Better card scanning: misread
       numbers, cards in top loaders, and a picture list when only the name can be read." Phones: the S24 Ultra
       keeps debug builds (adb), the S26 Ultra only Play builds: once Google delivers 0.1.1, scan a few cards on the S26
