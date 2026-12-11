@@ -226,7 +226,6 @@ class SurfaceSectionTest {
         val events = mutableListOf<String>()
         show(ui(marks, answers), actions = ResultActions(onClearAnswer = { face, mark -> events += "$face $mark" }))
         compose.onNodeWithContentDescription("Surface: 7").assertIsDisplayed()
-        compose.onNodeWithText("Front surface: light dent (you confirmed it)").assertIsDisplayed()
         compose.onNodeWithText("Front · 7").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("1 · Dent, light").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Lowers Surface to 7").performScrollTo().assertIsDisplayed()

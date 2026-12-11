@@ -607,7 +607,13 @@ class PreGradeScreensTest {
         val ui = PreGradeResultUi(
             PreGradeWithCard(entity, card = null),
             SideUi(null, Centering(2.5, 2.5, 3.0, 2.3, 1.0)),
-            SideUi(null, Centering(3.1, 3.2, 3.5, 3.7, 1.0)),
+            SideUi(
+                app.slabless.data.grading.SideImage(File("back.jpg"), app.slabless.grading.CardGeometry.MARGIN_PX), Centering(3.1, 3.2, 3.5, 3.7, 1.0),
+                android.graphics.Bitmap.createBitmap(
+                    app.slabless.grading.CardGeometry.FRAMED_WIDTH_PX, app.slabless.grading.CardGeometry.FRAMED_HEIGHT_PX,
+                    android.graphics.Bitmap.Config.ARGB_8888,
+                ).asImageBitmap(),
+            ),
             estimate = app.slabless.data.grading.estimateOf(entity),
         )
         compose.setContent {
@@ -617,11 +623,13 @@ class PreGradeScreensTest {
         }
         compose.onNodeWithText("8–9").assertIsDisplayed()
         compose.onNodeWithText("Most likely 8").assertIsDisplayed()
-        compose.onNodeWithText("What's holding it back").assertIsDisplayed()
+        compose.onNodeWithText("What's holding it back").assertDoesNotExist() // each reason is in its section
         compose.onNodeWithContentDescription("Corners: 8").assertIsDisplayed()
         compose.onNodeWithContentDescription("Surface: not checked").assertIsDisplayed()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_estimate_light.png")
         // tapping the reason jumps to its finding
+        compose.onNodeWithText("Back top right corner", substring = true).performScrollTo()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_corner_reason_light.png")
         compose.onNodeWithText("Back top right corner", substring = true).performClick()
         compose.onNodeWithText("Back · top right corner").assertIsDisplayed()
     }

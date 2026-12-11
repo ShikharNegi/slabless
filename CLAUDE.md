@@ -563,7 +563,8 @@ today).
   surface marks ringed. Pan/zoom maths is pure (`ViewerTransform`: pinch keeps the point under the fingers, the
   picture stays within the area between the top bar and bottom panel). Back/Close returns to the page.
   Result page (`PreGradeResultContent`, scrolling Column so anchors work): warning → name/date →
-  estimate card (range, most likely, confidence, tappable "what's holding it back") → 4 sub-grade
+  estimate card (range, most likely, confidence; why a corner or edge is below 10
+  is said under its crops instead: owner, Dec 11) → 4 sub-grade
   tiles (tap = jump) → Centering (per side, grade, Adjust lines) → Corners/Edges (crops with grades;
   fold to one line when nothing flagged) → Surface (`SurfaceSection`, below) → Findings (crop of the saved
   picture around each flagged corner/edge mark, `GradeEstimator.markInPicture`). After a detailed

@@ -448,7 +448,7 @@ private fun ShareOption(title: String, detail: String, onClick: () -> Unit) {
     }
 }
 
-/** Section anchors the sub-grade tiles and "what's holding it back" lines jump to. */
+/** Section anchors the sub-grade tiles and the reasons jump to. */
 private object Anchor {
     const val CENTERING = "centering"
     const val CORNERS = "corners"
@@ -464,7 +464,7 @@ private object Anchor {
     fun finding(face: CardFace, spot: String) = "finding-${face.name}-$spot"
 }
 
-/** One flagged corner or edge under Findings, with the anchor "what's holding it back" jumps to. */
+/** One flagged corner or edge under Findings, with the anchor its reason jumps to. */
 private data class Finding(val r: ReportFinding, val anchor: String)
 
 private fun findingsOf(e: GradeEstimate): List<Finding> =
@@ -554,11 +554,7 @@ fun PreGradeResultContent(
         } else if (photo) {
             PhotoEstimateCard(e, ui.front.graded, ui.back?.graded)
         } else {
-            EstimateCard(e, sides.filter { it.second.edgesUnclear != null }.map { it.first }, ui.surface?.toCheck ?: 0, { jump(Anchor.SURFACE) }) { reason ->
-                val spot = reason.corner?.name ?: reason.edge?.name
-                val key = if (reason.face != null && spot != null) Anchor.finding(reason.face, spot) else Anchor.of(reason.category)
-                jump(if (anchors.containsKey(key)) key else Anchor.of(reason.category))
-            }
+            EstimateCard(e, sides.filter { it.second.edgesUnclear != null }.map { it.first }, ui.surface?.toCheck ?: 0) { jump(Anchor.SURFACE) }
             SubGradeTiles(e) { jump(Anchor.of(it)) }
         }
 
@@ -569,6 +565,17 @@ fun PreGradeResultContent(
         }
 
         val withPictures = sides.filter { it.second.bitmap != null }
+        // why a corner or edge is below 10, under its grades; a tap shows its finding (or hand-added flaw)
+        @Composable
+        fun Reasons(category: GradeCategory, face: CardFace) {
+            if (photo) return
+            e?.reasons.orEmpty().filter { it.category == category && it.face == face }.forEach { r ->
+                ReasonRow(r) {
+                    val key = Anchor.finding(face, r.corner?.name ?: r.edge!!.name)
+                    jump(if (anchors.containsKey(key)) key else Anchor.FINDINGS)
+                }
+            }
+        }
         SectionTitle("Corners", e?.categories?.get(GradeCategory.CORNERS), Modifier.anchor(Anchor.CORNERS))
         val cornerGrades = e?.corners.orEmpty()
         FoldableSection(
@@ -588,6 +595,7 @@ fun PreGradeResultContent(
                         // after a detailed check, corners whose close-up couldn't be lined up show "–"
                         val labels = ReportContent.cornerGrades(face, cornerGrades, measured)
                         CornerCrops(side.bitmap!!, side.image!!.margin, face.label, grades = labels.grades) { actions.onZoom(ZoomTarget(face, it, CORNER_ZOOM)) }
+                        Reasons(GradeCategory.CORNERS, face)
                         if (side.edgesUnclear != null) CropsMayBeOff()
                         val missing = labels.missing
                         if (missing.isNotEmpty()) {
@@ -601,6 +609,8 @@ fun PreGradeResultContent(
                 }
             }
         }
+
+        sides.filter { it.second.bitmap == null }.forEach { (face, _) -> Reasons(GradeCategory.CORNERS, face) }
 
         SectionTitle("Edges", e?.categories?.get(GradeCategory.EDGES), Modifier.anchor(Anchor.EDGES))
         val edgeGrades = e?.edges.orEmpty()
@@ -621,11 +631,13 @@ fun PreGradeResultContent(
                         EdgeStrips(side.bitmap!!, side.image!!.margin, face.label, grades = edgeGrades.filter { it.face == face }.associate { it.edge to it.grade }) {
                             actions.onZoom(ZoomTarget(face, it, EDGE_ZOOM))
                         }
+                        Reasons(GradeCategory.EDGES, face)
                         if (side.edgesUnclear != null) CropsMayBeOff()
                     }
                 }
             }
         }
+        sides.filter { it.second.bitmap == null }.forEach { (face, _) -> Reasons(GradeCategory.EDGES, face) }
 
         if (!photo) FullCheckSections(ui, e, findings, actions) { key -> Modifier.anchor(key) }
 
@@ -764,7 +776,7 @@ private fun FoldableSection(summary: String?, startOpen: Boolean, enabled: Boole
 }
 
 @Composable
-private fun EstimateCard(e: GradeEstimate, doubtful: List<CardFace>, toCheck: Int, onSurface: () -> Unit, onReason: (GradeReason) -> Unit) {
+private fun EstimateCard(e: GradeEstimate, doubtful: List<CardFace>, toCheck: Int, onSurface: () -> Unit) {
     val colors = SlablessTheme.colors
     val range = ReportContent.range(e)
     // A big slab label: the accent frame and a filled strip, like the label on a graded card's case.
@@ -808,25 +820,24 @@ private fun EstimateCard(e: GradeEstimate, doubtful: List<CardFace>, toCheck: In
                     style = MaterialTheme.typography.bodySmall, color = colors.text,
                 )
             }
-            if (e.reasons.isNotEmpty()) {
-                HorizontalDivider(Modifier.padding(top = 8.dp), color = colors.border)
-                Text("What's holding it back", style = MaterialTheme.typography.bodyMedium, color = colors.mutedText, modifier = Modifier.padding(top = 4.dp))
-                e.reasons.take(4).forEach { r ->
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Show") { onReason(r) },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text("${r.grade}", style = MaterialTheme.typography.bodyMedium.mono().copy(fontWeight = FontWeight.Medium), color = colors.text)
-                        Text(r.text, style = MaterialTheme.typography.bodyMedium, color = colors.text, modifier = Modifier.weight(1f))
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.mutedText)
-                    }
-                }
-            } else {
-                Text("Nothing flagged.", style = MaterialTheme.typography.bodyMedium, color = colors.mutedText)
-            }
+            if (e.reasons.isEmpty()) Text("Nothing flagged.", style = MaterialTheme.typography.bodyMedium, color = colors.mutedText)
         }
       }
+    }
+}
+
+/** One line of why a corner or edge isn't a 10. */
+@Composable
+private fun ReasonRow(r: GradeReason, onClick: () -> Unit) {
+    val colors = SlablessTheme.colors
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Show") { onClick() },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("${r.grade}", style = MaterialTheme.typography.bodyMedium.mono().copy(fontWeight = FontWeight.Medium), color = colors.text)
+        Text(r.text, style = MaterialTheme.typography.bodyMedium, color = colors.text, modifier = Modifier.weight(1f))
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.mutedText)
     }
 }
 
