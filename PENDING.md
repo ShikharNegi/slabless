@@ -250,6 +250,8 @@ is public, the privacy policy is live at https://shikharnegi.github.io/slabless/
       now. Ideas: card groups, collectors' communities, tester-swap groups. Add testers' countries to the track (only
       India and Ireland were set). Then "Apply for production" (asks how testing went and what changed).
 - [ ] Each new upload needs a higher `versionCode` (`app/build.gradle.kts`).
+- [ ] **Owner: upload 0.3.0 (version code 4)** to closed testing: `D:/Slabless-release/slabless-0.3.0-4.aab` (Dec 11, main at
+      c43367d, upload key). Includes everything in 0.2.0.
 - [ ] **Owner: upload 0.2.0 (version code 3)** to closed testing: `D:/Slabless-release/slabless-0.2.0-3.aab` (Dec 9,
       main at 3779d71, upload key; the new look checked on the S24 by the owner). It includes everything in 0.1.1.
 - [ ] (Superseded by 0.2.0 if not uploaded yet) **Owner: upload 0.1.1 (version code 2)** to closed testing: `build/play/slabless-0.1.1-code2.aab` (Dec 7, from
