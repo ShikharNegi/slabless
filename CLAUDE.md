@@ -897,6 +897,8 @@ today).
   upload key when `slablessUpload{StoreFile,StorePassword,KeyAlias,KeyPassword}` are set in the user-level
   `~/.gradle/gradle.properties` (never in the repo), else unsigned; `-PdebugSignedRelease` signs a release build with
   the debug key to try it on a phone (`docs/play-store/release-signing.md`).
+- Ship (tests, build, push to main, install on the S24): `python scripts/ship.py` (skill `ship-s24`). A hook
+  (`scripts/guard_phone_install.py`, set up in `D:\Slabless\.claude\settings.local.json`) blocks installs anywhere else.
 - Play bundle: `./gradlew bundleRelease` → `app/build/outputs/bundle/release/app-release.aab`.
 - Privacy policy page: `python scripts/build_privacy_page.py` → `build/site/privacy/index.html` (refuses while
   placeholders are left; `--draft` to preview).
