@@ -59,7 +59,7 @@ class PreGradeAnalysisWorker @AssistedInject constructor(
         return try {
             val maps = HashMap<Pair<CardFace, CardCorner>, FlawMap>()
             for ((i, p) in pending.withIndex()) {
-                val centering = (if (p.face == CardFace.FRONT) row.frontCentering() else row.backCentering()) ?: continue
+                val centering = (if (p.face == CardFace.FRONT) (repository.get(id) ?: row).frontCentering() else row.backCentering()) ?: continue
                 // the side's saved picture, to place each frame by the card's print (only the current framing)
                 val picture = repository.sideImage(row, back = p.face == CardFace.BACK)?.takeIf { it.margin == CardGeometry.MARGIN_PX }?.file
                 closeUps.analyze(p.video, p.quarter, centering, picture)?.let { maps[p.face to p.quarter] = it }

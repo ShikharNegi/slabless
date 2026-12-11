@@ -24,6 +24,8 @@ class SideAnalysis(
     val outline: OutlineCheck? = null,
     /** Lines that caught the light across frames ([SurfaceCheck]); null if too few frames lined up. */
     val surface: SurfaceResult? = null,
+    /** Views (JPEG, framed like [bestWarps]) spread over the recording, for [PrintCentering]. */
+    val views: List<ByteArray> = emptyList(),
 ) {
     val cardFound: Boolean get() = bestWarps.isNotEmpty()
 
@@ -202,10 +204,11 @@ class SideAnalyzer(
                 fits.forEach { it?.release() }
             }
         }
+        val views = evenly(spread, PrintCentering.VIEWS).map { it.toArray() }
         spread.forEach { it.release() }
         spread.clear()
         shown.release()
-        return SideAnalysis(listOf(picture) + others, centering, seen, withCard, c, outline, surface)
+        return SideAnalysis(listOf(picture) + others, centering, seen, withCard, c, outline, surface, views)
     }
 
     /** [k] of [items], evenly spread (all of them if there are no more than [k]). */

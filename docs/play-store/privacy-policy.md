@@ -18,8 +18,9 @@ I don't run a server, and I can't see any of it.
 
 **Camera and videos.** The camera is used to read cards when you scan them and to record the short videos a
 pre-grade is measured from. The camera picture is analysed on your phone. Videos are kept only until they've been
-analysed (seconds for a quick check, a few minutes for a detailed check), then deleted. Only the small pictures of
-the result are kept.
+analysed (seconds for a quick check, a few minutes for a detailed check), then deleted. A few still
+pictures of the card's front may be kept for up to 2 days, until the app knows which card it is. After that only the
+small pictures of the result are kept.
 
 **Photos you pick.** With "Check a photo", the app reads the photos you choose with Android's photo picker and
 analyses them on your phone. It only sees the photos you pick, and keeps a small picture of the card with the result.

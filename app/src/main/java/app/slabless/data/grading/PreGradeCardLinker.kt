@@ -142,6 +142,7 @@ class PreGradeCardLinker @Inject constructor(
     suspend fun link(id: Long, cardId: String): Boolean {
         if (db.cardDao().getById(cardId) == null) return false
         linkCard(id, cardId, CardLinkStatus.CHOSEN)
+        scheduler.scheduleLink() // its official picture may tell the centering better (PreGradePrintCentering)
         return true
     }
 

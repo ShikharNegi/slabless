@@ -144,6 +144,20 @@ class PreGradeStorageTest {
     }
 
     @Test
+    fun `a full-art front is measured on its official picture, from the views kept until then`() = runTest {
+        val (official, view) = app.slabless.grading.PrintPictures.make()
+        fun encoded(m: Mat) = org.opencv.core.MatOfByte().also { org.opencv.imgcodecs.Imgcodecs.imencode(".png", m, it) }.toArray()
+        val unclear = OutlineCheck(compared = 12, agreeing = 4)
+        val id = repo.save(SideResult(front, view, unclear, views = List(6) { encoded(view) }), back = null)
+        assertThat(repo.hasViews(repo.get(id)!!)).isTrue()
+        repo.measureOnPrint(id, encoded(official))
+        val row = repo.get(id)!!
+        assertThat(row.frontCentering()!!.leftMm).isWithin(0.15).of(2.9)
+        assertThat(row.edgesUnclear(CardFace.FRONT)).isNull()
+        assertThat(repo.hasViews(row)).isFalse()
+    }
+
+    @Test
     fun `moving the card's edge redraws the picture with the edge back in place`() = runTest {
         val id = repo.save(SideResult(front, framed()), back = null)
         val row = repo.observe(id).first()!!.preGrade

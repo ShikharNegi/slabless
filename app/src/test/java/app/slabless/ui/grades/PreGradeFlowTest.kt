@@ -186,7 +186,7 @@ class PreGradeFlowViewModelTest {
         val row = repo.observe(b.id).first()!!
         assertThat(row.card?.id).isEqualTo("s1-7")
         assertThat(row.preGrade.linkStatus).isEqualTo(CardLinkStatus.CHOSEN)
-        assertThat(linkScheduled).isEqualTo(0)
+        assertThat(linkScheduled).isEqualTo(1) // nothing to look up, but its centering may be measured on the card's picture
     }
 
     @Test

@@ -19,18 +19,20 @@ import javax.inject.Inject
 /**
  * Looks up what was read on pre-graded cards ([PreGradeCardLinker.resolveAll]). WorkManager starts it
  * only when the phone has a connection (usually within seconds), and keeps it across restarts, so a
- * pre-grade made offline is linked by itself later.
+ * pre-grade made offline is linked by itself later. Full-art fronts are then measured again ([PreGradePrintCentering]).
  */
 @HiltWorker
 class LinkPreGradeCardsWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
     private val linker: PreGradeCardLinker,
+    private val printCentering: PreGradePrintCentering,
 ) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result = when (linker.resolveAll()) {
-        PreGradeCardLinker.Outcome.DONE -> Result.success()
-        PreGradeCardLinker.Outcome.RETRY_LATER -> Result.retry()
+    override suspend fun doWork(): Result {
+        val linked = linker.resolveAll() == PreGradeCardLinker.Outcome.DONE
+        val measured = printCentering.measureLinked()
+        return if (linked && measured) Result.success() else Result.retry()
     }
 
     companion object {

@@ -39,6 +39,10 @@ import kotlinx.coroutines.withContext
 import org.opencv.android.OpenCVLoader
 import org.opencv.core.Mat
 import org.opencv.core.MatOfInt
+import app.slabless.grading.PrintCentering
+import org.opencv.core.MatOfByte
+import org.opencv.core.Size
+import org.opencv.imgproc.Imgproc
 import org.opencv.imgcodecs.Imgcodecs
 
 /**
@@ -46,7 +50,7 @@ import org.opencv.imgcodecs.Imgcodecs
  * [outline]: whether the views centering was read from agreed on the card's edges; [surface]: what
  * the surface check found (its crops are saved with the pictures).
  */
-class SideResult(val centering: Centering?, val image: Mat?, val outline: OutlineCheck? = null, val surface: SurfaceResult? = null)
+class SideResult(val centering: Centering?, val image: Mat?, val outline: OutlineCheck? = null, val surface: SurfaceResult? = null, val views: List<ByteArray> = emptyList())
 
 /** A saved side picture and how many [EdgeLines] units of surroundings it has around the card. */
 data class SideImage(val file: File, val margin: Int)
@@ -63,6 +67,8 @@ class PreGradeRepository internal constructor(
     private val ensureOpenCv: () -> Unit = {},
     /** Spots on card backs the user called Not a flaw: a new back's marks there start as "Seen before". */
     private val rememberedSpots: suspend () -> List<RememberedSpot> = { emptyList() },
+    /** Where fronts' views wait for [measureOnPrint]: in the cache, so they're never backed up. */
+    private val viewsBase: File = File(baseDir.parentFile, VIEWS_DIR),
 ) {
     @Inject constructor(
         @ApplicationContext context: Context,
@@ -70,7 +76,7 @@ class PreGradeRepository internal constructor(
         clock: Clock,
         @IoDispatcher io: CoroutineDispatcher,
         spots: RememberedSpotsRepository,
-    ) : this(db, File(context.filesDir, DIR), clock, io, { check(OpenCVLoader.initLocal()) { "Couldn't load OpenCV" } }, spots::current)
+    ) : this(db, File(context.filesDir, DIR), clock, io, { check(OpenCVLoader.initLocal()) { "Couldn't load OpenCV" } }, spots::current, File(context.cacheDir, VIEWS_DIR))
 
     private val dao = db.preGradeDao()
 
@@ -138,6 +144,10 @@ class PreGradeRepository internal constructor(
         val cropBytes = writeSurfaceCrops(File(baseDir, key), CardFace.FRONT, front.surface) +
             writeSurfaceCrops(File(baseDir, key), CardFace.BACK, back?.surface)
         if (images.isNotEmpty()) ResultImages(budgetBytes = ResultImages.BUDGET_BYTES - cropBytes).write(File(baseDir, key), images)
+        if (front.views.isNotEmpty()) {
+            val dir = viewsDir(key).apply { mkdirs() }
+            front.views.forEachIndexed { i, jpeg -> File(dir, "$i.jpg").writeBytes(jpeg) }
+        }
         val surface = StoredSurface.of(front.surface, back?.surface)
         return PreGradeEntity(
             imageKey = key,
@@ -213,6 +223,36 @@ class PreGradeRepository internal constructor(
     /** Where a pre-grade's close-up videos wait while it's analysed (and for 2 days after it fails). */
     fun videoDir(key: String) = File(baseDir.parentFile, VIDEO_DIR + File.separator + key)
 
+    /**
+     * Views of the front kept until the card is known, when [measureOnPrint] uses them. At most [STALE_FAILED_MILLIS]
+     * ([expireFailed]), and only until its lines are adjusted by hand.
+     */
+    private fun viewsDir(key: String) = File(viewsBase, key)
+
+    fun hasViews(row: PreGradeEntity) = viewsDir(row.imageKey).exists()
+
+    /**
+     * Measures a full-art front's centering against the linked card's [official] picture ([PrintCentering]) and puts the
+     * picture's outline on the card's edge. Nothing changes when it can't be measured surely.
+     */
+    suspend fun measureOnPrint(id: Long, official: ByteArray) = withContext(io) {
+        val row = dao.getById(id) ?: return@withContext
+        val image = sideImage(row, back = false)?.takeIf { it.margin == CardGeometry.MARGIN_PX } ?: return@withContext
+        val views = viewsDir(row.imageKey).listFiles().orEmpty()
+        ensureOpenCv()
+        val print = Imgcodecs.imdecode(MatOfByte(*official), Imgcodecs.IMREAD_COLOR)
+        val picture = Imgcodecs.imread(image.file.absolutePath)
+        try {
+            if (print.empty() || picture.empty()) return@withContext
+            Imgproc.resize(picture, picture, Size(CardGeometry.FRAMED_WIDTH_PX.toDouble(), CardGeometry.FRAMED_HEIGHT_PX.toDouble()))
+            val found = PrintCentering.measure(print, picture, views.map { f -> { Imgcodecs.imread(f.absolutePath) } }) ?: return@withContext
+            // unless the user adjusted the lines meanwhile
+            if (hasViews(row)) adjust(id, back = false, found.lines)
+        } finally {
+            print.release(); picture.release()
+        }
+    }
+
     /** The close-ups still to analyse, front first, quarters in order. */
     fun pendingCloseUps(row: PreGradeEntity): List<PendingCloseUp> =
         videoDir(row.imageKey).listFiles().orEmpty().mapNotNull { f ->
@@ -265,6 +305,7 @@ class PreGradeRepository internal constructor(
             videoDir(row.imageKey).deleteRecursively()
             dao.update(row.copy(status = PreGradeStatus.READY, closeUps = StoredCloseUps.of(emptyMap()).encode()).withEstimate())
         }
+        viewsBase.listFiles().orEmpty().forEach { if (now - it.lastModified() > STALE_FAILED_MILLIS) it.deleteRecursively() }
     }
 
     private fun videoSuffix(face: CardFace, quarter: CardCorner) = "${face.name.lowercase()}_q${quarter.ordinal + 1}.mp4"
@@ -317,6 +358,7 @@ class PreGradeRepository internal constructor(
         dao.deleteById(id)
         imageDir(row.imageKey).deleteRecursively()
         videoDir(row.imageKey).deleteRecursively()
+        viewsDir(row.imageKey).deleteRecursively()
     }
 
     fun imageFile(row: PreGradeEntity, name: String): File? = File(imageDir(row.imageKey), name).takeIf { it.exists() }
@@ -334,6 +376,7 @@ class PreGradeRepository internal constructor(
      */
     suspend fun adjust(id: Long, back: Boolean, lines: EdgeLines) = withContext(io) {
         val row = dao.getById(id) ?: return@withContext
+        if (!back) viewsDir(row.imageKey).deleteRecursively()
         if (lines.edgesMoved) {
             sideImage(row, back)?.let { image ->
                 ensureOpenCv()
@@ -364,6 +407,7 @@ class PreGradeRepository internal constructor(
     companion object {
         const val DIR = "pregrades"
         const val VIDEO_DIR = "pregrade-videos"
+        const val VIEWS_DIR = "pregrade-views"
         const val STALE_FAILED_MILLIS = 2L * 24 * 60 * 60 * 1000
         private const val CROP_QUALITY = 80
         /** A close-up recording's name: scan_<time>_<front|back>_q<1-4>.mp4. */

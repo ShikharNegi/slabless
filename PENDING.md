@@ -93,13 +93,11 @@ Last tidied: 2 Dec 2026.
       next refresh online. The copy stays "Variant not set" until changed with ⋮.
 - [x] **Classic Collection reprints show their original's picture** (owner, Dec 9), named "(reprint)".
 - [x] **30th Celebration's page shows its Classic Collection at the end** (owner, Dec 10).
-- [ ] **Full-art fronts: centering from the print, not a border** (owner, Dec 10: graders still grade it). The "border end"
-      line lands on art details (S26 Gengar 30th-154: bottom 3.5 mm on a dark mat, 2.2 on a light one; card edges and
-      back were right). Plan: line the front up with the linked card's TCGdex picture (an official render with an even
-      ~1.7 mm frame) and measure the print's shift; screenshot prototype agreed within 0.14 mm left/right, 0.9 mm
-      top/bottom (not good enough yet). **Owner: record 6–8 full-art cards on the S24, each on the dark and the light
-      mat, Detailed check on, linked to the right card; note which look off-centre and which way.**
-      Run `python scripts/pull_recordings.py` meanwhile (the phone keeps only 12 videos, a detailed check makes 10).
+- [x] **Full-art fronts: centering from the print** (Dec 11; see CLAUDE.md "Full-art centering"). Over the owner's 4
+      cards on a dark and a light mat the two now agree within 3 points (top/bottom had differed by up to 18).
+- [ ] **Owner: pre-grade a full-art card on the S24 with this build**, online and linked to its card; a few seconds after
+      it's linked the lines should sit on the printed border. Pre-grades made before can't be measured again.
+      Limit: a picture whose outline was off by several mm (the Mew on the dark mat) still shows the card cut off.
 - [ ] **TCGdex: the 30th's B/G/R cards' pictures are missing on their server** (the list points to them, 404): tell
       TCGdex with the MEP pictures; the app shows its empty frame meanwhile.
 - [ ] **Owner: check the 30th Classic Collection on the S24**: open the set (pictures fill in over ~30 s the first time),
