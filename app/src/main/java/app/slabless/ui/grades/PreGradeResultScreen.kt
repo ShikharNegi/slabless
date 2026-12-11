@@ -176,6 +176,8 @@ data class PreGradeResultUi(
     val dismissed: List<DismissedMark> = emptyList(),
     /** The surface check's possible marks; null for pre-grades from before it. */
     val surface: SurfaceUi? = null,
+    /** The front's views are still kept, so linking the card can still correct a full-art front's centering. */
+    val centeringWaitsForCard: Boolean = false,
 )
 
 /** What the result page can ask for (kept apart so the page can be shown in tests without a ViewModel). */
@@ -278,6 +280,7 @@ class PreGradeResultViewModel @Inject constructor(
                     userFlaws = edits.flaws(),
                     dismissed = edits.dismissedMarks(),
                     surface = surface,
+                    centeringWaitsForCard = withContext(Dispatchers.IO) { repository.hasViews(p) },
                 ),
             )
         }
@@ -476,7 +479,7 @@ fun PreGradeResultContent(
     modifier: Modifier = Modifier,
     onAdjust: (back: Boolean) -> Unit = {},
     actions: ResultActions = ResultActions(),
-    /** The Card section (at the end); null while loading. */
+    /** The Card section (at the end, or at the top while the user has to say which card it is); null while loading. */
     link: CardLink? = null,
     linkActions: LinkActions = LinkActions(),
     photoOf: (PreGradeEntity) -> File? = { null },
@@ -545,6 +548,8 @@ fun PreGradeResultContent(
                 style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
             )
         }
+        val needsCard = link?.status?.needsCard == true
+        if (needsCard) CardLinkSection(link, linkActions, sharpensCentering = ui.centeringWaitsForCard)
         if (e == null) {
             Text(
                 if (ui.front.centering != null && ui.front.edgesUnclear != null) ReportContent.NO_ESTIMATE_EDGES_UNCLEAR
@@ -641,7 +646,7 @@ fun PreGradeResultContent(
 
         if (!photo) FullCheckSections(ui, e, findings, actions) { key -> Modifier.anchor(key) }
 
-        link?.let { CardLinkSection(it, linkActions, photoOf = photoOf) }
+        if (!needsCard) link?.let { CardLinkSection(it, linkActions, photoOf = photoOf) }
         if (photo) {
             Button(
                 onClick = onVideoCheck,

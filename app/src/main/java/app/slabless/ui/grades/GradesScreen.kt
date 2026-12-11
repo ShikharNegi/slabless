@@ -121,6 +121,8 @@ data class PreGradeListItem(
     val kind: String = "",
     /** What Grades search looks in ([GradeSearch]): card, set, number, grade, date, kind of check, reasons. */
     val searchText: String = "",
+    /** The user has to say which card it is. */
+    val needsCard: Boolean = false,
 )
 
 /** The date as the list shows it. */
@@ -174,6 +176,7 @@ class GradesViewModel @Inject constructor(
                 },
                 status = p.status,
                 isNew = p.status == PreGradeStatus.READY && !p.seen,
+                needsCard = p.status == PreGradeStatus.READY && p.linkStatus?.needsCard == true,
                 progress = if (p.status != PreGradeStatus.ANALYSING) null else buildString {
                     append("Close-ups ${p.analysisDone} of ${p.analysisTotal}")
                     PreGradeAnalysisText.estimateMinutes(p.analysisStartedAt, clock.millis(), p.analysisDone, p.analysisTotal)
@@ -391,7 +394,12 @@ private fun GradeTile(item: PreGradeListItem, latest: Boolean, onClick: () -> Un
                     analysing -> item.progress?.substringAfter(" · ", "")?.takeIf { it.isNotEmpty() }?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
                     }
-                    else -> Text(item.kind, style = MaterialTheme.typography.bodySmall, color = colors.mutedText, maxLines = 2)
+                    else -> {
+                        Text(item.kind, style = MaterialTheme.typography.bodySmall, color = colors.mutedText, maxLines = 2)
+                        if (item.needsCard) {
+                            Text("Pick your card", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = colors.warningText)
+                        }
+                    }
                 }
             }
         }

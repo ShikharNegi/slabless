@@ -766,7 +766,7 @@ class PreGradeScreensTest {
                     GradesContent(
                         listOf(
                             PreGradeListItem(9, "Pre-grade", 1_790_000_000_000, null, "", null, status = PreGradeStatus.ANALYSING, progress = "Close-ups 5 of 8 · about 1 min left"),
-                            PreGradeListItem(8, "Leafling", 1_789_990_000_000, null, "Front 52/48 · 50/50", "8–9", isNew = true),
+                            PreGradeListItem(8, "Leafling", 1_789_990_000_000, null, "Front 52/48 · 50/50", "8–9", isNew = true, needsCard = true),
                             PreGradeListItem(7, "Pre-grade", 1_789_900_000_000, null, "", null, status = PreGradeStatus.FAILED),
                         ),
                         onNew = {}, onOpen = { opened += "result $it" }, onOpenAnalysis = { opened += "analysis $it" },
@@ -779,6 +779,7 @@ class PreGradeScreensTest {
         compose.onNodeWithText("Close-ups 5 of 8").assertIsDisplayed()
         compose.onNodeWithText("about 1 min left").assertIsDisplayed()
         compose.onNodeWithContentDescription("New result").assertIsDisplayed()
+        compose.onNodeWithText("Pick your card").assertIsDisplayed()
         compose.onNodeWithText("Couldn't finish").assertIsDisplayed()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/pregrade_grades_background_dark.png")
         compose.onNodeWithText("Analysing…").performClick()

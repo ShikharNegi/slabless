@@ -581,6 +581,9 @@ today).
   front was found; scratches on the matte back look like printed lines at every tilt and aren't
   separable from the design without a reference picture (not allowed). The full-card surface check
   below replaced this.
+  While the user has to say which card it is (`CardLinkStatus.needsCard`: PICK, NOT_FOUND, UNREAD) the Card section sits
+  above the estimate instead of at the end (owner, Dec 11), says why it matters while the front's views are kept
+  (`centeringWaitsForCard`), and the Grades tile says "Pick your card".
   Card link (mockup approved; owner: link straight away when one card fits, and to your only copy): while the
   rest is recorded, `MlKitCardTextReader` (`CardTextReader`, faked in tests) runs ML Kit on the front's
   glare-free view enlarged 2× (digits are ~13 px at 10 px/mm), then the next 2 views, then the first upside down,

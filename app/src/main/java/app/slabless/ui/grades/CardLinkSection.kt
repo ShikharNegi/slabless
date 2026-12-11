@@ -80,6 +80,8 @@ fun CardLinkSection(
     link: CardLink,
     actions: LinkActions,
     modifier: Modifier = Modifier,
+    /** A full-art front's centering is measured again once its card is picked, so picking it matters for the grade. */
+    sharpensCentering: Boolean = false,
     /** The saved front picture of a pre-grade, shown small next to its copy. */
     photoOf: (PreGradeEntity) -> File? = { null },
 ) {
@@ -93,7 +95,7 @@ fun CardLinkSection(
         val card = link.card
         when {
             card != null -> LinkedCard(link, card, actions) { choosingCopy = true }
-            link.status == CardLinkStatus.PICK && link.candidates.isNotEmpty() -> PickCard(link, actions)
+            link.status == CardLinkStatus.PICK && link.candidates.isNotEmpty() -> PickCard(link, actions, sharpensCentering)
             link.status == CardLinkStatus.WAITING -> NotLinked(
                 "Read ${link.readingText()}, not looked up yet",
                 "You were offline. It's looked up by itself when you're back online, and linked if only one card fits.",
@@ -102,12 +104,12 @@ fun CardLinkSection(
             link.status == CardLinkStatus.NOT_FOUND -> NotLinked(
                 "Not linked to a card",
                 "It read ${link.readingText()} on the card, but no card fits that. Find it by name or number.",
-                "Find the card", primary = true, onFind = actions.onFind,
+                "Find the card", primary = true, onFind = actions.onFind, sharpensCentering,
             )
             link.status == CardLinkStatus.UNREAD -> NotLinked(
                 "Not linked to a card",
                 "The number in the card's bottom corner couldn't be read (glare, or a card without one). Find it by name or number.",
-                "Find the card", primary = true, onFind = actions.onFind,
+                "Find the card", primary = true, onFind = actions.onFind, sharpensCentering,
             )
             else -> NotLinked(
                 "Not linked to a card", "Find it by name or number to see this pre-grade on the card's page.",
@@ -209,8 +211,9 @@ private fun LinkedCard(link: CardLink, card: CardEntity, actions: LinkActions, o
 }
 
 @Composable
-private fun PickCard(link: CardLink, actions: LinkActions) {
+private fun PickCard(link: CardLink, actions: LinkActions, sharpensCentering: Boolean) {
     val colors = SlablessTheme.colors
+    var all by rememberSaveable { mutableStateOf(false) }
     SlablessCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Which card is it?", style = MaterialTheme.typography.titleMedium, color = colors.text)
@@ -219,7 +222,8 @@ private fun PickCard(link: CardLink, actions: LinkActions) {
                 else "Several cards have the name read on it, ${link.readingText()}. Pick yours:",
                 style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
             )
-            link.candidates.forEach { c ->
+            if (sharpensCentering) WhyPick()
+            (if (all) link.candidates else link.candidates.take(CANDIDATES_SHOWN)).forEach { c ->
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(12.dp))
                         .clickable(onClickLabel = "Link this card") { actions.onPick(c.id) }.padding(8.dp),
@@ -235,6 +239,11 @@ private fun PickCard(link: CardLink, actions: LinkActions) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.accentText)
                 }
             }
+            if (!all && link.candidates.size > CANDIDATES_SHOWN) {
+                TextButton(onClick = { all = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Show all ${link.candidates.size}", color = colors.accentText)
+                }
+            }
             TextButton(onClick = actions.onFind, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("None of these? Search for it", color = colors.accentText)
             }
@@ -242,13 +251,27 @@ private fun PickCard(link: CardLink, actions: LinkActions) {
     }
 }
 
+/** Picking sits above the estimate, so a long list doesn't push it off the screen. */
+private const val CANDIDATES_SHOWN = 3
+
 @Composable
-private fun NotLinked(title: String, detail: String, button: String, primary: Boolean, onFind: () -> Unit) {
+private fun WhyPick() {
+    val colors = SlablessTheme.colors
+    Text(
+        "Why it matters: full-art cards have no clear border, so their centering is measured against the card's official " +
+            "picture. If yours is one, the centering and grade below may be off until you pick it.",
+        style = MaterialTheme.typography.bodyMedium, color = colors.warningText,
+    )
+}
+
+@Composable
+private fun NotLinked(title: String, detail: String, button: String, primary: Boolean, onFind: () -> Unit, sharpensCentering: Boolean = false) {
     val colors = SlablessTheme.colors
     SlablessCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = colors.text)
             Text(detail, style = MaterialTheme.typography.bodyMedium, color = colors.mutedText)
+            if (sharpensCentering) WhyPick()
             if (primary) {
                 Button(
                     shape = ControlShape,

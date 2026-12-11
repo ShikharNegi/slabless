@@ -33,6 +33,10 @@ enum class CardLinkStatus {
     NOT_FOUND,
     /** Nothing could be read on the front (glare, or a card without a number). */
     UNREAD,
+    ;
+
+    /** The user has to say which card it is (the result page asks at the top, Grades on the tile). */
+    val needsCard: Boolean get() = this == PICK || this == NOT_FOUND || this == UNREAD
 }
 
 /**

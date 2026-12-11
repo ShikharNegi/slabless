@@ -98,6 +98,7 @@ Last tidied: 2 Dec 2026.
 - [ ] **Owner: pre-grade a full-art card on the S24 with this build**, online and linked to its card; a few seconds after
       it's linked (Detailed check: after its close-ups are analysed) the lines should sit on the printed border. Pre-grades made before can't be measured again.
       Limit: a picture whose outline was off by several mm still shows the card cut off.
+- [x] **Picking the card comes first on the pre-grade report**, with why it matters for full-art cards, and Grades says "Pick your card" (owner, Dec 11).
 - [x] **Pre-grade report: why a corner or edge lost points is said in its own section** (owner, Dec 11), not at the top.
 - [ ] **TCGdex: the 30th's B/G/R cards' pictures are missing on their server** (the list points to them, 404): tell
       TCGdex with the MEP pictures; the app shows its empty frame meanwhile.

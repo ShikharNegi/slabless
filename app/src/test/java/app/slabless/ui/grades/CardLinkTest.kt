@@ -11,6 +11,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.slabless.data.db.entity.BinderEntity
@@ -116,6 +120,35 @@ class CardLinkTest {
         compose.onNodeWithText("Leafling").performClick()
         compose.onNodeWithText("None of these? Search for it").performClick()
         assertThat(events).containsExactly("pick s1-7", "find").inOrder()
+    }
+
+    @Test
+    fun `picking comes first on the result page, says why, and shows three cards until asked for more`() {
+        val more = (1..3).map { pebblet.copy(id = "p$it", name = "Pebblet $it") }
+        val entity = PreGradeEntity(id = 1, imageKey = "k", createdAt = 0, frontLeft = 250, frontRight = 250, frontTop = 300, frontBottom = 300)
+        var waits by mutableStateOf(true)
+        compose.setContent {
+            SlablessTheme(catalog.default.light!!) {
+                Box(Modifier.background(SlablessTheme.colors.background)) {
+                    PreGradeResultContent(
+                        PreGradeResultUi(
+                            app.slabless.data.db.dao.PreGradeWithCard(entity, null), SideUi(null, app.slabless.grading.Centering(2.5, 2.5, 3.0, 3.0, 1.0)), null,
+                            app.slabless.data.grading.estimateOf(entity), centeringWaitsForCard = waits,
+                        ),
+                        link = CardLink(CardLinkStatus.PICK, null, read, more + leafling), linkActions = actions,
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Which card is it?").assertIsDisplayed()
+        compose.onNodeWithText("Why it matters", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Leafling").assertDoesNotExist()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/cardlink_pick_first_light.png")
+        compose.onNodeWithText("Show all 4").performScrollTo().performClick()
+        compose.onNodeWithText("Leafling").performScrollTo().performClick()
+        assertThat(events).containsExactly("pick s1-7")
+        waits = false // an older pre-grade: its centering can't be measured again, so no promise
+        compose.onNodeWithText("Why it matters", substring = true).assertDoesNotExist()
     }
 
     @Test
