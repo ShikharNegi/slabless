@@ -35,7 +35,13 @@ open class BinderWidgetProvider : AppWidgetProvider() {
 
     companion object {
         fun views(context: Context, id: Int, config: BinderWidgetConfig, wide: Boolean): RemoteViews {
-            val views = RemoteViews(context.packageName, R.layout.widget_binder)
+            // the flip interval can only be set in the layout (it isn't settable through RemoteViews), so one per speed
+            val layout = when (config.interval) {
+                WidgetInterval.SECONDS_30 -> R.layout.widget_binder_30s
+                WidgetInterval.MINUTE -> R.layout.widget_binder
+                else -> R.layout.widget_binder_slow
+            }
+            val views = RemoteViews(context.packageName, layout)
             val service = Intent(context, BinderWidgetService::class.java)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
                 .putExtra(BinderWidgetService.EXTRA_WIDE, wide)
@@ -44,7 +50,6 @@ open class BinderWidgetProvider : AppWidgetProvider() {
             @Suppress("DEPRECATION") // the replacement (RemoteCollectionItems) can't flip by itself
             views.setRemoteAdapter(R.id.widget_flipper, service)
             views.setEmptyView(R.id.widget_flipper, R.id.widget_empty)
-            views.setInt(R.id.widget_flipper, "setFlipInterval", config.interval.millis.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
             val open = Intent(context, MainActivity::class.java).setAction(ACTION_OPEN_CARD)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             views.setPendingIntentTemplate(
