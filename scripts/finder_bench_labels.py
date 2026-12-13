@@ -11,7 +11,7 @@ from pathlib import Path
 
 QUESTIONS = {
     "holder": ["bare", "penny sleeve", "top loader", "slab", "other"],
-    "card": ["regular", "full art", "e-Card layout", "back"],
+    "card": ["regular", "holo (not full art)", "full art", "e-Card layout", "back"],
     "surface": ["plain mat", "wood", "patterned mat", "other"],
 }
 

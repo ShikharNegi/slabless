@@ -315,10 +315,26 @@ SLABLESS_BENCH_VIDEOS="F:/Slabless/Test Videos;F:/Slabless/recordings" SLABLESS_
 - Some "not found" frames are honest: the card is partly out of the picture while the phone moves. The labels and
   a look at `frames/` will separate those.
 
+**By the owner's labels** (`labels.tsv`, Dec 13; every recording is a bare card: no sleeves or top loaders yet):
+
+| Label | Recordings | Frames found | Outline check failed |
+|---|---|---|---|
+| Back | 6 | 98% | 0 |
+| Regular front | 3 | 97% | 0 |
+| Full-art front (a few are holo but not full art: no label for that yet) | 19 | 70% | 3 |
+| Plain mat | 5 | 90% | 0 |
+| Wood | 2 | 100% | 0 |
+| Other surface (the back of a poster) | 9 | 81% | 1 |
+| Patterned mat (the back of a mouse pad) | 12 | 70% | 2 |
+
+The card matters more than the surface: full-art fronts lose about a third of their frames on any surface. The
+two overlap, though (most patterned-mat recordings are full-art), so the surface's own share can't be separated
+with these recordings.
+
 **What this means for the model:** on plain mats the rules already work for backs. The gap is busy full-art
 fronts, which is exactly where a model would help. The labels approach (4) can't be scored yet: none of these
-recordings has a sleeve, top loader or slab. That needs a few new quick recordings (below). There are no wood-table
-or patterned-mat recordings on this PC either: card-videos8–25 aren't here.
+recordings has a sleeve, top loader or slab. That needs a few new quick recordings (below). Surfaces per the owner's labels
+above.
 
 **Next for you:**
 1. Open `F:/Slabless/finder-bench/labels.html`, pick the answers for each recording (about 5 minutes), click Save
