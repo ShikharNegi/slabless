@@ -80,7 +80,15 @@ fun SlablessAppShell(
     /** A pre-grade to open (from a tapped notification); [onOpenedPreGrade] once navigated. */
     openPreGrade: Long? = null,
     onOpenedPreGrade: () -> Unit = {},
+    /** A card to open (from a tapped binder widget); [onOpenedCard] once navigated. */
+    openCard: String? = null,
+    onOpenedCard: () -> Unit = {},
 ) {
+    LaunchedEffect(openCard) {
+        val id = openCard ?: return@LaunchedEffect
+        navController.navigate(CardPageRoute(id)) { launchSingleTop = true }
+        onOpenedCard()
+    }
     LaunchedEffect(openPreGrade) {
         val id = openPreGrade ?: return@LaunchedEffect
         navController.navigate(PreGradeAnalysingRoute(id)) { launchSingleTop = true }

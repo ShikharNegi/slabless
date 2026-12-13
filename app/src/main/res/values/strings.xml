@@ -1,3 +1,6 @@
 <resources>
     <string name="app_name">Slabless</string>
+    <string name="widget_empty">No cards here yet</string>
+    <string name="widget_small_description">One card from a binder, changing as often as you like</string>
+    <string name="widget_wide_description">A card from a binder with its set and number, changing as often as you like</string>
 </resources>

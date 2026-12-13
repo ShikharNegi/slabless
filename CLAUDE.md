@@ -900,6 +900,16 @@ today).
   slides it out (the back swipe too: `predictivePop*`, whose default shrank the screen into a card); switching
   tabs is Material's fade-through (out 90 ms, in 210 ms growing from 92%). Destinations use `screen<T>` (a `composable<T>` on the theme's
   background, so the screen beneath doesn't show through while one slides).
+- Binder widget (mockup approved Dec 2026; `widget/`): home-screen widgets in two sizes (`BinderWidgetProvider` small:
+  picture, name, value; `BinderWidgetWideProvider`: binder, set and number too), each with its own settings
+  (`BinderWidgetStore`, SharedPreferences per widget id: read synchronously by the home screen's adapter): whole
+  collection / a binder / Unsorted, every 30 s / 1 min / 30 min / daily, prices (off by default). Fast intervals: the
+  home screen flips an `AdapterViewFlipper` itself (the app isn't woken), through a random batch of 24
+  (`BinderWidgetConfig.pick`, fixed per half hour, the shortest `updatePeriodMillis`); 30 min and daily show one card
+  per period. Cards come from `BinderWidgetService` (`CollectionDao.widgetCards`, pictures through Coil at ≤420 px),
+  in the app's theme on Android 12+; a tap opens the card page (`MainActivity` extra `card_id`). Setup:
+  `BinderWidgetSetupActivity` (also the widget's Edit). Widgets refresh when the app is left (`MainActivity.onStop`).
+  Lock screens: not possible for app widgets on phones (Android 16 has them on tablets only).
 - `README.md` is the public overview (features, privacy, build commands); keep it in step with big
   features. No trademarked names in it (same rule as the app).
 - Camera/OCR can only be verified on a real device (no emulator in CI/cloud sessions).

@@ -111,6 +111,9 @@ Last tidied: 2 Dec 2026.
       then a card page; say if any shows the wrong original. MEP promos and the Mega Evolution Energies still have no
       pictures (TCGdex has none, no permitted source): name tiles or TCGplayer pictures still to decide.
 - [ ] **Owner: check it on the S24**: flight mode → Collection → Sets → a set → a card you don't own → +.
+- [ ] **Owner: try the binder widget on the S24** (Dec 13): long-press the home screen → Widgets → Slabless, add the
+      small and the wide one, pick a binder and 30 s; check the cards flip, prices on/off, a tap opens the card, Edit,
+      and how it looks in a dark theme. Widgets can only be checked on a phone.
 - [ ] **Owner: check the screen transitions on the S24** (Dec 11): opening a screen slides it in from the right, Back
       slides it out, the back swipe drags it right, tabs fade through (Dec 13 fix after the owner's screen recording:
       the swipe still shrank the screen, tab fades were abrupt). Was: **Back/forward screen transitions look wonky** (owner, Dec 9): going back to a previous screen animates

@@ -18,6 +18,7 @@ import app.slabless.data.grading.PreGradeNotifications
 import app.slabless.theme.SlablessTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import app.slabless.ui.navigation.SlablessAppShell
+import app.slabless.widget.BinderWidgetProvider
 import dagger.hilt.android.AndroidEntryPoint
 import androidx.compose.runtime.getValue
 
@@ -32,6 +33,9 @@ class MainActivity : ComponentActivity() {
 
     /** A pre-grade to open, from a tapped notification (handled once by the app shell). */
     private val openPreGrade = MutableStateFlow<Long?>(null)
+
+    /** A card to open, from a tapped binder widget. */
+    private val openCard = MutableStateFlow<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
@@ -63,7 +67,13 @@ class MainActivity : ComponentActivity() {
             }
 
             val open by openPreGrade.collectAsStateWithLifecycle()
-            SlablessTheme(palette) { SlablessAppShell(openPreGrade = open, onOpenedPreGrade = { openPreGrade.value = null }) }
+            val card by openCard.collectAsStateWithLifecycle()
+            SlablessTheme(palette) {
+                SlablessAppShell(
+                    openPreGrade = open, onOpenedPreGrade = { openPreGrade.value = null },
+                    openCard = card, onOpenedCard = { openCard.value = null },
+                )
+            }
         }
     }
 
@@ -76,6 +86,13 @@ class MainActivity : ComponentActivity() {
     private fun readOpenRequest(intent: Intent?) {
         val id = intent?.getLongExtra(PreGradeNotifications.EXTRA_PRE_GRADE_ID, -1L) ?: -1L
         if (id > 0) openPreGrade.value = id
+        intent?.getStringExtra(BinderWidgetProvider.EXTRA_CARD_ID)?.let { openCard.value = it }
+    }
+
+    /** Leaving the app: binder widgets pick up new cards, binders and the theme now rather than at their next update. */
+    override fun onStop() {
+        super.onStop()
+        BinderWidgetProvider.refreshAll(this)
     }
 }
 

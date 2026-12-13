@@ -177,4 +177,22 @@ interface CollectionDao {
         """,
     )
     fun observeValueOnDay(day: Long, source: PriceSource, currency: String): Flow<Long>
+
+    /**
+     * The cards a binder widget shows: each owned card once, in [binderId] (null = Unsorted) or anywhere ([all]),
+     * with one binder it's in.
+     */
+    @Query(
+        """
+        SELECT c.*, MIN(i.binder_id) AS widget_binder_id FROM cards c JOIN collection_items i ON i.card_id = c.id
+        WHERE :all OR i.binder_id IS :binderId GROUP BY c.id
+        """,
+    )
+    suspend fun widgetCards(all: Boolean, binderId: Long?): List<WidgetCard>
 }
+
+/** A card for the binder widget, and a binder it's in (null = Unsorted). */
+data class WidgetCard(
+    @Embedded val card: CardEntity,
+    @androidx.room.ColumnInfo(name = "widget_binder_id") val binderId: Long?,
+)

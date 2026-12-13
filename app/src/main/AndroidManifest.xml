@@ -36,6 +36,42 @@
             </intent-filter>
         </activity>
 
+        <!-- Binder widgets (home screen): two sizes, a setup screen, and the service that hands over their cards. -->
+        <receiver
+            android:name=".widget.BinderWidgetProvider"
+            android:exported="true"
+            android:label="Binder">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/binder_widget" />
+        </receiver>
+        <receiver
+            android:name=".widget.BinderWidgetWideProvider"
+            android:exported="true"
+            android:label="Binder (wide)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/binder_widget_wide" />
+        </receiver>
+        <activity
+            android:name=".widget.BinderWidgetSetupActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Slabless">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+        <service
+            android:name=".widget.BinderWidgetService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
         <!-- Hands share images/PDFs (cache/share/ only) to the app the user picks in the share sheet. -->
         <provider
             android:name="androidx.core.content.FileProvider"

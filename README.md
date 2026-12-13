@@ -23,6 +23,8 @@ price lookups works offline.
 - **Set progress:** how complete each set is, and which numbers you're missing.
 - **Trade sheet:** pick the cards you'd trade and the ones you're looking for, and share them as a bright
   picture sized for a story or a post.
+- **Binder widget** for the home screen: cards from a binder of your choice, changing every 30 seconds to once
+  a day, with or without prices.
 - **Pre-grade (estimate).** Record a short tilt video of each side (a dial shows which ways you've
   tilted the phone, and recording stops by itself once it has all of them); the app finds the card, measures
   centering, builds a glare-free picture, checks corners and edges, and looks for lines on the card's
