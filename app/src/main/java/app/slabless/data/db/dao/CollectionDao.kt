@@ -180,12 +180,14 @@ interface CollectionDao {
 
     /**
      * The cards a binder widget shows: each owned card once, in [binderId] (null = Unsorted) or anywhere ([all]),
-     * with one binder it's in.
+     * with one binder it's in. Cards with no picture at all (TCGdex has none yet, no own or stand-in) are left out.
      */
     @Query(
         """
         SELECT c.*, MIN(i.binder_id) AS widget_binder_id FROM cards c JOIN collection_items i ON i.card_id = c.id
-        WHERE :all OR i.binder_id IS :binderId GROUP BY c.id
+        WHERE (:all OR i.binder_id IS :binderId)
+          AND (c.image_small_url IS NOT NULL OR c.own_picture <> '' OR c.stand_in_picture IS NOT NULL)
+        GROUP BY c.id
         """,
     )
     suspend fun widgetCards(all: Boolean, binderId: Long?): List<WidgetCard>

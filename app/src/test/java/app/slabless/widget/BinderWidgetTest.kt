@@ -57,12 +57,14 @@ class BinderWidgetTest {
         val db = inMemoryDatabase()
         try {
             listOf("a", "b", "c").forEach { db.cardDao().insertIfAbsent(card(it)) }
+            db.cardDao().insertIfAbsent(card("bare").copy(imageSmallUrl = null))
             val trades = db.binderDao().insert(BinderEntity(name = "Trades", color = "red", sortOrder = 0, createdAt = 0))
             val items = db.collectionDao()
             items.insert(CollectionItemEntity(cardId = "a", quantity = 2, dateAdded = 0, binderId = trades))
             items.insert(CollectionItemEntity(cardId = "a", quantity = 1, dateAdded = 0))
             items.insert(CollectionItemEntity(cardId = "b", quantity = 1, dateAdded = 0))
             items.insert(CollectionItemEntity(cardId = "c", quantity = 1, dateAdded = 0, binderId = trades))
+            items.insert(CollectionItemEntity(cardId = "bare", quantity = 1, dateAdded = 0)) // no picture: not shown
             assertThat(items.widgetCards(false, trades).map { it.card.id }).containsExactly("a", "c")
             assertThat(items.widgetCards(false, null).map { it.card.id }).containsExactly("a", "b")
             val all = items.widgetCards(true, null)

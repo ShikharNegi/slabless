@@ -906,7 +906,7 @@ today).
   collection / a binder / Unsorted, every 30 s / 1 min / 30 min / daily, prices (off by default). Fast intervals: the
   home screen flips an `AdapterViewFlipper` itself (the app isn't woken), through a random batch of 24
   (`BinderWidgetConfig.pick`, fixed per half hour, the shortest `updatePeriodMillis`); 30 min and daily show one card
-  per period. Cards come from `BinderWidgetService` (`CollectionDao.widgetCards`, pictures through Coil at ≤420 px),
+  per period. Cards come from `BinderWidgetService` (`CollectionDao.widgetCards`, cards with no picture left out (owner), pictures through Coil at ≤420 px),
   in the app's theme on Android 12+; a tap opens the card page (`MainActivity` extra `card_id`). Setup:
   `BinderWidgetSetupActivity` (also the widget's Edit). Widgets refresh when the app is left (`MainActivity.onStop`).
   Lock screens: not possible for app widgets on phones (Android 16 has them on tablets only).
