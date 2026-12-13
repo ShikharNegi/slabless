@@ -233,6 +233,30 @@ where text fails.
 
 ---
 
+## 6b. Combining both: how they'd work together
+
+The plan above is already a mix: the model guesses roughly, the classic code measures exactly. There are several
+ways to wire them together, and they can be used together:
+
+| Way | How | Good for |
+|---|---|---|
+| **Model proposes, classic measures** | The model's outline is one more candidate; the classic checks and refinement decide | Precision stays classic; nothing gets worse when the model is wrong |
+| **Classic first, model as backup** | The model only runs on frames where the classic code finds no outline, or one the outline check rejects | Easy cards cost nothing extra; the model only works where today fails (c25, wood, seams) |
+| **Cross-check** | Both run; where they agree, the frame is trusted more; where they disagree, try the other's outline through the checks, or flag the frame | Catching the "outline on a grain line 5 mm out" case, which passes today's checks but not the model's |
+| **Model decides, classic measures** | The model answers questions rules can't (sleeve? slab? full-art? e-Card layout?); the classic code picks the matching rules | Sleeve warning, slab mode, centering rules per layout |
+| **Text and picture together** (recognition) | OCR and the picture match each add points in `CardScorer` | Text names the exact printing; the picture rescues unreadable text |
+
+**Recommended mix:**
+- classic first;
+- the model as backup and cross-check on the frames that need it;
+- the model's labels (sleeve, slab, card type) on every recording, since they're cheap and rules can't give them;
+- for scanning, text plus picture in one score.
+
+This keeps today's precision and explainability (every grade still comes from measured edges, with reasons), adds
+the model's robustness only where the rules fail, and keeps the extra time small, because most frames on a plain
+surface never need the model. Each part can also be measured on its own against the recordings, so we keep what
+helps and drop what doesn't.
+
 ## 7. Other ideas this opens up (later, maybe)
 
 - **Glare masks** learned rather than set by brightness thresholds, for the glare-free picture and the surface check.
