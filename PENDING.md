@@ -196,7 +196,8 @@ Last tidied: 2 Dec 2026.
 - [ ] **Live check at 4K:** the S26 records 4K without the camera's "card in the frame / edges seen" check (CameraX
       lowers the video to 720p with the extra stream). Idea: run it on preview snapshots instead.
 - [ ] Maybe: **"N to check" on Grades rows** for pre-grades with unanswered possible marks.
-- [ ] Maybe: an **ML first step for finding the card** on busy surfaces.
+- [ ] Maybe: an **ML first step for finding the card** on busy surfaces (and recognising cards by picture): write-up
+      in `docs/ideas/ml-card-finder.md` (Dec 13). Owner to decide: app size, training pictures, start measuring now?
 - [ ] Maybe: **checking busy print** in the surface check (since Dec 8 it covers 42–65% of backs and 28–43% of fronts
       on the test recordings; holo and strong print outlines are still left out). Research, not promised.
 - [ ] Proposed, not decided: **combined close-up pictures** for Corners/Edges/Findings (must fit the 1 MB budget).

@@ -1,0 +1,268 @@
+# A machine-learning first step: finding the card, and recognising it
+
+*Idea write-up, Dec 13 2026. Nothing here is built or decided yet.*
+
+## In one paragraph
+
+Today every step that finds a card in a picture is hand-written image processing: edges, straight lines,
+colours, and many rules on top. It is precise when it works, and it fails in known places: busy holo art, wood
+grain, playmats with seams, sleeves and slabs. The idea is to add a **small trained model that looks at the whole
+picture and says roughly where the card is**. The existing code then does the exact measuring, as it does now.
+The model would make finding the card more reliable. It would not replace the precise part, because a model of a
+size that runs on a phone can't place an edge to 0.1 mm. The same "find the card first" step would also open the
+door to **recognising a card by its picture**, alongside today's reading of its text.
+
+---
+
+## 1. How it works today
+
+### Finding the card (pre-grade, photo check, live check)
+
+`CardDetector` (in `grading/`, OpenCV only) does this for every frame:
+
+1. It finds edges in each colour channel. Dark-blue backs on dark mats differ in colour only.
+2. It finds straight lines (Hough), ranks them by length × colour contrast across them, and joins broken pieces.
+3. It tries pairs of parallel lines and keeps outlines with the card's real 63:88 shape, corrected for perspective.
+4. It pushes each side out to the card's real edge (`isCardEdge`), rejecting pattern lines that run past the corners.
+5. For busy cards it adds extra candidates:
+   - the strongest perpendicular line pairs;
+   - colour-mask outlines (`maskCandidates`: what isn't the table's colour), snapped onto edges.
+
+After that, more hand-written steps make it precise:
+
+- `EdgeRefiner` and its far pass settle each side to the colour change.
+- `OutlineAgreement` lines the frames up by their print and drops frames whose outline disagrees.
+- `CloseUpRegistration` does the same job for close-ups.
+
+**Where it struggles**, from the recordings:
+
+| Situation | What happened |
+|---|---|
+| Busy full-art holo (card-videos25) | Card found in 14 of 55 frames, though it was whole and sharp in most. 1,500 line segments, and the sides lost out. The extra candidates raised it to 27–29. |
+| Wooden table (card-videos8–14) | Outlines landed on grain lines 3–9 mm out. 25–50% of front views agreed. |
+| Red playmat with a stitched seam (card-videos22) | The right side was put on the mat's edge, 9–11 mm out, in half the frames. |
+| Card in a sleeve (tester) | The outline went round the sleeve. |
+| Slabbed card (friend's ACE slab) | The slab's inner holder was taken for the card. |
+| Table edge parallel to the card, floor a similar colour | Known gap in the close-ups. |
+
+Each fix so far has been a new rule. The rules work, but every one is tuned on a handful of recordings, and each
+new surface can need another. This is the main argument for a learned step.
+
+### Recognising the card (scanner)
+
+The scanner reads text with ML Kit: the collector number ("125/197"), the name, attacks, HP and illustrator. It
+then looks those up on TCGdex and scores every candidate on what was read (`CardScorer`). Most of the complicated
+cases in `CLAUDE.md` exist because **the text can't be read**:
+
+- the number is lost on busy full-art cards;
+- the set code is glued onto the number;
+- the printed total is misread;
+- the name has junk attached;
+- older layouts print the HP before the name.
+
+When nothing usable is read, the user picks from pictures (Pick version).
+
+---
+
+## 2. The idea: a model proposes, the existing code measures
+
+```
+camera frame ──► small model (~320 px) ──► rough card outline (± a few mm) + "is it in a sleeve / slab?"
+                                                │
+                                                ▼
+             existing CardDetector checks, EdgeRefiner, OutlineAgreement ──► exact edges (± 0.1 mm)
+```
+
+The model would be **one more candidate source** inside `CardDetector`, just like `maskCandidates` is now. Its
+outline goes through the same checks: 63:88 shape, clear edges, colour across each side. A wrong guess from the
+model is caught exactly as a wrong guess from the lines is caught today. If the model finds nothing, everything
+works as it does now. That makes it safe to add and easy to compare: run the recordings with it on and off.
+
+### What kind of model
+
+The usual choices, for this job:
+
+| Kind | What it outputs | Fit here |
+|---|---|---|
+| **Segmentation** (a "card / not card" mask per pixel; small U-Net or DeepLab-style) | A mask; the outline is its 4 sides | Good. Easy to train. The mask's sides feed straight into the existing snapping. |
+| **Corner keypoints** (4 points, with a heat map per corner) | The 4 corners directly | Good. Also natural for slabs: the card's corners inside the case. |
+| **Object detection** (a box around the card) | An upright box | Weak. It loses the card's angle, and the classic code already finds roughly where the card is. |
+| ML Kit's generic object detection | "an object" plus a box | Not precise enough, and it doesn't know cards. |
+| Google's ML Kit Document Scanner | Document corners, but as a full scanning screen | It is its own camera screen, not a step we can run on our video frames. |
+
+**Recommendation:** a small segmentation model with an extra "sleeve / top loader / slab / bare card" label, ~1–3
+million parameters, at 256–320 px. A corner-keypoint head can come later for slabs.
+
+### How it would run on the phone
+
+- **OpenCV's `dnn` module** (checked: it's in the OpenCV 4.14 Android library the app already ships). It runs an
+  ONNX model on the CPU.
+  - No new dependency.
+  - The same code runs in the JVM unit tests (desktop OpenCV), so the model can be tested on the recordings like
+    everything else in `grading/`.
+  - A small model at 320 px should take roughly 20–80 ms per frame on the CPU. To measure on the S24.
+- **LiteRT (TensorFlow Lite)**, the alternative.
+  - Faster on the phone's GPU or NPU.
+  - Adds ~1–3 MB and a second set of code paths that the JVM tests can't run.
+  - Only worth it if the live check needs it.
+
+### Training data, without collecting thousands of photos
+
+1. **Synthetic pictures.** Card-shaped pictures are pasted onto random table photos with random perspective,
+   blur, glare spots, sleeves (a slightly larger see-through rectangle), slabs (a thick frame with a label strip)
+   and holo-like noise. The answer is known exactly, so there is no hand-labelling.
+   - For the card faces, the repository already has `AbstractCards` (invented card art, used for the store
+     graphics). It's safer than real card pictures; see licensing below.
+2. **Your own recordings.** The debug builds already keep frames (`debug-videos/`, `debug-scans/`). In every frame
+   where the outline check agreed (most frames on plain surfaces), the classic code's outline *is* the label. So
+   the hundreds of frames on this PC label themselves.
+3. **A held-back test set** of the hard cases above (c25, the wooden-table fronts, c22, the sleeve and the slab
+   once recorded), never trained on, to judge the model honestly.
+
+Training is done once on the PC in Python (PyTorch). The result is exported as one `.onnx` file in `assets/`.
+Retraining is only needed when a new kind of failure turns up.
+
+---
+
+## 3. Advantages
+
+- **Fewer frames lost on busy cards and surfaces.** A model looks at the whole shape at once and isn't drowned by
+  1,500 line segments. More usable frames means:
+  - better centering consensus;
+  - better glare removal (it needs at least 6 lined-up frames);
+  - a better surface check.
+- **Sleeves and slabs can be told apart**, which hand-written rules can't easily do:
+  - "Take the card out of its sleeve" could become an actual on-screen warning while recording;
+  - slab mode gets the card's corners inside the case, not the holder's.
+- **Fewer special rules over time.** A new surface means adding examples and retraining, not writing a new rule
+  and re-checking every old recording against it.
+- **A faster live check.** One model call at 320 px instead of the full line search could make
+  `LiveCoverageAnalyzer` lighter. That might help with the 4K problem: today the S26 drops the live check to keep 4K.
+- **Reusable for the photo check** and the card-picture flow ("A picture for …"), which use the same detector.
+
+## 4. Disadvantages and risks
+
+- **Not precise enough on its own.** At 320 px a whole card is ~250 px tall, so a pixel is about 0.35 mm. Masks are
+  usually 1–2 px off at the edges, so ±0.5–1 mm. Centering needs ±0.1 mm, so the classic refinement must stay. This
+  is by design, but it means the model adds code rather than removing much.
+- **Harder to debug.** When a rule fails you can see why. When a model fails you can only add examples and
+  retrain. The safety net is that its outline still goes through the same checks.
+- **Domain gap.** A model trained mostly on synthetic pictures can be thrown by real glare, motion blur or
+  surfaces it hasn't seen. Mixing in your real frames is what closes the gap, so the debug recordings stay
+  important.
+- **App size.** A 1–3 M-parameter model is 1–6 MB (half that as float16). The app is ~45 MB installed, and a tester
+  already asked for smaller.
+- **Licences.**
+  - The popular YOLO models (Ultralytics) are AGPL-3.0, which doesn't suit a closed app. Use your own small U-Net
+    trained from scratch, or Apache-licensed backbones (MobileNet).
+  - Training on real card pictures from TCGdex raises an IP question (the naming/artwork rule). The model doesn't
+    contain the pictures, but synthetic `AbstractCards` faces plus your own photos avoid the question entirely.
+- **A new skill to look after.** Python, PyTorch, and exporting to ONNX are a new toolchain next to Gradle. It's
+  well documented, and a good resume line, but it is more to maintain.
+- **Time.** A first version is likely 1–2 weeks of work:
+  - data generator: 2–3 days;
+  - training and export: 2 days;
+  - wiring into `CardDetector` and tests: 2 days;
+  - comparison on the recordings: 1–2 days.
+  More if the first model isn't good enough.
+
+## 5. Would it help?
+
+**Yes for finding the card, with a measurable bar.** What decides it is the recordings already on this PC. Before
+any training, run the classic detector over every frame and count how often it finds an outline that the outline
+check accepts, per surface. If plain surfaces are already ~95%+ and only holo / wood / mat / sleeve / slab fail,
+those cases are exactly what the model is for. "Worth keeping" could mean:
+
+- frames with the card on c25-type cards up from ~50% to 90%;
+- no wooden-table front flagged as unreliable;
+- sleeves and slabs labelled correctly;
+- no recording measuring worse than today.
+
+The biggest single win is probably **slabs and sleeves**. Today the plan for slab mode is more hand-written rules,
+and those cases are where a learned step is clearly better.
+
+---
+
+## 6. Could it help recognise cards? Yes, as an extra clue
+
+Once the card is found and flattened (which the model makes more reliable), its **picture** can be compared with
+the pictures of known cards. This is "image retrieval".
+
+### How
+
+1. Flatten the card to a fixed size, and use the art window and the overall layout.
+2. Turn it into a short fingerprint:
+   - **Simple, no training:** a perceptual hash (a 64-bit summary of the picture's shape at 32×32 px). It's a few
+     lines with OpenCV, but weak on glare and holo.
+   - **Better:** an embedding from a small image model (MobileNet-sized, ~128 numbers per card) that puts pictures
+     of the same card close together even under glare and angle.
+3. Compare it with a **fingerprint index** of every card's picture.
+   - ~20,000 cards × 128 numbers as bytes is ~2.5 MB, small enough to keep on the phone.
+   - It's made on the PC from TCGdex's pictures, and refreshed when sets come out, for example as a file the app
+     downloads weekly like the set list.
+
+### Where it would help
+
+- **Full-art cards where the number isn't read.** Today that falls back to a name search and often to Pick
+  version. A picture match would usually name the exact card straight away.
+- **As one more score in `CardScorer`** (say "picture matches: 3", next to name 3 and number 3), so a misread
+  number can't win over a clear picture match.
+- **Sorting the Pick version pictures** so the closest-looking one comes first.
+- **Cards whose text OCR finds hard:** old layouts, foil text, other languages. The art is the same in every
+  language.
+- **Linking a pre-grade to its card** (`PreGradeCardLinker`). The flattened, glare-free picture is exactly what
+  retrieval wants.
+
+### Where it would not help
+
+- **Same art, different printing.**
+  - Holo vs reverse holo, stamps: a variant pick, which the app already handles.
+  - The anniversary reprints with the original's art (Classic Collection): these tie today too and stay together
+    for the user to pick.
+  - Text and set symbol still decide these.
+- **Offline, for brand-new sets** until the index is refreshed. Text reading still works there.
+- **Cost:**
+  - building the index means downloading every card picture once (~20,000 images). Check with TCGdex first; the
+    roadmap says to keep request volume low;
+  - hosting a derived index needs the same IP care as above;
+  - recognising cards this way runs a second model during scanning.
+
+**Recommendation:** treat recognition as a *second* project, after the card finder. Start with the picture match as
+an extra clue, not a replacement for reading text. Text gives the exact printing; the picture rescues the cases
+where text fails.
+
+---
+
+## 7. Other ideas this opens up (later, maybe)
+
+- **Glare masks** learned rather than set by brightness thresholds, for the glare-free picture and the surface check.
+- **"Is this a real flaw?"** A classifier trained on your answers ("Not a flaw", "Remember this spot", confirmed
+  flaws) to rank possible surface marks.
+  - It needs a few hundred answered marks first.
+  - It must stay explainable: the app shows reasons, never a black-box grade.
+- **Live guidance:** "Card in a sleeve", "Too much glare on the left", "Move closer", while recording.
+- **Card-type detection** (full-art, e-Card layout, trainer) to pick the right centering rules automatically,
+  instead of `ECardLayout`'s hand-made test.
+
+## 8. A sensible order
+
+1. **Measure first (½ day, no ML).** Run the classic detector over all frames on this PC and tabulate the success
+   rate per surface. This decides whether a model is worth it.
+2. **Prototype in the scratchpad.**
+   - Synthetic data generator plus a tiny U-Net.
+   - Judge on the held-back hard cases.
+   - Stop here if it doesn't clearly beat the classic candidates.
+3. **Wire it in as a candidate source** in `CardDetector`, through OpenCV `dnn`, with a debug switch, and compare
+   the recordings on and off (the usual "on all N recordings: X → Y" check).
+4. **Sleeve and slab labels**: the sleeve warning while recording, and slab mode, once the slab video exists.
+5. **Recognition by picture**, as a separate project:
+   - check with TCGdex about the picture downloads;
+   - perceptual hash as a quick trial;
+   - then an embedding, as a scorer clue.
+
+## Decisions for you
+
+- Is a ~2–5 MB larger app acceptable for this?
+- Train only on invented card faces and your own photos, or ask TCGdex about using their pictures (needed for
+  recognition, optional for finding)?
+- Start with step 1 (measuring) now, or wait for more recordings, the slab video especially?
