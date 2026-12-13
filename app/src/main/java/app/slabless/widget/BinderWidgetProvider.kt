@@ -58,8 +58,8 @@ open class BinderWidgetProvider : AppWidgetProvider() {
             )
             BinderWidgetService.palette(context)?.let { p ->
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    views.setColorStateList(R.id.widget_root, "setBackgroundTintList", ColorStateList.valueOf(p.surface))
-                    views.setTextColor(R.id.widget_empty, p.mutedText)
+                    views.setColorStateList(R.id.widget_root, "setBackgroundTintList", ColorStateList.valueOf(BinderWidgetService.opaque(p.surface)))
+                    views.setTextColor(R.id.widget_empty, BinderWidgetService.opaque(p.mutedText))
                 }
             }
             return views

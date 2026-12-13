@@ -21,6 +21,8 @@ import app.slabless.data.cards.CollectorNumberFormat
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import coil3.request.ErrorResult
+import android.util.Log
 import coil3.request.allowHardware
 import coil3.size.Size
 import coil3.toBitmap
@@ -88,10 +90,12 @@ class BinderWidgetService : RemoteViewsService() {
                 views.setTextViewText(R.id.widget_set, listOf(c.setName, CollectorNumberFormat.display(c.number, c.setPrintedTotal)).joinToString(" · "))
             }
             palette?.let { p ->
-                listOf(R.id.widget_name, R.id.widget_price).forEach { views.setTextColor(it, p.text) }
-                if (wide) listOf(R.id.widget_binder, R.id.widget_set).forEach { views.setTextColor(it, p.mutedText) }
+                listOf(R.id.widget_name, R.id.widget_price).forEach { views.setTextColor(it, opaque(p.text)) }
+                if (wide) listOf(R.id.widget_binder, R.id.widget_set).forEach { views.setTextColor(it, opaque(p.mutedText)) }
             }
-            picture(c)?.let { views.setImageViewBitmap(R.id.widget_picture, it) }
+            val bitmap = picture(c)
+            if (bitmap != null) views.setImageViewBitmap(R.id.widget_picture, bitmap)
+            else views.setImageViewResource(R.id.widget_picture, R.drawable.widget_no_picture)
             views.setContentDescription(R.id.widget_picture, c.displayName)
             views.setOnClickFillInIntent(R.id.widget_card, Intent().putExtra(BinderWidgetProvider.EXTRA_CARD_ID, c.id))
             return views
@@ -102,7 +106,10 @@ class BinderWidgetService : RemoteViewsService() {
             val address = card.smallPicture ?: return@runBlocking null
             val model: Any = OwnPictureRef.fileName(address)?.let { File(File(context.filesDir, OwnCardPictures.DIR), it) } ?: address
             val request = ImageRequest.Builder(context).data(model).size(Size(PICTURE_PX * 63 / 88, PICTURE_PX)).allowHardware(false).build()
-            (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()
+            when (val result = SingletonImageLoader.get(context).execute(request)) {
+                is SuccessResult -> result.image.toBitmap()
+                is ErrorResult -> null.also { Log.w("BinderWidget", "no picture for ${card.id} ($address)", result.throwable) }
+            }
         }
     }
 
@@ -117,5 +124,8 @@ class BinderWidgetService : RemoteViewsService() {
             val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
             runBlocking { deps(context).themes().selection.first().palette(night) }
         }.getOrNull()
+
+        /** Theme colours are stored as plain RGB; Android views need the alpha too (0 = invisible). */
+        fun opaque(rgb: Int): Int = rgb or 0xFF000000.toInt()
     }
 }
