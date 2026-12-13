@@ -331,6 +331,13 @@ The card matters more than the surface: full-art fronts lose about a third of th
 two overlap, though (most patterned-mat recordings are full-art), so the surface's own share can't be separated
 with these recordings.
 
+**Cards in top loaders** (Dec 13, two quick fronts on the red mat; run `holders/`): the card was found in 31 of 56
+and 40 of 57 frames, and both **failed the outline check**: 2 and 3 of 12 views agreeing, with outlines up to ~10 mm
+apart. The finder jumps between the top loader's edge and the card's own edge, and the phone's saved view framed
+the whole top loader. Today these recordings get no centering. This is the case approach 4's "in a top loader"
+label is for: the rules can then look for the card's edge inside the holder's, or the app can ask for the card to be
+taken out. Penny sleeves are being recorded next.
+
 **What this means for the model:** on plain mats the rules already work for backs. The gap is busy full-art
 fronts, which is exactly where a model would help. The labels approach (4) can't be scored yet: none of these
 recordings has a sleeve, top loader or slab. That needs a few new quick recordings (below). Surfaces per the owner's labels
