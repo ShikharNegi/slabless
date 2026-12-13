@@ -897,7 +897,8 @@ today).
   Settings → About → What's new. Every new `versionCode` needs its `RELEASES` entry (`WhatsNewTest`); its `playNotes`
   go in Play Console's release notes.
 - Screen transitions (`SlablessAppShell`, owner Dec 11): a screen opened slides in from the right over the last one, Back
-  slides it out; switching tabs is a 150 ms fade. Destinations use `screen<T>` (a `composable<T>` on the theme's
+  slides it out (the back swipe too: `predictivePop*`, whose default shrank the screen into a card); switching
+  tabs is Material's fade-through (out 90 ms, in 210 ms growing from 92%). Destinations use `screen<T>` (a `composable<T>` on the theme's
   background, so the screen beneath doesn't show through while one slides).
 - `README.md` is the public overview (features, privacy, build commands); keep it in step with big
   features. No trademarked names in it (same rule as the app).

@@ -41,6 +41,9 @@ import androidx.navigation.toRoute
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -125,12 +128,15 @@ fun SlablessAppShell(
         NavHost(
             navController,
             startDestination = HomeRoute,
-            // forward: the new screen slides in over the old one; back: the reverse; tabs: a quick fade (Android's
-            // default is a slow cross-fade of see-through screens, which read as two screens on top of each other)
-            enterTransition = { if (switchesTab()) fadeIn(tween(TAB_MS)) else slideInHorizontally(tween(SLIDE_MS)) { it } },
-            exitTransition = { if (switchesTab()) fadeOut(tween(TAB_MS)) else slideOutHorizontally(tween(SLIDE_MS)) { -it / 4 } },
-            popEnterTransition = { if (switchesTab()) fadeIn(tween(TAB_MS)) else slideInHorizontally(tween(SLIDE_MS)) { -it / 4 } },
-            popExitTransition = { if (switchesTab()) fadeOut(tween(TAB_MS)) else slideOutHorizontally(tween(SLIDE_MS)) { it } },
+            // forward: the new screen slides in over the old one; back (button or swipe): the reverse; tabs: a fade-through.
+            // Android's defaults were a slow cross-fade, and on the back swipe the screen shrinking into a card.
+            enterTransition = { if (switchesTab()) tabIn() else slideInHorizontally(tween(SLIDE_MS)) { it } },
+            exitTransition = { if (switchesTab()) tabOut() else slideOutHorizontally(tween(SLIDE_MS)) { -it / 4 } },
+            popEnterTransition = { if (switchesTab()) tabIn() else slideInHorizontally(tween(SLIDE_MS)) { -it / 4 } },
+            popExitTransition = { if (switchesTab()) tabOut() else slideOutHorizontally(tween(SLIDE_MS)) { it } },
+            // the swipe drives these: the screen follows the finger out to the right
+            predictivePopEnterTransition = { if (switchesTab()) tabIn() else slideInHorizontally(tween(SLIDE_MS)) { -it / 4 } },
+            predictivePopExitTransition = { if (switchesTab()) tabOut() else slideOutHorizontally(tween(SLIDE_MS)) { it } },
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(hazeState)
@@ -319,7 +325,11 @@ internal fun NavHostController.leaveAnalysis() {
 }
 
 private const val SLIDE_MS = 300
-private const val TAB_MS = 150
+
+/** Material's fade-through: the old tab fades out quickly, then the new one fades in while growing slightly. */
+private fun tabOut() = fadeOut(tween(90, easing = FastOutLinearInEasing))
+private fun tabIn() = fadeIn(tween(210, delayMillis = 90, easing = LinearOutSlowInEasing)) +
+    scaleIn(tween(210, delayMillis = 90, easing = LinearOutSlowInEasing), initialScale = 0.92f)
 
 /** Both ends of the move are tabs of the bottom bar. */
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.switchesTab() =
