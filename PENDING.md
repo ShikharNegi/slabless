@@ -199,9 +199,8 @@ Last tidied: 2 Dec 2026.
 - [ ] Maybe: an **ML first step for finding the card** on busy surfaces (and recognising cards by picture): write-up
       in `docs/ideas/ml-card-finder.md` (Dec 13). Owner chose approach 4 (the model labels, the rules measure). Baseline
       measured (section 9: backs 98% of frames, fronts 74%, full-art holo fronts the gap).
-      **Owner:** label the recordings in `F:/Slabless/finder-bench/labels.html` (save `labels.tsv` there), and record
-      a few quick pre-grades: cards in penny sleeves (2–3), top loaders (2–3), full-art holo (1–2), wood or patterned
-      surface if possible.
+      Labels done and 2 top-loader + 2 penny-sleeve recordings added (Dec 13): all 4 fail the outline check (finder
+      jumps between holder and card edge). Next: a first label model in the scratchpad, compared on the benchmark.
 - [ ] Maybe: **checking busy print** in the surface check (since Dec 8 it covers 42–65% of backs and 28–43% of fronts
       on the test recordings; holo and strong print outlines are still left out). Research, not promised.
 - [ ] Proposed, not decided: **combined close-up pictures** for Corners/Edges/Findings (must fit the 1 MB budget).

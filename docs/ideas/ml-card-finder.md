@@ -336,7 +336,13 @@ and 40 of 57 frames, and both **failed the outline check**: 2 and 3 of 12 views 
 apart. The finder jumps between the top loader's edge and the card's own edge, and the phone's saved view framed
 the whole top loader. Today these recordings get no centering. This is the case approach 4's "in a top loader"
 label is for: the rules can then look for the card's edge inside the holder's, or the app can ask for the card to be
-taken out. Penny sleeves are being recorded next.
+taken out.
+
+**Cards in penny sleeves** (Dec 13, two full-art fronts on the red mat; run `sleeves/`): the card was found in 51 of
+53 and 21 of 60 frames, and both **failed the outline check** too: 7 and 5 of 12 views agreeing. The sleeve's edges
+sit only a millimetre or two from the card's, so some views took one and some the other; the saved views show the
+sleeve's open top above the card. So all four recordings in a holder lose their centering today, while bare cards on
+the same mat don't. That is the clearest case for the labels.
 
 **What this means for the model:** on plain mats the rules already work for backs. The gap is busy full-art
 fronts, which is exactly where a model would help. The labels approach (4) can't be scored yet: none of these
