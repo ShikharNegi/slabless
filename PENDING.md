@@ -79,13 +79,13 @@ Last tidied: 2 Dec 2026.
 - [ ] **Re-scan the Pitch Black card (089/084)** that read as "089/080": the scanner should now find it by name and
       number; also re-run its pre-grade (or the link's "Find the card") and check it links straight to it.
 - [ ] **Card linking offline:** pre-grade a card with no connection; it should link once you're back online.
-- [ ] **New app icon:** home screen, app drawer, splash, and with Android's themed icons on; say if a launcher's shape
+- [x] **New app icon:** (owner, Dec 13: done) home screen, app drawer, splash, and with Android's themed icons on; say if a launcher's shape
       (circle, squircle) clips the card.
-- [ ] **Backup with pictures:** export with pictures, restore it, check a pre-grade still has its pictures.
+- [x] **Backup with pictures:** (owner, Dec 13: done) export with pictures, restore it, check a pre-grade still has its pictures.
 - [ ] **Folded corners:** tell me if a crease is reported that isn't there, or a clearly visible fold isn't flagged
       (keep that recording).
-- [ ] **Decide:** switch the debug builds' default back to the phone's usual video? Stabilisation off + 150 Mbit/s
-      (3× the file) showed no clear gain in the experiment (card-videos23/24). The switch in Settings → Debug stays.
+- [x] **Decided (owner, Dec 13): keep it as it is.** Debug builds (the S24) record with stabilisation off at 150 Mbit/s
+      (Settings → Debug, default on); Play builds always use the phone's usual video. Both work for the owner.
 
 ## App work
 - [x] **Offline: a set page's card you don't own couldn't be added** (owner, Dec 9: "You're offline"). Now stored from the
@@ -111,15 +111,17 @@ Last tidied: 2 Dec 2026.
       then a card page; say if any shows the wrong original. MEP promos and the Mega Evolution Energies still have no
       pictures (TCGdex has none, no permitted source): name tiles or TCGplayer pictures still to decide.
 - [ ] **Owner: check it on the S24**: flight mode → Collection → Sets → a set → a card you don't own → +.
-- [ ] **Owner: try the binder widget on the S24** (Dec 13): long-press the home screen → Widgets → Slabless, add the
+- [x] **Owner: try the binder widget on the S24** (Dec 13: works, prices and Top Loaders too) (Dec 13): long-press the home screen → Widgets → Slabless, add the
       small and the wide one, pick a binder and 30 s; check the cards flip, prices on/off, a tap opens the card, Edit,
       and how it looks in a dark theme. Widgets can only be checked on a phone.
-- [ ] **Owner: check the screen transitions on the S24** (Dec 11): opening a screen slides it in from the right, Back
+- [x] **Owner: check the screen transitions on the S24** (Dec 13: look good) (Dec 11): opening a screen slides it in from the right, Back
       slides it out, the back swipe drags it right, tabs fade through (Dec 13 fix after the owner's screen recording:
       the swipe still shrank the screen, tab fades were abrupt). Was: **Back/forward screen transitions look wonky** (owner, Dec 9): going back to a previous screen animates
       oddly. Fixed: Android's default 700 ms cross-fade of see-through screens.
 - [x] Play Store graphics regenerated (Dec 9) in the default theme and the new look (floating bar, grid Collection).
-- [ ] **Owner: upload the 8 new screenshots** (`docs/play-store/graphics/`) to the store listing with 0.2.0.
+- [ ] **Owner: upload the 8 new screenshots** (`docs/play-store/graphics/`): Play Console → the app → Grow users →
+      Store presence → Store listings → the default listing → Graphics → Phone screenshots: delete the old 8, add
+      `screenshot-1…8`, Save, then Publishing overview → Send for review.
 
 ### Pre-grade
 
@@ -222,7 +224,7 @@ Last tidied: 2 Dec 2026.
       navigation rail on wide screens. Needs a mockup.
 - [ ] Maybe: a **"Select" button** on Collection (multi-select is long-press only), a **Stop** action on the
       "Analysing" notification, **app shortcuts** (long-press the icon: Scan a card, Pre-grade).
-- [ ] **Owner: try the new trade picture** with 1, 2 and a few cards (HAVE and WANT), Story and Post, and share one
+- [x] **Owner: try the new trade picture** (Dec 13: done) with 1, 2 and a few cards (HAVE and WANT), Story and Post, and share one
       to check the card pictures look sharp.
 - [ ] Maybe: **smaller install** (feedback, Dec 4: ~45 MB installed, ~20 MB download): a slimmer OpenCV build. Not
       before launch; see `docs/feedback.md`.
@@ -250,7 +252,7 @@ is public, the privacy policy is live at https://shikharnegi.github.io/slabless/
       analytics; card lookups as in-app search history shared with TCGdex), no ads / ad ID / financial features,
       foreground-service declaration (media processing, screen video on Drive), listing text and the eight
       screenshots uploaded, closed-testing release 0.1.0 (version code 1) sent for review.
-- [ ] **Owner: closed test.** When Google approves the release, send the opt-in link (Closed testing → Testers) to
+- [ ] **Owner: closed test** (Dec 13: 12 testers in, day 7 of 14). When Google approves the release, send the opt-in link (Closed testing → Testers) to
       testers. Production needs 12+ testers opted in for 14 days in a row (new personal account); fewer can start
       now. Ideas: card groups, collectors' communities, tester-swap groups. Add testers' countries to the track (only
       India and Ireland were set). Then "Apply for production" (asks how testing went and what changed).
