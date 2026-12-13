@@ -284,6 +284,51 @@ helps and drop what doesn't.
    - perceptual hash as a quick trial;
    - then an embedding, as a scorer clue.
 
+## 9. Today's baseline (Dec 13)
+
+The benchmark is `FinderBenchmark` (an opt-in unit test) plus `scripts/finder_bench_labels.py`. It runs every
+full-card recording on this PC through the finder and the side analysis exactly as the phone does: frames come from
+ffmpeg, turned upright from the video's rotation tag. It writes the results to `F:/Slabless/finder-bench/today/`,
+and every frame at 320 px to `frames/`: the input a model would see. As a check, its "frames with the card" match
+the counts in the phone's own debug notes (for example 19 of 57 on both). Later builds find a few more than the older
+builds that recorded them.
+
+```
+SLABLESS_BENCH_VIDEOS="F:/Slabless/Test Videos;F:/Slabless/recordings" SLABLESS_BENCH_OUT="F:/Slabless/finder-bench" \
+  ./gradlew testDebugUnitTest --tests "app.slabless.grading.FinderBenchmark" --rerun
+```
+
+28 recordings: 22 fronts, 6 backs, all on plain dark mats.
+
+| | Frames with the card found | Recordings found in under half their frames | Outline check failed |
+|---|---|---|---|
+| Backs (6) | 328 / 333 = **98%** | 0 | 0 |
+| Fronts (22) | 866 / 1,172 = **74%** | 3 | 3 |
+
+- The losses are almost all on the **full-art holo fronts recorded Dec 10–12**. Three recordings found the card in
+  only 13 of 53, 19 of 57 and 26 of 59 frames.
+- Three fronts failed the outline check: 4/12, 4/12 and 7/12 views agreeing. Their centering is left out of the
+  estimate today.
+- No border was measured as zero. Centering per recording is in `videos.tsv`, for later comparisons (there is no
+  hand-measured truth, so changes are judged against today).
+- Finder time: ~75–235 ms per frame on the PC, at ≤1280 px.
+- Some "not found" frames are honest: the card is partly out of the picture while the phone moves. The labels and
+  a look at `frames/` will separate those.
+
+**What this means for the model:** on plain mats the rules already work for backs. The gap is busy full-art
+fronts, which is exactly where a model would help. The labels approach (4) can't be scored yet: none of these
+recordings has a sleeve, top loader or slab. That needs a few new quick recordings (below). There are no wood-table
+or patterned-mat recordings on this PC either: card-videos8–25 aren't here.
+
+**Next for you:**
+1. Open `F:/Slabless/finder-bench/labels.html`, pick the answers for each recording (about 5 minutes), click Save
+   labels, and put `labels.tsv` in that folder.
+2. Record a few **quick** pre-grades (Detailed check off) on the S24, for the labels to be tested on:
+   - 2–3 cards in penny sleeves;
+   - 2–3 in top loaders;
+   - 1–2 full-art holo cards;
+   - one on a wooden table or a patterned mat if you have one.
+
 ## Decisions for you
 
 - Is a ~2–5 MB larger app acceptable for this?
