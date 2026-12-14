@@ -23,7 +23,9 @@ import kotlin.io.path.createTempDirectory
  *
  * Output: `<name>/videos.tsv` (one row per recording), `<name>/frames.tsv` (one row per frame) and, once,
  * `frames/<video>/fNN.jpg` (each frame at ≤320 px, the input a model would see) and `crops/<video>/fNN.jpg` (around
- * the card found, ≤384 px).
+ * the card found, ≤384 px). With `SLABLESS_BENCH_SURFACE=1` also `surface/<video>/`: the side's picture
+ * (`<side>-m80.jpg`), each surface mark's crops (`surface-<side>-<mark>-<n>.jpg`) and `marks.json`, laid out like the
+ * phone's pre-grade folders.
  */
 class FinderBenchmark {
     @Test
@@ -87,12 +89,25 @@ class FinderBenchmark {
                     mm(c?.confidence), System.currentTimeMillis() - started,
                 ).joinToString("\t") + "\n",
             )
+            if (System.getenv("SLABLESS_BENCH_SURFACE") == "1") dumpSurface(r, id, File(out, "surface/$id"))
             println("$id: $detected/$n frames found, ${r.framesWithCard} with card, outline ${o?.agreeing}/${o?.compared}")
             r.release()
             // written after every video, so a long run can be read while it goes
             File(runDir, "videos.tsv").writeText(summary.toString())
             File(runDir, "frames.tsv").writeText(frames.toString())
         }
+    }
+
+    private fun dumpSurface(r: SideAnalysis, id: String, dir: File) {
+        val s = r.surface ?: return
+        val side = if ("_back" in id) "back" else "front"
+        dir.mkdirs()
+        r.bestWarps.firstOrNull()?.let { Imgcodecs.imwrite(File(dir, "$side-m80.jpg").path, it) }
+        s.crops.forEachIndexed { i, list -> list.forEachIndexed { n, c -> Imgcodecs.imwrite(File(dir, "surface-$side-$i-$n.jpg").path, c) } }
+        val marks = s.marks.joinToString(",") { m ->
+            "{\"x\":${m.xMm},\"y\":${m.yMm},\"length\":${m.lengthMm},\"angle\":${m.angleDeg},\"score\":${m.score},\"frames\":${m.frames}}"
+        }
+        File(dir, "marks.json").writeText("{\"$side\":{\"frames\":${s.framesChecked},\"marks\":[$marks]}}")
     }
 
     private fun crop(frame: Mat, quad: CardQuad, file: File) {

@@ -496,7 +496,27 @@ close-ups ("foil": chroma ≥ 25 in its brightest frame and ≥ its usual chroma
 - **No real scratch is in the data.** The knife-scratch recordings (card-videos19/24) are the only known positives;
   they aren't on F: or in the debug folder.
 
-**Verdict:** don't extend the colour rule to the full-card surface check on this evidence. A fair test needs
+**With the knife-scratch recordings** (GitHub releases card-videos19/24, run through the app's surface check by
+`FinderBenchmark` with `SLABLESS_BENCH_SURFACE=1`; clean holo fronts card-videos16/17 for comparison). Whiteness =
+how evenly the added light covers red, green and blue (1 = white):
+
+| Mark | What it is (by eye) | Whiteness |
+|---|---|---|
+| c24 front, both recordings, (35, 28) mm | the knife scratch across the art | 0.97, 0.98 |
+| c19 back, on the light print | a clear scratch | 0.93 |
+| c19 back, bottom-right corner, on the dark-blue border | a scratch | 0.30 (0.30–0.69 per crop) |
+| c19 back, bottom-left corner, dark border | unclear | 0.01 |
+| c19 back, swirl streak | known false spot | 0.94 |
+| c19 front, on holo art | unclear (no line visible) | 0.51 |
+| c16, c17 clean holo fronts | no marks at all (holo areas aren't checked) | – |
+
+- Clear scratches on light print read white, as expected. But so does the back's swirl streak (false), and a real
+  scratch on the dark-blue border read only 0.30, because dark saturated ink colours what little light comes back.
+  A "coloured = not a flaw" cut-off there would drop a real scratch.
+- No holo glint mark appeared at all: the surface check already leaves holo areas out as too busy, so there is
+  nothing for the rule to remove on fronts today.
+
+**Verdict:** don't extend the colour rule to the full-card surface check. A fair test needs
 recordings of real scratches on holo fronts, plus clean holo fronts, and per-frame colour measured from the frame
 stack (as FlawMapper does), not from the saved crops.
 
