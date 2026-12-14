@@ -219,13 +219,13 @@ Last tidied: 2 Dec 2026.
       seen → the reprint is chosen; not seen → Pick version as before. Changed from the plan ("clearly none → the
       original"): on one frame glare or a yellow border next to the stamp hides it, so that would have added a third of
       reprints as their original (3 of 9 frames).
-- [ ] **Owner, with this build on the S24:** scan a few anniversary reprints (the tile should show the reprint without
-      asking), and any **originals** of reprinted cards you own, yellow-bordered ones especially (they should still ask
-      for the version, never come up as the reprint); a reprint with glare over its stamp should ask too. Then pull
-      the debug scans (lines "stamp … on …") so the numbers can be checked.
-- [ ] Release notes for the next Play update (needs `versionCode` 5 and a `RELEASES` entry in `WhatsNew.kt` when it's
-      cut), provisional until the S24 check above: "The scanner checks the card's picture to pick the right printing,
-      and spots the anniversary stamp to pick a reprint for you (otherwise it still asks)."
+- [x] **Owner scanned anniversary reprints with this build** (Dec 15, S24): all four picked by their stamp, including
+      the one stamped beside a yellow border that the saved frames had missed (yellow 23.7–29 mm², threshold 20;
+      0.26–0.91 s per check). Not tried: an original of a reprinted card (should still ask, never come up as the
+      reprint), a reprint with glare over its stamp.
+- [ ] **Owner: upload 0.4.0 (version code 5)** to closed testing: `D:/Slabless-release/slabless-0.4.0-5.aab`. Release
+      notes = `RELEASES` in `WhatsNew.kt` (`Release.playNotes`): picture check, anniversary stamp, binder widget,
+      screen transitions.
 - [ ] Found while testing: two reprint frames (a reprint stamped at the left border) came from lookups that didn't
       offer the reprint at all, only the original, so the stamp couldn't pick it. Worth checking why `ClassicReprints`
       missed them (scans-dec6b, frames 1796591700677/702903).

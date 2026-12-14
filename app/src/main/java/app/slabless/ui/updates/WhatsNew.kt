@@ -17,6 +17,15 @@ class Release(
 /** Newest first. Every version uploaded to Play gets an entry (`WhatsNewTest` checks the current one has). */
 val RELEASES = listOf(
     Release(
+        5, "0.4.0",
+        new = listOf(
+            "Scanning checks the card's picture to pick the right printing.",
+            "Anniversary reprints are recognised by their stamp while scanning.",
+            "Binder widget: a binder's cards on your home screen.",
+        ),
+        better = listOf("Screens slide in and out, and tabs fade between each other."),
+    ),
+    Release(
         4, "0.3.0",
         new = listOf(
             "Full-art cards: centering is measured against the official picture.",
