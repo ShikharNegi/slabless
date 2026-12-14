@@ -14,7 +14,8 @@ price lookups works offline.
   `125/197`) and name are read on the phone with ML Kit, and each card is added to a tray by
   itself. A second copy of the same card counts as ×2. At the end you set condition, binder,
   variant, quantity and price paid, then add the whole batch at once. Cards scanned offline wait in
-  the tray and are looked up when you're back online.
+  the tray and are looked up when you're back online. The camera picture is compared with each
+  printing's picture to pick the right one, and anniversary reprints are told apart by their stamp.
 - **Search** by name, number, set name or a mix (`greninja 100`, `100/086`, `TG12`).
 - **Collection** grouped by card, with variants (holo, reverse holo, stamps…), condition, price
   paid, and named, coloured **binders**.

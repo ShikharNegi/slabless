@@ -185,6 +185,14 @@ without a picture right after it (each "~" group on its own). Every candidate pi
 shows none of them (another card, or a misread name): `BatchScanOutcome.Doubtful`, nothing added, no banner, the
 stabilizer and text reset but not `RepeatGuard`, so the card is read again; never on a tap, and never twice in a row
 (`ScanViewModel.justDoubted`). Scores and time go to the debug log ("picture …").
+Anniversary stamp (Dec 15, `StampCheck`; docs/ideas/ml-card-finder.md section 15): a reprint TCGdex has no picture of
+shares its original's art, so the lookup says which candidates are reprints of which pictured original
+(`LookupResult.Found.reprintOf`) and, when the frame clearly shows that original (≥ 100 points, 3× the next, every
+other candidate pictured), the frame in colour (`GrayFrame.toBgr`: the camera's chroma planes, copied with the Y
+plane) is lined up on the original's picture and searched for a solid patch of saturated yellow the picture lacks
+(≥ 20 mm², sides 6–16 mm: the round stamp). Found → the reprint is picked (`PictureMatch.decide(…, stamped)`); not
+found → Pick version as before (glare, or a stamp beside a yellow border, hides it), never "the original". No logo
+picture is stored. Debug log: "stamp <reprint> on <original>: …".
 Anniversary reprints (`ClassicReprints`): the "Classic Collection" sets (`SetDao.classicCollections`, by TCGdex set
 name: Celebrations, 30th) reprint older cards with the original's number ("4/102") but TCGdex numbers them 001–030,
 so a number lookup found only the original. Every lookup's cards (whichever way they were found: a misread total

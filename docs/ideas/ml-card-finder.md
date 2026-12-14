@@ -551,6 +551,35 @@ small pictures. Script: `F:/Slabless/ml/scan_frames_match.py`; contact sheets in
    text was misread).
 4. Classic Collection reprint in play → the stamp check (section 12).
 
+## 15. The anniversary stamp on single scan frames (Dec 15): built, one way only
+
+**Question:** does the stamp test of section 12 work on the scan screen's single frames, with no median over 16
+frames to remove glare and holo sparkle? **Data:** the saved frames of `scans-dec6b/6c/6e/7` and the S24's Dec 14
+debug scans, each with the lookup just before it (≤ 10 s); 28 distinct frames where the best candidate matched the
+frame (≥ 100 points). By eye: **8 frames show a Classic Collection reprint** (6 cards, each with its yellow stamp;
+one of them, stamped at the left border, the lookup hadn't paired with a reprint), 20 show other cards. Scripts:
+`stamp_frames.py`, `stamp_v2.py` (scratchpad; frames lined up on TCGdex's small picture, scaled to 5 px/mm).
+
+| Test (single frame) | Reprint frames found | Other cards' highest |
+|---|---|---|
+| Section 12's rule: spot differing ≥ 25 above its 9 mm surroundings, b* gain | +38 to +118 (one +5) | **+127** (stamps elsewhere), and +50 to +65 on gold-sparkle borders and foil (no stamp) |
+| **Solid saturated yellow the original's picture lacks** (camera colours as they are: L ≥ 110, a* within ±30, b* ≥ +40; the picture's own yellow, b* ≥ +25, grown by 1 mm, doesn't count; opened by 1.5 mm) | stamps 26–96 mm², 6.6–12.2 × 7.4–15 mm, on 6 of 8 frames | 15 mm² at most (3.8 × 5.8 mm) |
+| Same, colours matched to the picture first (mean/spread, or median offset) | 5 of 8 | 21–23 mm² (7.6 × 6.6 mm on a holo card): worse |
+
+- **Rule built** (`StampCheck`): a patch ≥ 20 mm², each side 6–16 mm, with ≥ 100 points lining the frame up (a wrong
+  fit read 36–40) → stamp. 6 of 8 reprint frames, 0 of 20 others. The Kotlin port gives the same numbers on the same
+  frames, also through the camera's half-size colour planes (`StampCheckBenchmark`); 20–260 ms per check on a PC.
+- **The two misses**, and why "no stamp seen" can't mean "the original": glare over the stamp (the fish card's second
+  frame: purple glare across the right half, nothing found), and a stamp beside the original's **yellow border**
+  (both frames of one card: the border's yellow, grown by 1 mm, swallows most of the stamp; 12 mm² and 0). Older
+  originals often have yellow borders. Measuring glare didn't help (the share of the card far off the picture is
+  0.09–0.54 on clean frames too). So the check is **one way**: stamp → the reprint is picked; anything else → Pick
+  version, as before. Planned was also "clearly none → the original"; on one frame that would add about a third of
+  reprints as their original.
+- **Not tested:** a scan of an original of a reprinted card (the real case for a false stamp; the 20 other cards are
+  each compared with their own picture), a stamp on yellow art, Celebrations reprints (only 30th ones were scanned).
+  The margin is small (26 vs 15 mm²) and set on the same frames it was scored on.
+
 ## Decisions for you
 
 - Is a ~2–5 MB larger app acceptable for this?

@@ -213,17 +213,24 @@ Last tidied: 2 Dec 2026.
       a first download, one over 2.5 s and skipped), nothing held back as doubtful.
 - [ ] **Owner, when convenient:** scan an MEP promo and an anniversary reprint with this build (both should still ask
       for the version).
-- [ ] **Next (planned with the owner for Dec 15): tell anniversary reprints from their originals while scanning**, for
-      the next Play update. Plan: (1) collect test data: scan frames of a few Classic Collection reprints and, where
-      owned, their originals (the S24's debug-scans keep the newest 60 frames + log); (2) port the stamp test
-      (`F:/Slabless/ml/stamp_check.py`, docs/ideas/ml-card-finder.md section 12) to scan frames: line the frame up on
-      the original's TCGdex picture (homography from the picture check's own matches), look for a steady yellow
-      spot the original lacks; on one frame there's no median over frames, so check how glare behaves and maybe use
-      2–3 frames; (3) hook it into `PictureMatch.decide` for a candidate set holding a `ClassicReprints` pair:
-      stamp found → the reprint, clearly none → the original, unsure → Pick version as today; (4) tests, ship,
-      What's new line.
-- [ ] Picture check, not built yet: the anniversary stamp (section 12) to choose between a reprint and its original;
-      matching more than 40 candidates (name-only lookups).
+- [x] **Tell anniversary reprints from their originals while scanning** (planned with the owner for Dec 15; built
+      Dec 15, `StampCheck`, docs/ideas/ml-card-finder.md section 15). Tested on the frames already saved (8 reprint
+      frames of 6 cards, 20 of other cards): the stamp found on 6 of 8, never on another card. Built **one way**: stamp
+      seen → the reprint is chosen; not seen → Pick version as before. Changed from the plan ("clearly none → the
+      original"): on one frame glare or a yellow border next to the stamp hides it, so that would have added a third of
+      reprints as their original.
+- [ ] **Owner, with this build on the S24:** scan a few anniversary reprints (the tile should show the reprint without
+      asking), and any **originals** of reprinted cards you own, yellow-bordered ones especially (they should still ask
+      for the version, never come up as the reprint); a reprint with glare over its stamp should ask too. Then pull
+      the debug scans (lines "stamp … on …") so the numbers can be checked.
+- [ ] Release notes for the next Play update (needs `versionCode` 5 and a `RELEASES` entry in `WhatsNew.kt` when it's
+      cut): "Anniversary reprints are recognised by their stamp while scanning." (with the picture check: "The scanner
+      checks the card's picture to pick the right printing.")
+- [ ] Found while testing: two reprint frames (a reprint stamped at the left border) came from lookups that didn't
+      offer the reprint at all, only the original, so the stamp couldn't pick it. Worth checking why `ClassicReprints`
+      missed them (scans-dec6b, frames 1796591700677/702903).
+- [ ] Picture check, not built yet: matching more than 40 candidates (name-only lookups); telling the original from its
+      reprint when no stamp is seen (would need several clean frames, or knowing where the stamp sits).
     - Holo glint vs flaw by the light's colour (section 13, Dec 14): not usable on the phone's answered marks (it
       would have dismissed the one confirmed crease); the knife-scratch recordings agree: a real scratch on dark
       border reads coloured, and holo areas give no marks to remove. Dropped. Next if wanted: try it on scan-screen frames, then build it in the scan
