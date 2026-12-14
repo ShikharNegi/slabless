@@ -455,6 +455,29 @@ the scan screen uses (lower resolution, no card crop) match as well.
 their pictures. Link the winner straight away only when **every** candidate has a picture and one clearly wins (e.g.
 ≥3× the next and enough inliers). Otherwise only sort the Pick grid by the score, best first.
 
+## 12. Telling an anniversary reprint from its original by its stamp (Dec 14)
+
+Classic Collection reprints carry a small yellow anniversary stamp that the original doesn't have, and TCGdex has
+no pictures of the reprints. The test needs no logo picture stored (the asset rule): it compares the camera frames
+with the **original's** picture and looks for a yellow spot the original lacks.
+**Method** (`F:/Slabless/ml/stamp_check.py`): 16 benchmark crops per recording, each lined up onto TCGdex's large
+picture of the original by SIFT + homography and gain-matched per Lab channel. Per pixel, the median difference over
+frames is taken (glare and holo sparkle move, print doesn't). Spots that differ ≥25 more than their 9 mm
+surroundings are kept, and each spot gets "how much more yellow than the original" (Lab b*).
+
+| | Most yellowed steady spot vs the original |
+|---|---|
+| The reprint (5 recordings, compared with the same-art original) | **+64 to +80**, at the stamp (50–57 mm across, 46–52 mm down), 9–12 mm² |
+| 19 recordings compared with their own printing | at most +13 |
+
+- 5/5 found, 0/19 false, with a wide gap. Holo print never matches TCGdex's flat picture, so plain "differs" spots of
+  10–15 mm² showed up on every card; it's the yellow that separates them.
+- **Only one reprint card tested.** It would miss a stamp printed on a yellow part of the art (no b* gain), and it
+  needs the frames to line up (it did on all 24, sleeves and top loaders included).
+- **How it fits the picture match:** when the best printing has a Classic Collection reprint (`ClassicReprints`),
+  check its picture for a new yellow spot. Found → the reprint; none → the original. Not found either way (too few
+  frames lined up) → keep Pick version.
+
 ## Decisions for you
 
 - Is a ~2–5 MB larger app acceptable for this?
