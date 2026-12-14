@@ -202,7 +202,11 @@ Last tidied: 2 Dec 2026.
       Labels done and 2 top-loader + 2 penny-sleeve recordings added (Dec 13): all 4 fail the outline check (finder
       jumps between holder and card edge). First label model (section 10, Dec 14): 30/32 right but confounded
       by the red mat. With 4 sleeved/bare pairs (40 recordings): the model finds top loaders only; the outline check
-      flags all 7 holders and no bare card on the red mat (but 3 bare full-art fronts elsewhere). Decision for the owner: a rule-based "in a sleeve or top loader?" hint, or park the ML idea.
+      flags all 7 holders and no bare card on the red mat (but 3 bare full-art fronts elsewhere). Owner: parked (not worth it for now).
+    - Printing by picture (`docs/ideas/ml-card-finder.md` section 11, Dec 14): SIFT against TCGdex's small pictures
+      picked the right printing 19/19 where TCGdex has a picture (one frame enough); a Classic Collection reprint
+      without a picture lost to its original. Next if wanted: try it on scan-screen frames, then build it in the scan
+      lookup (mockup first if the Pick screen changes).
 - [ ] Maybe: **checking busy print** in the surface check (since Dec 8 it covers 42–65% of backs and 28–43% of fronts
       on the test recordings; holo and strong print outlines are still left out). Research, not promised.
 - [ ] Proposed, not decided: **combined close-up pictures** for Corners/Edges/Findings (must fit the 1 MB budget).
