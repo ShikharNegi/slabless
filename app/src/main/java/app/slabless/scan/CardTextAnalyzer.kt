@@ -53,7 +53,10 @@ class CardTextAnalyzer(
                 buf.position(y * plane.rowStride)
                 buf.get(out, y * w, w)
             }
-            return GrayFrame(w, h, out, chroma(image.planes[1], w, h), chroma(image.planes[2], w, h))
+            // colour is only for the anniversary stamp: an odd plane layout leaves it out, not the picture check
+            val u = runCatching { chroma(image.planes[1], w, h) }.getOrNull()
+            val v = u?.let { runCatching { chroma(image.planes[2], w, h) }.getOrNull() }
+            return GrayFrame(w, h, out, u.takeIf { v != null }, v)
         }
 
         /** A chroma plane (half size each way), packed: rows may be padded and pixels interleaved ([pixelStride] 2). */

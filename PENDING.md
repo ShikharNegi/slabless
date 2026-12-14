@@ -214,18 +214,18 @@ Last tidied: 2 Dec 2026.
 - [ ] **Owner, when convenient:** scan an MEP promo and an anniversary reprint with this build (both should still ask
       for the version).
 - [x] **Tell anniversary reprints from their originals while scanning** (planned with the owner for Dec 15; built
-      Dec 15, `StampCheck`, docs/ideas/ml-card-finder.md section 15). Tested on the frames already saved (8 reprint
-      frames of 6 cards, 20 of other cards): the stamp found on 6 of 8, never on another card. Built **one way**: stamp
+      Dec 15, `StampCheck`, docs/ideas/ml-card-finder.md section 15). Tested on the frames already saved (9 reprint
+      frames of 7 cards, 19 of other cards): the stamp found on 6 of 9 (6 of 7 cards), never on another card. Built **one way**: stamp
       seen → the reprint is chosen; not seen → Pick version as before. Changed from the plan ("clearly none → the
       original"): on one frame glare or a yellow border next to the stamp hides it, so that would have added a third of
-      reprints as their original.
+      reprints as their original (3 of 9 frames).
 - [ ] **Owner, with this build on the S24:** scan a few anniversary reprints (the tile should show the reprint without
       asking), and any **originals** of reprinted cards you own, yellow-bordered ones especially (they should still ask
       for the version, never come up as the reprint); a reprint with glare over its stamp should ask too. Then pull
       the debug scans (lines "stamp … on …") so the numbers can be checked.
 - [ ] Release notes for the next Play update (needs `versionCode` 5 and a `RELEASES` entry in `WhatsNew.kt` when it's
-      cut): "Anniversary reprints are recognised by their stamp while scanning." (with the picture check: "The scanner
-      checks the card's picture to pick the right printing.")
+      cut), provisional until the S24 check above: "The scanner checks the card's picture to pick the right printing,
+      and spots the anniversary stamp to pick a reprint for you (otherwise it still asks)."
 - [ ] Found while testing: two reprint frames (a reprint stamped at the left border) came from lookups that didn't
       offer the reprint at all, only the original, so the stamp couldn't pick it. Worth checking why `ClassicReprints`
       missed them (scans-dec6b, frames 1796591700677/702903).
