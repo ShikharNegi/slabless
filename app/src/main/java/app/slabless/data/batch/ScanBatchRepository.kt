@@ -131,7 +131,7 @@ class ScanBatchRepository @Inject constructor(
     ): BatchScanOutcome =
         when (val result = lookup.lookup(reading, evidence)) {
             is LookupResult.Found -> {
-                val verdict = frame?.let { pictures.check(it, result.matches, result.closest) }
+                val verdict = frame?.let { pictures.check(it, result.matches, result.closest, result.reprintOf) }
                 if (verdict != null && verdict.doubtful && mayDoubt) {
                     BatchScanOutcome.Doubtful(reading)
                 } else {

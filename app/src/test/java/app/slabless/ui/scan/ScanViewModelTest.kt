@@ -89,7 +89,7 @@ class ScanViewModelTest {
     @Test
     fun `a card the picture doubts is read again, and the next lookup goes through`() = runTest {
         val doubting = object : PictureCheck {
-            override suspend fun check(frame: GrayFrame, matches: List<CardMatch>, closest: Int?) =
+            override suspend fun check(frame: GrayFrame, matches: List<CardMatch>, closest: Int?, reprintOf: Map<String, String>) =
                 PictureVerdict(matches.map { it.card.id }, picked = null, doubtful = true)
         }
         val vm = ScanViewModel(ScanBatchRepository(db, fakeLookup, CollectionRepository(db, clock), pending, clock, doubting))

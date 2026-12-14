@@ -69,7 +69,7 @@ class ScanBatchRepositoryTest {
     /** What the picture check says next (null: nothing to compare). */
     private var verdict: PictureVerdict? = null
     private val pictures = object : PictureCheck {
-        override suspend fun check(frame: GrayFrame, matches: List<CardMatch>, closest: Int?) = verdict
+        override suspend fun check(frame: GrayFrame, matches: List<CardMatch>, closest: Int?, reprintOf: Map<String, String>) = verdict
     }
     private val withPictures = ScanBatchRepository(db, lookup, collection, pending, clock, pictures)
     private val frame = GrayFrame(1, 1, ByteArray(1))

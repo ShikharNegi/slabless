@@ -46,7 +46,12 @@ sealed interface LookupResult {
      * [closest]: set when every printing of a name is offered (no number read, the text can't tell them apart):
      * the first [closest] of [matches] fit something besides the name, the rest are newest first.
      */
-    data class Found(val matches: List<CardMatch>, val closest: Int? = null) : LookupResult
+    data class Found(
+        val matches: List<CardMatch>,
+        val closest: Int? = null,
+        /** Anniversary reprints among [matches] (no picture of their own) and the original whose art they share. */
+        val reprintOf: Map<String, String> = emptyMap(),
+    ) : LookupResult
     data object NotFound : LookupResult
     /** No connection: the scan should be saved as pending. */
     data object Offline : LookupResult
@@ -77,13 +82,13 @@ class CardLookupRepository @Inject constructor(
     override suspend fun lookup(reading: ScanReading, evidence: ScanEvidence): LookupResult = try {
         val physical = physical(withReprints(findCandidates(reading)))
         if (evidence.isEmpty) {
-            if (physical.isEmpty()) LookupResult.NotFound else LookupResult.Found(cacheAndRank(physical, reading.name))
+            if (physical.isEmpty()) LookupResult.NotFound else withPairs(LookupResult.Found(cacheAndRank(physical, reading.name)), physical)
         } else {
             val scored = byEvidence(physical, reading, evidence)
             if (scored.isEmpty()) LookupResult.NotFound
             else {
                 val ranked = cacheAndRank(scored.map { it.card }, reading.name, scored.associate { it.card.id to it.score })
-                allPrintings(ranked, scored, reading) ?: LookupResult.Found(ranked)
+                withPairs(allPrintings(ranked, scored, reading) ?: LookupResult.Found(ranked), scored.map { it.card })
             }
         }
     } catch (e: CancellationException) {
@@ -125,6 +130,21 @@ class CardLookupRepository @Inject constructor(
         val age = sets.listOrder()
         val rest = (ranked.filterNot { it.card.id in closer } + cache.storeBriefs(briefs)).sortedByDescending { age[it.card.setId] ?: -1 }
         return LookupResult.Found(closest + rest, closest = closest.size)
+    }
+
+    /**
+     * Which candidates are anniversary reprints TCGdex has no picture of, and of which pictured original (same card:
+     * [ClassicReprints.sameCard]): the picture check compares the frame with the original's picture for its stamp.
+     */
+    private suspend fun withPairs(found: LookupResult.Found, cards: List<TcgdexCard>): LookupResult.Found {
+        val classic = db.setDao().classicCollections().map { it.id }.toSet()
+        if (classic.isEmpty()) return found
+        val ids = found.matches.map { it.card.id }.toSet()
+        val offered = cards.filter { it.id in ids }
+        val pairs = offered.filter { it.set.id in classic && it.image == null }.mapNotNull { reprint ->
+            offered.firstOrNull { o -> o.set.id !in classic && o.image != null && ClassicReprints.sameCard(reprint, o) }?.let { reprint.id to it.id }
+        }.toMap()
+        return if (pairs.isEmpty()) found else found.copy(reprintOf = pairs)
     }
 
     /** Rebuilds matches for cached card ids (pending scans), keeping the given order. */

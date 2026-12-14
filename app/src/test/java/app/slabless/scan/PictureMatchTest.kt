@@ -79,6 +79,41 @@ class PictureMatchTest {
         assertEquals(listOf("b", "a", "c", "d"), v.order)
     }
 
+    @Test
+    fun `a reprint whose stamp shows is picked over its same-art original`() {
+        val reprintOf = mapOf("reprint" to "orig")
+        val scores = mapOf("orig" to 300, "other" to 20, "reprint" to null)
+        val v = PictureMatch.decide(listOf("orig", "reprint", "other"), scores, reprintOf = reprintOf, stamped = setOf("reprint"))
+        assertEquals("reprint", v.picked)
+        assertEquals(listOf("reprint", "orig", "other"), v.order)
+    }
+
+    @Test
+    fun `no stamp seen leaves the reprint and its original to pick by hand`() {
+        // glare, or a stamp beside the original's yellow border: not proof it's the original
+        val v = PictureMatch.decide(listOf("orig", "reprint"), mapOf("orig" to 300, "reprint" to null), reprintOf = mapOf("reprint" to "orig"))
+        assertNull(v.picked)
+        assertEquals(listOf("orig", "reprint"), v.order)
+    }
+
+    @Test
+    fun `a reprint of a card the frame doesn't show counts as ruled out with it`() {
+        val v = PictureMatch.decide(
+            listOf("orig", "reprint", "b"), mapOf("orig" to 20, "reprint" to null, "b" to 250), reprintOf = mapOf("reprint" to "orig"),
+        )
+        assertEquals("b", v.picked)
+        assertTrue(PictureMatch.decide(listOf("orig", "reprint"), mapOf("orig" to 9, "reprint" to null), reprintOf = mapOf("reprint" to "orig")).doubtful)
+    }
+
+    @Test
+    fun `the stamp doesn't pick when another candidate has no picture or the match isn't clear`() {
+        val reprintOf = mapOf("reprint" to "orig")
+        val stamped = setOf("reprint")
+        assertNull(PictureMatch.decide(listOf("orig", "reprint", "promo"), mapOf("orig" to 300, "reprint" to null, "promo" to null), reprintOf = reprintOf, stamped = stamped).picked)
+        assertNull(PictureMatch.decide(listOf("orig", "reprint", "twin"), mapOf("orig" to 300, "reprint" to null, "twin" to 280), reprintOf = reprintOf, stamped = stamped).picked)
+        assertNull(PictureMatch.decide(listOf("orig", "reprint"), mapOf("orig" to 80, "reprint" to null), reprintOf = reprintOf, stamped = stamped).picked)
+    }
+
     private fun gray(m: Mat) = Mat().also { Imgproc.cvtColor(m, it, Imgproc.COLOR_BGR2GRAY) }
 
     private fun small(m: Mat) = Mat().also { Imgproc.resize(m, it, Size(245.0, 342.0), 0.0, 0.0, Imgproc.INTER_AREA) }

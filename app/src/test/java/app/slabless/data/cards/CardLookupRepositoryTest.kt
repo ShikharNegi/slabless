@@ -269,27 +269,31 @@ class CardLookupRepositoryTest {
             {"id":"old1","name":"Old Base","cardCount":{"total":102,"official":102}},
             {"id":"anni-c","name":"Party Classic Collection","cardCount":{"total":30,"official":30}}
         ]"""
-        fun printed(id: String, localId: String, setId: String, setName: String, official: Int, illustrator: String) =
-            card(id, localId, "Flarebeast", setId, setName, official).replace(
+        fun printed(id: String, localId: String, setId: String, setName: String, official: Int, illustrator: String, picture: Boolean = true) =
+            card(id, localId, "Flarebeast", setId, setName, official, image = if (picture) "https://assets.example/en/x/$setId/$localId" else null).replace(
                 "\"newField\":\"ignored\"",
                 "\"illustrator\":\"$illustrator\",\"hp\":120,\"attacks\":[{\"name\":\"Fire Spin\"}]",
             )
         tcgdex.routes["sets/old1/4"] = 200 to printed("old1-4", "4", "old1", "Old Base", 102, "A. Artist")
         tcgdex.routes["sets/anni-c"] = 200 to """{"id":"anni-c","name":"Party Classic Collection","cardCount":{"official":30,"total":30},
             "cards":[${brief("anni-c-001", "001", "Flarebeast")},${brief("anni-c-002", "002", "Flarebeast")},${brief("anni-c-003", "003", "Leafling")}]}"""
-        tcgdex.routes["cards/anni-c-001"] = 200 to printed("anni-c-001", "001", "anni-c", "Party Classic Collection", 30, "A. Artist")
+        // TCGdex has no picture of the reprint
+        tcgdex.routes["cards/anni-c-001"] = 200 to printed("anni-c-001", "001", "anni-c", "Party Classic Collection", 30, "A. Artist", picture = false)
         // the same name drawn by someone else is another card
         tcgdex.routes["cards/anni-c-002"] = 200 to printed("anni-c-002", "002", "anni-c", "Party Classic Collection", 30, "B. Artist")
         val reprints = ClassicReprints(api, db, app.slabless.data.sets.SetProgressRepository(api, db, app.slabless.data.collection.CollectionRepository(db, clock), clock))
         val withReprints = CardLookupRepository(api, sets, db, CardCache(db, sets, clock), reprints)
 
-        val ids = (withReprints.lookup(ScanReading(CollectorNumber("4", "102"), "Flarebeast")) as LookupResult.Found).matches.map { it.card.id }
+        val found = withReprints.lookup(ScanReading(CollectorNumber("4", "102"), "Flarebeast")) as LookupResult.Found
 
-        assertThat(ids).containsExactly("old1-4", "anni-c-001")
+        assertThat(found.matches.map { it.card.id }).containsExactly("old1-4", "anni-c-001")
+        // for the picture check: the reprint shares the original's art (its stamp tells them apart)
+        assertThat(found.reprintOf).containsExactly("anni-c-001", "old1-4")
         // everything else read agrees with both (same text, the original's number): still both, to pick from
         val seen = ScanEvidence(listOf("Flarebeast", "HP120", "Fire Spin 60", "Illus. A. Artist", "4/102"))
         val withText = (withReprints.lookup(ScanReading(CollectorNumber("4", "102"), "Flarebeast"), seen) as LookupResult.Found)
         assertThat(withText.matches.map { it.card.id }).containsExactly("old1-4", "anni-c-001")
+        assertThat(withText.reprintOf).containsExactly("anni-c-001", "old1-4")
 
         // a misread total finds the original by name and number: the reprint still comes with it
         tcgdex.routes["cards?name=like%3AFlarebeast&pagination%3AitemsPerPage=30&localId=like%3A4"] = 200 to "[" +

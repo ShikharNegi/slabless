@@ -42,7 +42,7 @@ class CardTextAnalyzer(
     }
 
     companion object {
-        /** The Y plane (brightness) copied out row by row; rows may be padded ([rowStride]). */
+        /** The Y plane (brightness) copied out row by row (rows may be padded: [rowStride]), with the chroma planes. */
         fun grayOf(image: ImageProxy): GrayFrame {
             val plane = image.planes[0]
             val w = image.width
@@ -53,7 +53,24 @@ class CardTextAnalyzer(
                 buf.position(y * plane.rowStride)
                 buf.get(out, y * w, w)
             }
-            return GrayFrame(w, h, out)
+            return GrayFrame(w, h, out, chroma(image.planes[1], w, h), chroma(image.planes[2], w, h))
+        }
+
+        /** A chroma plane (half size each way), packed: rows may be padded and pixels interleaved ([pixelStride] 2). */
+        private fun chroma(plane: ImageProxy.PlaneProxy, w: Int, h: Int): ByteArray {
+            val cw = (w + 1) / 2
+            val ch = (h + 1) / 2
+            val buf = plane.buffer.duplicate().apply { rewind() }
+            val out = ByteArray(cw * ch)
+            val step = plane.pixelStride
+            val row = ByteArray(plane.rowStride)
+            for (y in 0 until ch) {
+                buf.position(y * plane.rowStride)
+                val n = minOf(plane.rowStride, buf.remaining())
+                buf.get(row, 0, n)
+                for (x in 0 until cw) out[y * cw + x] = row.getOrElse(x * step) { 0 }
+            }
+            return out
         }
 
         fun toReading(text: Text): ScanReading {
