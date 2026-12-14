@@ -401,6 +401,23 @@ The model can't tell this pair apart; it sees the mat. Today's outline check can
 other three cards' pairs were lost (with Detailed check on, the debug folder's last 12 videos were all close-ups but
 two); they need re-recording with Detailed off.
 
+**All four pairs (Dec 14, red mat, 40 recordings).** Three more cards, each bare and sleeved (one in sleeve + top
+loader), all full art.
+
+| | Model (colour) | Model (black and white) | Outline check (views agreeing) | Sides moved by the edge refiner |
+|---|---|---|---|---|
+| Top loaders (3) | 3/3 ✔ (0.98–1.00) | 3/3 ✔ | 3/3 flagged (2–3 of 12) | 34 of 56 frames |
+| Sleeves (5) | 4/5 (0.03 missed) | 2/5 | 5/5 flagged (5–7 of 12) | 16–35 per recording |
+| Bare on the red mat (5) | 1/5 (four called holders, 0.63–0.79) | 1/5 | 5/5 passed (10–12 of 12) | 0–6 per recording |
+| All 40 | 35/40 | 33/40 | 37/40 (3 bare full-art fronts on other surfaces flagged) | |
+
+**Verdict for now:** the model reliably spots top loaders and little else. For sleeves and bare cards on the same mat
+it can't tell them apart. Today's code already does better on this data: the outline check flags every holder,
+and on the red mat it raises no false alarm. How often the edge refiner has to move a side (holders: 16–35 frames;
+bare: 0–6) separates them even more cleanly. So a "this card seems to be in a sleeve or top loader" hint could be built
+from these two signals without any model. A label model would need many more recordings across mats, cards and
+lighting to be worth it, and that's a bigger project than the hint.
+
 ## Decisions for you
 
 - Is a ~2–5 MB larger app acceptable for this?

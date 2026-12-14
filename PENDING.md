@@ -201,8 +201,9 @@ Last tidied: 2 Dec 2026.
       measured (section 9: backs 98% of frames, fronts 74%, full-art holo fronts the gap).
       Labels done and 2 top-loader + 2 penny-sleeve recordings added (Dec 13): all 4 fail the outline check (finder
       jumps between holder and card edge). First label model (section 10, Dec 14): 30/32 right but confounded
-      by the red mat; a sleeved/bare pair of one card confirmed it (bare scored 0.70, a holder). **Owner:** record the same 4 cards bare on the red mat, and a sleeve + a top loader on another
-      surface (quick checks); then re-run `F:/Slabless/ml/holder_probe.py`.
+      by the red mat. With 4 sleeved/bare pairs (40 recordings): the model finds top loaders only; the outline check
+      flags all 7 holders and no bare card on the red mat, and how often the edge refiner moves a side separates them
+      too. Decision for the owner: a rule-based "in a sleeve or top loader?" hint, or park the ML idea.
 - [ ] Maybe: **checking busy print** in the surface check (since Dec 8 it covers 42–65% of backs and 28–43% of fronts
       on the test recordings; holo and strong print outlines are still left out). Research, not promised.
 - [ ] Proposed, not decided: **combined close-up pictures** for Corners/Edges/Findings (must fit the 1 MB budget).
