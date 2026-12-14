@@ -213,6 +213,15 @@ Last tidied: 2 Dec 2026.
       a first download, one over 2.5 s and skipped), nothing held back as doubtful.
 - [ ] **Owner, when convenient:** scan an MEP promo and an anniversary reprint with this build (both should still ask
       for the version).
+- [ ] **Next (planned with the owner for Dec 15): tell anniversary reprints from their originals while scanning**, for
+      the next Play update. Plan: (1) collect test data: scan frames of a few Classic Collection reprints and, where
+      owned, their originals (the S24's debug-scans keep the newest 60 frames + log); (2) port the stamp test
+      (`F:/Slabless/ml/stamp_check.py`, docs/ideas/ml-card-finder.md section 12) to scan frames: line the frame up on
+      the original's TCGdex picture (homography from the picture check's own matches), look for a steady yellow
+      spot the original lacks; on one frame there's no median over frames, so check how glare behaves and maybe use
+      2–3 frames; (3) hook it into `PictureMatch.decide` for a candidate set holding a `ClassicReprints` pair:
+      stamp found → the reprint, clearly none → the original, unsure → Pick version as today; (4) tests, ship,
+      What's new line.
 - [ ] Picture check, not built yet: the anniversary stamp (section 12) to choose between a reprint and its original;
       matching more than 40 candidates (name-only lookups).
     - Holo glint vs flaw by the light's colour (section 13, Dec 14): not usable on the phone's answered marks (it
