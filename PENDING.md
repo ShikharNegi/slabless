@@ -208,12 +208,11 @@ Last tidied: 2 Dec 2026.
       picture lacks, 5/5 reprint recordings, 0/19 false; only one reprint card tested (**owner:** a few more reprints,
       ideally with an original, would confirm it). On the scan screen's own frames (section 14, 19 lookups): right card first in all 11 where it was offered with a picture,
       and a poor match caught a lookup that answered the previous card. Built (Dec 14, `PictureMatch`).
-- [ ] **Owner: scan with the picture check** (S24 build of Dec 14): a card with many printings (it should be added
-      without Pick version), a sleeved card, an MEP promo (no TCGdex picture: unchanged) and an anniversary reprint
-      (should still ask, since the reprint has no picture). Tell me if scanning feels slower or a card is held back
-      and never added; the debug log's "picture" lines give the scores and milliseconds. Speed not measured on a phone yet (PC: ~80 ms
-      for the frame, ~20 ms per candidate; over 2.5 s the check is skipped). Also changed: a scan no longer merges
-      into a row whose version was picked unless it picked the same one.
+- [x] Owner scanned with the picture check (Dec 14, S24): "much better accuracy", fast enough, reads cards in penny
+      sleeves in a binder in bad light. Log: 13 checks, 5 printings picked by picture, 0.19–0.39 s each (one 0.96 s with
+      a first download, one over 2.5 s and skipped), nothing held back as doubtful.
+- [ ] **Owner, when convenient:** scan an MEP promo and an anniversary reprint with this build (both should still ask
+      for the version).
 - [ ] Picture check, not built yet: the anniversary stamp (section 12) to choose between a reprint and its original;
       matching more than 40 candidates (name-only lookups).
     - Holo glint vs flaw by the light's colour (section 13, Dec 14): not usable on the phone's answered marks (it
