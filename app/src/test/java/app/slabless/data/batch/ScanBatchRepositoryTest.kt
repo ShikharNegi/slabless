@@ -4,6 +4,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.slabless.data.cards.CardLookup
 import app.slabless.data.cards.CardMatch
 import app.slabless.data.cards.LookupResult
+import app.slabless.data.cards.PictureCheck
+import app.slabless.scan.GrayFrame
+import app.slabless.scan.PictureVerdict
 import app.slabless.data.collection.CollectionRepository
 import app.slabless.data.db.entity.BinderEntity
 import app.slabless.data.db.entity.CardCondition
@@ -60,6 +63,40 @@ class ScanBatchRepositoryTest {
     }
 
     @After fun tearDown() = db.close()
+
+    /** What the picture check says next (null: nothing to compare). */
+    private var verdict: PictureVerdict? = null
+    private val pictures = object : PictureCheck {
+        override suspend fun check(frame: GrayFrame, matches: List<CardMatch>, closest: Int?) = verdict
+    }
+    private val withPictures = ScanBatchRepository(db, lookup, collection, pending, clock, pictures)
+    private val frame = GrayFrame(1, 1, ByteArray(1))
+
+    @Test
+    fun `the picture picks the printing but keeps the others offered, best first`() = runTest {
+        verdict = PictureVerdict(listOf("s3-125", "s2-125"), picked = "s3-125", doubtful = false)
+        val added = withPictures.scan(emberScan, frame = frame, mayDoubt = true) as BatchScanOutcome.Added
+        assertThat(added.entry.needsPick).isFalse()
+        assertThat(added.entry.chosen?.card?.id).isEqualTo("s3-125")
+        assertThat(added.entry.item.candidates).containsExactly("s3-125", "s2-125").inOrder()
+    }
+
+    @Test
+    fun `without a clear winner the candidates are only sorted`() = runTest {
+        verdict = PictureVerdict(listOf("s3-125", "s2-125"), picked = null, doubtful = false)
+        val added = withPictures.scan(emberScan, frame = frame) as BatchScanOutcome.Added
+        assertThat(added.entry.needsPick).isTrue()
+        assertThat(added.entry.item.candidates).containsExactly("s3-125", "s2-125").inOrder()
+    }
+
+    @Test
+    fun `a frame that shows none of the candidates holds the card back once`() = runTest {
+        verdict = PictureVerdict(listOf("s2-125", "s3-125"), picked = null, doubtful = true)
+        assertThat(withPictures.scan(emberScan, frame = frame, mayDoubt = true)).isInstanceOf(BatchScanOutcome.Doubtful::class.java)
+        assertThat(withPictures.entries()).isEmpty()
+        // the next lookup of the same reading isn't allowed to doubt: it goes in as before
+        assertThat(withPictures.scan(emberScan, frame = frame, mayDoubt = false)).isInstanceOf(BatchScanOutcome.Added::class.java)
+    }
 
     private suspend fun cacheCards() = known.values.forEach {
         db.cardDao().insertIfAbsent(it.card)

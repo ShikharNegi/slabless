@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.slabless.scan.CardTextAnalyzer
+import app.slabless.scan.GrayFrame
 import app.slabless.scan.ScanReading
 import app.slabless.scan.TextLine
 import com.google.mlkit.vision.text.TextRecognition
@@ -48,11 +49,14 @@ fun CardCamera(
     modifier: Modifier = Modifier,
     /** Every line read in a frame (called before [onReading]). */
     onLines: (List<TextLine>) -> Unit = {},
+    /** The latest frame that read any text, in grey (called before [onReading]). */
+    onPicture: (GrayFrame) -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnReading by rememberUpdatedState(onReading)
     val currentOnLines by rememberUpdatedState(onLines)
+    val currentOnPicture by rememberUpdatedState(onPicture)
     var surfaceRequest by remember { mutableStateOf<SurfaceRequest?>(null) }
     var camera by remember { mutableStateOf<Camera?>(null) }
 
@@ -72,7 +76,7 @@ fun CardCamera(
             )
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .build()
-            .apply { setAnalyzer(executor, CardTextAnalyzer(recognizer, onReading = { currentOnReading(it) }, onLines = { currentOnLines(it) })) }
+            .apply { setAnalyzer(executor, CardTextAnalyzer(recognizer, onReading = { currentOnReading(it) }, onLines = { currentOnLines(it) }, onPicture = { currentOnPicture(it) })) }
         try {
             provider.unbindAll()
             camera = provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)

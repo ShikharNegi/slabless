@@ -2,6 +2,8 @@ package app.slabless.di
 
 import app.slabless.data.cards.CardLookup
 import app.slabless.data.cards.CardLookupRepository
+import app.slabless.data.cards.CoilPictureCheck
+import app.slabless.data.cards.PictureCheck
 import app.slabless.data.pending.PendingScanScheduler
 import app.slabless.data.pending.WorkManagerPendingScanScheduler
 import dagger.Binds
@@ -17,4 +19,7 @@ abstract class PendingScanModule {
 
     @Binds
     abstract fun bindCardLookup(impl: CardLookupRepository): CardLookup
+
+    @Binds
+    abstract fun bindPictureCheck(impl: CoilPictureCheck): PictureCheck
 }

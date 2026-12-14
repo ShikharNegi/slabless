@@ -9,6 +9,7 @@ import app.slabless.data.batch.ScanBatchRepository
 import app.slabless.data.db.entity.ScanBatchItemEntity
 import app.slabless.scan.CollectorNumber
 import app.slabless.scan.DebugScanLog
+import app.slabless.scan.GrayFrame
 import app.slabless.scan.NameSimilarity
 import app.slabless.scan.RepeatGuard
 import app.slabless.scan.ScanEvidenceCollector
@@ -76,6 +77,10 @@ class ScanViewModel @Inject constructor(private val batch: ScanBatchRepository) 
     /** The name read with (or just before) [lastNumber]: a number only carries over to the same card. */
     private var lastNumberName: String? = null
     private var seq = 0
+    /** The newest camera frame that read text (from the camera thread). */
+    @Volatile private var picture: GrayFrame? = null
+    /** A reading the picture held back once: the next lookup of it goes through whatever the picture says. */
+    private var doubted: ScanReading? = null
     private var retryJob: Job? = null
 
     private val lookingUp = MutableStateFlow(false)
@@ -91,6 +96,10 @@ class ScanViewModel @Inject constructor(private val batch: ScanBatchRepository) 
     /** Every line read in a frame (from the camera thread). */
     fun onLines(lines: List<TextLine>) {
         synchronized(evidence) { evidence.add(lines, System.currentTimeMillis()) }
+    }
+
+    fun onPicture(frame: GrayFrame) {
+        picture = frame
     }
 
     /** Called for every analysed camera frame; looks the card up once its number is read steadily. */
@@ -110,7 +119,7 @@ class ScanViewModel @Inject constructor(private val batch: ScanBatchRepository) 
             withRecentNumber(r, lastNumber?.takeIf { System.currentTimeMillis() - lastNumberAt <= NUMBER_KEPT_MS }, lastNumberName)
         }
         when {
-            reading != null -> search(reading)
+            reading != null -> search(reading, tapped = true)
             guard.blocking -> _events.trySend(ScanEvent.AlreadyInBatch)
             else -> _events.trySend(ScanEvent.NothingReadYet)
         }
@@ -134,16 +143,21 @@ class ScanViewModel @Inject constructor(private val batch: ScanBatchRepository) 
         viewModelScope.launch { batch.pick(entry.id, cardId) }
     }
 
-    private fun search(reading: ScanReading) {
+    private fun search(reading: ScanReading, tapped: Boolean = false) {
         lookingUp.value = true
         viewModelScope.launch {
             DebugScanLog.lookup(reading)
             val seen = synchronized(evidence) { evidence.snapshot(System.currentTimeMillis()) }
-            val outcome = try {
-                batch.scan(reading, seen).also { DebugScanLog.result(it.debugText()) }
+            // never on a tap, and once per reading: a glary or sleeved card mustn't be looked up again and again
+            val mayDoubt = !tapped && reading != doubted
+            var outcome: BatchScanOutcome? = null
+            try {
+                outcome = batch.scan(reading, seen, picture, mayDoubt).also { DebugScanLog.result(it.debugText()) }
             } finally {
-                // Ready for the next card; this one has to leave the frame before it counts again.
-                guard.block(reading.collectorNumber)
+                // Ready for the next card; this one has to leave the frame before it counts again. A doubtful one
+                // didn't count: the camera may be on another card already, or the text was misread.
+                if (outcome !is BatchScanOutcome.Doubtful) guard.block(reading.collectorNumber)
+                picture = null
                 stabilizer.reset()
                 latest = null
                 lastNumber = null
@@ -151,7 +165,11 @@ class ScanViewModel @Inject constructor(private val batch: ScanBatchRepository) 
                 synchronized(evidence) { evidence.clear() }
                 lookingUp.value = false
             }
-            banner.value = ScanBanner(++seq, outcome)
+            if (outcome is BatchScanOutcome.Doubtful) {
+                doubted = reading
+                return@launch
+            }
+            banner.value = ScanBanner(++seq, outcome!!)
             if (outcome is BatchScanOutcome.Added || outcome is BatchScanOutcome.AddedAgain) retryWaiting()
         }
     }
@@ -170,7 +188,7 @@ class ScanViewModel @Inject constructor(private val batch: ScanBatchRepository) 
 fun batchBuzz(outcome: BatchScanOutcome): Buzz = when (outcome) {
     is BatchScanOutcome.Added -> if (outcome.entry.needsPick) Buzz.DOUBLE else Buzz.CONFIRM
     is BatchScanOutcome.AddedAgain, is BatchScanOutcome.Waiting -> Buzz.DOUBLE
-    is BatchScanOutcome.NotFound, is BatchScanOutcome.Error -> Buzz.REJECT
+    is BatchScanOutcome.NotFound, is BatchScanOutcome.Error, is BatchScanOutcome.Doubtful -> Buzz.REJECT
 }
 
 /**
@@ -198,4 +216,5 @@ private fun BatchScanOutcome.debugText(): String = when (this) {
     is BatchScanOutcome.Waiting -> "waiting (offline=$offline)"
     is BatchScanOutcome.NotFound -> "not found"
     is BatchScanOutcome.Error -> "error $code"
+    is BatchScanOutcome.Doubtful -> "doubtful: the frame shows none of the candidates, looking again"
 }

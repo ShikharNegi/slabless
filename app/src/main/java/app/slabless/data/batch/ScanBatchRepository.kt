@@ -5,6 +5,7 @@ import app.slabless.data.cards.CardLookup
 import app.slabless.data.cards.CardMatch
 import app.slabless.data.cards.CollectorNumberFormat
 import app.slabless.data.cards.LookupResult
+import app.slabless.data.cards.PictureCheck
 import app.slabless.data.collection.CollectionRepository
 import app.slabless.data.db.SlablessDatabase
 import app.slabless.data.db.entity.CardCondition
@@ -12,6 +13,7 @@ import app.slabless.data.db.entity.CardVariantEntity
 import app.slabless.data.db.entity.ScanBatchItemEntity
 import app.slabless.data.pending.PendingScanRepository
 import app.slabless.scan.CollectorNumber
+import app.slabless.scan.GrayFrame
 import app.slabless.scan.ScanEvidence
 import app.slabless.scan.ScanReading
 import java.time.Clock
@@ -66,6 +68,8 @@ sealed interface BatchScanOutcome {
     /** Couldn't look it up now ([offline], or the card database is down); kept in the tray. */
     data class Waiting(override val reading: ScanReading, val offline: Boolean) : BatchScanOutcome
     data class NotFound(override val reading: ScanReading) : BatchScanOutcome
+    /** The frame shows none of the candidates (another card, or the text was misread): nothing added, try again. */
+    data class Doubtful(override val reading: ScanReading) : BatchScanOutcome
     data class Error(override val reading: ScanReading, val code: Int) : BatchScanOutcome
 }
 
@@ -103,6 +107,7 @@ class ScanBatchRepository @Inject constructor(
     private val collection: CollectionRepository,
     private val pending: PendingScanRepository,
     private val clock: Clock,
+    private val pictures: PictureCheck = PictureCheck.NONE,
 ) {
     private val dao = db.scanBatchDao()
     // Scans, retries and edits read-then-write rows; one at a time so a merge never misses a row.
@@ -113,11 +118,28 @@ class ScanBatchRepository @Inject constructor(
 
     suspend fun entries(): List<BatchEntry> = withMatches(dao.all())
 
-    /** Looks [reading] up and puts the result in the tray. */
-    /** [evidence]: everything else read off the card, to check candidates against. */
-    suspend fun scan(reading: ScanReading, evidence: ScanEvidence = ScanEvidence.EMPTY): BatchScanOutcome =
+    /**
+     * Looks [reading] up and puts the result in the tray. [evidence]: everything else read off the card, to check
+     * candidates against. [frame]: the camera frame it was read from, to compare with the candidates' pictures;
+     * [mayDoubt]: a frame that looks like none of them may hold the card back ([BatchScanOutcome.Doubtful]).
+     */
+    suspend fun scan(
+        reading: ScanReading,
+        evidence: ScanEvidence = ScanEvidence.EMPTY,
+        frame: GrayFrame? = null,
+        mayDoubt: Boolean = false,
+    ): BatchScanOutcome =
         when (val result = lookup.lookup(reading, evidence)) {
-            is LookupResult.Found -> mutex.withLock { storeFound(reading, result.matches, result.closest) }
+            is LookupResult.Found -> {
+                val verdict = frame?.let { pictures.check(it, result.matches, result.closest) }
+                if (verdict != null && verdict.doubtful && mayDoubt) {
+                    BatchScanOutcome.Doubtful(reading)
+                } else {
+                    val byId = result.matches.associateBy { it.card.id }
+                    val matches = verdict?.order?.mapNotNull(byId::get) ?: result.matches
+                    mutex.withLock { storeFound(reading, matches, result.closest, verdict?.picked) }
+                }
+            }
             LookupResult.NotFound -> BatchScanOutcome.NotFound(reading)
             LookupResult.Offline -> mutex.withLock { storeWaiting(reading, offline = true) }
             is LookupResult.Failed ->
@@ -228,7 +250,8 @@ class ScanBatchRepository @Inject constructor(
         }
     }
 
-    private suspend fun storeFound(reading: ScanReading, matches: List<CardMatch>, closest: Int? = null): BatchScanOutcome {
+    /** [picked]: the printing the picture clearly shows; the others stay offered (a tap on the tile changes it). */
+    private suspend fun storeFound(reading: ScanReading, matches: List<CardMatch>, closest: Int? = null, picked: String? = null): BatchScanOutcome {
         val ids = matches.map { it.card.id }
         val items = dao.all()
         val same = sameCard(items, ids)
@@ -237,7 +260,7 @@ class ScanBatchRepository @Inject constructor(
             dao.update(updated)
             return BatchScanOutcome.AddedAgain(reading, entryFor(updated, matches))
         }
-        val row = newRow(reading, items).copy(candidateIds = ScanBatchItemEntity.idsOf(ids, closest), cardId = ids.singleOrNull())
+        val row = newRow(reading, items).copy(candidateIds = ScanBatchItemEntity.idsOf(ids, closest), cardId = ids.singleOrNull() ?: picked)
         val stored = row.copy(id = dao.insert(row))
         return BatchScanOutcome.Added(reading, entryFor(stored, matches))
     }

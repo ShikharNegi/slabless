@@ -207,8 +207,13 @@ Last tidied: 2 Dec 2026.
       without a picture lost to its original. The anniversary stamp separates them (section 12): a steady yellow spot the original's
       picture lacks, 5/5 reprint recordings, 0/19 false; only one reprint card tested (**owner:** a few more reprints,
       ideally with an original, would confirm it). On the scan screen's own frames (section 14, 19 lookups): right card first in all 11 where it was offered with a picture,
-      and a poor match caught a lookup that answered the previous card. **Decision for the owner:** build the picture
-      match into scanning (section 14's proposal).
+      and a poor match caught a lookup that answered the previous card. Built (Dec 14, `PictureMatch`).
+- [ ] **Owner: scan with the picture check** (S24 build of Dec 14): a card with many printings (it should be added
+      without Pick version), a sleeved card, an MEP promo (no TCGdex picture: unchanged) and an anniversary reprint
+      (should still ask, since the reprint has no picture). Tell me if scanning feels slower or a card is held back
+      and never added; the debug log's "picture" lines give the scores and milliseconds.
+- [ ] Picture check, not built yet: the anniversary stamp (section 12) to choose between a reprint and its original;
+      matching more than 40 candidates (name-only lookups).
     - Holo glint vs flaw by the light's colour (section 13, Dec 14): not usable on the phone's answered marks (it
       would have dismissed the one confirmed crease); the knife-scratch recordings agree: a real scratch on dark
       border reads coloured, and holo areas give no marks to remove. Dropped. Next if wanted: try it on scan-screen frames, then build it in the scan

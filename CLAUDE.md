@@ -172,6 +172,16 @@ per name, stored from the briefs without prices: `CardCache.storeBriefs`), the o
 choosing one fetches its details (`CardLookup.completeDetails`). A Classic Collection reprint scores as its
 original (it prints the original's number), so the two stay together. Scores go to the debug log (NOTE). Lookups
 without text (tray retries, waiting scans, pre-grade link) work as before.
+Picture check (Dec 14, `PictureMatch`, `CoilPictureCheck`; tests in docs/ideas/ml-card-finder.md sections 11/14): the
+camera's newest frame that read text (its Y plane, `GrayFrame`, `CardTextAnalyzer.onPicture`) goes with each lookup,
+and the candidates' own TCGdex small pictures (`imageSmallUrl` only: a reprint's stand-in is its original's art) are
+loaded through Coil (2 s budget, ≤ 40 candidates) and scored by SIFT + RANSAC inliers against the frame (the right
+card 147–380 on scan frames, another ≤ 46). Every candidate pictured and the best ≥ 100 and ≥ 3× the next → that
+printing is chosen (the others stay offered on the tile). Otherwise the candidates are sorted, best first, cards
+without a picture right after it (each "~" group on its own). Every candidate pictured and the best < 30 → the frame
+shows none of them (another card, or a misread name): `BatchScanOutcome.Doubtful`, nothing added, no banner, the
+stabilizer and text reset but not `RepeatGuard`, so the card is read again; never on a tap, and once per reading
+(`ScanViewModel.doubted`). Scores and time go to the debug log ("picture …").
 Anniversary reprints (`ClassicReprints`): the "Classic Collection" sets (`SetDao.classicCollections`, by TCGdex set
 name: Celebrations, 30th) reprint older cards with the original's number ("4/102") but TCGdex numbers them 001–030,
 so a number lookup found only the original. Every lookup's cards (whichever way they were found: a misread total

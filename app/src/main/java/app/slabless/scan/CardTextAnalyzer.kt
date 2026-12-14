@@ -18,6 +18,8 @@ class CardTextAnalyzer(
     private val onReading: (ScanReading) -> Unit,
     /** Every line read, for checking candidates against the whole card ([ScanEvidence]). */
     private val onLines: (List<TextLine>) -> Unit = {},
+    /** The frame's brightness, when it read any text: compared with the candidates' pictures ([PictureMatch]). */
+    private val onPicture: (GrayFrame) -> Unit = {},
 ) : ImageAnalysis.Analyzer {
 
     @OptIn(ExperimentalGetImage::class)
@@ -29,6 +31,7 @@ class CardTextAnalyzer(
                 val reading = toReading(text)
                 val lines = linesOf(text)
                 onLines(lines)
+                if (lines.isNotEmpty()) runCatching { onPicture(grayOf(image)) }
                 if (DebugScanLog.enabled && DebugScanLog.frame(lines, reading)) {
                     // debug builds: a picture of what was being read (the frame is still open here)
                     runCatching { DebugScanLog.picture(image.toBitmap(), image.imageInfo.rotationDegrees) }
@@ -39,6 +42,20 @@ class CardTextAnalyzer(
     }
 
     companion object {
+        /** The Y plane (brightness) copied out row by row; rows may be padded ([rowStride]). */
+        fun grayOf(image: ImageProxy): GrayFrame {
+            val plane = image.planes[0]
+            val w = image.width
+            val h = image.height
+            val buf = plane.buffer.duplicate().apply { rewind() }
+            val out = ByteArray(w * h)
+            for (y in 0 until h) {
+                buf.position(y * plane.rowStride)
+                buf.get(out, y * w, w)
+            }
+            return GrayFrame(w, h, out)
+        }
+
         fun toReading(text: Text): ScanReading {
             val lines = linesOf(text)
             return ScanReading(CollectorNumberParser.parse(lines), CardNameGuesser.guess(lines))

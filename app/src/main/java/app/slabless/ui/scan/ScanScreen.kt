@@ -160,7 +160,10 @@ fun ScanScreen(
         onReview = onReview,
         onOpenEntry = { openId = it.id },
         camera = { onFrame, torch ->
-            CardCamera(onReading = onFrame, torchOn = torch, modifier = Modifier.fillMaxSize(), onLines = viewModel::onLines)
+            CardCamera(
+                onReading = onFrame, torchOn = torch, modifier = Modifier.fillMaxSize(),
+                onLines = viewModel::onLines, onPicture = viewModel::onPicture,
+            )
         },
     )
 
@@ -366,6 +369,8 @@ private fun statusOf(outcome: BatchScanOutcome): ScanStatusText = when (outcome)
         ScanStatusText(StatusKind.FAILED, "Nothing matched ${describe(outcome.reading) ?: "that"}", "try again or type it in")
     is BatchScanOutcome.Error ->
         ScanStatusText(StatusKind.FAILED, "Lookup failed (${outcome.code})", "try again")
+    // not shown: the screen just keeps scanning
+    is BatchScanOutcome.Doubtful -> ScanStatusText(StatusKind.LOOK, "Looking again", "hold the card steady")
 }
 
 /** The cards scanned so far, newest first; tap one to pick its version or remove it. */
