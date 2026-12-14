@@ -6,6 +6,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.opencv.core.Mat
 import org.opencv.core.MatOfInt
+import org.opencv.core.Rect
 import org.opencv.core.Size
 import org.opencv.imgcodecs.Imgcodecs
 import org.opencv.imgproc.Imgproc
@@ -21,7 +22,8 @@ import kotlin.io.path.createTempDirectory
  *   SLABLESS_BENCH_NAME   = run name         (default "today")
  *
  * Output: `<name>/videos.tsv` (one row per recording), `<name>/frames.tsv` (one row per frame) and, once,
- * `frames/<video>/fNN.jpg` (each frame at ≤320 px, the input a model would see).
+ * `frames/<video>/fNN.jpg` (each frame at ≤320 px, the input a model would see) and `crops/<video>/fNN.jpg` (around
+ * the card found, ≤384 px).
  */
 class FinderBenchmark {
     @Test
@@ -64,6 +66,9 @@ class FinderBenchmark {
                     Imgcodecs.imwrite(thumb.path, t, MatOfInt(Imgcodecs.IMWRITE_JPEG_QUALITY, 85))
                     t.release()
                 }
+                // around the card found (its box + 20%, from the full frame, ≤384 px): a holder's edge 1–2 mm from the
+                // card is a few pixels here, not lost as in the whole-frame thumbnail
+                d?.quad?.let { q -> crop(frame, q.scaled(frame.width().toDouble() / small.width()), File(out, "crops/$id/f%02d.jpg".format(n))) }
                 small.release()
                 analyzer.offer(frame)
                 n++
@@ -88,6 +93,19 @@ class FinderBenchmark {
             File(runDir, "videos.tsv").writeText(summary.toString())
             File(runDir, "frames.tsv").writeText(frames.toString())
         }
+    }
+
+    private fun crop(frame: Mat, quad: CardQuad, file: File) {
+        val xs = quad.corners.map { it.x }; val ys = quad.corners.map { it.y }
+        val w = xs.max() - xs.min(); val h = ys.max() - ys.min()
+        val x0 = (xs.min() - w * 0.2).coerceAtLeast(0.0).toInt(); val y0 = (ys.min() - h * 0.2).coerceAtLeast(0.0).toInt()
+        val x1 = (xs.max() + w * 0.2).coerceAtMost(frame.width().toDouble()).toInt(); val y1 = (ys.max() + h * 0.2).coerceAtMost(frame.height().toDouble()).toInt()
+        if (x1 - x0 < 16 || y1 - y0 < 16) return
+        val part = frame.submat(Rect(x0, y0, x1 - x0, y1 - y0))
+        val small = smaller(part, 384)
+        file.parentFile.mkdirs()
+        Imgcodecs.imwrite(file.path, small, MatOfInt(Imgcodecs.IMWRITE_JPEG_QUALITY, 90))
+        small.release(); part.release()
     }
 
     private fun smaller(frame: Mat, maxSide: Int): Mat {

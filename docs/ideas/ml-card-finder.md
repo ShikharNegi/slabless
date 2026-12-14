@@ -358,6 +358,42 @@ above.
    - 1–2 full-art holo cards;
    - one on a wooden table or a patterned mat if you have one.
 
+## 10. First label model (Dec 14): "in a holder" vs "bare"
+
+**Setup.** This is a feasibility test, not a product model.
+- Features from a pretrained image model (MobileNetV3, ImageNet weights, kept frozen), plus a simple logistic
+  regression on top. Code: `F:/Slabless/ml/holder_probe.py`, run on the CPU in a venv at `F:/Slabless/ml-venv`
+  (nothing added to the app or the repo's build).
+- Input: the benchmark's new `crops/` (around the card found, ≤384 px). In the whole-frame thumbnails a sleeve's
+  edge is only 1–2 px.
+- Tested by leaving one recording out at a time, training on the other 31, and calling each recording by the mean
+  over its frames.
+
+**Result: 30 of 32 recordings right, but the red mat explains most of it.**
+
+| Recording | Truth | Model (colour) | Model (black and white) | Today's outline check |
+|---|---|---|---|---|
+| Top loader 1 | holder | 0.96 ✔ | 0.93 ✔ | failed ✔ |
+| Top loader 2 | holder | 0.95 ✔ | 0.96 ✔ | failed ✔ |
+| Sleeve 1 | holder | 0.36 ✘ | 0.28 ✘ | failed ✔ |
+| Sleeve 2 | holder | 0.89 ✔ | 0.57 ✔ | failed ✔ |
+| Bare holo front on the red mat (video6) | bare | 0.82 ✘ | 0.86 ✘ | passed ✔ |
+| 27 other bare recordings | bare | all ≤ 0.12 ✔ | all ≤ 0.09 ✔ | 3 full-art fronts failed ✘ |
+
+- Every recording on the red mat scored high, holder or not, and the only bare front on it was called a holder.
+  Black and white didn't help, so it isn't only the colour: the mat's look (stitching, texture) is enough. The model
+  learned "red mat" at least as much as "holder". Holding out one recording at a time can't catch this, because all
+  four holders share the mat.
+- Top loaders look easy: their thick, shiny frame is very visible in the crops. Sleeves are harder: one sleeve
+  scored 0.28–0.36.
+- Today's rule (outline check failed) flags all 4 holders but also 3 bare full-art fronts. Taking "rule failed AND
+  model says holder" would have caught 3 of 4 with no false alarm, but with the mat confound that number means
+  little yet.
+
+**What's needed to tell:** bare recordings on the red mat, ideally **the same four cards taken out of their sleeves
+and top loaders** (quick check, Detailed off), and holders on another surface (a sleeve and a top loader on the
+mouse pad or poster back). With those, the same test shows whether the model sees the holder or the mat.
+
 ## Decisions for you
 
 - Is a ~2–5 MB larger app acceptable for this?
