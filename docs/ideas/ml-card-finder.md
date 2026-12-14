@@ -426,13 +426,14 @@ lighting to be worth it, and that's a bigger project than the hint.
 
 **Question:** when the text read finds the right name but several printings, can the camera picture pick the right one?
 **Method:** no ML, the same SIFT print matching the close-ups already use. For each of 24 benchmark recordings whose
-card is known (from the app's pre-grade links), every printing of its name was fetched from TCGdex (3–38 printings,
+card is known (the app's pre-grade link made just after each recording, matched by time; two
+matched wrongly and were corrected by eye; the 1000+ inlier counts confirm the rest), every printing of its name was fetched from TCGdex (3–38 printings,
 the mobile game's left out, as in the app), with TCGdex's small pictures (the ones the Pick version grid shows). They
 were ranked by SIFT + RANSAC inliers against the benchmark's card crops (≤384 px). Script: `F:/Slabless/ml/printing_match.py`.
 
 | | Right printing first |
 |---|---|
-| Cards with a TCGdex picture (19 recordings, 5 cards, sleeves and top loaders included) | **19/19**, from 8 frames or from 1 |
+| Cards with a TCGdex picture (19 recordings, 7 cards, sleeves and top loaders included) | **19/19**, from 8 frames or from 1 |
 | Margin over the next printing | 1 frame: ≥ 4.9× the inliers; 8 frames: ~10× |
 | A Classic Collection reprint (5 recordings, one card) | 0/5: TCGdex has no picture of the reprint, so the same-art original won |
 
@@ -440,16 +441,19 @@ were ranked by SIFT + RANSAC inliers against the benchmark's card crops (≤384 
 - The one failure is the case the app also gets wrong. The fish card is the anniversary reprint (stamp at the right).
   The app linked it to the original 2 of 3 times, and the owner picked the reprint by hand once. Neither text nor
   picture can separate them when the reprint has no picture, and the stamp is small. So the picture match must never
-  override when the best card has a same-art reprint (`ClassicReprints`) without a picture: keep Pick version then.
-- Cost on a phone: one SIFT pass on the frame, plus one per candidate picture (small: 245×342). That's a few hundred
+  override when that can happen: the wrong card won by ~50× (1146 vs 20 inliers), so no margin can spot it. Pictures
+  missing among the candidates is common: 2–6 per name here, and all MEP promos.
+- Not covered at all: variants of one card (normal / holo / reverse holo; TCGdex has one picture per card), and a
+  name read wrongly (the right card must be among the candidates the text found).
+- Cost on a phone: one SIFT pass on the frame, plus one per candidate picture (small: 245×342). An estimate, not measured on a phone: a few hundred
   ms for 30 candidates, and the pictures are already loaded for the Pick grid.
 
 **Not tested yet:** cards with the same art but a different set (non-anniversary reprints), and whether the frames
 the scan screen uses (lower resolution, no card crop) match as well.
 
 **Shape of the feature (not built):** after a lookup with several candidates, match the last good frame against
-their pictures. If one clearly wins (e.g. ≥3× the next and enough inliers), and no same-art reprint without a picture
-is in play, put it first, or link it straight away. Otherwise sort the Pick grid by the score.
+their pictures. Link the winner straight away only when **every** candidate has a picture and one clearly wins (e.g.
+≥3× the next and enough inliers). Otherwise only sort the Pick grid by the score, best first.
 
 ## Decisions for you
 
