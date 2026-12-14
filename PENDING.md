@@ -207,7 +207,9 @@ Last tidied: 2 Dec 2026.
       picked the right printing 19/19 where TCGdex has a picture (one frame enough); a Classic Collection reprint
       without a picture lost to its original. The anniversary stamp separates them (section 12): a steady yellow spot the original's
       picture lacks, 5/5 reprint recordings, 0/19 false; only one reprint card tested (**owner:** a few more reprints,
-      ideally with an original, would confirm it). Next if wanted: try it on scan-screen frames, then build it in the scan
+      ideally with an original, would confirm it).
+    - Holo glint vs flaw by the light's colour (section 13, Dec 14): not usable on the phone's answered marks (it
+      would have dismissed the one confirmed crease); needs the knife-scratch card re-recorded and clean holo fronts. Next if wanted: try it on scan-screen frames, then build it in the scan
       lookup (mockup first if the Pick screen changes).
 - [ ] Maybe: **checking busy print** in the surface check (since Dec 8 it covers 42–65% of backs and 28–43% of fronts
       on the test recordings; holo and strong print outlines are still left out). Research, not promised.

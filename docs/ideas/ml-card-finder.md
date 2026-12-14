@@ -478,6 +478,28 @@ surroundings are kept, and each spot gets "how much more yellow than the origina
   check its picture for a new yellow spot. Found → the reprint; none → the original. Not found either way (too few
   frames lined up) → keep Pick version.
 
+## 13. "Holo glint or flaw?" by the colour of the light (Dec 14): not usable yet
+
+**Idea:** holo foil catches the torch coloured; a scratch reflects it white. FlawMapper already uses this on
+close-ups ("foil": chroma ≥ 25 in its brightest frame and ≥ its usual chroma − 5).
+**Data:** the S24's 35 pre-grades with a surface check: 27 possible marks with crops, 16 answered (15 Not a flaw,
+1 confirmed crease). Script: `F:/Slabless/ml/mark_colour.py`.
+
+- **The colour mostly measures the ink, not the light.** The confirmed crease was the most "coloured" answered mark
+  (chroma 26 vs 14 around it, on orange print), and one front "not a flaw" sits on saturated print (85 vs 89).
+  FlawMapper's rule would have **dismissed the one real flaw** and cleared almost none of the false marks.
+- 11 of the 15 false marks are on backs, where swirl streaks and a scratch both reflect white. No colour rule can
+  help there (the remembered back spots handle those).
+- "Light added over the glare-free picture" was tried instead. It failed because the saved picture doesn't line up
+  with the crops on today's sleeve/top-loader recordings. The marks catching the most light there are alignment
+  errors, not glints. Print already at full brightness (orange) also hides a white line's added light.
+- **No real scratch is in the data.** The knife-scratch recordings (card-videos19/24) are the only known positives;
+  they aren't on F: or in the debug folder.
+
+**Verdict:** don't extend the colour rule to the full-card surface check on this evidence. A fair test needs
+recordings of real scratches on holo fronts, plus clean holo fronts, and per-frame colour measured from the frame
+stack (as FlawMapper does), not from the saved crops.
+
 ## Decisions for you
 
 - Is a ~2–5 MB larger app acceptable for this?
