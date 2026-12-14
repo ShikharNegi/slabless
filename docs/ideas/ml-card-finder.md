@@ -394,6 +394,13 @@ above.
 and top loaders** (quick check, Detailed off), and holders on another surface (a sleeve and a top loader on the
 mouse pad or poster back). With those, the same test shows whether the model sees the holder or the mat.
 
+**Matched pair (Dec 14, red mat): the same full-art card sleeved, then bare.** Retrained with both added
+(34 recordings): sleeved 0.82, bare **0.70, called a holder** (black and white: 0.57 vs 0.66, the bare one higher).
+The model can't tell this pair apart; it sees the mat. Today's outline check can: sleeved 6/12 views agree
+(flagged), bare 11/12 (passed), and the edge refiner moved a side in 33 of 46 sleeved frames vs 6 of 43 bare. The
+other three cards' pairs were lost (with Detailed check on, the debug folder's last 12 videos were all close-ups but
+two); they need re-recording with Detailed off.
+
 ## Decisions for you
 
 - Is a ~2–5 MB larger app acceptable for this?
