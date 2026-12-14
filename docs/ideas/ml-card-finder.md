@@ -388,7 +388,8 @@ above.
   scored 0.28–0.36.
 - Today's rule (outline check failed) flags all 4 holders but also 3 bare full-art fronts. Taking "rule failed AND
   model says holder" would have caught 3 of 4 with no false alarm, but with the mat confound that number means
-  little yet.
+  little yet. (Superseded by the four pairs below: the rule alone has no false alarm on the red mat, and the model
+missed a sleeve at 0.03.)
 
 **What's needed to tell:** bare recordings on the red mat, ideally **the same four cards taken out of their sleeves
 and top loaders** (quick check, Detailed off), and holders on another surface (a sleeve and a top loader on the
@@ -404,18 +405,21 @@ two); they need re-recording with Detailed off.
 **All four pairs (Dec 14, red mat, 40 recordings).** Three more cards, each bare and sleeved (one in sleeve + top
 loader), all full art.
 
-| | Model (colour) | Model (black and white) | Outline check (views agreeing) | Sides moved by the edge refiner |
+| | Model (colour) | Model (black and white) | Outline check (views agreeing) | Share of frames where the edge refiner moved a side |
 |---|---|---|---|---|
-| Top loaders (3) | 3/3 ✔ (0.98–1.00) | 3/3 ✔ | 3/3 flagged (2–3 of 12) | 34 of 56 frames |
-| Sleeves (5) | 4/5 (0.03 missed) | 2/5 | 5/5 flagged (5–7 of 12) | 16–35 per recording |
-| Bare on the red mat (5) | 1/5 (four called holders, 0.63–0.79) | 1/5 | 5/5 passed (10–12 of 12) | 0–6 per recording |
-| All 40 | 35/40 | 33/40 | 37/40 (3 bare full-art fronts on other surfaces flagged) | |
+| Top loaders (3) | 3/3 ✔ (0.98–1.00) | 3/3 ✔ | 3/3 flagged (2–3 of 12) | 48–85% |
+| Sleeves (4) | 3/4 (one 0.03) | 2/4 | 4/4 flagged (5–7 of 12) | 43–80% |
+| Bare on the red mat (6, one a back) | 2/6 (four fronts called holders, 0.63–0.79) | 2/6 | 6/6 passed (10–12 of 12) | 0–14% |
+| Bare elsewhere (27) | 27/27 | 27/27 | 24/27 (3 full-art fronts flagged) | 0–75% (full-art fronts up to 75%) |
+| All 40 | 35/40 | 33/40 | 37/40 | |
 
 **Verdict for now:** the model reliably spots top loaders and little else. For sleeves and bare cards on the same mat
 it can't tell them apart. Today's code already does better on this data: the outline check flags every holder,
-and on the red mat it raises no false alarm. How often the edge refiner has to move a side (holders: 16–35 frames;
-bare: 0–6) separates them even more cleanly. So a "this card seems to be in a sleeve or top loader" hint could be built
-from these two signals without any model. A label model would need many more recordings across mats, cards and
+and on the red mat it raises no false alarm. The edge refiner's share separates them on the red mat, but not elsewhere:
+busy full-art fronts on other surfaces reach 32–75%, as high as the holders (43–85%). Requiring both (outline failed
+and refiner ≥ 40%) would drop 2 of the 3 false alarms but leave one sleeve (43%) on the line. So a "this card seems to
+be in a sleeve or top loader" hint could be built from the outline check without any model, at the cost of
+sometimes saying it about a bare full-art card. A label model would need many more recordings across mats, cards and
 lighting to be worth it, and that's a bigger project than the hint.
 
 ## Decisions for you
