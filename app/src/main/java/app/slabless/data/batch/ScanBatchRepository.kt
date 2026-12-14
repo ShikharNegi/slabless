@@ -137,7 +137,10 @@ class ScanBatchRepository @Inject constructor(
                 } else {
                     val byId = result.matches.associateBy { it.card.id }
                     val matches = verdict?.order?.mapNotNull(byId::get) ?: result.matches
-                    mutex.withLock { storeFound(reading, matches, result.closest, verdict?.picked) }
+                    val outcome = mutex.withLock { storeFound(reading, matches, result.closest, verdict?.picked) }
+                    // as a pick by hand: a printing offered from a name's list has no prices or versions yet
+                    verdict?.picked?.let { lookup.completeDetails(it) }
+                    outcome
                 }
             }
             LookupResult.NotFound -> BatchScanOutcome.NotFound(reading)
@@ -254,7 +257,7 @@ class ScanBatchRepository @Inject constructor(
     private suspend fun storeFound(reading: ScanReading, matches: List<CardMatch>, closest: Int? = null, picked: String? = null): BatchScanOutcome {
         val ids = matches.map { it.card.id }
         val items = dao.all()
-        val same = sameCard(items, ids)
+        val same = sameCard(items, ids, picked)
         if (same != null) {
             val updated = same.copy(quantity = (same.quantity + 1).coerceAtMost(MAX_QUANTITY), scannedAt = clock.millis())
             dao.update(updated)
@@ -288,10 +291,17 @@ class ScanBatchRepository @Inject constructor(
         binderId = items.firstOrNull()?.binderId,
     )
 
-    /** The row this lookup result belongs to: the same candidates, or the same single printing. */
-    private fun sameCard(items: List<ScanBatchItemEntity>, ids: List<String>): ScanBatchItemEntity? {
+    /**
+     * The row this lookup result belongs to: the row of the same printing when one is known (the only candidate, or
+     * the one the picture [picked]), else an unpicked row with the same candidates. A row with a printing chosen
+     * never takes a scan that didn't choose that printing: two printings of one number are two cards.
+     */
+    private fun sameCard(items: List<ScanBatchItemEntity>, ids: List<String>, picked: String? = null): ScanBatchItemEntity? {
         val set = ids.toSet()
-        return items.firstOrNull { it.lookedUp && (it.candidates.toSet() == set || (ids.size == 1 && it.cardId == ids[0])) }
+        val chosen = picked ?: ids.singleOrNull()
+        return items.firstOrNull {
+            it.lookedUp && if (chosen != null) it.cardId == chosen else it.cardId == null && it.candidates.toSet() == set
+        }
     }
 
     private fun entryFor(item: ScanBatchItemEntity, matches: List<CardMatch>) =

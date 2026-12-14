@@ -18,9 +18,13 @@ class PictureMatchBenchmark {
         OpenCvTestSupport.load()
         for (pair in spec!!.split(";").filter { it.isNotBlank() }) {
             val (frame, picture) = pair.split("|")
+            val t0 = System.nanoTime()
             val f = PictureMatch.features(Imgcodecs.imread(frame, Imgcodecs.IMREAD_GRAYSCALE))
+            val t1 = System.nanoTime()
             val p = PictureMatch.features(Imgcodecs.imread(picture, Imgcodecs.IMREAD_GRAYSCALE))
-            println("PICTURE ${frame.substringAfterLast('/')} ${picture.substringAfterLast('/')} ${PictureMatch.inliers(f, p)}")
+            val n = PictureMatch.inliers(f, p)
+            val t2 = System.nanoTime()
+            println("PICTURE ${frame.substringAfterLast('/')} ${picture.substringAfterLast('/')} $n (frame ${(t1 - t0) / 1_000_000} ms, picture ${(t2 - t1) / 1_000_000} ms)")
         }
     }
 }

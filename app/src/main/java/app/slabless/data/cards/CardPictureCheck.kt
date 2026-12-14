@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.opencv.android.OpenCVLoader
@@ -44,24 +45,39 @@ class CoilPictureCheck @Inject constructor(@ApplicationContext private val conte
     override suspend fun check(frame: GrayFrame, matches: List<CardMatch>, closest: Int?): PictureVerdict? {
         if (matches.isEmpty() || matches.size > MAX_CANDIDATES || !openCv) return null
         val started = System.currentTimeMillis()
-        // TCGdex's own picture only: a reprint's stand-in is its original's art and would let the original win
-        val pictures = withTimeoutOrNull(LOAD_BUDGET_MS) { load(matches.mapNotNull { it.card.imageSmallUrl }) } ?: return null
-        return withContext(Dispatchers.Default) {
+        // one budget for loading and matching: over it, the lookup goes on as it did without pictures
+        val scores = withTimeoutOrNull(BUDGET_MS) { scores(frame, matches) }
+        if (scores == null) {
+            DebugScanLog.note("picture: over ${BUDGET_MS} ms, skipped")
+            return null
+        }
+        return PictureMatch.decide(matches.map { it.card.id }, scores, closest).also { v ->
+            DebugScanLog.note(
+                "picture ${System.currentTimeMillis() - started} ms: " +
+                    scores.entries.joinToString { (id, s) -> "$id ${s ?: "no picture"}" } +
+                    " -> ${v.picked?.let { "picked $it" } ?: if (v.doubtful) "doubtful" else "sorted"}",
+            )
+        }
+    }
+
+    private suspend fun scores(frame: GrayFrame, matches: List<CardMatch>): Map<String, Int?> = coroutineScope {
+        // the frame's features while the pictures load
+        val frameFeatures = async(Dispatchers.Default) {
             val f = frame.toMat()
-            val ff = PictureMatch.features(f)
-            f.release()
-            val scores = matches.associate { m ->
-                val bmp = m.card.imageSmallUrl?.let(pictures::get)
-                m.card.id to bmp?.let { score(ff, it) }
+            try { PictureMatch.features(f) } finally { f.release() }
+        }
+        // TCGdex's own picture only: a reprint's stand-in is its original's art and would let the original win
+        val pictures = load(matches.mapNotNull { it.card.imageSmallUrl })
+        val ff = frameFeatures.await()
+        try {
+            withContext(Dispatchers.Default) {
+                matches.associate { m ->
+                    ensureActive()
+                    m.card.id to m.card.imageSmallUrl?.let(pictures::get)?.let { score(ff, it) }
+                }
             }
+        } finally {
             ff.release()
-            PictureMatch.decide(matches.map { it.card.id }, scores, closest).also { v ->
-                DebugScanLog.note(
-                    "picture ${System.currentTimeMillis() - started} ms: " +
-                        scores.entries.joinToString { (id, s) -> "$id ${s ?: "no picture"}" } +
-                        " -> ${v.picked?.let { "picked $it" } ?: if (v.doubtful) "doubtful" else "sorted"}",
-                )
-            }
         }
     }
 
@@ -90,6 +106,6 @@ class CoilPictureCheck @Inject constructor(@ApplicationContext private val conte
     private companion object {
         /** A name-only lookup offers up to 100 printings: too many to fetch while the camera waits. */
         const val MAX_CANDIDATES = 40
-        const val LOAD_BUDGET_MS = 2_000L
+        const val BUDGET_MS = 2_500L
     }
 }

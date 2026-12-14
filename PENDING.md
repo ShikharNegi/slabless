@@ -211,7 +211,9 @@ Last tidied: 2 Dec 2026.
 - [ ] **Owner: scan with the picture check** (S24 build of Dec 14): a card with many printings (it should be added
       without Pick version), a sleeved card, an MEP promo (no TCGdex picture: unchanged) and an anniversary reprint
       (should still ask, since the reprint has no picture). Tell me if scanning feels slower or a card is held back
-      and never added; the debug log's "picture" lines give the scores and milliseconds.
+      and never added; the debug log's "picture" lines give the scores and milliseconds. Speed not measured on a phone yet (PC: ~80 ms
+      for the frame, ~20 ms per candidate; over 2.5 s the check is skipped). Also changed: a scan no longer merges
+      into a row whose version was picked unless it picked the same one.
 - [ ] Picture check, not built yet: the anniversary stamp (section 12) to choose between a reprint and its original;
       matching more than 40 candidates (name-only lookups).
     - Holo glint vs flaw by the light's colour (section 13, Dec 14): not usable on the phone's answered marks (it

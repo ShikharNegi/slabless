@@ -79,8 +79,8 @@ class ScanViewModel @Inject constructor(private val batch: ScanBatchRepository) 
     private var seq = 0
     /** The newest camera frame that read text (from the camera thread). */
     @Volatile private var picture: GrayFrame? = null
-    /** A reading the picture held back once: the next lookup of it goes through whatever the picture says. */
-    private var doubted: ScanReading? = null
+    /** The picture held the last lookup back: the next one goes through whatever the picture says. */
+    private var justDoubted = false
     private var retryJob: Job? = null
 
     private val lookingUp = MutableStateFlow(false)
@@ -148,8 +148,8 @@ class ScanViewModel @Inject constructor(private val batch: ScanBatchRepository) 
         viewModelScope.launch {
             DebugScanLog.lookup(reading)
             val seen = synchronized(evidence) { evidence.snapshot(System.currentTimeMillis()) }
-            // never on a tap, and once per reading: a glary or sleeved card mustn't be looked up again and again
-            val mayDoubt = !tapped && reading != doubted
+            // never on a tap, and never twice in a row: a glary or sleeved card mustn't be looked up again and again
+            val mayDoubt = !tapped && !justDoubted
             var outcome: BatchScanOutcome? = null
             try {
                 outcome = batch.scan(reading, seen, picture, mayDoubt).also { DebugScanLog.result(it.debugText()) }
@@ -165,10 +165,8 @@ class ScanViewModel @Inject constructor(private val batch: ScanBatchRepository) 
                 synchronized(evidence) { evidence.clear() }
                 lookingUp.value = false
             }
-            if (outcome is BatchScanOutcome.Doubtful) {
-                doubted = reading
-                return@launch
-            }
+            justDoubted = outcome is BatchScanOutcome.Doubtful
+            if (justDoubted) return@launch
             banner.value = ScanBanner(++seq, outcome!!)
             if (outcome is BatchScanOutcome.Added || outcome is BatchScanOutcome.AddedAgain) retryWaiting()
         }

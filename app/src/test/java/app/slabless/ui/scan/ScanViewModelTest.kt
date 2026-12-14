@@ -8,9 +8,12 @@ import app.slabless.data.batch.ScanBatchRepository
 import app.slabless.data.cards.CardLookup
 import app.slabless.data.cards.CardMatch
 import app.slabless.data.cards.LookupResult
+import app.slabless.data.cards.PictureCheck
 import app.slabless.data.collection.CollectionRepository
 import app.slabless.data.pending.PendingScanRepository
 import app.slabless.scan.CollectorNumber
+import app.slabless.scan.GrayFrame
+import app.slabless.scan.PictureVerdict
 import app.slabless.scan.ScanReading
 import app.slabless.testing.MainDispatcherRule
 import app.slabless.testing.MutableClock
@@ -81,6 +84,27 @@ class ScanViewModelTest {
         val second = vm.state.first { it.banner?.seq == 2 && it.entries.singleOrNull()?.quantity == 2 }
         assertThat(second.banner?.outcome).isInstanceOf(BatchScanOutcome.AddedAgain::class.java)
         assertThat(second.summary.eurCents).isEqualTo(500)
+    }
+
+    @Test
+    fun `a card the picture doubts is read again, and the next lookup goes through`() = runTest {
+        val doubting = object : PictureCheck {
+            override suspend fun check(frame: GrayFrame, matches: List<CardMatch>, closest: Int?) =
+                PictureVerdict(matches.map { it.card.id }, picked = null, doubtful = true)
+        }
+        val vm = ScanViewModel(ScanBatchRepository(db, fakeLookup, CollectionRepository(db, clock), pending, clock, doubting))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        vm.onPicture(GrayFrame(1, 1, ByteArray(1)))
+        repeat(3) { vm.onFrame(reading) }
+        val held = vm.state.first { !it.lookingUp && lookups.size == 1 }
+        assertThat(held.banner).isNull()
+        assertThat(held.entries).isEmpty()
+        // not blocked as "just scanned": read steadily again, it's looked up, and this time it goes in
+        vm.onPicture(GrayFrame(1, 1, ByteArray(1)))
+        repeat(3) { vm.onFrame(reading) }
+        val added = vm.state.first { !it.lookingUp && it.banner?.seq == 1 && it.entries.isNotEmpty() }
+        assertThat(added.banner?.outcome).isInstanceOf(BatchScanOutcome.Added::class.java)
+        assertThat(lookups).hasSize(2)
     }
 
     @Test

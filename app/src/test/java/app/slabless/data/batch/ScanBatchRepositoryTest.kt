@@ -48,7 +48,9 @@ class ScanBatchRepositoryTest {
         override suspend fun lookup(reading: ScanReading) =
             results[reading.collectorNumber.toString()] ?: LookupResult.NotFound
         override suspend fun cachedMatches(ids: List<String>) = ids.mapNotNull { known[it] }
+        override suspend fun completeDetails(cardId: String) { completed += cardId }
     }
+    private val completed = mutableListOf<String>()
     private var scheduled = 0
     private val pending = PendingScanRepository(db.pendingScanDao(), lookup, { scheduled++ }, clock)
     private val collection = CollectionRepository(db, clock)
@@ -79,6 +81,23 @@ class ScanBatchRepositoryTest {
         assertThat(added.entry.needsPick).isFalse()
         assertThat(added.entry.chosen?.card?.id).isEqualTo("s3-125")
         assertThat(added.entry.item.candidates).containsExactly("s3-125", "s2-125").inOrder()
+        // a printing chosen from a list may only have its brief stored: its prices and versions are fetched
+        assertThat(completed).containsExactly("s3-125")
+    }
+
+    @Test
+    fun `two printings of one number picked by picture are two rows, the same one twice is one`() = runTest {
+        verdict = PictureVerdict(listOf("s3-125", "s2-125"), picked = "s3-125", doubtful = false)
+        withPictures.scan(emberScan, frame = frame)
+        verdict = PictureVerdict(listOf("s2-125", "s3-125"), picked = "s2-125", doubtful = false)
+        assertThat(withPictures.scan(emberScan, frame = frame)).isInstanceOf(BatchScanOutcome.Added::class.java)
+        verdict = PictureVerdict(listOf("s3-125", "s2-125"), picked = "s3-125", doubtful = false)
+        assertThat(withPictures.scan(emberScan, frame = frame)).isInstanceOf(BatchScanOutcome.AddedAgain::class.java)
+        assertThat(withPictures.entries().map { it.item.cardId to it.quantity }).containsExactly("s2-125" to 1, "s3-125" to 2)
+        // nothing picked: not merged into a row with a printing chosen, it waits for its own pick
+        verdict = null
+        assertThat(withPictures.scan(emberScan, frame = frame)).isInstanceOf(BatchScanOutcome.Added::class.java)
+        assertThat(withPictures.entries().count { it.needsPick }).isEqualTo(1)
     }
 
     @Test
