@@ -70,7 +70,8 @@ Last tidied: 2 Dec 2026.
       report's grades. Needed for slab mode (below) and the first comparison with a professional centering grade.
 - [ ] **Pre-grade against real grades:** pre-grade each card of the next submission (detailed check), then compare
       with the grades that come back; also pre-grade one card 5 times to see how much the estimate moves. A few
-      cards are pre-graded; their grades come back after a card show (Dec 1).
+      cards are pre-graded; their grades come back after a card show (Dec 1). Dec 14: waiting for a card show to be
+      announced to submit.
 - [ ] **Re-record the knife-scratch card** (card-videos19/24) with the tilt dial: earlier recordings missed scratch B
       or C depending on which directions were tilted (a scratch only shines when the light crosses it at the right
       angle). With all 8 directions both should score.
@@ -119,9 +120,7 @@ Last tidied: 2 Dec 2026.
       the swipe still shrank the screen, tab fades were abrupt). Was: **Back/forward screen transitions look wonky** (owner, Dec 9): going back to a previous screen animates
       oddly. Fixed: Android's default 700 ms cross-fade of see-through screens.
 - [x] Play Store graphics regenerated (Dec 9) in the default theme and the new look (floating bar, grid Collection).
-- [ ] **Owner: upload the 8 new screenshots** (`docs/play-store/graphics/`): Play Console → the app → Grow users →
-      Store presence → Store listings → the default listing → Graphics → Phone screenshots: delete the old 8, add
-      `screenshot-1…8`, Save, then Publishing overview → Send for review.
+- [x] Owner uploaded the 8 new screenshots to the Play listing (Dec 14).
 
 ### Pre-grade
 
@@ -207,7 +206,9 @@ Last tidied: 2 Dec 2026.
       picked the right printing 19/19 where TCGdex has a picture (one frame enough); a Classic Collection reprint
       without a picture lost to its original. The anniversary stamp separates them (section 12): a steady yellow spot the original's
       picture lacks, 5/5 reprint recordings, 0/19 false; only one reprint card tested (**owner:** a few more reprints,
-      ideally with an original, would confirm it).
+      ideally with an original, would confirm it). On the scan screen's own frames (section 14, 18 lookups): right card first in all 11 with a picture,
+      and a poor match caught a lookup that answered the previous card. **Decision for the owner:** build the picture
+      match into scanning (section 14's proposal).
     - Holo glint vs flaw by the light's colour (section 13, Dec 14): not usable on the phone's answered marks (it
       would have dismissed the one confirmed crease); the knife-scratch recordings agree: a real scratch on dark
       border reads coloured, and holo areas give no marks to remove. Dropped. Next if wanted: try it on scan-screen frames, then build it in the scan

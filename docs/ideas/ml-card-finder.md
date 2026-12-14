@@ -520,6 +520,37 @@ how evenly the added light covers red, green and blue (1 = white):
 recordings of real scratches on holo fronts, plus clean holo fronts, and per-frame colour measured from the frame
 stack (as FlawMapper does), not from the saved crops.
 
+## 14. The picture match on the scan screen's own frames (Dec 14)
+
+The debug scan log saves a camera frame at each lookup (whole frame, card ~¼ of it, not cropped) and lists the
+lookup's candidates with their text scores. Each lookup with a frame (within 2 s), from five sessions
+(Dec 6–11; S24 debug-scans and `D:\Slabless Videos\scans-dec6b/6c/7`), was ranked by SIFT inliers against TCGdex's
+small pictures. Script: `F:/Slabless/ml/scan_frames_match.py`; contact sheets in `F:/Slabless/scan-frames/*/match/`.
+
+| Lookups (18 with a frame) | What the picture match did |
+|---|---|
+| 11: right card among the candidates, with a picture | right card first, 135–380 inliers; next card ≤ 46 |
+| 2: the same card, blurrier frames | right card, but only 71 |
+| 3: text misread the name, right card not offered | best wrong card 11–76: "none of these fits" |
+| 1: the frame shows the next card, but the lookup answered the previous one (text from the last 5 s) | 7: caught |
+| 1: same art, two set numbers (a trainer card's two printings) + two other arts | the two same-art printings tie (135 vs 128), the other arts drop out |
+| 2: MEP promos | no picture on TCGdex, nothing to compare |
+
+- Works on scan frames as well as on pre-grade recordings: the right card stands out when its picture exists.
+- It also spots **wrong results**: a lookup whose best candidate matches the frame poorly (< ~30, while right cards
+  score ≥ 135 on sharp frames) shows a different card or the wrong candidates. The blurry right-card frames (71)
+  overlap the misread cases (≤ 76), so "poor match" should mean "check this one" or "retry on the next frame",
+  not "wrong".
+- Same-art printings still tie, so the number (and the anniversary stamp, section 12) has to decide them.
+
+**Proposed feature (needs your go-ahead; mockup if the tray/Pick screens change):**
+1. After each lookup, match the frame against the candidates that have a picture (≤ ~40, the Pick grid's pictures).
+2. Several candidates, all with a picture, one clearly ahead (≥ 3× the next and ≥ 100 inliers) → treat it as the
+   only match. Otherwise sort Pick version by the picture score.
+3. The best match is poor (< ~30) → don't add it to the tray; wait for the next frame (the card has changed, or the
+   text was misread).
+4. Classic Collection reprint in play → the stamp check (section 12).
+
 ## Decisions for you
 
 - Is a ~2–5 MB larger app acceptable for this?
