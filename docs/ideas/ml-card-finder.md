@@ -527,18 +527,18 @@ lookup's candidates with their text scores. Each lookup with a frame (within 2 s
 (Dec 6–11; S24 debug-scans and `D:\Slabless Videos\scans-dec6b/6c/7`), was ranked by SIFT inliers against TCGdex's
 small pictures. Script: `F:/Slabless/ml/scan_frames_match.py`; contact sheets in `F:/Slabless/scan-frames/*/match/`.
 
-| Lookups (18 with a frame) | What the picture match did |
+| Lookups (19 with a frame; dec6c repeats two of dec6b's, counted once) | What the picture match did |
 |---|---|
-| 11: right card among the candidates, with a picture | right card first, 135–380 inliers; next card ≤ 46 |
+| 9: right card among the candidates, with a picture, sharp frame | right card first, 147–380 inliers (where there was a next card: ≤ 46) |
 | 2: the same card, blurrier frames | right card, but only 71 |
-| 3: text misread the name, right card not offered | best wrong card 11–76: "none of these fits" |
+| 4: text misread the name, right card not offered (the same card, 4 lookups) | best wrong card 11–76: "none of these fits" |
 | 1: the frame shows the next card, but the lookup answered the previous one (text from the last 5 s) | 7: caught |
 | 1: same art, two set numbers (a trainer card's two printings) + two other arts | the two same-art printings tie (135 vs 128), the other arts drop out |
 | 2: MEP promos | no picture on TCGdex, nothing to compare |
 
 - Works on scan frames as well as on pre-grade recordings: the right card stands out when its picture exists.
 - It also spots **wrong results**: a lookup whose best candidate matches the frame poorly (< ~30, while right cards
-  score ≥ 135 on sharp frames) shows a different card or the wrong candidates. The blurry right-card frames (71)
+  score ≥ 147 on sharp frames) shows a different card or the wrong candidates. The blurry right-card frames (71)
   overlap the misread cases (≤ 76), so "poor match" should mean "check this one" or "retry on the next frame",
   not "wrong".
 - Same-art printings still tie, so the number (and the anniversary stamp, section 12) has to decide them.
