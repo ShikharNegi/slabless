@@ -13,6 +13,7 @@ import app.slabless.scan.DebugScanLog
 import app.slabless.scan.NameSimilarity
 import app.slabless.scan.ScanEvidence
 import app.slabless.scan.ScanReading
+import app.slabless.scan.TwoHalfCards
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -142,10 +143,13 @@ class CardLookupRepository @Inject constructor(
         val ids = found.matches.map { it.card.id }.toSet()
         val offered = cards.filter { it.id in ids }
         val pairs = offered.filter { it.set.id in classic && it.image == null }.mapNotNull { reprint ->
-            offered.firstOrNull { o -> o.set.id !in classic && o.image != null && ClassicReprints.sameCard(reprint, o) }?.let { reprint.id to it.id }
+            offered.firstOrNull { o -> o.set.id !in classic && o.image != null && isReprintOf(reprint, o) }?.let { reprint.id to it.id }
         }.toMap()
         return if (pairs.isEmpty()) found else found.copy(reprintOf = pairs)
     }
+
+    private suspend fun isReprintOf(reprint: TcgdexCard, original: TcgdexCard): Boolean =
+        reprints?.isReprintOf(reprint, original) ?: ClassicReprints.sameCard(reprint, original)
 
     /** Rebuilds matches for cached card ids (pending scans), keeping the given order. */
     override suspend fun cachedMatches(ids: List<String>): List<CardMatch> {
@@ -269,7 +273,7 @@ class CardLookupRepository @Inject constructor(
         val classic = db.setDao().classicCollections().map { it.id }.toSet()
         return scored.map { s ->
             if (s.card.set.id !in classic) return@map s
-            val original = scored.filter { o -> o.card.set.id !in classic && ClassicReprints.sameCard(s.card, o.card) }.maxByOrNull { it.score }
+            val original = scored.filter { o -> o.card.set.id !in classic && isReprintOf(s.card, o.card) }.maxByOrNull { it.score }
             if (original != null && original.score > s.score) s.copy(score = original.score, why = "reprint of ${original.card.id}: ${original.why}") else s
         }
     }
@@ -332,7 +336,9 @@ class CardLookupRepository @Inject constructor(
             val glued = GLUED_CAPITALS.find(name)?.groupValues?.get(1)
             val afterFirst = name.split(' ').takeIf { it.size >= 2 }?.drop(1)?.joinToString(" ")
                 ?.takeIf { rest -> rest.count(Char::isLetter) >= LONGEST_WORD_FROM }
-            spellingsOf(name).filterNot { it == stem(name) } + listOfNotNull(glued, afterFirst, longest) +
+            // a two-half card with its name misread: every card of that type (about 20), the closest name wins
+            val halves = "LEGEND".takeIf { TwoHalfCards.isOne(name) }
+            spellingsOf(name).filterNot { it == stem(name) } + listOfNotNull(halves, glued, afterFirst, longest) +
                 trimmed.filter { it.length >= LONGEST_WORD_FROM }
         }.distinct().take(MAX_SPELLINGS) +
             // last, an "i" read as "l" (the name search wants exact letters): "Velvetall" for "Velvetail"
@@ -368,7 +374,7 @@ class CardLookupRepository @Inject constructor(
             .let { sorted -> sorted.filterIndexed { i, it -> i < MAX_NAMES || rank(it) >= rank(sorted[MAX_NAMES - 1]) - TIED } }
             .take(MAX_TIED_NAMES)
         val each = maxOf(MIN_PER_NAME, MAX_DETAILS / close.size)
-        return close.flatMap { byName(it, rank, number, each) }
+        return close.flatMap { byName(it, rank, number, if (TwoHalfCards.isOne(it)) maxOf(each, HALVES_AND_REPRINTS) else each) }
     }
 
     /** Card N of the sets whose printed total is one digit off the one read ("152/129" for a set of 128). */
@@ -524,6 +530,8 @@ class CardLookupRepository @Inject constructor(
         /** Names within this of the best fit are all searched. */
         private const val CLOSE_NAME = 0.15
         private const val MIN_PER_NAME = 3
+        /** A two-half card's printings: both halves and both reprints. */
+        private const val HALVES_AND_REPRINTS = 4
         private const val MAX_NAME_SOURCES = 3
         private const val MAX_SPELLINGS = 8
         private const val CLEARLY_READ = 0.95

@@ -114,6 +114,17 @@ class PictureMatchTest {
         assertNull(PictureMatch.decide(listOf("orig", "reprint"), mapOf("orig" to 80, "reprint" to null), reprintOf = reprintOf, stamped = stamped).picked)
     }
 
+    @Test
+    fun `of a two-half card's four printings, the half in the frame and its reprint come first`() {
+        val v = PictureMatch.decide(
+            listOf("reprint1", "reprint2", "half1", "half2"),
+            mapOf("reprint1" to null, "reprint2" to null, "half1" to 9, "half2" to 260),
+            reprintOf = mapOf("reprint1" to "half1", "reprint2" to "half2"),
+        )
+        assertNull(v.picked)
+        assertEquals(listOf("half2", "reprint2", "reprint1", "half1"), v.order)
+    }
+
     private fun gray(m: Mat) = Mat().also { Imgproc.cvtColor(m, it, Imgproc.COLOR_BGR2GRAY) }
 
     private fun small(m: Mat) = Mat().also { Imgproc.resize(m, it, Size(245.0, 342.0), 0.0, 0.0, Imgproc.INTER_AREA) }

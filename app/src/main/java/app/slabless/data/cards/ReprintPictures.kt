@@ -4,6 +4,7 @@ import app.slabless.data.db.SlablessDatabase
 import app.slabless.data.db.entity.ReprintPictureEntity
 import app.slabless.data.remote.TcgdexApi
 import app.slabless.data.remote.TcgdexCard
+import app.slabless.scan.TwoHalfCards
 import java.io.IOException
 import java.time.Clock
 import javax.inject.Inject
@@ -24,14 +25,16 @@ class ReprintPictures @Inject constructor(
     private val api: TcgdexApi,
     private val db: SlablessDatabase,
     private val clock: Clock,
+    /** Tells the halves of two-half cards apart; null in tests that don't need it. */
+    private val reprints: ClassicReprints? = null,
 ) {
     /** Looks up every card of a Classic Collection set's list that has no picture and wasn't looked up yet. */
     suspend fun resolveSet(setId: String) {
         if (db.setDao().classicCollections().none { it.id == setId }) return
-        val missing = db.setCardDao().forSet(setId).filter { it.image == null }.map { it.cardId }
+        val missing = db.setCardDao().forSet(setId).filter { it.image == null }
         if (missing.isEmpty()) return
-        val checked = db.reprintPictureDao().checkedOf(missing, notFoundSince()).toSet()
-        for ((i, id) in missing.filterNot { it in checked }.withIndex()) {
+        val checked = db.reprintPictureDao().checkedOf(missing.map { it.cardId }, notFoundSince()).toSet()
+        for ((i, id) in missing.filterNot { it.cardId in checked && !outdatedHalf(it.cardId, it.name) }.map { it.cardId }.withIndex()) {
             if (i > 0) delay(PACING_MS)
             if (!resolve(id)) return // offline: try again next time
         }
@@ -40,13 +43,18 @@ class ReprintPictures @Inject constructor(
     /** One card (its page opened): looked up if it's a Classic Collection reprint with no picture. False when offline. */
     suspend fun resolveCard(cardId: String): Boolean {
         val card = db.cardDao().getById(cardId) ?: return true
-        if (card.imageSmallUrl != null || db.reprintPictureDao().checkedOf(listOf(cardId), notFoundSince()).isNotEmpty()) return true
+        if (card.imageSmallUrl != null) return true
+        if (db.reprintPictureDao().checkedOf(listOf(cardId), notFoundSince()).isNotEmpty() && !outdatedHalf(cardId, card.name)) return true
         if (db.setDao().classicCollections().none { it.id == card.setId }) return true
         return resolve(cardId)
     }
 
     /** "Not found" answers older than a week, or from before the matching last changed, are asked again. */
     private fun notFoundSince(): Long = maxOf(clock.millis() - RETRY_NOT_FOUND_MS, MATCHING_CHANGED_AT)
+
+    /** A two-half card answered before its halves were told apart: it may show the other half's picture. */
+    private suspend fun outdatedHalf(cardId: String, name: String): Boolean =
+        TwoHalfCards.isOne(name) && (db.reprintPictureDao().get(cardId)?.checkedAt ?: 0) < HALVES_SINCE
 
     private suspend fun resolve(cardId: String): Boolean = try {
         val reprint = api.card(cardId)
@@ -98,6 +106,11 @@ class ReprintPictures @Inject constructor(
                 delay(PACING_MS)
                 fetched++
                 val card = try { api.card(brief.id) } catch (e: HttpException) { if (e.code() == 404) continue else throw e }
+                if (TwoHalfCards.isOne(reprint.name)) {
+                    // the other half matches in everything but its place in the set: never a loose match
+                    if (reprints?.isReprintOf(reprint, card) == true) return card
+                    continue
+                }
                 if (ClassicReprints.sameCard(card.copy(name = reprint.name), reprint)) return card
                 if (fallback == null && looselySame(card, reprint)) fallback = card
             }
@@ -117,6 +130,8 @@ class ReprintPictures @Inject constructor(
         private const val RETRY_NOT_FOUND_MS = 7L * 24 * 60 * 60 * 1000
         /** Bump when the matching improves, so cards it failed on before are tried again: Dec 10 2026 (one-word names). */
         private const val MATCHING_CHANGED_AT = 1796860980000L
+        /** Two-half cards are looked up again if answered before this (Dec 15 2026). */
+        private const val HALVES_SINCE = 1797347711000L
         /** At most this many printings' details per reprint (a common name has dozens). */
         private const val MAX_DETAILS = 8
     }

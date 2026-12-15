@@ -11,7 +11,9 @@ object NameSimilarity {
             .lowercase()
             .replace(Regex("[^a-z0-9]"), "")
 
-    fun score(a: String, b: String): Double {
+    fun score(a: String, b: String): Double = maxOf(whole(a, b), TwoHalfCards.partialScore(a, b) ?: 0.0)
+
+    private fun whole(a: String, b: String): Double {
         val x = normalize(a)
         val y = normalize(b)
         if (x.isEmpty() || y.isEmpty()) return 0.0

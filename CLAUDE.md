@@ -201,6 +201,13 @@ illustrator, HP, attack names and effect text (`TcgdexCard` keeps these), from t
 (`set_cards`, weekly) → several printings → Pick version. A few other printings with the same art match too (a
 scan of "103/100" also offers the reprint); the number can't tell them apart (not the copyright line either: the
 30th reprints keep the original's, "©2004"). Texts are compared by letters and digits only ("Absorption {GX}").
+Two-half cards ("… & … LEGEND", `TwoHalfCards`; two cards that make one picture, Dec 15): their text runs sideways. ML Kit reads
+it anyway (no second, turned read needed: checked on the logged S24 frames), but a sideways line's box is as tall as the line is
+long, so the name guesser took attack text for the name ("not found"). Now the words before LEGEND on any line are the name
+(its decorated L is often lost: "EGEND"; "Pokémon LEGEND" in other cards' text is no name), part of the name scores by itself
+(`partialScore`), and a misread one searches the whole type (~20 cards). Both halves have identical data in TCGdex, so a reprint is
+paired with its original by half = its place among the set's cards of that name (`ClassicReprints.isReprintOf`; 019's attacks are
+missing in TCGdex, so attacks are compared only when both have them). A read number settles the half, else the picture check.
 Full-art cards (debug scan log, Dec 6, owner's SIRs): newer cards print the set code and a language box just before
 the number ("CRI EN 119/086"), read glued on ("CRI19/086", "PBLa g15/084"), often taking the first digit, and most
 frames on busy art read no number at all. So: letters may touch a slashed number (the digits at the token's end are

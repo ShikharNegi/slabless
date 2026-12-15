@@ -304,6 +304,59 @@ class CardLookupRepositoryTest {
     }
 
     @Test
+    fun `the halves of a two-half card are told apart, and each reprint goes with its own half`() = runTest {
+        // both halves share name, HP and attacks; the reprint's first half is listed without attacks
+        val name = "Sparkmouse & Voltfang LEGEND"
+        tcgdex.routes["sets"] = 200 to """[
+            {"id":"old4","name":"Old Four","cardCount":{"total":103,"official":102}},
+            {"id":"anni-c","name":"Party Classic Collection","cardCount":{"total":30,"official":30}}
+        ]"""
+        fun half(id: String, localId: String, setId: String, setName: String, official: Int, attacks: String, picture: Boolean) =
+            card(id, localId, name, setId, setName, official, image = if (picture) "https://assets.example/en/x/$setId/$localId" else null)
+                .replace("\"newField\":\"ignored\"", "\"illustrator\":\"A. Artist\",\"hp\":150,\"attacks\":[$attacks]")
+        val attacks = "{\"name\":\"Double Zap\"},{\"name\":\"Storm's End\"}"
+        val originals = mapOf(
+            "old4-99" to half("old4-99", "99", "old4", "Old Four", 102, attacks, picture = true),
+            "old4-100" to half("old4-100", "100", "old4", "Old Four", 102, attacks, picture = true),
+        )
+        val reprinted = mapOf(
+            "anni-c-019" to half("anni-c-019", "019", "anni-c", "Party Classic Collection", 30, "", picture = false),
+            "anni-c-020" to half("anni-c-020", "020", "anni-c", "Party Classic Collection", 30, attacks, picture = false),
+        )
+        (originals + reprinted).forEach { (id, json) -> tcgdex.routes["cards/$id"] = 200 to json }
+        tcgdex.routes["sets/old4/99"] = 200 to originals.getValue("old4-99")
+        tcgdex.routes["sets/old4/100"] = 200 to originals.getValue("old4-100")
+        fun list(id: String, setName: String, official: Int, vararg numbers: String) =
+            """{"id":"$id","name":"$setName","cardCount":{"official":$official,"total":$official},
+                "cards":[${numbers.joinToString(",") { brief("$id-$it", it, name) }}]}"""
+        tcgdex.routes["sets/old4"] = 200 to list("old4", "Old Four", 102, "99", "100")
+        tcgdex.routes["sets/anni-c"] = 200 to list("anni-c", "Party Classic Collection", 30, "019", "020")
+        val reprints = ClassicReprints(api, db, app.slabless.data.sets.SetProgressRepository(api, db, app.slabless.data.collection.CollectionRepository(db, clock), clock))
+        val lookup = CardLookupRepository(api, sets, db, CardCache(db, sets, clock), reprints)
+
+        // a number read: that half and its reprint, not the other half
+        for ((number, pair) in mapOf("99" to ("anni-c-019" to "old4-99"), "100" to ("anni-c-020" to "old4-100"))) {
+            val seen = ScanEvidence(listOf("Double Zap 100", "attached to $name", "$number/102"))
+            val found = lookup.lookup(ScanReading(CollectorNumber(number, "102"), name), seen) as LookupResult.Found
+            assertThat(found.matches.map { it.card.id }).containsExactly(pair.first, pair.second)
+            assertThat(found.reprintOf).containsExactly(pair.first, pair.second)
+        }
+
+        // only the second word of the name read: all four, paired by half for the picture check
+        for (search in listOf("Voltfang%20LEGEND", "Sparkmouse%20%26%20Voltfang%20LEGEND")) {
+            tcgdex.routes["cards?name=like%3A$search&pagination%3AitemsPerPage=100"] = 200 to
+                (originals.keys + reprinted.keys).joinToString(",", "[", "]") { brief(it, it.substringAfterLast('-'), name) }
+        }
+        tcgdex.routes["cards?name=eq%3ASparkmouse%20%26%20Voltfang%20LEGEND&pagination%3AitemsPerPage=100"] = 200 to "[]"
+        val seen = ScanEvidence(listOf("Voltfang LEGEND", "Double Zap 100", "Storm's End"))
+        val result = lookup.lookup(ScanReading(null, "Voltfang LEGEND"), seen)
+        assertThat(tcgdex.unmapped).isEmpty()
+        val found = result as LookupResult.Found
+        assertThat(found.matches.map { it.card.id }).containsExactlyElementsIn(originals.keys + reprinted.keys)
+        assertThat(found.reprintOf).containsExactly("anni-c-019", "old4-99", "anni-c-020", "old4-100")
+    }
+
+    @Test
     fun `when the card found fits the text badly, the name read is searched too`() = runTest {
         // a busy full-art card: "156/" read as "50/", a stray word before the name; card 50 is another card
         tcgdex.routes["sets"] = 200 to """[{"id":"me05","name":"Night Set","cardCount":{"total":160,"official":84}}]"""

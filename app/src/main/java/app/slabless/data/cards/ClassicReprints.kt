@@ -4,6 +4,7 @@ import app.slabless.data.db.SlablessDatabase
 import app.slabless.data.remote.TcgdexApi
 import app.slabless.data.remote.TcgdexCard
 import app.slabless.data.sets.SetProgressRepository
+import app.slabless.scan.TwoHalfCards
 import javax.inject.Inject
 import javax.inject.Singleton
 import retrofit2.HttpException
@@ -35,8 +36,32 @@ class ClassicReprints @Inject constructor(
         }
         return sameName.mapNotNull { row ->
             val reprint = notFoundAsNull { api.card(row.cardId) } ?: return@mapNotNull null
-            reprint.takeIf { r -> originals.any { sameCard(r, it) } }
+            reprint.takeIf { r -> originals.any { isReprintOf(r, it) } }
         }
+    }
+
+    /**
+     * Whether [reprint] reprints [original]: [sameCard], and for the two halves of a two-half card (the same name, HP
+     * and attacks) also the same half. TCGdex lists some reprinted halves without their attacks, so those are compared
+     * only when both have them.
+     */
+    suspend fun isReprintOf(reprint: TcgdexCard, original: TcgdexCard): Boolean {
+        if (!TwoHalfCards.isOne(reprint.name)) return sameCard(reprint, original)
+        val comparable = if (reprint.attacks.isEmpty() || original.attacks.isEmpty()) {
+            reprint.copy(attacks = emptyList()) to original.copy(attacks = emptyList())
+        } else {
+            reprint to original
+        }
+        if (!sameCard(comparable.first, comparable.second)) return false
+        val half = halfOf(reprint) ?: return false
+        return half == halfOf(original)
+    }
+
+    /** 0 for the first half, 1 for the second: its place among the set's cards of that name, in number order. Null if unknown. */
+    private suspend fun halfOf(card: TcgdexCard): Int? {
+        setCards.ensureCards(card.set.id)
+        return db.setCardDao().forSet(card.set.id).filter { it.name.equals(card.name, ignoreCase = true) }
+            .indexOfFirst { it.cardId == card.id }.takeIf { it >= 0 }
     }
 
     private suspend fun <T> notFoundAsNull(block: suspend () -> T): T? = try {

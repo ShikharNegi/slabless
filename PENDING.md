@@ -226,6 +226,14 @@ Last tidied: 2 Dec 2026.
 - [x] **Owner: upload 0.4.0 (version code 5)** (uploaded Dec 15; looks good on the S26 from Play) to closed testing: `D:/Slabless-release/slabless-0.4.0-5.aab`. Release
       notes = `RELEASES` in `WhatsNew.kt` (`Release.playNotes`): picture check, anniversary stamp, binder widget,
       screen transitions.
+- [x] Two-half cards ("… LEGEND", the 30th reprints 019/020) weren't found at all (Dec 15): the app took a line of sideways attack
+      text for the name. Replayed on ~21,000 logged frames: only that card's frames change, and each of its readings now finds the
+      four printings on TCGdex, each reprint paired with its own half. A turned second read (the first plan) wasn't needed.
+- [ ] **Owner: scan each half on the S24**, then pull the debug scans. The frames so far show only the right half (picture match clear:
+      ~150-260 points against ~10 for the other half); the left half has never been scanned. No anniversary stamp shows on the right
+      half in any frame, so the app can't tell that reprint from its original and asks (Pick version, the right half's two first).
+      Does either half have the stamp? If it's only on the left half, or there's none, the right half always needs a pick.
+      A pre-grade of a half reads the name the same way, but without its number it also ends in a pick (no picture check there).
 - [ ] Found while testing: two reprint frames (a reprint stamped at the left border) came from lookups that didn't
       offer the reprint at all, only the original, so the stamp couldn't pick it. Worth checking why `ClassicReprints`
       missed them (scans-dec6b, frames 1796591700677/702903).

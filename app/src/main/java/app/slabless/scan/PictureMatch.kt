@@ -113,7 +113,8 @@ object PictureMatch {
         val doubtful = allPictured && best < DOUBTFUL_BELOW
         fun sorted(group: List<String>): List<String> {
             val withPicture = group.filter { scores[it] != null }.sortedByDescending { scores[it]!! }
-            val without = group.filter { scores[it] == null }
+            // the best picture's own reprints before other cards without a picture (a two-half card's other half)
+            val without = group.filter { scores[it] == null }.sortedByDescending { it in reprintsOfBest }
             return withPicture.take(1) + without + withPicture.drop(1)
         }
         val order = if (closest != null && closest in 1 until ids.size) sorted(ids.take(closest)) + sorted(ids.drop(closest)) else sorted(ids)

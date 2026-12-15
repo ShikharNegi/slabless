@@ -34,6 +34,8 @@ object CardNameGuesser {
 
     fun guess(lines: List<TextLine>): String? {
         if (lines.isEmpty()) return null
+        // a two-half card's name, on any line: its text runs sideways, so height and position say nothing
+        TwoHalfCards.nameIn(lines)?.let { return it }
         val top = lines.minOf { it.top }
         val bottom = lines.maxOf { it.top + it.height }
         val cutoff = top + (bottom - top) * 0.3
@@ -42,7 +44,7 @@ object CardNameGuesser {
             .map { l -> l.copy(text = l.text.replace(TRAILING_HP, "").replace(HP_ANYWHERE, " ").trim().replace(TRAILING_SYMBOL, "").trim()) }
             .filter { line ->
                 line.text.count(Char::isLetter) >= 3 &&
-                    !LABELS.matches(line.text) && !isMisreadLabel(line.text) &&
+                    !LABELS.matches(line.text) && !isMisreadLabel(line.text) && !TwoHalfCards.isOnlyType(line.text) &&
                     CollectorNumberParser.parse(line.text) == null
             }
             .maxByOrNull { it.height }

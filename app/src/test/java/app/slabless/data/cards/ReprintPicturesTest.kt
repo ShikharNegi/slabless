@@ -62,6 +62,33 @@ class ReprintPicturesTest {
     }
 
     @Test
+    fun `each reprinted half borrows its own half's picture, also when an old answer had the other half's`() = runTest {
+        val name = "Sparkmouse & Voltfang LEGEND"
+        fun half(id: String, setId: String, image: String?, attacks: String = "[{\"name\":\"Double Zap\"}]") =
+            FakeTcgdex.card(id, id.substringAfterLast('-'), name, setId, setId, 30, image = image)
+                .replace("\"newField\":\"ignored\"", "\"illustrator\":\"A. Artist\",\"hp\":150,\"attacks\":$attacks")
+        db.setDao().upsert(SetEntity("anni-c", "Party Classic Collection", 30, 30, listedAt = 0, cardsFetchedAt = clock.millis()))
+        db.setDao().upsert(SetEntity("old4", "Old Four", 102, 103, listedAt = 0, cardsFetchedAt = clock.millis()))
+        fun row(set: String, number: String, i: Int) = SetCardEntity("$set-$number", set, number, name, null, i)
+        db.setCardDao().insertAll(listOf(row("anni-c", "019", 0), row("anni-c", "020", 1), row("old4", "99", 0), row("old4", "100", 1)))
+        tcgdex.routes["cards/anni-c-019"] = 200 to half("anni-c-019", "anni-c", null, attacks = "[]") // listed without its attacks
+        tcgdex.routes["cards/anni-c-020"] = 200 to half("anni-c-020", "anni-c", null)
+        tcgdex.routes["cards/old4-99"] = 200 to half("old4-99", "old4", "https://img/99")
+        tcgdex.routes["cards/old4-100"] = 200 to half("old4-100", "old4", "https://img/100")
+        tcgdex.routes["cards?name=like%3ASparkmouse&pagination%3AitemsPerPage=50&illustrator=eq%3AA.%20Artist"] = 200 to
+            "[" + brief("old4-99", "99", name, "https://img/99") + "," + brief("old4-100", "100", name, "https://img/100") + "]"
+        db.reprintPictureDao().upsert(app.slabless.data.db.entity.ReprintPictureEntity("anni-c-020", "old4-99", "https://img/99", 0))
+        val reprints = ClassicReprints(
+            api, db, app.slabless.data.sets.SetProgressRepository(api, db, app.slabless.data.collection.CollectionRepository(db, clock), clock),
+        )
+
+        ReprintPictures(api, db, clock, reprints).resolveSet("anni-c")
+
+        assertThat(db.reprintPictureDao().get("anni-c-019")!!.originalId).isEqualTo("old4-99")
+        assertThat(db.reprintPictureDao().get("anni-c-020")!!.originalId).isEqualTo("old4-100")
+    }
+
+    @Test
     fun `offline, nothing is remembered so it tries again next time`() = runTest {
         classicSet()
         tcgdex.server.close()
