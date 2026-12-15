@@ -52,16 +52,23 @@ class ClassicReprints @Inject constructor(
         } else {
             reprint to original
         }
-        if (!sameCard(comparable.first, comparable.second)) return false
-        val half = halfOf(reprint) ?: return false
-        return half == halfOf(original)
+        return sameCard(comparable.first, comparable.second) && sameHalf(reprint.id, original.id) == true
+    }
+
+    /** Whether two printings of a two-half card are the same half; null when a set's card list isn't known (offline). */
+    suspend fun sameHalf(cardId: String, otherId: String): Boolean? {
+        val half = halfOf(cardId) ?: return null
+        val other = halfOf(otherId) ?: return null
+        return half == other
     }
 
     /** 0 for the first half, 1 for the second: its place among the set's cards of that name, in number order. Null if unknown. */
-    private suspend fun halfOf(card: TcgdexCard): Int? {
-        setCards.ensureCards(card.set.id)
-        return db.setCardDao().forSet(card.set.id).filter { it.name.equals(card.name, ignoreCase = true) }
-            .indexOfFirst { it.cardId == card.id }.takeIf { it >= 0 }
+    private suspend fun halfOf(cardId: String): Int? {
+        val setId = cardId.substringBeforeLast('-')
+        setCards.ensureCards(setId)
+        val cards = db.setCardDao().forSet(setId)
+        val name = cards.firstOrNull { it.cardId == cardId }?.name ?: return null
+        return cards.filter { it.name.equals(name, ignoreCase = true) }.indexOfFirst { it.cardId == cardId }
     }
 
     private suspend fun <T> notFoundAsNull(block: suspend () -> T): T? = try {

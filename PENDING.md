@@ -233,7 +233,10 @@ Last tidied: 2 Dec 2026.
       ~150-260 points against ~10 for the other half); the left half has never been scanned. No anniversary stamp shows on the right
       half in any frame, so the app can't tell that reprint from its original and asks (Pick version, the right half's two first).
       Does either half have the stamp? If it's only on the left half, or there's none, the right half always needs a pick.
-      A pre-grade of a half reads the name the same way, but without its number it also ends in a pick (no picture check there).
+      The number is hardly ever read on this card, so tap the camera picture to scan it.
+- [ ] Pre-grade link of anniversary reprints (any, not just halves): with the number read it links to the **original** (TCGdex
+      numbers the reprint 019, the card prints 99/102: `pickByNameAndNumber`), and with only the name it asks. Needs the reprint
+      offered beside the original, or the picture + stamp check on the pre-grade's front.
 - [ ] Found while testing: two reprint frames (a reprint stamped at the left border) came from lookups that didn't
       offer the reprint at all, only the original, so the stamp couldn't pick it. Worth checking why `ClassicReprints`
       missed them (scans-dec6b, frames 1796591700677/702903).

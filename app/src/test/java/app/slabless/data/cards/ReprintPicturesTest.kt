@@ -77,7 +77,7 @@ class ReprintPicturesTest {
         tcgdex.routes["cards/old4-100"] = 200 to half("old4-100", "old4", "https://img/100")
         tcgdex.routes["cards?name=like%3ASparkmouse&pagination%3AitemsPerPage=50&illustrator=eq%3AA.%20Artist"] = 200 to
             "[" + brief("old4-99", "99", name, "https://img/99") + "," + brief("old4-100", "100", name, "https://img/100") + "]"
-        db.reprintPictureDao().upsert(app.slabless.data.db.entity.ReprintPictureEntity("anni-c-020", "old4-99", "https://img/99", 0))
+        db.reprintPictureDao().upsert(app.slabless.data.db.entity.ReprintPictureEntity("anni-c-020", "old4-99", "https://img/99", clock.millis()))
         val reprints = ClassicReprints(
             api, db, app.slabless.data.sets.SetProgressRepository(api, db, app.slabless.data.collection.CollectionRepository(db, clock), clock),
         )

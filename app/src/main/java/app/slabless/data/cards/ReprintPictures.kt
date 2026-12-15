@@ -34,7 +34,7 @@ class ReprintPictures @Inject constructor(
         val missing = db.setCardDao().forSet(setId).filter { it.image == null }
         if (missing.isEmpty()) return
         val checked = db.reprintPictureDao().checkedOf(missing.map { it.cardId }, notFoundSince()).toSet()
-        for ((i, id) in missing.filterNot { it.cardId in checked && !outdatedHalf(it.cardId, it.name) }.map { it.cardId }.withIndex()) {
+        for ((i, id) in missing.filterNot { it.cardId in checked && !wrongHalf(it.cardId, it.name) }.map { it.cardId }.withIndex()) {
             if (i > 0) delay(PACING_MS)
             if (!resolve(id)) return // offline: try again next time
         }
@@ -44,7 +44,7 @@ class ReprintPictures @Inject constructor(
     suspend fun resolveCard(cardId: String): Boolean {
         val card = db.cardDao().getById(cardId) ?: return true
         if (card.imageSmallUrl != null) return true
-        if (db.reprintPictureDao().checkedOf(listOf(cardId), notFoundSince()).isNotEmpty() && !outdatedHalf(cardId, card.name)) return true
+        if (db.reprintPictureDao().checkedOf(listOf(cardId), notFoundSince()).isNotEmpty() && !wrongHalf(cardId, card.name)) return true
         if (db.setDao().classicCollections().none { it.id == card.setId }) return true
         return resolve(cardId)
     }
@@ -52,9 +52,12 @@ class ReprintPictures @Inject constructor(
     /** "Not found" answers older than a week, or from before the matching last changed, are asked again. */
     private fun notFoundSince(): Long = maxOf(clock.millis() - RETRY_NOT_FOUND_MS, MATCHING_CHANGED_AT)
 
-    /** A two-half card answered before its halves were told apart: it may show the other half's picture. */
-    private suspend fun outdatedHalf(cardId: String, name: String): Boolean =
-        TwoHalfCards.isOne(name) && (db.reprintPictureDao().get(cardId)?.checkedAt ?: 0) < HALVES_SINCE
+    /** A two-half card showing the other half's picture: stored by a version that didn't tell the halves apart (0.4.0). */
+    private suspend fun wrongHalf(cardId: String, name: String): Boolean {
+        if (!TwoHalfCards.isOne(name)) return false
+        val original = db.reprintPictureDao().get(cardId)?.originalId ?: return false
+        return reprints?.sameHalf(cardId, original) == false
+    }
 
     private suspend fun resolve(cardId: String): Boolean = try {
         val reprint = api.card(cardId)
@@ -128,10 +131,8 @@ class ReprintPictures @Inject constructor(
 
         private const val PACING_MS = 300L
         private const val RETRY_NOT_FOUND_MS = 7L * 24 * 60 * 60 * 1000
-        /** Bump when the matching improves, so cards it failed on before are tried again: Dec 10 2026 (one-word names). */
-        private const val MATCHING_CHANGED_AT = 1796860980000L
-        /** Two-half cards are looked up again if answered before this (Dec 15 2026). */
-        private const val HALVES_SINCE = 1797347711000L
+        /** Bump when the matching improves, so cards it failed on before are tried again: Dec 15 2026 (two-half cards). */
+        private const val MATCHING_CHANGED_AT = 1797348264000L
         /** At most this many printings' details per reprint (a common name has dozens). */
         private const val MAX_DETAILS = 8
     }
