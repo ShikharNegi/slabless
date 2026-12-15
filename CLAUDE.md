@@ -208,6 +208,7 @@ long, so the name guesser took attack text for the name ("not found"). Now the w
 (`partialScore`), and a misread one searches the whole type (~20 cards). Both halves have identical data in TCGdex, so a reprint is
 paired with its original by half = its place among the set's cards of that name (`ClassicReprints.isReprintOf`; 019's attacks are
 missing in TCGdex, so attacks are compared only when both have them). A read number settles the half, else the picture check.
+The reprint's right half (020) has no anniversary stamp (owner's card), so it always ends in Pick version.
 Full-art cards (debug scan log, Dec 6, owner's SIRs): newer cards print the set code and a language box just before
 the number ("CRI EN 119/086"), read glued on ("CRI19/086", "PBLa g15/084"), often taking the first digit, and most
 frames on busy art read no number at all. So: letters may touch a slashed number (the digits at the token's end are

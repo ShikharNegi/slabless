@@ -229,11 +229,10 @@ Last tidied: 2 Dec 2026.
 - [x] Two-half cards ("… LEGEND", the 30th reprints 019/020) weren't found at all (Dec 15): the app took a line of sideways attack
       text for the name. Replayed on ~21,000 logged frames: only that card's frames change, and each of its readings now finds the
       four printings on TCGdex, each reprint paired with its own half. A turned second read (the first plan) wasn't needed.
-- [ ] **Owner: scan each half on the S24**, then pull the debug scans. The frames so far show only the right half (picture match clear:
-      ~150-260 points against ~10 for the other half); the left half has never been scanned. No anniversary stamp shows on the right
-      half in any frame, so the app can't tell that reprint from its original and asks (Pick version, the right half's two first).
-      Does either half have the stamp? If it's only on the left half, or there's none, the right half always needs a pick.
-      The number is hardly ever read on this card, so tap the camera picture to scan it.
+- [x] Owner scanned the right half on the S24 (Dec 15, 15:29): found, all four printings offered, the half told by its picture
+      (126 points against 15), original and reprint of that half first. The owner checked the card: the right half has **no
+      anniversary stamp**, so reprint or original is always picked by hand for it; nothing to fix.
+- [ ] The left half is tested with made-up data only (the owner has just the right half): check it if a tester has one.
 - [ ] Pre-grade link of anniversary reprints (any, not just halves): with the number read it links to the **original** (TCGdex
       numbers the reprint 019, the card prints 99/102: `pickByNameAndNumber`), and with only the name it asks. Needs the reprint
       offered beside the original, or the picture + stamp check on the pre-grade's front.
