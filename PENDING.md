@@ -223,7 +223,7 @@ Last tidied: 2 Dec 2026.
       the one stamped beside a yellow border that the saved frames had missed (yellow 23.7–29 mm², threshold 20;
       0.26–0.91 s per check). Not tried: an original of a reprinted card (should still ask, never come up as the
       reprint), a reprint with glare over its stamp.
-- [ ] **Owner: upload 0.4.0 (version code 5)** to closed testing: `D:/Slabless-release/slabless-0.4.0-5.aab`. Release
+- [x] **Owner: upload 0.4.0 (version code 5)** (uploaded Dec 15; looks good on the S26 from Play) to closed testing: `D:/Slabless-release/slabless-0.4.0-5.aab`. Release
       notes = `RELEASES` in `WhatsNew.kt` (`Release.playNotes`): picture check, anniversary stamp, binder widget,
       screen transitions.
 - [ ] Found while testing: two reprint frames (a reprint stamped at the left border) came from lookups that didn't
