@@ -431,6 +431,15 @@ private fun CardTile(
                         .semantics { contentDescription = "${group.totalQuantity} copies" },
                 )
             }
+            if (group.otherLanguages.isNotEmpty()) {
+                Text(
+                    group.otherLanguages.joinToString(" ") { it.chip.orEmpty() },
+                    style = MaterialTheme.typography.labelMedium.mono(), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
+                        .background(Color.Black.copy(alpha = 0.78f), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp)
+                        .semantics { contentDescription = group.otherLanguages.joinToString { it.label } },
+                )
+            }
             if (selecting) {
                 Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) {
                     if (selected) {

@@ -102,6 +102,9 @@ import app.slabless.ui.grades.PreGradePhoto
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import app.slabless.ui.components.ControlShape
+import app.slabless.data.db.entity.CardLanguage
+import app.slabless.ui.components.LanguageChip
+import app.slabless.ui.components.LanguageField
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -196,7 +199,7 @@ fun CardPageContent(
     fetch: CardFetch?,
     onPlus: (CopyRow) -> Unit,
     onMinus: (CopyRow) -> Unit,
-    onSave: (itemId: Long, variantId: String, quantity: Int, condition: CardCondition, purchasePriceCents: Long?) -> Unit,
+    onSave: (itemId: Long, variantId: String, quantity: Int, condition: CardCondition, purchasePriceCents: Long?, language: CardLanguage) -> Unit,
     onRemove: (itemId: Long) -> Unit,
     onMove: (itemId: Long, quantity: Int, binderId: Long?) -> Unit,
     modifier: Modifier = Modifier,
@@ -282,6 +285,10 @@ fun CardPageContent(
                         listOfNotNull(CollectorNumberFormat.display(card.number, card.setPrintedTotal), card.rarity).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium, color = colors.mutedText,
                     )
+                    // the name as printed on the copies in other languages: "German: Glutgeweih"
+                    data.copies.map { it.language }.distinct().sorted().forEach { language ->
+                        data.printedNames[language]?.let { Text("${language.label}: $it", style = MaterialTheme.typography.bodyMedium, color = colors.mutedText) }
+                    }
                     Text(
                         when (fetch) {
                             null -> "Updating prices…"
@@ -336,7 +343,7 @@ fun CardPageContent(
                 modifier = Modifier.padding(top = 4.dp).semantics { heading() },
             )
             Text(
-                "Tap + to add a variant (Near mint, no price paid). Use ⋮ to change condition or price paid.",
+                "Tap + to add a variant (Near mint, no price paid). Use ⋮ to change condition, language or price paid.",
                 style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
             )
         }
@@ -345,6 +352,15 @@ fun CardPageContent(
                 row, onPlus = { onPlus(row) }, onMinus = { onMinus(row) }, onMore = { editingItemId = row.itemId },
                 onOpenPreGrade = { id -> onOpenPreGrade(id, preGrades.firstOrNull { it.summary.id == id }?.summary?.inProgress == true) },
             )
+        }
+        data.copies.map { it.language }.filter { it != CardLanguage.ENGLISH }.distinct().let { other ->
+            if (other.isNotEmpty()) item {
+                val which = other.singleOrNull()?.let { if (it == CardLanguage.ITALIAN) "an Italian copy" else "a ${it.label} copy" } ?: "copies in other languages"
+                Text(
+                    "There's one Cardmarket price for all languages, so $which may sell for more or less.",
+                    style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
+                )
+            }
         }
     }
 
@@ -357,7 +373,7 @@ fun CardPageContent(
                 EditCopyForm(
                     data = data,
                     itemId = id,
-                    onSave = { v, q, c, p -> editingItemId = null; onSave(id, v, q, c, p) },
+                    onSave = { v, q, c, p, l -> editingItemId = null; onSave(id, v, q, c, p, l) },
                     onRemove = { editingItemId = null; onRemove(id) },
                     onMove = { editingItemId = null; movingItemId = id },
                 )
@@ -457,7 +473,10 @@ private fun CopyRowItem(row: CopyRow, onPlus: () -> Unit, onMinus: () -> Unit, o
     SlablessCard(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(row.variantLabel, style = MaterialTheme.typography.bodyLarge, color = colors.text)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(row.variantLabel, style = MaterialTheme.typography.bodyLarge, color = colors.text, modifier = Modifier.weight(1f, fill = false))
+                    LanguageChip(row.language)
+                }
                 Text(
                     if (!owned) {
                         "Not in your collection"
@@ -536,7 +555,7 @@ private fun CopyRowItem(row: CopyRow, onPlus: () -> Unit, onMinus: () -> Unit, o
 private fun EditCopyForm(
     data: CardPageData,
     itemId: Long,
-    onSave: (variantId: String, quantity: Int, condition: CardCondition, purchasePriceCents: Long?) -> Unit,
+    onSave: (variantId: String, quantity: Int, condition: CardCondition, purchasePriceCents: Long?, language: CardLanguage) -> Unit,
     onRemove: () -> Unit,
     onMove: () -> Unit,
 ) {
@@ -551,7 +570,8 @@ private fun EditCopyForm(
     }
     var variantId by rememberSaveable(itemId) { mutableStateOf(copy.variantId) }
     val variant = data.variant(variantId)
-    val changed = variantId != copy.variantId || details.quantity != copy.quantity ||
+    var language by rememberSaveable(itemId) { mutableStateOf(copy.language) }
+    val changed = variantId != copy.variantId || language != copy.language || details.quantity != copy.quantity ||
         details.condition != copy.condition || (!details.priceError && details.purchasePriceCents != copy.purchasePriceCents)
 
     LazyColumn(
@@ -575,10 +595,11 @@ private fun EditCopyForm(
             item { VariantSelector(data.variants, variantId, onSelect = { variantId = it }) }
         }
         item { AddDetailsForm(details) }
+        item { LanguageField(language, onSelect = { language = it }) }
         item {
             Button(
                 shape = ControlShape,
-                onClick = { onSave(variantId, details.quantity, details.condition, details.purchasePriceCents) },
+                onClick = { onSave(variantId, details.quantity, details.condition, details.purchasePriceCents, language) },
                 enabled = changed && !details.priceError,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),

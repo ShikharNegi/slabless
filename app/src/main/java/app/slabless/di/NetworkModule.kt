@@ -2,7 +2,9 @@ package app.slabless.di
 
 import android.content.Context
 import app.slabless.BuildConfig
+import app.slabless.data.db.entity.CardLanguage
 import app.slabless.data.remote.TcgdexApi
+import app.slabless.data.remote.TcgdexLanguages
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -47,6 +49,16 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideTcgdexApi(client: OkHttpClient): TcgdexApi = createTcgdexApi(client, TcgdexApi.BASE_URL)
+
+    @Provides
+    @Singleton
+    fun provideTcgdexLanguages(client: OkHttpClient, english: TcgdexApi): TcgdexLanguages {
+        val others = java.util.concurrent.ConcurrentHashMap<CardLanguage, TcgdexApi>()
+        return TcgdexLanguages { language ->
+            if (language == CardLanguage.ENGLISH) english
+            else others.getOrPut(language) { createTcgdexApi(client, TcgdexApi.baseUrl(language)) }
+        }
+    }
 
     fun createTcgdexApi(client: OkHttpClient, baseUrl: String): TcgdexApi = Retrofit.Builder()
         .baseUrl(baseUrl)

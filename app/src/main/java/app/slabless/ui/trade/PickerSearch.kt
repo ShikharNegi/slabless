@@ -17,6 +17,6 @@ object PickerSearch {
     private fun haystack(card: OwnedCard): String = GradeSearch.haystack(
         card.name, card.setName, card.setCode, card.displayNumber,
         GradeSearch.numberWithoutZeros(card.displayNumber.substringBefore('/')),
-        card.variantLabel, card.condition.label, card.binderName ?: "Unsorted",
+        card.printedName, card.language.takeIf { it.chip != null }?.label, card.variantLabel, card.condition.label, card.binderName ?: "Unsorted",
     )
 }

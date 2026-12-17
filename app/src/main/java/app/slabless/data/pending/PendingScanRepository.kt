@@ -4,6 +4,7 @@ import app.slabless.data.cards.CardLookup
 import app.slabless.data.cards.CardMatch
 import app.slabless.data.cards.LookupResult
 import app.slabless.data.db.dao.PendingScanDao
+import app.slabless.data.db.entity.CardLanguage
 import app.slabless.data.db.entity.PendingScanEntity
 import app.slabless.data.db.entity.PendingScanStatus
 import app.slabless.scan.CollectorNumber
@@ -38,6 +39,7 @@ class PendingScanRepository @Inject constructor(
                 printedTotal = reading.collectorNumber?.printedTotal,
                 nameGuess = reading.name,
                 createdAt = clock.millis(),
+                language = reading.language ?: CardLanguage.ENGLISH,
             ),
         )
         scheduler.scheduleResolve()
@@ -53,6 +55,7 @@ class PendingScanRepository @Inject constructor(
             createdAt = clock.millis(),
             status = PendingScanStatus.READY,
             candidateIds = candidateIds.joinToString(","),
+            language = reading.language ?: CardLanguage.ENGLISH,
         ),
     )
 
@@ -103,4 +106,5 @@ class PendingScanRepository @Inject constructor(
 fun PendingScanEntity.toReading() = ScanReading(
     collectorNumber = collectorNumber?.let { CollectorNumber(it, printedTotal) },
     name = nameGuess,
+    language = language.takeIf { it != CardLanguage.ENGLISH },
 )

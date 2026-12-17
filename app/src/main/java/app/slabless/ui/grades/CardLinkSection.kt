@@ -291,7 +291,7 @@ private fun NotLinked(title: String, detail: String, button: String, primary: Bo
 
 /** "Holo · Near mint" (with "×2" for a row of several copies). */
 fun OwnedCopy.title(): String =
-    listOfNotNull(variantLabel, item.condition.label).joinToString(" · ") + if (item.quantity > 1) " · ×${item.quantity}" else ""
+    listOfNotNull(variantLabel, item.condition.label, item.language.takeIf { it.chip != null }?.label).joinToString(" · ") + if (item.quantity > 1) " · ×${item.quantity}" else ""
 
 /** "Trades · paid €12.00". */
 fun OwnedCopy.detail(): String =

@@ -25,10 +25,14 @@ class PriceRefreshWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
     private val refresh: PriceRefreshRepository,
+    private val names: app.slabless.data.cards.CardNames,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result = when (refresh.refreshStale().outcome) {
-        RefreshResult.Outcome.DONE -> Result.success()
+        RefreshResult.Outcome.DONE -> {
+            names.fillMissing() // names as printed, for copies in other languages added while offline
+            Result.success()
+        }
         RefreshResult.Outcome.OFFLINE, RefreshResult.Outcome.SERVER_UNAVAILABLE -> Result.retry()
     }
 

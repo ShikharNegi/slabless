@@ -61,7 +61,7 @@ fun PendingScanScreen(onClose: () -> Unit, viewModel: PendingScanViewModel = hil
         MatchPicker(
             title = if (s.matches.size == 1) "Is this your card?" else "Which card is it?",
             subtitle = scan?.let {
-                listOfNotNull(it.collectorNumber?.let { n -> it.printedTotal?.let { t -> "$n/$t" } ?: n }, it.nameGuess)
+                listOfNotNull(it.collectorNumber?.let { n -> it.printedTotal?.let { t -> "$n/$t" } ?: n }, it.nameGuess, it.language.takeIf { l -> l.chip != null }?.label)
                     .joinToString(" · ").ifBlank { null }?.let { text -> "Scanned: $text" }
             },
             matches = s.matches,

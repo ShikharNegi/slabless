@@ -1,5 +1,7 @@
 package app.slabless.scan
 
+import app.slabless.data.db.entity.CardLanguage
+
 /**
  * One line of recognised text with its vertical position in the image (pixels).
  * Decoupled from ML Kit's classes so all parsing is plain, unit-testable Kotlin.
@@ -21,6 +23,11 @@ data class CollectorNumber(val number: String, val printedTotal: String?) {
 }
 
 /** What a frame (or a typed-in entry) yielded. Either part may be missing. */
-data class ScanReading(val collectorNumber: CollectorNumber?, val name: String?) {
+data class ScanReading(
+    val collectorNumber: CollectorNumber?,
+    val name: String?,
+    /** The language the card is printed in, when worked out already (a stored scan looked up later). */
+    val language: CardLanguage? = null,
+) {
     val isEmpty: Boolean get() = collectorNumber == null && name.isNullOrBlank()
 }

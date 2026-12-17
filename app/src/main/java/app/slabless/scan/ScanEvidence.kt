@@ -49,7 +49,7 @@ class ScanEvidence(
     /** True when [n] was read as a number on its own ("240", "HP240", "240HP"; HP on a card). */
     fun hasNumber(n: Int): Boolean {
         val s = n.toString()
-        return tokens.any { it == s || it == "hp$s" || it == "${s}hp" }
+        return tokens.any { t -> t == s || HP_MARKS.any { t == it + s || t == s + it } }
     }
 
     /**
@@ -65,7 +65,9 @@ class ScanEvidence(
         val EMPTY = ScanEvidence(emptyList())
         private const val MIN_FUZZY = 6
         private const val MIN_SHORT_PAIR = 4
-        private val HP = Regex("(?i)(?<![0-9])(\\d{2,3})\\s*HP\\b|\\bHP\\s*(\\d{2,3})(?![0-9])")
+        /** "HP" as printed in English, German, French, and the other three. */
+        private val HP_MARKS = listOf("hp", "kp", "pv", "ps")
+        private val HP = Regex("(?i)(?<![0-9])(\\d{2,3})\\s*(?:HP|KP|PV|PS)\\b|\\b(?:HP|KP|PV|PS)\\s*(\\d{2,3})(?![0-9])")
         private val HP_RANGE = 30..400
         private val WORD_GAP = Regex("[\\s-]+")
         private const val CODE_LENGTH = 3

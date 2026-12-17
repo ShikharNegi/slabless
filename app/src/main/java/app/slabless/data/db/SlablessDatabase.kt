@@ -6,6 +6,7 @@ import androidx.room.RoomDatabase
 import app.slabless.data.db.dao.BackupDao
 import app.slabless.data.db.dao.BinderDao
 import app.slabless.data.db.dao.CardDao
+import app.slabless.data.db.dao.CardNameDao
 import app.slabless.data.db.dao.CardVariantDao
 import app.slabless.data.db.dao.CollectionDao
 import app.slabless.data.db.dao.PendingScanDao
@@ -18,6 +19,7 @@ import app.slabless.data.db.dao.SetDao
 import app.slabless.data.db.dao.TradeDao
 import app.slabless.data.db.entity.BinderEntity
 import app.slabless.data.db.entity.CardEntity
+import app.slabless.data.db.entity.CardNameEntity
 import app.slabless.data.db.entity.CardVariantEntity
 import app.slabless.data.db.entity.CollectionItemEntity
 import app.slabless.data.db.entity.PendingScanEntity
@@ -53,6 +55,8 @@ import app.slabless.data.db.entity.TradeWantEntity
  * v16: `set_cards` (each set's card list, for set progress) and `sets.cards_fetched_at`.
  * v21: `reprint_pictures` and `cards`/`set_cards.stand_in_picture` (a Classic Collection reprint shows its original's
  * picture). v20: `card_variants` marketplace product numbers.
+ * v22: the language a copy is printed in (`language` on `collection_items`, `scan_batch`, `pending_scans`) and
+ * `card_names` (names as printed in other languages).
  * v17: the trade sheet: `trade_offers` (copies offered, FK CASCADE) and `trade_wants` (cards looked for).
  */
 @Database(
@@ -70,8 +74,9 @@ import app.slabless.data.db.entity.TradeWantEntity
         ReprintPictureEntity::class,
         TradeOfferEntity::class,
         TradeWantEntity::class,
+        CardNameEntity::class,
     ],
-    version = 21,
+    version = 22,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -94,10 +99,12 @@ import app.slabless.data.db.entity.TradeWantEntity
         AutoMigration(from = 18, to = 19),
         AutoMigration(from = 19, to = 20),
         AutoMigration(from = 20, to = 21),
+        AutoMigration(from = 21, to = 22),
     ],
 )
 abstract class SlablessDatabase : RoomDatabase() {
     abstract fun cardDao(): CardDao
+    abstract fun cardNameDao(): CardNameDao
     abstract fun backupDao(): BackupDao
     abstract fun binderDao(): BinderDao
     abstract fun preGradeDao(): PreGradeDao

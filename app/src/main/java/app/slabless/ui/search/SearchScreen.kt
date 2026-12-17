@@ -203,7 +203,7 @@ private fun HitRow(hit: SearchHit, onClick: () -> Unit) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(hit.name, style = MaterialTheme.typography.titleMedium, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOfNotNull(hit.setName, hit.setCode).joinToString(" · ").ifBlank { "Unknown set" },
+                    listOfNotNull(hit.printedName, hit.setName, hit.setCode).joinToString(" · ").ifBlank { "Unknown set" },
                     style = MaterialTheme.typography.bodySmall, color = colors.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Text(hit.number, style = MaterialTheme.typography.bodySmall, color = colors.mutedText)

@@ -252,7 +252,7 @@ class BatchScanScreensTest {
         compose.onNodeWithContentDescription("Remove Card A from batch").performClick()
         compose.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Fewer copies of Card B"))
         compose.onNodeWithContentDescription("Fewer copies of Card B").performClick()
-        compose.onNodeWithText("Different version or condition? Split one off").performClick()
+        compose.onNodeWithText("Different version, condition or language? Split one off").performClick()
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Pick which one"))
         compose.onNodeWithText("Pick which one").performClick()
         assertThat(calls).containsExactly(

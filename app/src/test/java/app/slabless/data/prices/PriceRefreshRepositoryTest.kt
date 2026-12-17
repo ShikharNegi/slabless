@@ -169,7 +169,7 @@ class PriceRefreshRepositoryTest {
         clock.advanceDays(1)
         val factory = object : WorkerFactory() {
             override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker =
-                PriceRefreshWorker(appContext, workerParameters, refresh)
+                PriceRefreshWorker(appContext, workerParameters, refresh, app.slabless.data.cards.CardNames(db, tcgdex.languages()))
         }
         fun worker() = TestListenableWorkerBuilder<PriceRefreshWorker>(ApplicationProvider.getApplicationContext())
             .setWorkerFactory(factory).build()

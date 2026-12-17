@@ -8,6 +8,8 @@ import app.slabless.data.db.SlablessDatabase
 import app.slabless.data.db.dao.CollectionItemWithCard
 import app.slabless.data.db.entity.CardCondition
 import app.slabless.data.db.entity.CardEntity
+import app.slabless.data.db.entity.CardLanguage
+import app.slabless.data.db.entity.CardNameEntity
 import app.slabless.data.db.entity.CollectionItemEntity
 import app.slabless.data.db.entity.PriceSource
 import app.slabless.data.db.entity.details
@@ -33,6 +35,7 @@ class CollectionRepository @Inject constructor(
     private val items = db.collectionDao()
     private val prices = db.priceHistoryDao()
     private val variants = db.cardVariantDao()
+    private val names = db.cardNameDao()
 
     /** Collection value. Always EUR: Cardmarket is the primary price source. */
     fun observeSummary(): Flow<CollectionSummary> {
@@ -55,14 +58,19 @@ class CollectionRepository @Inject constructor(
     }
 
     fun observeRecentlyAdded(limit: Int = 3): Flow<List<OwnedCard>> =
-        items.observeRecent(limit).map { rows -> rows.map { it.toOwnedCard() } }
+        combine(items.observeRecent(limit), names.observeAll(), ::ownedCards)
 
     fun observeCollection(): Flow<List<OwnedCard>> =
-        items.observeAll().map { rows -> rows.map { it.toOwnedCard() } }
+        combine(items.observeAll(), names.observeAll(), ::ownedCards)
+
+    private fun ownedCards(rows: List<CollectionItemWithCard>, names: List<CardNameEntity>): List<OwnedCard> {
+        val printed = names.associate { (it.cardId to it.language) to it.name }
+        return rows.map { it.toOwnedCard(printed[it.card.id to it.item.language]) }
+    }
 
     /**
-     * Adds an owned copy, or merges it into an existing one with the same card, variant and
-     * condition when the price paid is empty or the same (its quantity grows and it moves to
+     * Adds an owned copy, or merges it into an existing one with the same card, variant,
+     * language and condition when the price paid is empty or the same (its quantity grows and it moves to
      * the top of "Recently added"). The card row is created if new; an existing card keeps
      * its cached price. Returns the id of the new or merged copy.
      */
@@ -74,9 +82,10 @@ class CollectionRepository @Inject constructor(
         purchaseCurrency: String = PRIMARY_CURRENCY,
         variantId: String = "",
         binderId: Long? = null,
+        language: CardLanguage = CardLanguage.ENGLISH,
     ): Long = db.withTransaction {
         if (cards.insertIfAbsent(card) == -1L) cards.updateDetails(card.details())
-        val existing = items.findMergeTarget(card.id, variantId, condition, purchasePriceCents, binderId)
+        val existing = items.findMergeTarget(card.id, variantId, condition, purchasePriceCents, binderId, language)
         if (existing != null) {
             items.update(existing.copy(quantity = (existing.quantity + quantity).coerceAtMost(MAX_QUANTITY), dateAdded = clock.millis()))
             existing.id
@@ -91,6 +100,7 @@ class CollectionRepository @Inject constructor(
                     purchaseCurrency = purchaseCurrency,
                     dateAdded = clock.millis(),
                     binderId = binderId,
+                    language = language,
                 ),
             )
         }
@@ -107,8 +117,9 @@ class CollectionRepository @Inject constructor(
         purchasePriceCents: Long?,
         variantId: String = match.defaultVariant?.variantId.orEmpty(),
         binderId: Long? = null,
+        language: CardLanguage = CardLanguage.ENGLISH,
     ): Long = db.withTransaction {
-        val id = addToCollection(match.card, quantity, condition, purchasePriceCents, variantId = variantId, binderId = binderId)
+        val id = addToCollection(match.card, quantity, condition, purchasePriceCents, variantId = variantId, binderId = binderId, language = language)
         val variant = match.variants.firstOrNull { it.variantId == variantId }
         if (variant != null) {
             recordVariantPrices(match.card.id, variant.variantId, variant.cardmarketEurCents, variant.tcgplayerUsdCents)
@@ -150,6 +161,8 @@ class CollectionRepository @Inject constructor(
         quantity: Int,
         condition: CardCondition,
         purchasePriceCents: Long?,
+        /** null = as it was. */
+        language: CardLanguage? = null,
     ) {
         val item = items.getById(itemId) ?: return
         items.update(
@@ -158,6 +171,7 @@ class CollectionRepository @Inject constructor(
                 quantity = quantity.coerceIn(1, MAX_QUANTITY),
                 condition = condition,
                 purchasePriceCents = purchasePriceCents,
+                language = language ?: item.language,
             ),
         )
     }
@@ -215,7 +229,7 @@ class CollectionRepository @Inject constructor(
         val target = if (moving == item.quantity && items.isPreGraded(item.id)) {
             null
         } else {
-            items.findIdentical(item.cardId, item.variantId, item.condition, item.purchasePriceCents, toBinderId, item.id)
+            items.findIdentical(item.cardId, item.variantId, item.condition, item.purchasePriceCents, toBinderId, item.id, item.language)
         }
         if (moving == item.quantity) {
             if (target != null) {
@@ -267,7 +281,7 @@ class CollectionRepository @Inject constructor(
         return clock.millis() - updatedAt >= PRICE_MAX_AGE.toMillis()
     }
 
-    private fun CollectionItemWithCard.toOwnedCard() = OwnedCard(
+    private fun CollectionItemWithCard.toOwnedCard(printedName: String?) = OwnedCard(
         itemId = item.id,
         cardId = card.id,
         name = card.displayName,
@@ -297,6 +311,8 @@ class CollectionRepository @Inject constructor(
         setId = card.setId,
         number = card.number,
         setPrintedTotal = card.setPrintedTotal,
+        language = item.language,
+        printedName = printedName,
     )
 
     companion object {

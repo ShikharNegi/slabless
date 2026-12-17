@@ -48,7 +48,8 @@ class PendingScanViewModelTest {
         )
     }
 
-    private fun vm(id: Long) = PendingScanViewModel(SavedStateHandle(mapOf("pendingId" to id)), pending, collection)
+    private fun vm(id: Long) = PendingScanViewModel(SavedStateHandle(mapOf("pendingId" to id)), pending, collection,
+        app.slabless.data.cards.CardNames(db) { error("not asked for an English card") })
 
     @Test
     fun `adding the chosen card stores it and removes the pending scan`() = runTest {

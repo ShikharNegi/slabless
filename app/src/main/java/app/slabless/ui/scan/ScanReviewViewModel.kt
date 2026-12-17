@@ -6,6 +6,7 @@ import app.slabless.data.batch.AddAllResult
 import app.slabless.data.batch.BatchEntry
 import app.slabless.data.batch.ScanBatchRepository
 import app.slabless.data.db.entity.CardCondition
+import app.slabless.data.db.entity.CardLanguage
 import app.slabless.data.db.entity.ScanBatchItemEntity
 import app.slabless.scan.ScanReading
 import app.slabless.ui.components.AppMessages
@@ -55,6 +56,7 @@ class ScanReviewViewModel @Inject constructor(
 
     fun setVariant(entry: BatchEntry, variantId: String) = launch { batch.setVariant(entry.id, variantId) }
     fun setCondition(entry: BatchEntry, condition: CardCondition) = launch { batch.setCondition(entry.id, condition) }
+    fun setLanguage(entry: BatchEntry, language: CardLanguage) = launch { batch.setLanguage(entry.id, language) }
     fun setPrice(entry: BatchEntry, cents: Long?) = launch { batch.setPurchasePrice(entry.id, cents) }
     fun setConditionForAll(condition: CardCondition) = launch { batch.setConditionForAll(condition) }
     fun setBinderForAll(binderId: Long?) = launch { batch.setBinderForAll(binderId) }

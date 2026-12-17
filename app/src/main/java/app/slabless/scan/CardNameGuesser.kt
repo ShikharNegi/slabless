@@ -10,13 +10,18 @@ object CardNameGuesser {
         "^(BASIC|STAGE\\s*[12I]|VSTAR|VMAX|TRAINER|SUPPORTER|ITEM|STADIUM|TOOL|ENERGY|" +
             "SPECIAL ENERGY|POKEMON TOOL|TERA|ACE SPEC|RULE|EVOLVES FROM.*|PUT .*|HP\\s*\\d*|" +
             // older layouts: "Basic Pokémon", "Stage 1 Pokémon", "LV.X" printed by the name
-            "(BASIC|STAGE\\s*[12I])\\s+POK.MON|LV\\.?\\s*X)$",
+            "(BASIC|STAGE\\s*[12I])\\s+POK.MON|LV\\.?\\s*X|" +
+            // the same labels on cards in other languages (a letter with an accent may be read without it)
+            "BASIS|BASE|B.SIC[OA]|PHASE\\s*[12I]|NIVEAU\\s*[12I]|FASE\\s*[12I]|LIVELLO\\s*[12I]|EST.GIO\\s*[12I]|" +
+            "DRESSEUR|ENTRENADOR|ALLENATORE|TREINADOR|UNTERST.TZER|PARTIDARIO|AIUTO|APOIADOR|OBJE[TC]T?O?|STRUMENTO|" +
+            "STADION|STADE|ESTADIO|EST.DIO|STADIO|ENERGIE|.NERGIE|ENERG.A|SPEZIAL-ENERGIE|.NERGIE SP.CIALE|ENERG.A ESPECIAL|ENERGIA SPECIALE|" +
+            "ENTWICK.*|.VOLUTION DE.*|EVOLUCIONA DE.*|(SI )?EVOLVE DA.*|EVOLUI DE.*)$",
         RegexOption.IGNORE_CASE,
     )
-    private val TRAILING_HP = Regex("\\s*(HP)?\\s*\\d{2,3}\\s*(HP)?$", RegexOption.IGNORE_CASE)
+    private val TRAILING_HP = Regex("\\s*(HP|KP|PV|PS)?\\s*\\d{2,3}\\s*(HP|KP|PV|PS)?$", RegexOption.IGNORE_CASE)
 
     /** An HP figure anywhere in a line: older cards print "60 HP" right after the name, then an energy symbol. */
-    private val HP_ANYWHERE = Regex("\\b\\d{2,3}\\s*HP\\b|\\bHP\\s*\\d{2,3}\\b", RegexOption.IGNORE_CASE)
+    private val HP_ANYWHERE = Regex("\\b\\d{2,3}\\s*(HP|KP|PV|PS)\\b|\\b(HP|KP|PV|PS)\\s*\\d{2,3}\\b", RegexOption.IGNORE_CASE)
 
     /** An energy symbol read as one small letter after the name ("Sparkmouse w"). */
     private val TRAILING_SYMBOL = Regex("\\s+[a-z]$")

@@ -2,6 +2,8 @@ package app.slabless.data.backup
 
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
+import app.slabless.data.db.entity.CardLanguage
+import app.slabless.data.db.entity.CardNameEntity
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.slabless.data.collection.CollectionRepository
 import app.slabless.data.db.entity.CardCondition
@@ -125,6 +127,27 @@ class BackupRepositoryTest {
         backups.restore(backups.decode(v1))
         assertThat(collection.observeCollection().first().single().binderId).isNull()
         assertThat(binders.all()).isEmpty()
+    }
+
+    @Test
+    fun `languages round trip with the printed names, and older files are English`() = runTest {
+        collection.addToCollection(card("l-1", name = "Cinderhorn"), language = CardLanguage.GERMAN)
+        db.cardNameDao().upsertAll(listOf(CardNameEntity("l-1", CardLanguage.GERMAN, "Glutgeweih"), CardNameEntity("l-1", CardLanguage.FRENCH, "Braisecorne")))
+        val backup = backups.build()
+        assertThat(backup.cardNames.map { it.name }).containsExactly("Glutgeweih") // only languages owned
+        assertThat(BackupRepository.toCsv(backup)).contains("Unsorted,German")
+
+        val fresh = inMemoryDatabase()
+        try {
+            val target = BackupRepository(ApplicationProvider.getApplicationContext(), fresh, clock, Dispatchers.Unconfined)
+            target.restore(target.decode(backups.encode(backup)))
+            val owned = CollectionRepository(fresh, clock).observeCollection().first().single()
+            assertThat(owned.language to owned.printedName).isEqualTo(CardLanguage.GERMAN to "Glutgeweih")
+            target.restore(target.decode(backups.encode(backup).replace(Regex(",\\s*\"language\": \"GERMAN\"(?=\\s*\\})"), "")))
+            assertThat(CollectionRepository(fresh, clock).observeCollection().first().single().language).isEqualTo(CardLanguage.ENGLISH)
+        } finally {
+            fresh.close()
+        }
     }
 
     @Test

@@ -46,6 +46,8 @@ data class CollectionItemEntity(
     @ColumnInfo(name = "date_added") val dateAdded: Long,
     /** null = Unsorted (v5). */
     @ColumnInfo(name = "binder_id") val binderId: Long? = null,
+    /** The language this copy is printed in (v22). */
+    @ColumnInfo(defaultValue = "ENGLISH") val language: CardLanguage = CardLanguage.ENGLISH,
 ) {
     init {
         require(quantity >= 1) { "quantity must be at least 1" }

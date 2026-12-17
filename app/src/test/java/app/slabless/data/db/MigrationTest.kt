@@ -411,4 +411,29 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun `v21 to v22 makes every copy and waiting scan English`() = runTest {
+        helper.createDatabase(dbName, 21).apply {
+            execSQL("INSERT INTO cards (id, name, set_id, set_name, number) VALUES ('c-1', 'Card', 'c', 'Set', '1')")
+            execSQL("INSERT INTO collection_items (card_id, quantity, condition, purchase_currency, date_added) VALUES ('c-1', 2, 'NEAR_MINT', 'EUR', 1)")
+            execSQL("INSERT INTO pending_scans (created_at, status, attempts, name_guess) VALUES (1, 'PENDING', 0, 'Card')")
+            execSQL("INSERT INTO scan_batch (scanned_at, quantity, condition) VALUES (1, 1, 'NEAR_MINT')")
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 22, true).close()
+        val db = Room.databaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext, SlablessDatabase::class.java, dbName,
+        ).allowMainThreadQueries().build()
+        try {
+            val english = app.slabless.data.db.entity.CardLanguage.ENGLISH
+            val copy = db.collectionDao().copiesOf("c-1").single()
+            assertThat(copy.quantity to copy.language).isEqualTo(2 to english)
+            assertThat(db.backupDao().allPending().single().language).isEqualTo(english)
+            assertThat(db.scanBatchDao().all().single().language).isEqualTo(english)
+            assertThat(db.cardNameDao().owned()).isEmpty()
+        } finally {
+            db.close()
+        }
+    }
 }

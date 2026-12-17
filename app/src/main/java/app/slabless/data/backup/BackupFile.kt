@@ -25,13 +25,19 @@ data class BackupFile(
     /** Added in version 11: the trade sheet (copies offered, cards looked for). */
     val tradeOffers: List<BackupTradeOffer> = emptyList(),
     val tradeWants: List<BackupTradeWant> = emptyList(),
+    /** Added in version 14: names as printed in other languages, for owned copies. */
+    val cardNames: List<BackupCardName> = emptyList(),
 ) {
     companion object {
         const val FORMAT = "slabless-backup"
-        /** 2: binders. 3: pre-grades. 4: pre-grade close-up marks. 5: hand edits. 6: outline checks. 7: surface check. 8: card link and copy. 9: photo checks. 10: own card pictures. 11: trade sheet. 12: front layout. Older versions still restore (missing fields default). */
-        const val CURRENT_VERSION = 13
+        /** 2: binders. 3: pre-grades. 4: pre-grade close-up marks. 5: hand edits. 6: outline checks. 7: surface check. 8: card link and copy. 9: photo checks. 10: own card pictures. 11: trade sheet. 12: front layout. 13: binder covers. 14: languages. Older versions still restore (missing fields default). */
+        const val CURRENT_VERSION = 14
     }
 }
+
+/** A card's name as printed in another language (version 14); [language] is a `CardLanguage` name. */
+@Serializable
+data class BackupCardName(val cardId: String, val language: String, val name: String)
 
 /** A copy on the trade sheet (version 11): a [BackupCopy.id] and how many of it are offered. */
 @Serializable
@@ -147,6 +153,8 @@ data class BackupCopy(
     val dateAdded: Long,
     /** null = Unsorted (and always null in version-1 files). */
     val binderId: Long? = null,
+    /** Version 14: the language it's printed in (a `CardLanguage` name); older files are all English. */
+    val language: String = "ENGLISH",
 )
 
 @Serializable
@@ -167,6 +175,8 @@ data class BackupPending(
     val createdAt: Long,
     val status: String,
     val candidateIds: String? = null,
+    /** Version 14. */
+    val language: String = "ENGLISH",
 )
 
 /** What a backup file contains, shown before restoring. */

@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import android.net.Uri
+import app.slabless.data.cards.CardNames
 import app.slabless.data.cards.OwnCardPictures
 import app.slabless.data.cards.PreparedPicture
 import app.slabless.data.collection.CardPageData
@@ -16,6 +17,7 @@ import app.slabless.data.collection.RecentlyRemoved
 import app.slabless.data.collection.RemovedCopy
 import app.slabless.data.db.dao.PreGradeWithCard
 import app.slabless.data.db.entity.CardCondition
+import app.slabless.data.db.entity.CardLanguage
 import app.slabless.data.db.entity.PreGradeEntity
 import app.slabless.data.grading.PreGradeRepository
 import app.slabless.grading.GradeEstimate
@@ -54,6 +56,7 @@ data class CopyRow(
     /** This copy's latest pre-grade: its range ("8–9") and id, shown as a chip that opens it. */
     val preGradeRange: String? = null,
     val preGradeId: Long? = null,
+    val language: CardLanguage = CardLanguage.ENGLISH,
 )
 
 /** One row of the card page's "Pre-grades" list. */
@@ -96,6 +99,7 @@ class CardPageViewModel @Inject constructor(
     private val pictures: OwnCardPictures,
     private val trades: TradeRepository,
     private val reprintPictures: ReprintPictures,
+    private val names: CardNames,
 ) : ViewModel() {
 
     private val cardId = savedStateHandle.toRoute<CardPageRoute>().cardId
@@ -184,8 +188,11 @@ class CardPageViewModel @Inject constructor(
         }
     }
 
-    fun save(itemId: Long, variantId: String, quantity: Int, condition: CardCondition, purchasePriceCents: Long?) {
-        viewModelScope.launch { collection.updateCopy(itemId, variantId, quantity, condition, purchasePriceCents) }
+    fun save(itemId: Long, variantId: String, quantity: Int, condition: CardCondition, purchasePriceCents: Long?, language: CardLanguage) {
+        viewModelScope.launch {
+            collection.updateCopy(itemId, variantId, quantity, condition, purchasePriceCents, language)
+            names.ensure(cardId, language) // its printed name, for the line under the title and for search
+        }
     }
 
     /** Moves [quantity] copies of a row to another binder (null = Unsorted). */
@@ -256,6 +263,7 @@ class CardPageViewModel @Inject constructor(
                 binderId = copy.binderId,
                 binderName = data.binder(copy.binderId)?.name,
                 binderColor = data.binder(copy.binderId)?.color,
+                language = copy.language,
             )
             data.variants.forEach { v ->
                 val owned = data.copies.filter { it.variantId == v.variantId }

@@ -1,6 +1,7 @@
 package app.slabless.testing
 
 import app.slabless.data.remote.TcgdexApi
+import app.slabless.data.remote.TcgdexLanguages
 import app.slabless.di.NetworkModule
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -16,6 +17,8 @@ class FakeTcgdex : AutoCloseable {
     /** path+query → (status, body). Anything unmapped is a 404. */
     val routes = mutableMapOf<String, Pair<Int, String>>()
     var failAll: Int? = null
+    /** Searches without a route find nothing, as on TCGdex, instead of answering 404. */
+    var emptySearches = false
     /** Every path+query asked for that has no route (answered 404), to see what a test still needs. */
     val unmapped: MutableList<String> = java.util.Collections.synchronizedList(ArrayList())
 
@@ -24,7 +27,7 @@ class FakeTcgdex : AutoCloseable {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 failAll?.let { return MockResponse.Builder().code(it).body("{}").build() }
                 val target = request.target.removePrefix("/v2/en/")
-                val (code, body) = routes[target] ?: (404 to """{"status":404}""").also { unmapped += target }
+                val (code, body) = routes[target] ?: ("[]".takeIf { emptySearches && '?' in target }?.let { 200 to it }) ?: (404 to """{"status":404}""").also { unmapped += target }
                 return MockResponse.Builder().code(code).body(body).build()
             }
         }
@@ -34,6 +37,11 @@ class FakeTcgdex : AutoCloseable {
 
     fun api(): TcgdexApi =
         NetworkModule.createTcgdexApi(NetworkModule.createOkHttp(cacheDir = null), server.url("/v2/en/").toString())
+
+    /** The other languages; their routes are keyed by the whole path ("/v2/de/cards/s1-7"). */
+    fun languages() = TcgdexLanguages { language ->
+        NetworkModule.createTcgdexApi(NetworkModule.createOkHttp(cacheDir = null), server.url("/v2/${language.code}/").toString())
+    }
 
     override fun close() = server.close()
 

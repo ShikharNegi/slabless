@@ -1,5 +1,6 @@
 package app.slabless.ui.cardpage
 
+import app.slabless.data.db.entity.CardLanguage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
@@ -126,9 +127,23 @@ class CardPageViewModelTest {
             ),
             app.slabless.data.trade.TradeRepository(db, collection, clock),
             app.slabless.data.cards.ReprintPictures(api, db, clock),
+            app.slabless.data.cards.CardNames(db, tcgdex.languages()),
         )
 
     private val preGrades = PreGradeRepository(db, java.io.File("build/tmp/cardpage-pregrades"), clock, kotlinx.coroutines.Dispatchers.Unconfined)
+
+    @Test
+    fun `each language is its own row, with the printed name looked up when a copy's language changes`() = runTest {
+        tcgdex.routes["/v2/de/cards/s1-7"] = 200 to FakeTcgdex.card("s1-7", "7", "Blattling", "s1", "Set", 100)
+        val english = collection.addOneOfVariant("s1-7", "n")
+        val other = collection.addToCollection(leafling, variantId = "n", language = CardLanguage.FRENCH)
+        assertThat(other).isNotEqualTo(english)
+        val vm = vm()
+        vm.save(other, "n", 1, CardCondition.NEAR_MINT, null, CardLanguage.GERMAN)
+        val loaded = vm.state.first { (it as? CardPageUiState.Loaded)?.data?.printedNames?.isNotEmpty() == true } as CardPageUiState.Loaded
+        assertThat(loaded.data.printedNames).containsExactly(CardLanguage.GERMAN, "Blattling")
+        assertThat(loaded.rows.filter { it.variantId == "n" }.map { it.language }).containsExactly(CardLanguage.ENGLISH, CardLanguage.GERMAN)
+    }
 
     @Test
     fun `lists the card's pre-grades and puts the latest on its copy`() = runTest {
@@ -218,7 +233,7 @@ class CardPageScreenTest {
                         fetch = PriceRefreshRepository.CardFetch.FRESH,
                         onPlus = { plus += it.variantId },
                         onMinus = { minus += it.itemId },
-                        onSave = { id, v, q, c, p -> saved = listOf(id, v, q, c, p) },
+                        onSave = { id, v, q, c, p, _ -> saved = listOf(id, v, q, c, p) },
                         onRemove = {},
                         onMove = { id, q, b -> moved = Triple(id, q, b) },
                         now = now,
@@ -243,7 +258,7 @@ class CardPageScreenTest {
                 Box(Modifier.background(SlablessTheme.colors.background)) {
                     CardPageContent(
                         data = data, rows = rows, fetch = PriceRefreshRepository.CardFetch.FRESH,
-                        onPlus = {}, onMinus = {}, onSave = { _, _, _, _, _ -> }, onRemove = {}, onMove = { _, _, _ -> }, now = now,
+                        onPlus = {}, onMinus = {}, onSave = { _, _, _, _, _, _ -> }, onRemove = {}, onMove = { _, _, _ -> }, now = now,
                         preGrades = grades, onOpenPreGrade = { id, _ -> opened += id }, onPreGrade = { again++ },
                     )
                 }

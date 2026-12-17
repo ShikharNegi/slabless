@@ -2,14 +2,17 @@ package app.slabless.data.cards
 
 import app.slabless.data.db.SlablessDatabase
 import app.slabless.data.db.entity.CardEntity
+import app.slabless.data.db.entity.CardLanguage
 import app.slabless.data.db.entity.CardVariantEntity
 import app.slabless.data.db.entity.PriceSource
 import app.slabless.data.remote.TcgdexApi
 import app.slabless.data.remote.TcgdexCard
 import app.slabless.data.remote.TcgdexCardBrief
+import app.slabless.data.remote.TcgdexLanguages
 import app.slabless.scan.CardNameGuesser
 import app.slabless.scan.CollectorNumber
 import app.slabless.scan.DebugScanLog
+import app.slabless.scan.LanguageDetector
 import app.slabless.scan.NameSimilarity
 import app.slabless.scan.ScanEvidence
 import app.slabless.scan.ScanReading
@@ -52,6 +55,8 @@ sealed interface LookupResult {
         val closest: Int? = null,
         /** Anniversary reprints among [matches] (no picture of their own) and the original whose art they share. */
         val reprintOf: Map<String, String> = emptyMap(),
+        /** The language the card is printed in, by the text read ([LanguageDetector]). [matches] keep their English names. */
+        val language: CardLanguage = CardLanguage.ENGLISH,
     ) : LookupResult
     data object NotFound : LookupResult
     /** No connection: the scan should be saved as pending. */
@@ -67,6 +72,8 @@ sealed interface LookupResult {
  * 2. Subset/promo numbers ("TG12", "SWSH123"): exact search on the number.
  * 3. Nothing found by number but a name was read: the name with that number, then sets whose printed total is
  *    one digit off (a misread total), then the name alone (newest sets first among equal names).
+ * A card printed in another language ([LanguageDetector]) goes through the same steps on TCGdex in that language
+ * ([inLanguage]): same ids and numbers, with the names and attacks as printed on it.
  * Candidates are ranked by name similarity and cached locally so they can be shown offline.
  */
 @Singleton
@@ -77,12 +84,88 @@ class CardLookupRepository @Inject constructor(
     private val cache: CardCache,
     /** Null in tests that don't need it. */
     private val reprints: ClassicReprints? = null,
+    /** TCGdex in the other languages, and the names found there; null: English only. */
+    private val languages: TcgdexLanguages? = null,
+    private val names: CardNames? = null,
 ) : CardLookup {
     override suspend fun lookup(reading: ScanReading): LookupResult = lookup(reading, ScanEvidence.EMPTY)
 
     override suspend fun lookup(reading: ScanReading, evidence: ScanEvidence): LookupResult = try {
+        val read = if (languages == null) CardLanguage.ENGLISH else reading.language ?: LanguageDetector.detect(evidence.lines)
+        when (read) {
+            CardLanguage.ENGLISH -> inEnglish(reading, evidence)
+            null -> inEnglish(reading, evidence).let { if (evidence.isEmpty) it else checkLanguage(it, reading, evidence) }
+            // not listed in that language (or nothing fits): the number may still find it in English
+            else -> inLanguage(read, reading, evidence) ?: inEnglish(reading, evidence).printedIn(read)
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: IOException) {
+        LookupResult.Offline
+    } catch (e: HttpException) {
+        LookupResult.Failed(e.code(), retryable = e.code() >= 500 || e.code() == 429)
+    }
+
+    private val others = java.util.concurrent.ConcurrentHashMap<CardLanguage, CardLookupRepository>()
+
+    /**
+     * The same search on TCGdex in [language], where names, attacks and texts read as printed; null when nothing fits.
+     * The cards found are then fetched in English (same ids) for storing, with their printed names kept in [CardNames].
+     */
+    private suspend fun inLanguage(language: CardLanguage, reading: ScanReading, evidence: ScanEvidence): LookupResult.Found? {
+        val there = others.getOrPut(language) { CardLookupRepository(languages!!.of(language), sets, db, cache) }
+        val found = there.candidates(reading, evidence).sortedByDescending { it.score }.take(MAX_HP_DETAILS)
+        if (found.isEmpty()) return null
+        val english = found.mapNotNull { s -> notFoundAsNull { api.card(s.card.id) }?.let { s.copy(card = it) } }
+        if (english.isEmpty()) return null
+        // anniversary reprints are recognised by their English texts; each scores as its original
+        val extra = physical(withReprints(english.map { it.card })).filter { c -> english.none { it.card.id == c.id } }
+            .map { c -> CardScorer.Scored(c, english.firstOrNull { isReprintOf(c, it.card) }?.score ?: 0.0, "reprint") }
+        val scored = english + extra
+        names?.remember(language, found.associate { it.card.id to it.card.name })
+        val ranked = cacheAndRank(scored.map { it.card }, null, scored.associate { it.card.id to it.score })
+        val offered = if (evidence.isEmpty) null else allPrintings(ranked, scored, reading)
+        return withPairs(offered ?: LookupResult.Found(ranked), scored.map { it.card }).copy(language = language)
+    }
+
+    /** The cards that fit, checked against the text read when there is any; nothing is stored. */
+    private suspend fun candidates(reading: ScanReading, evidence: ScanEvidence): List<CardScorer.Scored> {
+        val found = physical(findCandidates(reading))
+        if (!evidence.isEmpty) return byEvidence(found, reading, evidence)
+        return found.map { c -> CardScorer.Scored(c, reading.name?.let { NameSimilarity.score(it, c.name) } ?: 0.0, "name") }
+    }
+
+    /**
+     * The text was too short to tell the language. English unless the card found doesn't read like its English self:
+     * then it's compared as printed in the other languages (names and attacks), and the clearly better fit wins. With
+     * nothing found in English, the language the text hints at is searched.
+     */
+    private suspend fun checkLanguage(result: LookupResult, reading: ScanReading, evidence: ScanEvidence): LookupResult {
+        val hint = LanguageDetector.hint(evidence.lines)
+        if (result is LookupResult.NotFound) return hint?.let { inLanguage(it, reading, evidence) } ?: result
+        if (result !is LookupResult.Found || reading.name.isNullOrBlank()) return result
+        val best = result.matches.first().card
+        if (hint == null && nameFit(best.name, reading, evidence) >= CLOSE_ENOUGH) return result
+        fun fit(card: TcgdexCard) = CardScorer.score(card, null, reading, evidence).score
+        val english = notFoundAsNull { api.card(best.id) }?.let(::fit) ?: return result
+        val tried = (if (hint != null) listOf(hint) else CardLanguage.entries - CardLanguage.ENGLISH)
+            .mapNotNull { l -> notFoundAsNull { languages!!.of(l).card(best.id) }?.let { l to it } }
+        val (language, card) = tried.maxByOrNull { (_, card) -> fit(card) } ?: return result
+        // the number and HP count the same in every language: what's left is the name and the attacks
+        if (fit(card) < english + CLEARLY_BETTER) return result
+        // with every clue readable now, look again: the English names may have kept the wrong cards
+        return inLanguage(language, reading, evidence) ?: result.printedIn(language).also { names?.remember(language, mapOf(card.id to card.name)) }
+    }
+
+    private fun nameFit(name: String, reading: ScanReading, evidence: ScanEvidence): Double =
+        maxOf(reading.name?.let { NameSimilarity.score(it, name) } ?: 0.0, evidence.mention(name))
+
+    private fun LookupResult.printedIn(language: CardLanguage): LookupResult =
+        if (this is LookupResult.Found) copy(language = language) else this
+
+    private suspend fun inEnglish(reading: ScanReading, evidence: ScanEvidence): LookupResult {
         val physical = physical(withReprints(findCandidates(reading)))
-        if (evidence.isEmpty) {
+        return if (evidence.isEmpty) {
             if (physical.isEmpty()) LookupResult.NotFound else withPairs(LookupResult.Found(cacheAndRank(physical, reading.name)), physical)
         } else {
             val scored = byEvidence(physical, reading, evidence)
@@ -92,12 +175,6 @@ class CardLookupRepository @Inject constructor(
                 withPairs(allPrintings(ranked, scored, reading) ?: LookupResult.Found(ranked), scored.map { it.card })
             }
         }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: IOException) {
-        LookupResult.Offline
-    } catch (e: HttpException) {
-        LookupResult.Failed(e.code(), retryable = e.code() >= 500 || e.code() == 429)
     }
 
     override suspend fun completeDetails(cardId: String) {
@@ -521,6 +598,10 @@ class CardLookupRepository @Inject constructor(
         }.mapNotNull { it.toIntOrNull() }.filter { it > 0 }.toSet()
 
         const val MAX_SETS = 6
+        /** A name read this close to the card's English one: an English card, even with no other text read. */
+        private const val CLOSE_ENOUGH = 0.7
+        /** How many points ([CardScorer]) a card must fit better in another language than in English. */
+        private const val CLEARLY_BETTER = 1.0
         /** Below this score no candidate clearly fits the text read: look further ([CardScorer]). */
         const val CONFIDENT = 6.0
         /** Cards above a set's printed total tried for a number that may have lost its first digit. */

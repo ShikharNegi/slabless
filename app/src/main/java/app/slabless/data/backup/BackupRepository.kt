@@ -11,6 +11,8 @@ import app.slabless.data.db.entity.BinderColors
 import app.slabless.data.db.entity.BinderEntity
 import app.slabless.data.db.entity.CardCondition
 import app.slabless.data.db.entity.CardEntity
+import app.slabless.data.db.entity.CardLanguage
+import app.slabless.data.db.entity.CardNameEntity
 import app.slabless.data.db.entity.CardVariantEntity
 import app.slabless.data.db.entity.CollectionItemEntity
 import app.slabless.data.db.entity.PendingScanEntity
@@ -105,6 +107,7 @@ class BackupRepository @Inject constructor(
                 tradeWants = db.tradeDao().wants().map {
                     BackupTradeWant(it.cardId, it.variantId, it.variantLabel, it.name, it.setCode, it.number, it.picture, it.addedAt)
                 },
+                cardNames = db.cardNameDao().owned().map { BackupCardName(it.cardId, it.language.name, it.name) },
             )
         }
     }
@@ -317,6 +320,9 @@ class BackupRepository @Inject constructor(
             dao.upsertCards(backup.cards.map { it.toEntity().let { e -> e.copy(ownPicture = e.ownPicture ?: ownPictures[e.id]) } })
             dao.upsertVariants(backup.variants.map { it.toEntity() })
             dao.insertCopies(backup.copies.map { it.toEntity() })
+            db.cardNameDao().upsertAll(
+                backup.cardNames.mapNotNull { n -> CardLanguage.entries.firstOrNull { it.name == n.language }?.let { CardNameEntity(n.cardId, it, n.name) } },
+            )
             dao.insertHistory(backup.history.map { it.toEntity() })
             dao.insertPending(backup.pending.map { it.toEntity() })
             // Images stay on the phone (keyed by imageKey): a restore on the same phone shows
@@ -418,7 +424,7 @@ class BackupRepository @Inject constructor(
                 return if (v.any { it == ',' || it == '"' || it == '\n' }) "\"" + v.replace("\"", "\"\"") + "\"" else v
             }
             val binders = backup.binders.associateBy { it.id }
-            val header = "name,set,set_code,number,rarity,variant,condition,quantity,price_paid_eur,market_price,market_currency,date_added,binder"
+            val header = "name,set,set_code,number,rarity,variant,condition,quantity,price_paid_eur,market_price,market_currency,date_added,binder,language"
             val rows = backup.copies.map { copy ->
                 val card = cards.getValue(copy.cardId)
                 val variant = variants[copy.cardId to copy.variantId]
@@ -434,7 +440,7 @@ class BackupRepository @Inject constructor(
                     cell(variant?.label), copy.condition, copy.quantity.toString(), cents(copy.purchasePriceCents),
                     cents(price), currency.orEmpty(),
                     java.time.Instant.ofEpochMilli(copy.dateAdded).atZone(java.time.ZoneOffset.UTC).toLocalDate().toString(),
-                    cell(copy.binderId?.let { binders[it]?.name } ?: "Unsorted"),
+                    cell(copy.binderId?.let { binders[it]?.name } ?: "Unsorted"), CardLanguage.of(copy.language).label,
                 ).joinToString(",")
             }
             return (listOf(header) + rows).joinToString("\n", postfix = "\n")
@@ -469,12 +475,12 @@ private fun BackupVariant.toEntity() = CardVariantEntity(
 )
 
 private fun CollectionItemEntity.toBackup() =
-    BackupCopy(id, cardId, variantId, quantity, condition.name, purchasePriceCents, purchaseCurrency, dateAdded, binderId)
+    BackupCopy(id, cardId, variantId, quantity, condition.name, purchasePriceCents, purchaseCurrency, dateAdded, binderId, language.name)
 
 private fun BackupCopy.toEntity() = CollectionItemEntity(
     id = id, cardId = cardId, variantId = variantId, quantity = quantity, condition = CardCondition.valueOf(condition),
     purchasePriceCents = purchasePriceCents, purchaseCurrency = purchaseCurrency, dateAdded = dateAdded,
-    binderId = binderId,
+    binderId = binderId, language = CardLanguage.of(language),
 )
 
 private fun PriceHistoryEntity.toBackup() = BackupPrice(cardId, variantId, source.name, priceCents, currency, recordedDay)
@@ -485,12 +491,12 @@ private fun BackupPrice.toEntity() = PriceHistoryEntity(
 )
 
 private fun PendingScanEntity.toBackup() =
-    BackupPending(collectorNumber, printedTotal, nameGuess, createdAt, status.name, candidateIds)
+    BackupPending(collectorNumber, printedTotal, nameGuess, createdAt, status.name, candidateIds, language.name)
 
 private fun BackupPending.toEntity() = PendingScanEntity(
     collectorNumber = collectorNumber, printedTotal = printedTotal, nameGuess = nameGuess, createdAt = createdAt,
     status = PendingScanStatus.entries.firstOrNull { it.name == status } ?: PendingScanStatus.PENDING,
-    candidateIds = candidateIds,
+    candidateIds = candidateIds, language = CardLanguage.of(language),
 )
 
 /** An outline check as [views, agreeing], or null when not stored. */

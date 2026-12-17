@@ -1,6 +1,7 @@
 package app.slabless.data.collection
 
 import app.slabless.data.db.entity.CardCondition
+import app.slabless.data.db.entity.CardLanguage
 
 /** Figures for the Home "Collection value" card. Money is in cents of [currency]. */
 data class CollectionSummary(
@@ -42,4 +43,7 @@ data class OwnedCard(
     val setId: String = "",
     val number: String = "",
     val setPrintedTotal: Int? = null,
+    /** The language this copy is printed in, and the card's name in it (null: English, or not known). */
+    val language: CardLanguage = CardLanguage.ENGLISH,
+    val printedName: String? = null,
 )

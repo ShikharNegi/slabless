@@ -61,7 +61,7 @@ object TradeFaces {
                     name = card.name,
                     number = listOfNotNull(card.setCode, card.displayNumber).joinToString(" "),
                     // with a version beside it the condition is the short trading code, so the line fits a tile
-                    detail = card.variantLabel?.let { "$it · ${short(card.condition)}" } ?: card.condition.label,
+                    detail = listOfNotNull(card.variantLabel?.let { "$it · ${short(card.condition)}" } ?: card.condition.label, card.language.chip).joinToString(" · "),
                     quantity = quantity,
                     price = eur(card.latestPriceCents, card.latestPriceCurrency),
                     picture = card.imageUrl,

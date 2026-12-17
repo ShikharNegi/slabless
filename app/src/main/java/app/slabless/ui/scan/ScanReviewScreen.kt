@@ -77,9 +77,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.slabless.data.batch.BatchEntry
 import app.slabless.data.batch.BatchSummary
 import app.slabless.data.db.entity.CardCondition
+import app.slabless.data.db.entity.CardLanguage
 import app.slabless.theme.SlablessTheme
 import app.slabless.ui.binders.BinderField
 import app.slabless.ui.binders.BinderSlot
+import app.slabless.ui.components.LanguageChip
 import app.slabless.ui.components.SlablessIcons
 import app.slabless.ui.components.formatMoney
 import app.slabless.ui.components.parseMoneyInput
@@ -121,6 +123,7 @@ fun ScanReviewScreen(
         actions = ReviewActions(
             onVariant = viewModel::setVariant,
             onCondition = viewModel::setCondition,
+            onLanguage = viewModel::setLanguage,
             onQuantity = viewModel::setQuantity,
             onPrice = viewModel::setPrice,
             onConditionForAll = viewModel::setConditionForAll,
@@ -149,6 +152,7 @@ fun ScanReviewScreen(
 class ReviewActions(
     val onVariant: (BatchEntry, String) -> Unit = { _, _ -> },
     val onCondition: (BatchEntry, CardCondition) -> Unit = { _, _ -> },
+    val onLanguage: (BatchEntry, CardLanguage) -> Unit = { _, _ -> },
     /** 0 removes the row. */
     val onQuantity: (BatchEntry, Int) -> Unit = { _, _ -> },
     val onPrice: (BatchEntry, Long?) -> Unit = { _, _ -> },
@@ -267,10 +271,16 @@ private fun ReviewRow(entry: BatchEntry, actions: ReviewActions, onPriceError: (
             CardThumb(chosen.card.smallPicture, Modifier.width(48.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(entry.title, style = MaterialTheme.typography.titleMedium, color = colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        entry.title, style = MaterialTheme.typography.titleMedium, color = colors.text, maxLines = 2,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                    )
+                    LanguageChip(entry.item.language)
+                }
                 val price = entry.unitEurCents?.let { formatMoney(it, "EUR") } ?: entry.variant?.let(::variantPriceText)
                 Text(
-                    listOfNotNull(chosen.card.setName, entry.displayNumber, price?.let { if (entry.quantity > 1) "$it each" else it })
+                    listOfNotNull(entry.printedName?.takeIf { it != entry.title }, chosen.card.setName, entry.displayNumber, price?.let { if (entry.quantity > 1) "$it each" else it })
                         .joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = colors.mutedText,
                 )
@@ -295,12 +305,18 @@ private fun ReviewRow(entry: BatchEntry, actions: ReviewActions, onPriceError: (
                 onSelect = { actions.onCondition(entry, CardCondition.entries[it]) },
                 description = "Condition of ${entry.title}",
             )
+            Dropdown(
+                text = entry.item.language.label,
+                options = CardLanguage.entries.map { it.label },
+                onSelect = { actions.onLanguage(entry, CardLanguage.entries[it]) },
+                description = "Language of ${entry.title}",
+            )
             Stepper(entry, actions)
             PaidField(entry, actions, onPriceError)
         }
         if (entry.quantity > 1) {
             TextButton(onClick = { actions.onSplit(entry) }, contentPadding = PaddingValues(horizontal = 0.dp)) {
-                Text("Different version or condition? Split one off", color = colors.accentText)
+                Text("Different version, condition or language? Split one off", color = colors.accentText)
             }
         }
     }

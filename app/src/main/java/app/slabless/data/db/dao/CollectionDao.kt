@@ -10,6 +10,7 @@ import androidx.room.Update
 import app.slabless.data.db.entity.BinderEntity
 import app.slabless.data.db.entity.CardEntity
 import app.slabless.data.db.entity.CardCondition
+import app.slabless.data.db.entity.CardLanguage
 import app.slabless.data.db.entity.CardVariantEntity
 import app.slabless.data.db.entity.CollectionItemEntity
 import app.slabless.data.db.entity.PriceSource
@@ -84,8 +85,8 @@ interface CollectionDao {
     fun observeWithCard(id: Long): Flow<CollectionItemWithCard?>
 
     /**
-     * An existing copy that a new one should merge into: same card, variant, condition and
-     * binder, and the new price paid is empty or identical. Newest first. A copy with a pre-grade is
+     * An existing copy that a new one should merge into: same card, variant, language,
+     * condition and binder, and the new price paid is empty or identical. Newest first. A copy with a pre-grade is
      * never merged into: it keeps its own row, so the pre-grade stays with that one copy.
      * (`IS` instead of `=` so that NULL binder ids — Unsorted — compare equal.)
      */
@@ -93,6 +94,7 @@ interface CollectionDao {
         """
         SELECT * FROM collection_items
         WHERE card_id = :cardId AND variant_id = :variantId AND condition = :condition
+          AND language = :language
           AND binder_id IS :binderId
           AND (:purchasePriceCents IS NULL OR purchase_price_cents = :purchasePriceCents)
           AND id NOT IN ($PRE_GRADED_IDS)
@@ -105,6 +107,7 @@ interface CollectionDao {
         condition: CardCondition,
         purchasePriceCents: Long?,
         binderId: Long?,
+        language: CardLanguage,
     ): CollectionItemEntity?
 
     /** An identical copy (same everything incl. price paid) in [binderId], for moves; never a pre-graded one. */
@@ -112,6 +115,7 @@ interface CollectionDao {
         """
         SELECT * FROM collection_items
         WHERE card_id = :cardId AND variant_id = :variantId AND condition = :condition
+          AND language = :language
           AND binder_id IS :binderId AND purchase_price_cents IS :purchasePriceCents AND id != :excludeId
           AND id NOT IN ($PRE_GRADED_IDS)
         ORDER BY id LIMIT 1
@@ -124,6 +128,7 @@ interface CollectionDao {
         purchasePriceCents: Long?,
         binderId: Long?,
         excludeId: Long,
+        language: CardLanguage,
     ): CollectionItemEntity?
 
     /**

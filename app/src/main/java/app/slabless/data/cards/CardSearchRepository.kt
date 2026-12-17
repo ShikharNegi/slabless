@@ -1,9 +1,11 @@
 package app.slabless.data.cards
 
 import app.slabless.data.db.SlablessDatabase
+import app.slabless.data.db.entity.CardLanguage
 import app.slabless.data.db.entity.reprintName
 import app.slabless.data.remote.TcgdexApi
 import app.slabless.data.remote.TcgdexCardBrief
+import app.slabless.data.remote.TcgdexLanguages
 import app.slabless.data.sets.SetProgressRepository
 import app.slabless.scan.NameSimilarity
 import app.slabless.scan.ScanReading
@@ -28,6 +30,8 @@ data class SearchHit(
     val priceCents: Long?,
     val priceCurrency: String?,
     val ownedQuantity: Int,
+    /** The name in another language that the search matched ("Glutgeweih"), shown with the English one. */
+    val printedName: String? = null,
 )
 
 sealed interface SearchOutcome {
@@ -50,6 +54,8 @@ class CardSearchRepository @Inject constructor(
     private val sets: SetRepository,
     private val db: SlablessDatabase,
     private val setCards: SetProgressRepository,
+    /** TCGdex in the other languages; null: English only. */
+    private val languages: TcgdexLanguages? = null,
 ) {
     fun local(query: String): Flow<List<SearchHit>> {
         val q = SearchQuery.parse(query)
@@ -64,6 +70,7 @@ class CardSearchRepository @Inject constructor(
                     number = CollectorNumberFormat.display(c.number, c.setPrintedTotal),
                     imageUrl = c.smallPicture, priceCents = c.latestPriceCents, priceCurrency = c.latestPriceCurrency,
                     ownedQuantity = row.ownedQuantity,
+                    printedName = row.printedName,
                 )
             }
         }
@@ -79,9 +86,40 @@ class CardSearchRepository @Inject constructor(
      *   leafling 7"): the card lists of the sets those words fit ([SetNameMatch], one request per set the first time,
      *   then kept a week), cards with that name in them. The whole text is still searched as a name too, and cards
      *   really named that way come first (a set word can be part of a card's name).
+     *
+     * Nothing found by an English name: the name is searched in the other languages ([inOtherLanguages]).
      */
     suspend fun remote(query: String): SearchOutcome {
         val q = SearchQuery.parse(query)
+        val outcome = inEnglish(q)
+        val none = outcome is SearchOutcome.Results && outcome.hits.isEmpty()
+        return if (none && languages != null && q.name.length >= MIN_FOREIGN_NAME) inOtherLanguages(q, languages) else outcome
+    }
+
+    /**
+     * The name in each other language, until one knows it (at most one request each); shown under the cards' English
+     * names, with the name typed. The ids are the same in every language.
+     */
+    private suspend fun inOtherLanguages(q: SearchQuery, languages: TcgdexLanguages): SearchOutcome = try {
+        val number = q.plainNumber ?: q.number?.number?.filter(Char::isDigit)?.toIntOrNull()
+        var hits = emptyList<SearchHit>()
+        for (language in CardLanguage.entries - CardLanguage.ENGLISH) {
+            val found = languages.of(language).searchByName("like:${q.name}", perPage = NAME_RESULTS, localId = number?.let { "like:$it" })
+                .filterNot { TcgdexFilters.isPocketCard(it.id, it.image) }
+                .filter { number == null || it.localId.filter(Char::isDigit).toIntOrNull() == number }
+                .sortedByDescending { NameSimilarity.score(q.name, it.name) }
+            if (found.isEmpty()) continue
+            hits = hitsOf(found, printed = true)
+            break
+        }
+        SearchOutcome.Results(hits)
+    } catch (e: IOException) {
+        SearchOutcome.Offline
+    } catch (e: HttpException) {
+        SearchOutcome.Failed(e.code())
+    }
+
+    private suspend fun inEnglish(q: SearchQuery): SearchOutcome {
         val number = q.number
         val setMatch = if (q.name.isNotEmpty() && (number == null || q.plainNumber != null)) setMatch(q.name) else null
         return when {
@@ -180,23 +218,7 @@ class CardSearchRepository @Inject constructor(
             .filterNot { TcgdexFilters.isPocketCard(it.id, it.image) }
             .filter(keep)
             .sortedByDescending { NameSimilarity.score(name, it.name) }
-        val owned = ownedById(briefs.map { it.id })
-        val cached = db.cardDao().getByIds(briefs.map { it.id }).associateBy { it.id }
-        SearchOutcome.Results(
-            briefs.map { b ->
-                val setId = b.id.substringBeforeLast('-')
-                val set = db.setDao().getById(setId)
-                val total = set?.printedTotal?.takeUnless { setId in CollectorNumberFormat.PROMO_SETS }
-                val stored = cached[b.id]
-                SearchHit(
-                    cardId = b.id, name = b.name, setName = set?.name, setCode = set?.abbreviation,
-                    number = CollectorNumberFormat.display(b.localId, total),
-                    imageUrl = b.image?.let { "$it/low.webp" },
-                    priceCents = stored?.latestPriceCents, priceCurrency = stored?.latestPriceCurrency,
-                    ownedQuantity = owned[b.id] ?: 0,
-                )
-            },
-        )
+        SearchOutcome.Results(hitsOf(briefs))
     } catch (e: CancellationException) {
         throw e
     } catch (e: IOException) {
@@ -205,10 +227,33 @@ class CardSearchRepository @Inject constructor(
         SearchOutcome.Failed(e.code())
     }
 
+    /** [printed]: the briefs come from another language; their name is the printed one, the English one is what's stored. */
+    private suspend fun hitsOf(briefs: List<TcgdexCardBrief>, printed: Boolean = false): List<SearchHit> {
+        val owned = ownedById(briefs.map { it.id })
+        val cached = db.cardDao().getByIds(briefs.map { it.id }).associateBy { it.id }
+        return briefs.map { b ->
+            val setId = b.id.substringBeforeLast('-')
+            val set = db.setDao().getById(setId)
+            val total = set?.printedTotal?.takeUnless { setId in CollectorNumberFormat.PROMO_SETS }
+            val stored = cached[b.id]
+            val english = if (printed) stored?.name ?: db.setCardDao().getById(b.id)?.name else null
+            SearchHit(
+                cardId = b.id, name = english ?: b.name, setName = set?.name, setCode = set?.abbreviation,
+                number = CollectorNumberFormat.display(b.localId, total),
+                imageUrl = b.image?.let { "$it/low.webp" },
+                priceCents = stored?.latestPriceCents, priceCurrency = stored?.latestPriceCurrency,
+                ownedQuantity = owned[b.id] ?: 0,
+                printedName = b.name.takeIf { english != null && it != english },
+            )
+        }
+    }
+
     private suspend fun ownedById(ids: List<String>): Map<String, Int> =
         if (ids.isEmpty()) emptyMap() else db.cardDao().ownedQuantities(ids).associate { it.cardId to it.quantity }
 
     companion object {
         const val NAME_RESULTS = 60
+        /** Names shorter than this aren't tried in the other languages. */
+        private const val MIN_FOREIGN_NAME = 4
     }
 }

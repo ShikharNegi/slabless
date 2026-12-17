@@ -201,6 +201,20 @@ illustrator, HP, attack names and effect text (`TcgdexCard` keeps these), from t
 (`set_cards`, weekly) → several printings → Pick version. A few other printings with the same art match too (a
 scan of "103/100" also offers the reprint); the number can't tell them apart (not the copyright line either: the
 30th reprints keep the original's, "©2004"). Texts are compared by letters and digits only ("Absorption {GX}").
+Cards in other languages (mockup approved Dec 2026; German, French, Spanish, Italian, Portuguese: `CardLanguage`). TCGdex
+has the same ids, numbers, set ids, variants and prices in each (`TcgdexLanguages` = the API per language; only names and
+texts differ, and not every card is listed), so a copy has a language and the card stays one card under its English name.
+`LanguageDetector` tells the language on the phone from ordinary words on the card that only that language prints (at
+least 2, twice as many as any other's), or the language box by the number. Measured: 0 of 23,421 logged English frames
+and 0 of 1,178 English cards called foreign. English: the lookup as before, no extra request. Another language: the same
+search on TCGdex in that language (`CardLookupRepository.inLanguage`, names and attacks score as printed), then the cards
+are fetched in English for storing. Too little text (`checkLanguage`): English, unless the name read doesn't fit the card
+found (or one word hints at a language); then the card is compared in the other languages and must score ≥ 1 better.
+150 simulated scans of real foreign cards (5% of letters misread, live TCGdex): right card 149, right language 144, the
+rest taken for English. Real cards are still to be scanned. The tray keeps languages apart (`sameCard`), so do merges and
+moves; review and the card page's ⋮ change it; waiting scans keep it. Printed names live in `card_names` (`CardNames`:
+filled by lookups, language changes, and the daily price job for copies added offline); local search matches them, online
+search tries the other languages one by one only when English finds nothing. `LanguageChip` marks everything not English.
 Two-half cards ("… & … LEGEND", `TwoHalfCards`; two cards that make one picture, Dec 15): their text runs sideways. ML Kit reads
 it anyway (no second, turned read needed: checked on the logged S24 frames), but a sideways line's box is as tall as the line is
 long, so the name guesser took attack text for the name ("not found"). Now the words before LEGEND on any line are the name
@@ -282,6 +296,9 @@ Data model (Room, schema JSON exported to `app/schemas/`):
 - `cards.own_picture` (v15): the user's own picture where TCGdex has none (see Card pictures under Status).
 - `set_cards` (v16): each set's card list from TCGdex (`sets/{id}` → `cards`: id, number, name, picture, order), for set
   progress; `sets.cards_fetched_at` says when it was loaded (refreshed weekly). Not in backups (reloaded on demand).
+- `language` on `collection_items`, `scan_batch`, `pending_scans` (v22, `CardLanguage` name, default ENGLISH) and `card_names`
+  (v22: a card's name per language; "" = not listed in it, so not asked again). Backup v14 carries both; the CSV has a
+  language column (last).
 - `trade_offers` / `trade_wants` (v17): the trade sheet. Offers = a copy row (`collection_item_id` PK, FK CASCADE) and
   how many of it; wants keep their own name/set code/number/picture (from search or a card page; `variant_id` "" = any
   version), so a card found online needn't be stored. Backup v11 carries both (offers by copy id); restoring a backup
@@ -298,7 +315,7 @@ Data model (Room, schema JSON exported to `app/schemas/`):
   set's printings (`variantId` "generated", no prices; Delta Reign, Dec 2026) is left out
   (`TcgdexVariants.PLACEHOLDER_ID`): such a card uses the card-level price like one without printing details, and
   `CardCache.store` drops a stored placeholder row and moves its copies to "" (tray rows to null).
-- Adding a copy merges into an existing one with the same card + variant + condition when
+- Adding a copy merges into an existing one with the same card + variant + condition + language when
   the new price paid is empty or identical (`CollectionDao.findMergeTarget`).
 - `binders` (v5) + `collection_items.binder_id` (null = Unsorted, FK ON DELETE SET NULL:
   deleting a binder never deletes cards). Binder colours are keys into a fixed,

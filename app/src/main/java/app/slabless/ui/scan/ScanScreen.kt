@@ -85,6 +85,8 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.slabless.data.batch.BatchEntry
+import app.slabless.data.db.entity.CardLanguage
+import app.slabless.ui.components.LanguageChip
 import app.slabless.data.batch.BatchScanOutcome
 import app.slabless.scan.ScanReading
 import app.slabless.theme.SlablessTheme
@@ -329,8 +331,12 @@ private fun ScanStatus(state: ScanUiState, modifier: Modifier) {
                 status.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = colors.text,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
             )
+            if (status.language.chip != null) {
+                Spacer(Modifier.width(6.dp))
+                LanguageChip(status.language)
+            }
             status.detail?.let {
-                Text(" · $it", style = MaterialTheme.typography.labelLarge, color = colors.mutedText, maxLines = 1)
+                Text(" · $it", style = MaterialTheme.typography.labelLarge, color = colors.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -338,7 +344,13 @@ private fun ScanStatus(state: ScanUiState, modifier: Modifier) {
 
 private enum class StatusKind { DONE, LOOK, FAILED }
 
-private data class ScanStatusText(val kind: StatusKind, val title: String, val detail: String?) {
+private data class ScanStatusText(
+    val kind: StatusKind,
+    val title: String,
+    val detail: String?,
+    /** Marked beside the title when it isn't English. */
+    val language: CardLanguage = CardLanguage.ENGLISH,
+) {
     val icon: ImageVector
         get() = when (kind) {
             StatusKind.DONE -> Icons.Filled.Check
@@ -357,12 +369,16 @@ private data class ScanStatusText(val kind: StatusKind, val title: String, val d
 private fun statusOf(outcome: BatchScanOutcome): ScanStatusText = when (outcome) {
     is BatchScanOutcome.Added ->
         if (outcome.entry.needsPick) {
-            ScanStatusText(StatusKind.LOOK, "${outcome.entry.title} added", "pick its version later")
+            ScanStatusText(StatusKind.LOOK, "${outcome.entry.title} added", "pick its version later", outcome.entry.item.language)
+        } else if (outcome.entry.item.language != CardLanguage.ENGLISH) {
+            // what was made of it, to check at a glance: "Cinderhorn DE · Glutgeweih 125/197"
+            val printed = listOfNotNull(outcome.entry.printedName?.takeIf { it != outcome.entry.title }, outcome.entry.displayNumber).joinToString(" ")
+            ScanStatusText(StatusKind.DONE, outcome.entry.title, printed, outcome.entry.item.language)
         } else {
             ScanStatusText(StatusKind.DONE, "${outcome.entry.title} added", "show the next card")
         }
     is BatchScanOutcome.AddedAgain ->
-        ScanStatusText(StatusKind.DONE, "${outcome.entry.title} ×${outcome.entry.quantity}", "another copy")
+        ScanStatusText(StatusKind.DONE, "${outcome.entry.title} ×${outcome.entry.quantity}", "another copy", outcome.entry.item.language)
     is BatchScanOutcome.Waiting ->
         ScanStatusText(StatusKind.LOOK, "Saved ${describe(outcome.reading) ?: "scan"}", if (outcome.offline) "you're offline" else "looked up later")
     is BatchScanOutcome.NotFound ->
@@ -449,6 +465,10 @@ private fun TrayTile(entry: BatchEntry, highlighted: Boolean, onClick: () -> Uni
                         entry.title, style = MaterialTheme.typography.titleSmall, color = colors.text,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                     )
+                    if (entry.item.language.chip != null) {
+                        Spacer(Modifier.width(6.dp))
+                        LanguageChip(entry.item.language)
+                    }
                     if (entry.quantity > 1) {
                         Spacer(Modifier.width(6.dp))
                         QuantityBadge(entry.quantity)

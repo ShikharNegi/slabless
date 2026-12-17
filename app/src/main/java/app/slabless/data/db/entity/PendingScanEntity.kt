@@ -28,6 +28,8 @@ data class PendingScanEntity(
     @ColumnInfo(name = "candidate_ids") val candidateIds: String? = null,
     val attempts: Int = 0,
     @ColumnInfo(name = "last_attempt_at") val lastAttemptAt: Long? = null,
+    /** The language the card is printed in, worked out when it was scanned (v22). */
+    @ColumnInfo(defaultValue = "ENGLISH") val language: CardLanguage = CardLanguage.ENGLISH,
 ) {
     val candidates: List<String> get() = candidateIds?.split(',')?.filter { it.isNotBlank() }.orEmpty()
 }

@@ -7,6 +7,7 @@ import androidx.navigation.toRoute
 import app.slabless.data.cards.CardMatch
 import app.slabless.data.collection.CollectionRepository
 import app.slabless.data.db.entity.CardCondition
+import app.slabless.data.db.entity.CardLanguage
 import app.slabless.data.db.entity.PendingScanEntity
 import app.slabless.data.pending.PendingScanRepository
 import app.slabless.ui.navigation.PendingScanRoute
@@ -30,6 +31,7 @@ class PendingScanViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val pending: PendingScanRepository,
     private val collection: CollectionRepository,
+    private val names: app.slabless.data.cards.CardNames,
 ) : ViewModel() {
 
     // The navigation argument (pendingId) arrives through SavedStateHandle.
@@ -57,7 +59,9 @@ class PendingScanViewModel @Inject constructor(
                 match, quantity, condition, purchasePriceCents,
                 variantId = variantId ?: match.defaultVariant?.variantId.orEmpty(),
                 binderId = binderId,
+                language = _state.value?.scan?.language ?: CardLanguage.ENGLISH,
             )
+            _state.value?.scan?.language?.let { names.ensure(match.card.id, it) }
             pending.remove(id)
             _state.value = _state.value?.copy(finished = true)
         }

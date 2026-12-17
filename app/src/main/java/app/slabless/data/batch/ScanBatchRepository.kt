@@ -3,17 +3,20 @@ package app.slabless.data.batch
 import androidx.room.withTransaction
 import app.slabless.data.cards.CardLookup
 import app.slabless.data.cards.CardMatch
+import app.slabless.data.cards.CardNames
 import app.slabless.data.cards.CollectorNumberFormat
 import app.slabless.data.cards.LookupResult
 import app.slabless.data.cards.PictureCheck
 import app.slabless.data.collection.CollectionRepository
 import app.slabless.data.db.SlablessDatabase
 import app.slabless.data.db.entity.CardCondition
+import app.slabless.data.db.entity.CardLanguage
 import app.slabless.data.db.entity.CardVariantEntity
 import app.slabless.data.db.entity.ScanBatchItemEntity
 import app.slabless.data.pending.PendingScanRepository
 import app.slabless.scan.CollectorNumber
 import app.slabless.scan.GrayFrame
+import app.slabless.scan.LanguageDetector
 import app.slabless.scan.ScanEvidence
 import app.slabless.scan.ScanReading
 import java.time.Clock
@@ -21,12 +24,18 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** A tray row with the cached cards it may be. */
-data class BatchEntry(val item: ScanBatchItemEntity, val candidates: List<CardMatch>) {
+data class BatchEntry(
+    val item: ScanBatchItemEntity,
+    val candidates: List<CardMatch>,
+    /** The candidates' names as printed in the row's language, by card id (empty for English). */
+    val printedNames: Map<String, String> = emptyMap(),
+) {
     val id: Long get() = item.id
     val quantity: Int get() = item.quantity
     val chosen: CardMatch? get() = item.cardId?.let { id -> candidates.firstOrNull { it.card.id == id } }
@@ -50,6 +59,9 @@ data class BatchEntry(val item: ScanBatchItemEntity, val candidates: List<CardMa
             ?: item.nameGuess?.takeIf { it.isNotBlank() }
             ?: reading.collectorNumber?.toString()
             ?: "Unread card"
+
+    /** The chosen card's name as printed on it, when it's in another language. */
+    val printedName: String? get() = chosen?.let { printedNames[it.card.id] }
 
     /** As printed, e.g. "125/197". */
     val displayNumber: String?
@@ -108,13 +120,16 @@ class ScanBatchRepository @Inject constructor(
     private val pending: PendingScanRepository,
     private val clock: Clock,
     private val pictures: PictureCheck = PictureCheck.NONE,
+    /** Null in tests that don't need it. */
+    private val names: CardNames? = null,
 ) {
     private val dao = db.scanBatchDao()
     // Scans, retries and edits read-then-write rows; one at a time so a merge never misses a row.
     private val mutex = Mutex()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun observe(): Flow<List<BatchEntry>> = dao.observeAll().mapLatest { withMatches(it) }
+    fun observe(): Flow<List<BatchEntry>> =
+        combine(dao.observeAll(), db.cardNameDao().observeAll()) { items, _ -> items }.mapLatest { withMatches(it) }
 
     suspend fun entries(): List<BatchEntry> = withMatches(dao.all())
 
@@ -137,16 +152,16 @@ class ScanBatchRepository @Inject constructor(
                 } else {
                     val byId = result.matches.associateBy { it.card.id }
                     val matches = verdict?.order?.mapNotNull(byId::get) ?: result.matches
-                    val outcome = mutex.withLock { storeFound(reading, matches, result.closest, verdict?.picked) }
+                    val outcome = mutex.withLock { storeFound(reading, matches, result.closest, verdict?.picked, result.language) }
                     // as a pick by hand: a printing offered from a name's list has no prices or versions yet
                     verdict?.picked?.let { lookup.completeDetails(it) }
                     outcome
                 }
             }
             LookupResult.NotFound -> BatchScanOutcome.NotFound(reading)
-            LookupResult.Offline -> mutex.withLock { storeWaiting(reading, offline = true) }
+            LookupResult.Offline -> mutex.withLock { storeWaiting(inItsLanguage(reading, evidence), offline = true) }
             is LookupResult.Failed ->
-                if (result.retryable) mutex.withLock { storeWaiting(reading, offline = false) }
+                if (result.retryable) mutex.withLock { storeWaiting(inItsLanguage(reading, evidence), offline = false) }
                 else BatchScanOutcome.Error(reading, result.code)
         }
 
@@ -161,13 +176,14 @@ class ScanBatchRepository @Inject constructor(
                 is LookupResult.Found -> mutex.withLock {
                     val current = dao.getById(item.id) ?: return@withLock
                     val ids = result.matches.map { it.card.id }
-                    val same = sameCard(dao.all().filter { it.id != current.id }, ids)
+                    val language = if (current.language == CardLanguage.ENGLISH) result.language else current.language
+                    val same = sameCard(dao.all().filter { it.id != current.id }, ids, language = language)
                     db.withTransaction {
                         if (same != null) {
                             dao.update(same.copy(quantity = (same.quantity + current.quantity).coerceAtMost(MAX_QUANTITY)))
                             dao.deleteById(current.id)
                         } else {
-                            dao.update(current.copy(candidateIds = ScanBatchItemEntity.idsOf(ids, result.closest), cardId = ids.singleOrNull()))
+                            dao.update(current.copy(candidateIds = ScanBatchItemEntity.idsOf(ids, result.closest), cardId = ids.singleOrNull(), language = language))
                         }
                     }
                 }
@@ -186,6 +202,13 @@ class ScanBatchRepository @Inject constructor(
         edit(id) { if (cardId in it.candidates) it.copy(cardId = cardId, variantId = null) else it }
         // a printing offered by its picture only has no price or versions yet
         lookup.completeDetails(cardId)
+        dao.getById(id)?.let { names?.ensure(cardId, it.language) }
+    }
+
+    /** The language worked out was wrong: the row keeps everything else, and shows the name in that language. */
+    suspend fun setLanguage(id: Long, language: CardLanguage) {
+        edit(id) { it.copy(language = language) }
+        dao.getById(id)?.cardId?.let { names?.ensure(it, language) }
     }
 
     suspend fun setVariant(id: Long, variantId: String) = edit(id) { it.copy(variantId = variantId) }
@@ -235,6 +258,7 @@ class ScanBatchRepository @Inject constructor(
                             chosen, item.quantity, item.condition, item.purchasePriceCents,
                             variantId = item.variantId ?: chosen.defaultVariant?.variantId.orEmpty(),
                             binderId = item.binderId,
+                            language = item.language,
                         )
                         added += item.quantity
                     }
@@ -254,23 +278,24 @@ class ScanBatchRepository @Inject constructor(
     }
 
     /** [picked]: the printing the picture clearly shows; the others stay offered (a tap on the tile changes it). */
-    private suspend fun storeFound(reading: ScanReading, matches: List<CardMatch>, closest: Int? = null, picked: String? = null): BatchScanOutcome {
+    private suspend fun storeFound(
+        reading: ScanReading, matches: List<CardMatch>, closest: Int? = null, picked: String? = null, language: CardLanguage = CardLanguage.ENGLISH): BatchScanOutcome {
         val ids = matches.map { it.card.id }
         val items = dao.all()
-        val same = sameCard(items, ids, picked)
+        val same = sameCard(items, ids, picked, language)
         if (same != null) {
             val updated = same.copy(quantity = (same.quantity + 1).coerceAtMost(MAX_QUANTITY), scannedAt = clock.millis())
             dao.update(updated)
             return BatchScanOutcome.AddedAgain(reading, entryFor(updated, matches))
         }
-        val row = newRow(reading, items).copy(candidateIds = ScanBatchItemEntity.idsOf(ids, closest), cardId = ids.singleOrNull() ?: picked)
+        val row = newRow(reading, items).copy(candidateIds = ScanBatchItemEntity.idsOf(ids, closest), cardId = ids.singleOrNull() ?: picked, language = language)
         val stored = row.copy(id = dao.insert(row))
         return BatchScanOutcome.Added(reading, entryFor(stored, matches))
     }
 
     private suspend fun storeWaiting(reading: ScanReading, offline: Boolean): BatchScanOutcome {
         val items = dao.all()
-        val same = items.firstOrNull { !it.lookedUp && it.toReading().sameCardAs(reading) }
+        val same = items.firstOrNull { !it.lookedUp && it.language == (reading.language ?: CardLanguage.ENGLISH) && it.toReading().sameCardAs(reading) }
         if (same != null) {
             dao.update(same.copy(quantity = (same.quantity + 1).coerceAtMost(MAX_QUANTITY), scannedAt = clock.millis()))
         } else {
@@ -289,23 +314,35 @@ class ScanBatchRepository @Inject constructor(
         cardId = null,
         condition = items.map { it.condition }.distinct().singleOrNull() ?: CardCondition.NEAR_MINT,
         binderId = items.firstOrNull()?.binderId,
+        language = reading.language ?: CardLanguage.ENGLISH,
     )
 
     /**
      * The row this lookup result belongs to: the row of the same printing when one is known (the only candidate, or
      * the one the picture [picked]), else an unpicked row with the same candidates. A row with a printing chosen
-     * never takes a scan that didn't choose that printing: two printings of one number are two cards.
+     * never takes a scan that didn't choose that printing: two printings of one number are two cards. Nor does a row
+     * in another language.
      */
-    private fun sameCard(items: List<ScanBatchItemEntity>, ids: List<String>, picked: String? = null): ScanBatchItemEntity? {
+    private fun sameCard(
+        items: List<ScanBatchItemEntity>, ids: List<String>, picked: String? = null, language: CardLanguage = CardLanguage.ENGLISH,
+    ): ScanBatchItemEntity? {
         val set = ids.toSet()
         val chosen = picked ?: ids.singleOrNull()
         return items.firstOrNull {
-            it.lookedUp && if (chosen != null) it.cardId == chosen else it.cardId == null && it.candidates.toSet() == set
+            it.lookedUp && it.language == language && if (chosen != null) it.cardId == chosen else it.cardId == null && it.candidates.toSet() == set
         }
     }
 
-    private fun entryFor(item: ScanBatchItemEntity, matches: List<CardMatch>) =
-        BatchEntry(item, matches.filter { it.card.id in item.candidates.toSet() }.ifEmpty { matches })
+    private suspend fun entryFor(item: ScanBatchItemEntity, matches: List<CardMatch>) =
+        BatchEntry(item, matches.filter { it.card.id in item.candidates.toSet() }.ifEmpty { matches }, printedNames(item))
+
+    private suspend fun printedNames(item: ScanBatchItemEntity): Map<String, String> =
+        if (item.language == CardLanguage.ENGLISH) emptyMap()
+        else item.candidates.mapNotNull { id -> db.cardNameDao().get(id, item.language)?.name?.takeIf { it.isNotEmpty() }?.let { id to it } }.toMap()
+
+    /** What was read, with the language its text shows: kept with a scan that has to be looked up later. */
+    private fun inItsLanguage(reading: ScanReading, evidence: ScanEvidence): ScanReading =
+        if (reading.language != null) reading else reading.copy(language = LanguageDetector.detect(evidence.lines))
 
     private suspend fun edit(id: Long, change: (ScanBatchItemEntity) -> ScanBatchItemEntity) = mutex.withLock {
         val item = dao.getById(id) ?: return@withLock
@@ -315,7 +352,7 @@ class ScanBatchRepository @Inject constructor(
 
     private suspend fun withMatches(items: List<ScanBatchItemEntity>): List<BatchEntry> {
         val byId = lookup.cachedMatches(items.flatMap { it.candidates }.distinct()).associateBy { it.card.id }
-        return items.map { item -> BatchEntry(item, item.candidates.mapNotNull(byId::get)) }
+        return items.map { item -> BatchEntry(item, item.candidates.mapNotNull(byId::get), printedNames(item)) }
     }
 
     companion object {
@@ -326,6 +363,7 @@ class ScanBatchRepository @Inject constructor(
 fun ScanBatchItemEntity.toReading() = ScanReading(
     collectorNumber = collectorNumber?.let { CollectorNumber(it, printedTotal) },
     name = nameGuess,
+    language = language.takeIf { it != CardLanguage.ENGLISH },
 )
 
 /** Same printed number, or (without one) the same name. */

@@ -45,6 +45,8 @@ data class ScanBatchItemEntity(
     @ColumnInfo(name = "purchase_price_cents") val purchasePriceCents: Long? = null,
     /** null = Unsorted. Set for the whole batch at once. */
     @ColumnInfo(name = "binder_id") val binderId: Long? = null,
+    /** The language the card is printed in, as worked out from its text (v22); changed in review. */
+    @ColumnInfo(defaultValue = "ENGLISH") val language: CardLanguage = CardLanguage.ENGLISH,
 ) {
     init {
         require(quantity >= 1) { "quantity must be at least 1" }

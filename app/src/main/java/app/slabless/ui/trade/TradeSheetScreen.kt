@@ -381,7 +381,7 @@ private fun OfferRow(offer: TradeOffer, onQuantity: (Long, Int) -> Unit, onRemov
                     style = MaterialTheme.typography.bodySmall.mono(), color = colors.mutedText,
                 )
                 Text(
-                    listOfNotNull(card.variantLabel, card.condition.label).joinToString(" · "),
+                    listOfNotNull(card.variantLabel, card.condition.label, card.language.takeIf { it.chip != null }?.label).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = colors.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -541,7 +541,7 @@ private fun CollectionPicker(owned: List<OwnedCard>, already: Set<Long>, onDismi
                         Column(Modifier.weight(1f)) {
                             Text(card.name, style = MaterialTheme.typography.bodyMedium, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                listOfNotNull(card.setCode, card.displayNumber, card.variantLabel, card.condition.label).joinToString(" · "),
+                                listOfNotNull(card.setCode, card.displayNumber, card.variantLabel, card.condition.label, card.language.takeIf { it.chip != null }?.label).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall, color = colors.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                         }

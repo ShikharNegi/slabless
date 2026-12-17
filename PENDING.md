@@ -233,11 +233,14 @@ Last tidied: 2 Dec 2026.
       (126 points against 15), original and reprint of that half first. The owner checked the card: the right half has **no
       anniversary stamp**, so reprint or original is always picked by hand for it; nothing to fix.
 - [ ] The left half is tested with made-up data only (the owner has just the right half): check it if a tester has one.
-- [ ] **Scanning only works properly for English cards** (owner, Dec 15): one Latin text reader and TCGdex's English list. Checked on TCGdex:
-      German, French, Spanish, Italian and Portuguese cards have the same ids, numbers and sets as the English ones (only names and
-      texts differ, so match by number + total, and by the name in that language); Japanese has its own sets and ids (204 sets,
-      19,272 cards, prices present on the 7 sets sampled, pictures missing for 2 of them) and needs ML Kit's Japanese reader (a
-      bigger app). Not decided: which languages, whether a copy stores its language, how it's shown (mockup first).
+- [x] **Cards in German, French, Spanish, Italian and Portuguese** (owner, Dec 15; mockup approved and built Dec 17): the language is
+      read from the card's text, kept per copy, shown as a small "DE" and correctable in review and on the card page.
+- [ ] **Owner or testers: scan real cards in those languages** on the S24 build: only simulated readings were tested (150 cards:
+      149 found, 144 with the right language). Full-art cards and old layouts are the likely weak spots; pull the debug scans.
+- [ ] Other languages, not done: pre-grades read a card's number and name without its language (a foreign name may end in "pick
+      which card"); 93 cards TCGdex lists in French only have no English entry, so they aren't found; the card picture is
+      always the English one; there's one price for all languages (TCGdex has no price per language).
+- [ ] **Japanese cards** (a separate, bigger job): own sets and ids (204 sets), and the Japanese text reader (bigger app).
 - [ ] Pre-grade link of anniversary reprints (any, not just halves): with the number read it links to the **original** (TCGdex
       numbers the reprint 019, the card prints 99/102: `pickByNameAndNumber`), and with only the name it asks. Needs the reprint
       offered beside the original, or the picture + stamp check on the pre-grade's front.

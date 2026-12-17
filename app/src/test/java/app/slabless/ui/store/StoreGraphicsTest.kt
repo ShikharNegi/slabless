@@ -427,7 +427,7 @@ class StoreGraphicsTest {
                 CardTopBar("Card")
                 CardPageContent(
                     data = data, rows = rows, fetch = PriceRefreshRepository.CardFetch.FRESH,
-                    onPlus = {}, onMinus = {}, onSave = { _, _, _, _, _ -> }, onRemove = {}, onMove = { _, _, _ -> }, now = now,
+                    onPlus = {}, onMinus = {}, onSave = { _, _, _, _, _, _ -> }, onRemove = {}, onMove = { _, _, _ -> }, now = now,
                 )
             }
         }

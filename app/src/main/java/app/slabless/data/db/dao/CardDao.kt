@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.Flow
 data class LocalCardHit(
     @Embedded val card: CardEntity,
     val ownedQuantity: Int,
+    /** The name as printed in another language, when that is what the search matched. */
+    val printedName: String? = null,
 )
 
 /** A card and one of the pre-grades linked to it. */
@@ -82,10 +84,14 @@ interface CardDao {
      */
     @Query(
         """
-        SELECT c.*, COALESCE((SELECT SUM(ci.quantity) FROM collection_items ci WHERE ci.card_id = c.id), 0) AS ownedQuantity
+        SELECT c.*, COALESCE((SELECT SUM(ci.quantity) FROM collection_items ci WHERE ci.card_id = c.id), 0) AS ownedQuantity,
+            CASE WHEN :name != '' AND instr(lower(c.name), lower(:name)) = 0 THEN
+                (SELECT n.name FROM card_names n WHERE n.card_id = c.id AND instr(lower(n.name), lower(:name)) > 0 LIMIT 1)
+            END AS printedName
         FROM cards c
         WHERE (:name != '' OR :numberInt > 0 OR :numberRaw != '')
-          AND (:name = '' OR instr(lower(c.name), lower(:name)) > 0)
+          AND (:name = '' OR instr(lower(c.name), lower(:name)) > 0
+               OR EXISTS (SELECT 1 FROM card_names n WHERE n.card_id = c.id AND instr(lower(n.name), lower(:name)) > 0))
           AND ((:numberInt = 0 AND :numberRaw = '')
                OR (:numberInt > 0 AND CAST(c.number AS INTEGER) = :numberInt
                    AND (:printedTotal IS NULL OR c.set_printed_total = :printedTotal))

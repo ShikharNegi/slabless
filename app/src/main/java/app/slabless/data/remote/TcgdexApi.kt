@@ -1,5 +1,6 @@
 package app.slabless.data.remote
 
+import app.slabless.data.db.entity.CardLanguage
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -8,7 +9,7 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 /**
- * TCGdex REST API (English). Retrofit generates the HTTP client from this interface,
+ * TCGdex REST API, in one language (English unless it comes from [TcgdexLanguages]). Retrofit generates the HTTP client from this interface,
  * much like a Spring `@HttpExchange` / Feign client.
  */
 interface TcgdexApi {
@@ -63,7 +64,16 @@ interface TcgdexApi {
 
     companion object {
         const val BASE_URL = "https://api.tcgdex.net/v2/en/"
+        fun baseUrl(language: CardLanguage) = "https://api.tcgdex.net/v2/${language.code}/"
     }
+}
+
+/**
+ * TCGdex in each language a card can be printed in: the same card ids, numbers, set ids and prices, with names and
+ * texts translated. Not every card is listed in every language (404 then).
+ */
+fun interface TcgdexLanguages {
+    fun of(language: CardLanguage): TcgdexApi
 }
 
 @Serializable

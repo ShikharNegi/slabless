@@ -1,5 +1,7 @@
 package app.slabless.data.collection
 
+import app.slabless.data.db.entity.CardLanguage
+
 /** How the Collection tab is ordered. Saved in DataStore. */
 enum class CollectionSort(val label: String) {
     RECENT("Recently added"),
@@ -22,6 +24,9 @@ data class CardGroup(
 
     /** Value in EUR of the copies that have a Cardmarket price. */
     val valueEurCents: Long get() = entries.filter { it.latestPriceCurrency == "EUR" }.sumOf { (it.latestPriceCents ?: 0) * it.quantity }
+
+    /** Languages other than English owned: marked on the tile ("DE"). */
+    val otherLanguages: List<CardLanguage> get() = entries.map { it.language }.filter { it != CardLanguage.ENGLISH }.distinct().sorted()
 
     val hasAnyEurPrice: Boolean get() = entries.any { it.latestPriceCurrency == "EUR" && it.latestPriceCents != null }
 
