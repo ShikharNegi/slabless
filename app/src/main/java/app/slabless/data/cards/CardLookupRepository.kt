@@ -21,6 +21,9 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
 import retrofit2.HttpException
 
 /** A candidate card for a scan, already cached in the `cards` table, with its variants. */
@@ -138,18 +141,33 @@ class CardLookupRepository @Inject constructor(
     /**
      * The text was too short to tell the language. English unless the card found doesn't read like its English self:
      * then it's compared as printed in the other languages (names and attacks), and the clearly better fit wins. With
-     * nothing found in English, the language the text hints at is searched.
+     * nothing found in English, the language the text hints at is searched. A card already found is never lost to a
+     * request failing here.
      */
-    private suspend fun checkLanguage(result: LookupResult, reading: ScanReading, evidence: ScanEvidence): LookupResult {
+    private suspend fun checkLanguage(result: LookupResult, reading: ScanReading, evidence: ScanEvidence): LookupResult =
+        try {
+            compareLanguages(result, reading, evidence)
+        } catch (e: IOException) {
+            if (result is LookupResult.Found) result else throw e
+        } catch (e: HttpException) {
+            if (result is LookupResult.Found) result else throw e
+        }
+
+    private suspend fun compareLanguages(result: LookupResult, reading: ScanReading, evidence: ScanEvidence): LookupResult {
         val hint = LanguageDetector.hint(evidence.lines)
         if (result is LookupResult.NotFound) return hint?.let { inLanguage(it, reading, evidence) } ?: result
         if (result !is LookupResult.Found || reading.name.isNullOrBlank()) return result
         val best = result.matches.first().card
         if (hint == null && nameFit(best.name, reading, evidence) >= CLOSE_ENOUGH) return result
         fun fit(card: TcgdexCard) = CardScorer.score(card, null, reading, evidence).score
-        val english = notFoundAsNull { api.card(best.id) }?.let(::fit) ?: return result
-        val tried = (if (hint != null) listOf(hint) else CardLanguage.entries - CardLanguage.ENGLISH)
-            .mapNotNull { l -> notFoundAsNull { languages!!.of(l).card(best.id) }?.let { l to it } }
+        // all at once: one after the other took 2 s on the phone's hardest cards
+        val cards = coroutineScope {
+            (listOf(CardLanguage.ENGLISH) + (hint?.let(::listOf) ?: (CardLanguage.entries - CardLanguage.ENGLISH))).map { l ->
+                async { notFoundAsNull { (if (l == CardLanguage.ENGLISH) api else languages!!.of(l)).card(best.id) }?.let { l to it } }
+            }.awaitAll().filterNotNull()
+        }
+        val english = cards.firstOrNull { it.first == CardLanguage.ENGLISH }?.second?.let(::fit) ?: return result
+        val tried = cards.filter { it.first != CardLanguage.ENGLISH }
         val (language, card) = tried.maxByOrNull { (_, card) -> fit(card) } ?: return result
         // the number and HP count the same in every language: what's left is the name and the attacks
         if (fit(card) < english + CLEARLY_BETTER) return result

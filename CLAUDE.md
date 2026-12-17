@@ -210,6 +210,9 @@ and 0 of 1,178 English cards called foreign. English: the lookup as before, no e
 search on TCGdex in that language (`CardLookupRepository.inLanguage`, names and attacks score as printed), then the cards
 are fetched in English for storing. Too little text (`checkLanguage`): English, unless the name read doesn't fit the card
 found (or one word hints at a language); then the card is compared in the other languages and must score ≥ 1 better.
+That costs 6 requests at once (A/B on 120 logged English readings with too little text: same cards found, none called
+foreign, 17 asked); it matters for foreign cards with little text read (33 of 150 have only the name to go by). A failure
+there never loses the card found.
 150 simulated scans of real foreign cards (5% of letters misread, live TCGdex): right card 149, right language 144, the
 rest taken for English. Real cards are still to be scanned. The tray keeps languages apart (`sameCard`), so do merges and
 moves; review and the card page's ⋮ change it; waiting scans keep it. Printed names live in `card_names` (`CardNames`:

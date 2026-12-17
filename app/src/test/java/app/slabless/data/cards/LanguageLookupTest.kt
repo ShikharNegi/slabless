@@ -92,6 +92,14 @@ class LanguageLookupTest {
     }
 
     @Test
+    fun `a card already found stays found when asking the other languages fails`() = runTest {
+        tcgdex.routes["/v2/fr/cards/emc-125"] = 503 to "{}"
+        val found = lookup.lookup(ScanReading(number, "Xyqqwv"), ScanEvidence(listOf("Xyqqwv", "125/197"))) as LookupResult.Found
+        assertThat(found.matches.single().card.id).isEqualTo("emc-125")
+        assertThat(found.language).isEqualTo(CardLanguage.ENGLISH)
+    }
+
+    @Test
     fun `a card not listed in its language is still found by its number`() = runTest {
         tcgdex.routes.keys.removeAll { it.startsWith("/v2/de/") }
         val found = lookup.lookup(ScanReading(number, "Glutgeweih"), germanText) as LookupResult.Found
