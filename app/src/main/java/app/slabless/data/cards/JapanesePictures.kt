@@ -11,6 +11,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import retrofit2.HttpException
 
 /**
@@ -33,10 +34,12 @@ class JapanesePictures @Inject constructor(
 
     /** Keeps matching Japanese cards without a picture as they're stored. Runs for the app's lifetime. */
     suspend fun watch() {
-        dao.observeJapaneseWithoutPicture().collect { ids ->
+        // a newer list replaces one still being worked through (or waited on)
+        dao.observeJapaneseWithoutPicture().collectLatest { ids ->
             for ((i, id) in ids.withIndex()) {
                 if (i > 0) delay(PACING_MS)
-                if (!resolve(id)) return@collect // offline: the next change (or start) tries again
+                // offline (also a locked phone keeping background apps off the network): try again in a while
+                while (!resolve(id)) delay(OFFLINE_RETRY_MS)
             }
         }
     }
@@ -94,6 +97,7 @@ class JapanesePictures @Inject constructor(
 
     companion object {
         private const val PACING_MS = 300L
+        private const val OFFLINE_RETRY_MS = 60_000L
         private const val RETRY_NOT_FOUND_MS = 7L * 24 * 60 * 60 * 1000
         private const val MAX_DETAILS = 4
 
