@@ -125,4 +125,24 @@ class JapaneseLookupTest {
         // Latin names as before
         assertThat(NameSimilarity.score("Sparkmouse", "Sparkmouse ex")).isGreaterThan(0.8)
     }
+
+    @Test
+    fun `the set code as the S24 read it off real cards picks the right set`() {
+        fun set(id: String, total: Int) = app.slabless.data.remote.TcgdexSetBrief("ja@$id", id, app.slabless.data.remote.TcgdexCardCount(total + 30, total))
+        // the real sets sharing these printed totals
+        val of63 = listOf(set("M1L", 63), set("M1S", 63), set("SV9a", 63))
+        val of76 = listOf(set("BW9", 76), set("S3a", 76), set("M6", 76))
+        fun pick(sets: List<app.slabless.data.remote.TcgdexSetBrief>, line: String, number: String) =
+            JapaneseLookup.pickByCode(sets, listOf("Illus. Someone", line), number)?.id
+        // number lines exactly as read (Dec 18, M1L and M6 cards)
+        for (line in listOf("OL 046/063 RR", "DL 046/063 RR", "OL O46/063) RR", "DL 053/063C")) {
+            assertThat(pick(of63, line, line.substringBefore('/').takeLast(3).replace('O', '0'))).isEqualTo("ja@M1L")
+        }
+        for ((line, n) in listOf("JM6002/076 C" to "002", "JM6 023/076 U" to "023", "JMO 023/076 U" to "023", "JM6 061/076 c" to "061")) {
+            assertThat(pick(of76, line, n)).isEqualTo("ja@M6")
+        }
+        // no code read: no guess
+        assertThat(pick(of63, "046/063 RR", "046")).isNull()
+        assertThat(pick(of76, "023/076U", "023")).isNull()
+    }
 }
