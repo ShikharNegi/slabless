@@ -145,4 +145,13 @@ class JapaneseLookupTest {
         assertThat(pick(of63, "046/063 RR", "046")).isNull()
         assertThat(pick(of76, "023/076U", "023")).isNull()
     }
+
+    @Test
+    fun `the previous card's number line doesn't count`() {
+        fun set(id: String, total: Int) = app.slabless.data.remote.TcgdexSetBrief("ja@$id", id, app.slabless.data.remote.TcgdexCardCount(total + 30, total))
+        val of63 = listOf(set("M1L", 63), set("M1S", 63), set("SV9a", 63))
+        // the S24's window at the 014 card's lookup (Dec 18): its own line, and the 053 card's scanned 4 s before
+        val window = listOf("DS o53/063 €", "UL o53/063e", "2025 Pokémon/Nintendo/Creatures/GAME FREAK.", "DL o14/063U", "DL 014/063 U")
+        assertThat(JapaneseLookup.pickByCode(of63, window, "014")?.id).isEqualTo("ja@M1L")
+    }
 }

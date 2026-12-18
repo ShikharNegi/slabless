@@ -74,10 +74,15 @@ class JapaneseLookup(
          * the number glued on behind ("JM6002/076"), and the white-on-black box losing letters ("OL", "DL" for
          * "M1L"). So each read run, without a leading letter and the number, is compared with each code, whole or its
          * end; the closest wins if it's within one letter and closer than every other set. Null: no clear code.
+         * Only the lines with this card's number count (the previous card's may still be in the text window).
          */
         fun pickByCode(sets: List<TcgdexSetBrief>, lines: List<String>, number: String): TcgdexSetBrief? {
             if (sets.isEmpty()) return null
-            val onNumberLine = lines.filter { it.contains(number) || it.contains("/") }.ifEmpty { lines }
+            // only this card's number line: the text window can still hold the previous card's ("DS o53/063" beside
+            // "DL o14/063" tied M1S with M1L); a 0 is often read as "o" or "O"
+            val digits = number.trimStart('0').ifEmpty { "0" }
+            val ownLine = Regex("(?<![0-9])[0oO]*${Regex.escape(digits)}\\s*/")
+            val onNumberLine = lines.filter { ownLine.containsMatchIn(it) }.ifEmpty { lines.filter { "/" in it } }
             val reads = codesIn(onNumberLine).flatMap { t -> variants(t, number) }.filter { it.length >= 2 }.toSet()
             if (reads.isEmpty()) return null
             val distance = sets.associateWith { s -> reads.minOf { r -> codeDistance(r, s.id.substringAfter('@')) } }
