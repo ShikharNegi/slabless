@@ -113,4 +113,18 @@ class CardNameGuesserTest {
         // and through guess(): the label before the name goes, then the mark is split off as before
         assertThat(CardNameGuesser.guess(listOf(TextLine("VSTAR Sparkmouseex", 20, 34)))).isEqualTo("Sparkmouse ex")
     }
+
+    @Test
+    fun `on Japanese cards stage labels and the evolves-from line aren't the name`() {
+        val lines = listOf(
+            TextLine("1進化", top = 20, height = 40),
+            TextLine("ズモモ", top = 22, height = 38),
+            TextLine("HP 100", top = 24, height = 36),
+            TextLine("ポテリスから進化", top = 70, height = 30),
+            TextLine("とびはねる", top = 600, height = 30),
+            TextLine("Q1L 046/063", top = 980, height = 12),
+        )
+        assertThat(CardNameGuesser.guess(lines)).isEqualTo("ズモモ")
+        assertThat(CardNameGuesser.guess(listOf(TextLine("たね", 20, 40), TextLine("ポテリス", 22, 30)))).isEqualTo("ポテリス")
+    }
 }

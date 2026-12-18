@@ -15,7 +15,9 @@ object CardNameGuesser {
             "BASIS|BASE|B.SIC[OA]|PHASE\\s*[12I]|NIVEAU\\s*[12I]|FASE\\s*[12I]|LIVELLO\\s*[12I]|EST.GIO\\s*[12I]|" +
             "DRESSEUR|ENTRENADOR|ALLENATORE|TREINADOR|UNTERST.TZER|PARTIDARIO|AIUTO|APOIADOR|OBJE[TC]T?O?|STRUMENTO|" +
             "STADION|STADE|ESTADIO|EST.DIO|STADIO|ENERGIE|.NERGIE|ENERG.A|SPEZIAL-ENERGIE|.NERGIE SP.CIALE|ENERG.A ESPECIAL|ENERGIA SPECIALE|" +
-            "ENTWICK.*|.VOLUTION DE.*|EVOLUCIONA DE.*|(SI )?EVOLVE DA.*|EVOLUI DE.*)$",
+            "ENTWICK.*|.VOLUTION DE.*|EVOLUCIONA DE.*|(SI )?EVOLVE DA.*|EVOLUI DE.*|" +
+            // Japanese cards: basic, stage 1 / 2, "evolves from …", and the trainer kinds
+            "たね|[12]\\s*進化|.*から進化|グッズ|サポート|スタジアム|ポケモンのどうぐ|トレーナーズ|特殊エネルギー|基本エネルギー)$",
         RegexOption.IGNORE_CASE,
     )
     private val TRAILING_HP = Regex("\\s*(HP|KP|PV|PS)?\\s*\\d{2,3}\\s*(HP|KP|PV|PS)?$", RegexOption.IGNORE_CASE)
