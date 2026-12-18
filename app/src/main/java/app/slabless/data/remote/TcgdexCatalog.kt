@@ -45,6 +45,8 @@ class PrefixedTcgdexApi(private val inner: TcgdexApi, private val prefix: String
     override suspend fun searchByName(filter: String, perPage: Int, localId: String?, hp: String?, setTotal: String?, illustrator: String?) =
         inner.searchByName(filter, perPage, localId, hp, setTotal, illustrator).map { it.tag() }
     override suspend fun setsByCode(filter: String) = inner.setsByCode(filter).map { it.tag() }
+    override suspend fun searchByArt(dexId: String, illustrator: String, hp: String?, perPage: Int) =
+        inner.searchByArt(dexId, illustrator, hp, perPage).map { it.tag() }
     override suspend fun searchInSet(setFilter: String, localId: String, perPage: Int) =
         inner.searchInSet(bareFilter(setFilter), localId, perPage).map { it.tag() }
 }
@@ -66,6 +68,8 @@ class RoutingTcgdexApi(private val english: TcgdexApi, private val japanese: Tcg
     override suspend fun searchByName(filter: String, perPage: Int, localId: String?, hp: String?, setTotal: String?, illustrator: String?) =
         english.searchByName(filter, perPage, localId, hp, setTotal, illustrator)
     override suspend fun setsByCode(filter: String) = english.setsByCode(filter)
+    override suspend fun searchByArt(dexId: String, illustrator: String, hp: String?, perPage: Int) =
+        english.searchByArt(dexId, illustrator, hp, perPage)
     override suspend fun searchInSet(setFilter: String, localId: String, perPage: Int) =
         forFilter(setFilter).searchInSet(setFilter, localId, perPage)
 }

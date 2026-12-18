@@ -127,6 +127,7 @@ class CardPageViewModelTest {
             ),
             app.slabless.data.trade.TradeRepository(db, collection, clock),
             app.slabless.data.cards.ReprintPictures(api, db, clock),
+            app.slabless.data.cards.JapanesePictures(api, db, clock),
             app.slabless.data.cards.CardNames(db, tcgdex.languages()),
         )
 

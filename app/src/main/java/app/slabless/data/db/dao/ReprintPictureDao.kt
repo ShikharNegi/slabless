@@ -25,6 +25,13 @@ interface ReprintPictureDao {
     )
     suspend fun applyToCards()
 
+    /** Japanese cards ("ja@…") TCGdex has no picture for that haven't been matched to an English printing yet. */
+    @Query(
+        "SELECT id FROM cards WHERE id LIKE 'ja@%' AND image_small_url IS NULL AND image_large_url IS NULL " +
+            "AND id NOT IN (SELECT card_id FROM reprint_pictures)",
+    )
+    fun observeJapaneseWithoutPicture(): kotlinx.coroutines.flow.Flow<List<String>>
+
     /** Same for the set pages' card lists (replaced weekly). */
     @Query(
         "UPDATE set_cards SET stand_in_picture = (SELECT image FROM reprint_pictures r WHERE r.card_id = set_cards.card_id) " +

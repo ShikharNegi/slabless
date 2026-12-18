@@ -35,6 +35,7 @@ class SlablessApp : Application(), Configuration.Provider {
     @Inject lateinit var cardLinker: PreGradeCardLinker
     @Inject lateinit var ownPictures: OwnCardPictures
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
+    @Inject lateinit var japanesePictures: app.slabless.data.cards.JapanesePictures
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
@@ -63,5 +64,7 @@ class SlablessApp : Application(), Configuration.Provider {
             ownPictures.cleanUp()
             ownPictures.adoptPreGradePictures()
         }
+        // Japanese cards TCGdex has no picture of: their English printing's picture, once it's out
+        appScope.launch { japanesePictures.watch() }
     }
 }

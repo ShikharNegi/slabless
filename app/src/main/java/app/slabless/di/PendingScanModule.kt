@@ -1,5 +1,7 @@
 package app.slabless.di
 
+import app.slabless.data.batch.OwnScanPictureKeeper
+import app.slabless.data.batch.ScanPictureKeeper
 import app.slabless.data.cards.CardLookup
 import app.slabless.data.cards.CardLookupRepository
 import app.slabless.data.cards.CoilPictureCheck
@@ -22,4 +24,7 @@ abstract class PendingScanModule {
 
     @Binds
     abstract fun bindPictureCheck(impl: CoilPictureCheck): PictureCheck
+
+    @Binds
+    abstract fun bindScanPictureKeeper(impl: OwnScanPictureKeeper): ScanPictureKeeper
 }

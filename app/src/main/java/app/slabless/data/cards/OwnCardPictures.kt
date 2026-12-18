@@ -18,6 +18,9 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.opencv.android.OpenCVLoader
+import app.slabless.scan.GrayFrame
+import org.opencv.core.Core
+import org.opencv.core.Mat
 import org.opencv.imgcodecs.Imgcodecs
 
 /** A photo turned into a card picture, waiting for "Use this picture". */
@@ -109,6 +112,54 @@ class OwnCardPictures internal constructor(
         }
     }
 
+    /**
+     * The scan's camera frame as the picture of [cardId], when the card has no picture at all (TCGdex's, one of the
+     * user's, or an English printing's standing in): the card found in the frame and straightened, as from a photo.
+     * Named [SCAN_PREFIX]…: a picture found later (`JapanesePictures`) replaces it, one the user chose never. False
+     * when the card has a picture or wasn't found in the frame.
+     */
+    suspend fun fromScan(cardId: String, frame: GrayFrame): Boolean {
+        val card = cards.getById(cardId) ?: return false
+        if (card.imageSmallUrl != null || card.imageLargeUrl != null || card.ownPicture != null || card.standInPicture != null) return false
+        val bytes = withContext(Dispatchers.Default) {
+            ensureOpenCv()
+            val bgr = frame.toBgr() ?: return@withContext null
+            val upright = Mat()
+            try {
+                when (frame.rotationDegrees) {
+                    90 -> Core.rotate(bgr, upright, Core.ROTATE_90_CLOCKWISE)
+                    180 -> Core.rotate(bgr, upright, Core.ROTATE_180)
+                    270 -> Core.rotate(bgr, upright, Core.ROTATE_90_COUNTERCLOCKWISE)
+                    else -> bgr.copyTo(upright)
+                }
+                val side = SideAnalyzer().apply { offer(upright) }.finish()
+                try {
+                    side.bestWarps.firstOrNull()?.let { warp ->
+                        CardPictureCrop.card(warp, CardGeometry.MARGIN_PX).let { c -> try { CardPictureCrop.jpeg(c) } finally { c.release() } }
+                    }
+                } finally {
+                    side.release()
+                }
+            } finally {
+                bgr.release()
+                upright.release()
+            }
+        } ?: return false
+        return withContext(io) {
+            val name = SCAN_PREFIX + newName(cardId)
+            dir.mkdirs()
+            file(name).writeBytes(bytes)
+            // the user may have added one meanwhile
+            if (cards.getById(cardId)?.ownPicture == null) {
+                cards.setOwnPicture(cardId, name)
+                true
+            } else {
+                file(name).delete()
+                false
+            }
+        }
+    }
+
     /** Finds the card in a photo and straightens it, like Check a photo does; the result waits in the cache. */
     suspend fun prepare(photo: Uri): PreparedPicture {
         val picture = loader.load(photo) ?: return PreparedPicture.Unreadable
@@ -182,5 +233,7 @@ class OwnCardPictures internal constructor(
         private const val PREVIEW_DIR = "card-picture-preview"
         /** `cards.own_picture` when the user removed their picture. */
         const val REMOVED = ""
+        /** A picture taken from a scan's camera frame ([fromScan]): a better one found later replaces it. */
+        const val SCAN_PREFIX = "scan-"
     }
 }

@@ -122,6 +122,8 @@ class ScanBatchRepository @Inject constructor(
     private val pictures: PictureCheck = PictureCheck.NONE,
     /** Null in tests that don't need it. */
     private val names: CardNames? = null,
+    /** Keeps the scan's camera frame as the picture of a card that has none (cards TCGdex has no picture of). */
+    private val scanPictures: ScanPictureKeeper = ScanPictureKeeper.NONE,
 ) {
     private val dao = db.scanBatchDao()
     // Scans, retries and edits read-then-write rows; one at a time so a merge never misses a row.
@@ -153,6 +155,10 @@ class ScanBatchRepository @Inject constructor(
                     val byId = result.matches.associateBy { it.card.id }
                     val matches = verdict?.order?.mapNotNull(byId::get) ?: result.matches
                     val outcome = mutex.withLock { storeFound(reading, matches, result.closest, verdict?.picked, result.language) }
+                    // one card, no picture anywhere: the camera's view of it is better than none
+                    if (frame != null && outcome is BatchScanOutcome.Added && !outcome.entry.needsPick) {
+                        outcome.entry.chosen?.card?.takeIf { it.smallPicture == null }?.let { scanPictures.keep(it.id, frame) }
+                    }
                     // as a pick by hand: a printing offered from a name's list has no prices or versions yet
                     verdict?.picked?.let { lookup.completeDetails(it) }
                     outcome

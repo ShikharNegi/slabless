@@ -236,6 +236,7 @@ fun CardPageContent(
                         shape = RoundedCornerShape(8.dp),
                         contentDescription = when {
                             card.showsOwnPicture -> "Your picture of the card. Tap to enlarge"
+                            card.showsStandIn && card.isJapanese -> "Picture of the English printing. Tap to enlarge"
                             card.showsStandIn -> "Picture of the original printing. Tap to enlarge"
                             else -> "Card image. Tap to enlarge"
                         },
@@ -246,7 +247,7 @@ fun CardPageContent(
                     )
                     if (card.showsStandIn) {
                         // a reprint shown with its original's picture: say so, and let the user add their own
-                        Text("Original printing's picture", style = MaterialTheme.typography.labelMedium, color = colors.mutedText, modifier = Modifier.padding(top = 4.dp))
+                        Text(if (card.isJapanese) "English printing's picture" else "Original printing's picture", style = MaterialTheme.typography.labelMedium, color = colors.mutedText, modifier = Modifier.padding(top = 4.dp))
                         if (onAddPicture != null) {
                             TextButton(
                                 onClick = onAddPicture,

@@ -99,6 +99,7 @@ class CardPageViewModel @Inject constructor(
     private val pictures: OwnCardPictures,
     private val trades: TradeRepository,
     private val reprintPictures: ReprintPictures,
+    private val japanesePictures: app.slabless.data.cards.JapanesePictures,
     private val names: CardNames,
 ) : ViewModel() {
 
@@ -172,6 +173,8 @@ class CardPageViewModel @Inject constructor(
             fetch.value = refresh.ensureFresh(cardId)
             // a Classic Collection reprint with no picture: its original's stands in (looked up once)
             reprintPictures.resolveCard(cardId)
+            // a Japanese card with no picture: its English printing's
+            japanesePictures.resolveCard(cardId)
         }
     }
 

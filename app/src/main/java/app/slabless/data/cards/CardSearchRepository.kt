@@ -173,7 +173,7 @@ class CardSearchRepository @Inject constructor(
             val total = set.printedTotal?.takeUnless { set.id in CollectorNumberFormat.PROMO_SETS }
             val stored = cached[c.cardId]
             SearchHit(
-                cardId = c.cardId, name = if (c.showsStandIn) reprintName(c.name) else c.name, setName = set.name, setCode = set.abbreviation,
+                cardId = c.cardId, name = if (c.showsStandIn && !c.cardId.startsWith("ja@")) reprintName(c.name) else c.name, setName = set.name, setCode = set.abbreviation,
                 number = CollectorNumberFormat.display(c.localId, total),
                 imageUrl = c.picture,
                 priceCents = stored?.latestPriceCents, priceCurrency = stored?.latestPriceCurrency,

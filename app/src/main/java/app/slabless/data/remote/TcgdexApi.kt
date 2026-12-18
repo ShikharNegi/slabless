@@ -50,6 +50,18 @@ interface TcgdexApi {
         @Query("illustrator") illustrator: String? = null,
     ): List<TcgdexCardBrief>
 
+    /**
+     * Cards with the same art as another catalogue's card: same creature ([dexId] "eq:303"), artist and HP. Used to
+     * borrow a picture for a Japanese card TCGdex has none of (see `JapanesePictures`).
+     */
+    @GET("cards")
+    suspend fun searchByArt(
+        @Query("dexId") dexId: String,
+        @Query("illustrator") illustrator: String,
+        @Query("hp") hp: String? = null,
+        @Query("pagination:itemsPerPage") perPage: Int = 20,
+    ): List<TcgdexCardBrief>
+
     /** Sets by the code printed on their cards ([filter] e.g. "eq:CRI"). */
     @GET("sets")
     suspend fun setsByCode(@Query("abbreviation.official") filter: String): List<TcgdexSetBrief>
@@ -165,6 +177,8 @@ data class TcgdexCard(
     val abilities: List<TcgdexAttack> = emptyList(),
     /** A trainer's or energy's text. */
     val effect: String? = null,
+    /** The creatures' national numbers (empty for trainers and energies): the same in every catalogue. */
+    val dexId: List<Int> = emptyList(),
 )
 
 @Serializable

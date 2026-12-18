@@ -252,7 +252,9 @@ Last tidied: 2 Dec 2026.
       name guesser's Japanese labels. **S24 test, Dec 18** (`F:/Slabless/scan-frames/s24-dec18-ja2`): 6 of the 7 photo
       cards found at once by set code + number; the 7th offered 3 sets (the previous card's misread code was still in
       the text window: fixed, 00a603f, installed on the S24, not re-scanned). Japanese reader ~100 ms a frame (probe
-      ~57 ms) on the S24. The set code box reads badly ("JM6", "OL" for M1L: handled). Left: re-scan the 014 card; merge
+      ~57 ms) on the S24. The set code box reads badly ("JM6", "OL" for M1L: handled). Rescan of all 7: all found.
+      Pictures (no TCGdex ones for M1L / M6): English printing's picture where there is one (the 4 M1L cards), else the
+      scan's camera frame (the 3 M6 cards: they need scanning once more, the earlier frames weren't kept). Left: merge
       to main once the owner is happy; waiting scans retried without the text lose the set code (number only: every
       set printing that total is offered); online search by a Japanese name; check that the trade picture and the PDF
       draw Japanese names (Inter has no Japanese letters; Android should fall back to a system font).

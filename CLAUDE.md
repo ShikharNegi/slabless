@@ -238,6 +238,16 @@ I/L/1), then that number in each (no code: each set's card, M1L and M1S both pri
 digits). A Japanese card's name is Japanese (TCGdex has no English one); copies of it can only be Japanese
 (`CardLanguage.choicesFor`). Simplified Chinese cards (owner's CSV10C) can't be supported: TCGdex lists the zh-cn sets
 but no cards in them (checked Dec 18).
+Japanese pictures (Dec 18: TCGdex has none for the newest Japanese sets, M1L / M6; older ones like SV9 have them):
+`JapanesePictures` borrows the English printing's (same art: `searchByArt` = same creature number (`dexId`), artist
+and HP; several → the one on the same side of its set's printed total) into `reprint_pictures` / `stand_in_picture`
+like an anniversary reprint, but the name stays ("(reprint)" only for English cards) and the card page says "English
+printing's picture". Matched as Japanese cards are stored (`watch`, app start) and when a card page opens; not found →
+asked again after a week (the English set may not be out). Fallback for any card with no picture at all (Japanese or
+not, e.g. MEP promos): a scan that adds exactly one such card keeps the camera frame it was recognised in
+(`ScanPictureKeeper` → `OwnCardPictures.fromScan`: the frame turned upright by its `rotationDegrees`, the card found
+and straightened as for a photo) as its own picture, named "scan-…"; an English printing found later replaces a
+"scan-…" picture, never one the user chose. The camera frame is 720p, so these are softer than TCGdex's.
 Two-half cards ("… & … LEGEND", `TwoHalfCards`; two cards that make one picture, Dec 15): their text runs sideways. ML Kit reads
 it anyway (no second, turned read needed: checked on the logged S24 frames), but a sideways line's box is as tall as the line is
 long, so the name guesser took attack text for the name ("not found"). Now the words before LEGEND on any line are the name

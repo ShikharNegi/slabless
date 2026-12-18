@@ -184,4 +184,37 @@ class OwnCardPicturesTest {
         pictures.cleanUp()
         assertThat(db.cardDao().getById("mep-005")!!.ownPicture).isNull()
     }
+
+    /** A camera frame as CameraX gives it: the card photo turned sideways (sensor landscape), in YUV with half-size chroma. */
+    private fun sidewaysFrame(): app.slabless.scan.GrayFrame {
+        val upright = SyntheticCard.photo(SyntheticCard.flat(SyntheticCard.Borders(2.5, 2.5, 2.5, 2.5)))
+        val sideways = Mat().also { org.opencv.core.Core.rotate(upright, it, org.opencv.core.Core.ROTATE_90_COUNTERCLOCKWISE) }
+        val ycrcb = Mat().also { org.opencv.imgproc.Imgproc.cvtColor(sideways, it, org.opencv.imgproc.Imgproc.COLOR_BGR2YCrCb) }
+        val planes = ArrayList<Mat>().also { org.opencv.core.Core.split(ycrcb, it) }
+        fun bytes(m: Mat) = ByteArray(m.rows() * m.cols()).also { m.get(0, 0, it) }
+        fun half(m: Mat) = Mat().also { org.opencv.imgproc.Imgproc.resize(m, it, org.opencv.core.Size((m.cols() + 1) / 2.0, (m.rows() + 1) / 2.0)) }
+        return app.slabless.scan.GrayFrame(
+            sideways.cols(), sideways.rows(), bytes(planes[0]), u = bytes(half(planes[2])), v = bytes(half(planes[1])), rotationDegrees = 90,
+        )
+    }
+
+    @Test
+    fun `a scanned card with no picture gets the camera's view of it, upright and cut to the card`() = runTest {
+        db.cardDao().insertIfAbsent(promo)
+        assertThat(pictures.fromScan("mep-005", sidewaysFrame())).isTrue()
+        val name = db.cardDao().getById("mep-005")!!.ownPicture!!
+        assertThat(name).startsWith(OwnCardPictures.SCAN_PREFIX)
+        val saved = stored(name)
+        // portrait, the card's own shape (63 x 88)
+        assertThat(saved.height().toDouble() / saved.width()).isWithin(0.05).of(88.0 / 63.0)
+    }
+
+    @Test
+    fun `a scan never replaces a picture the card has`() = runTest {
+        db.cardDao().insertIfAbsent(promo.copy(ownPicture = "mine.jpg"))
+        assertThat(pictures.fromScan("mep-005", sidewaysFrame())).isFalse()
+        db.cardDao().insertIfAbsent(card("s1-7", setId = "s1", number = "7"))
+        assertThat(pictures.fromScan("s1-7", sidewaysFrame())).isFalse()
+        assertThat(db.cardDao().getById("mep-005")!!.ownPicture).isEqualTo("mine.jpg")
+    }
 }

@@ -18,7 +18,15 @@ import org.opencv.imgproc.Imgproc
  * [v]: its colour at half size each way (the camera's chroma planes), for the anniversary stamp's yellow
  * ([StampCheck]); null when not copied.
  */
-class GrayFrame(val width: Int, val height: Int, val bytes: ByteArray, val u: ByteArray? = null, val v: ByteArray? = null) {
+class GrayFrame(
+    val width: Int,
+    val height: Int,
+    val bytes: ByteArray,
+    val u: ByteArray? = null,
+    val v: ByteArray? = null,
+    /** How far to turn the frame (clockwise) to see it upright, as CameraX reports it. */
+    val rotationDegrees: Int = 0,
+) {
     fun toMat(): Mat = Mat(height, width, CvType.CV_8UC1).also { it.put(0, 0, bytes) }
 
     /** The frame in colour (BGR), or null without its chroma planes. */

@@ -147,7 +147,7 @@ object SetProgress {
             list.forEach { c ->
                 val mine = byCard[c.cardId].orEmpty()
                 tiles += SetTile(
-                    c.cardId, label(c.localId, total), if (c.showsStandIn) reprintName(c.name) else c.name,
+                    c.cardId, label(c.localId, total), if (c.showsStandIn && !c.cardId.startsWith("ja@")) reprintName(c.name) else c.name,
                     mine.firstOrNull()?.imageUrl ?: c.picture,
                     mine.sumOf { it.quantity }, total == null || numberInSet(c.localId, total) != null,
                 )

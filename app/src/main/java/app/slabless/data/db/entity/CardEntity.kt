@@ -58,7 +58,10 @@ data class CardEntity(
     val showsStandIn: Boolean get() = imageSmallUrl == null && imageLargeUrl == null && ownPictureFile == null && standInPicture != null
 
     /** The name as shown: "(reprint)" added while the original's picture stands in, so the two aren't mistaken. */
-    val displayName: String get() = if (showsStandIn) reprintName(name) else name
+    val displayName: String get() = if (showsStandIn && !isJapanese) reprintName(name) else name
+
+    /** From TCGdex's Japanese catalogue (`TcgdexCatalog`): a stand-in picture is the English printing's. */
+    val isJapanese: Boolean get() = id.startsWith("ja@")
 
     /** True while the card shows the user's own picture (TCGdex has none). */
     val showsOwnPicture: Boolean get() = imageSmallUrl == null && imageLargeUrl == null && ownPictureFile != null
