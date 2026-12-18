@@ -83,6 +83,8 @@ androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", versi
 androidx-camera-video = { module = "androidx.camera:camera-video", version.ref = "camerax" }
 androidx-camera-compose = { module = "androidx.camera:camera-compose", version.ref = "camerax" }
 mlkit-text-recognition = { module = "com.google.mlkit:text-recognition", version.ref = "mlkitTextRecognition" }
+# bundled (works offline): kana and Latin, for Japanese cards
+mlkit-text-recognition-japanese = { module = "com.google.mlkit:text-recognition-japanese", version.ref = "mlkitTextRecognition" }
 opencv = { module = "org.opencv:opencv", version.ref = "opencv" }
 # Desktop OpenCV (Linux/macOS/Windows natives) so the grading pipeline runs in plain JVM tests.
 opencv-desktop = { module = "org.openpnp:opencv", version.ref = "opencvDesktop" }

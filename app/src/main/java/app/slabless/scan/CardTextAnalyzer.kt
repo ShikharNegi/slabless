@@ -15,6 +15,8 @@ import com.google.mlkit.vision.text.TextRecognizer
  */
 class CardTextAnalyzer(
     private val recognizer: TextRecognizer,
+    /** The Japanese reader (kana and Latin), tried now and then ([ReaderChoice]); null: Latin only. */
+    private val japanese: TextRecognizer? = null,
     private val onReading: (ScanReading) -> Unit,
     /** Every line read, for checking candidates against the whole card ([ScanEvidence]). */
     private val onLines: (List<TextLine>) -> Unit = {},
@@ -22,14 +24,23 @@ class CardTextAnalyzer(
     private val onPicture: (GrayFrame) -> Unit = {},
 ) : ImageAnalysis.Analyzer {
 
+    private val choice = ReaderChoice()
+
     @OptIn(ExperimentalGetImage::class)
     override fun analyze(image: ImageProxy) {
         val media = image.image ?: run { image.close(); return }
         val input = InputImage.fromMediaImage(media, image.imageInfo.rotationDegrees)
-        recognizer.process(input)
+        val reader = if (japanese == null) ReaderChoice.Reader.LATIN else choice.next()
+        val started = System.nanoTime()
+        (if (reader == ReaderChoice.Reader.LATIN) recognizer else japanese!!).process(input)
             .addOnSuccessListener { text ->
-                val reading = toReading(text)
                 val lines = linesOf(text)
+                val isJapanese = LanguageDetector.isJapanese(lines.map { it.text })
+                if (DebugScanLog.enabled && reader != ReaderChoice.Reader.LATIN) {
+                    DebugScanLog.note("reader $reader ${(System.nanoTime() - started) / 1_000_000} ms, japanese=$isJapanese")
+                }
+                if (!choice.read(reader, isJapanese)) return@addOnSuccessListener
+                val reading = toReading(text)
                 onLines(lines)
                 if (lines.isNotEmpty()) runCatching { onPicture(grayOf(image)) }
                 if (DebugScanLog.enabled && DebugScanLog.frame(lines, reading)) {

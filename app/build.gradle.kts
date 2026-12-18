@@ -163,6 +163,7 @@ dependencies {
     // Image processing for pre-grading (card detection, perspective warp, measurements).
     implementation(libs.opencv)
     implementation(libs.mlkit.text.recognition)
+    implementation(libs.mlkit.text.recognition.japanese)
 
     // the floating bar's frosted glass: blurs the screen behind it (Android 12+)
     implementation(libs.haze)

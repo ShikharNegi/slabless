@@ -24,6 +24,7 @@ import app.slabless.scan.GrayFrame
 import app.slabless.scan.ScanReading
 import app.slabless.scan.TextLine
 import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.util.concurrent.Executors
 import com.google.common.util.concurrent.ListenableFuture
@@ -64,6 +65,8 @@ fun CardCamera(
         val provider = ProcessCameraProvider.getInstance(context).await(ContextCompat.getMainExecutor(context))
         val preview = Preview.Builder().build().apply { setSurfaceProvider { surfaceRequest = it } }
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        // Japanese cards: kana can't be read by the Latin reader (CardTextAnalyzer decides which frame goes where)
+        val japanese = TextRecognition.getClient(JapaneseTextRecognizerOptions.Builder().build())
         val executor = Executors.newSingleThreadExecutor()
         val analysis = ImageAnalysis.Builder()
             // Small print needs a decent resolution; 720p keeps OCR fast enough.
@@ -76,7 +79,7 @@ fun CardCamera(
             )
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .build()
-            .apply { setAnalyzer(executor, CardTextAnalyzer(recognizer, onReading = { currentOnReading(it) }, onLines = { currentOnLines(it) }, onPicture = { currentOnPicture(it) })) }
+            .apply { setAnalyzer(executor, CardTextAnalyzer(recognizer, japanese, onReading = { currentOnReading(it) }, onLines = { currentOnLines(it) }, onPicture = { currentOnPicture(it) })) }
         try {
             provider.unbindAll()
             camera = provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
@@ -84,6 +87,7 @@ fun CardCamera(
         } finally {
             provider.unbindAll()
             recognizer.close()
+            japanese.close()
             executor.shutdown()
             camera = null
         }
