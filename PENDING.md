@@ -249,12 +249,15 @@ Last tidied: 2 Dec 2026.
       always the English one; there's one price for all languages (TCGdex has no price per language).
 - [ ] **Japanese cards** (branch `lang/japanese`, Dec 18): lookup (`JapaneseLookup`, "ja@" ids), the bundled Japanese
       reader (`ReaderChoice`: one frame in 8 tried in Japanese, all frames once kana is seen; +2 MB of models) and the
-      name guesser's Japanese labels are done and unit-tested; nothing checked on a phone yet. **Owner: install
-      `F:/Slabless/test-builds/slabless-japanese-600c4b1.apk` on the S24 and scan the 7 photo cards**
-      (`F:/Slabless/scan-frames/asian-photos`), then send `debug-scans/`: it logs each Japanese read's time (decides
-      whether it can run more often) and what was read. Left: waiting scans retried without the text lose the set code
-      (number only: every set printing that total is offered); online search by a Japanese name; check that the trade
-      picture and the PDF draw Japanese names (Inter has no Japanese letters; Android should fall back to a system font).
+      name guesser's Japanese labels. **S24 test, Dec 18** (`F:/Slabless/scan-frames/s24-dec18-ja2`): 6 of the 7 photo
+      cards found at once by set code + number; the 7th offered 3 sets (the previous card's misread code was still in
+      the text window: fixed, 00a603f, installed on the S24, not re-scanned). Japanese reader ~100 ms a frame (probe
+      ~57 ms) on the S24. The set code box reads badly ("JM6", "OL" for M1L: handled). Left: re-scan the 014 card; merge
+      to main once the owner is happy; waiting scans retried without the text lose the set code (number only: every
+      set printing that total is offered); online search by a Japanese name; check that the trade picture and the PDF
+      draw Japanese names (Inter has no Japanese letters; Android should fall back to a system font).
+- [ ] Seen in the same S24 log (02:33, not Japanese): a German "Mega Glurak ex" read by name only (no number) came out
+      "not found" six times in a row. Worth a look with the European-language lookup.
 - [ ] **Simplified Chinese cards** (owner has some, set CSV10C): TCGdex lists zh-cn sets but no cards in them (Dec 18), so
       they can't be looked up. Owner to decide: manual entry (name typed, own photo, no price) or wait for TCGdex.
 - [ ] Pre-grade link of anniversary reprints (any, not just halves): with the number read it links to the **original** (TCGdex
