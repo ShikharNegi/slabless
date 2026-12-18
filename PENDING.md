@@ -247,12 +247,14 @@ Last tidied: 2 Dec 2026.
 - [ ] Other languages, not done: pre-grades read a card's number and name without its language (a foreign name may end in "pick
       which card"); 93 cards TCGdex lists in French only have no English entry, so they aren't found; the card picture is
       always the English one; there's one price for all languages (TCGdex has no price per language).
-- [ ] **Japanese cards** (in progress, branch `lang/japanese`, Dec 18): lookup done (`JapaneseLookup`, "ja@" ids, see
-      CLAUDE.md). Left: the Japanese text reader in the scanner (bundled ML Kit, size to measure; time per frame on the
-      S24 to decide always-on vs triggered); the name guesser's Japanese labels (たね, 1進化, 2進化); waiting scans retried
-      without the text read lose the set code (number only: every set printing that total is offered); search by a
-      Japanese name online; a check that the trade picture and PDF draw Japanese names. Then **owner: scan the 7 photo
-      cards** (`F:/Slabless/scan-frames/asian-photos`).
+- [ ] **Japanese cards** (branch `lang/japanese`, Dec 18): lookup (`JapaneseLookup`, "ja@" ids), the bundled Japanese
+      reader (`ReaderChoice`: one frame in 8 tried in Japanese, all frames once kana is seen; +2 MB of models) and the
+      name guesser's Japanese labels are done and unit-tested; nothing checked on a phone yet. **Owner: install
+      `F:/Slabless/test-builds/slabless-japanese-600c4b1.apk` on the S24 and scan the 7 photo cards**
+      (`F:/Slabless/scan-frames/asian-photos`), then send `debug-scans/`: it logs each Japanese read's time (decides
+      whether it can run more often) and what was read. Left: waiting scans retried without the text lose the set code
+      (number only: every set printing that total is offered); online search by a Japanese name; check that the trade
+      picture and the PDF draw Japanese names (Inter has no Japanese letters; Android should fall back to a system font).
 - [ ] **Simplified Chinese cards** (owner has some, set CSV10C): TCGdex lists zh-cn sets but no cards in them (Dec 18), so
       they can't be looked up. Owner to decide: manual entry (name typed, own photo, no price) or wait for TCGdex.
 - [ ] Pre-grade link of anniversary reprints (any, not just halves): with the number read it links to the **original** (TCGdex
