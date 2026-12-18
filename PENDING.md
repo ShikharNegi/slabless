@@ -258,8 +258,6 @@ Last tidied: 2 Dec 2026.
       to main once the owner is happy; waiting scans retried without the text lose the set code (number only: every
       set printing that total is offered); online search by a Japanese name; check that the trade picture and the PDF
       draw Japanese names (Inter has no Japanese letters; Android should fall back to a system font).
-- [ ] Seen in the same S24 log (02:33, not Japanese): a German "Mega Glurak ex" read by name only (no number) came out
-      "not found" six times in a row. Worth a look with the European-language lookup.
 - [ ] **Simplified Chinese cards** (owner has some, set CSV10C): TCGdex lists zh-cn sets but no cards in them (Dec 18), so
       they can't be looked up. Owner to decide: manual entry (name typed, own photo, no price) or wait for TCGdex.
 - [ ] Pre-grade link of anniversary reprints (any, not just halves): with the number read it links to the **original** (TCGdex
