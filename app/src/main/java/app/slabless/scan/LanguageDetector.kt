@@ -73,6 +73,8 @@ object LanguageDetector {
 
     /** The language of a card with these lines on it; null when there isn't enough text to tell. */
     fun detect(lines: List<String>): CardLanguage? {
+        // Japanese cards print their stage, attacks and rules in kana, which no other language here uses
+        if (isJapanese(lines)) return CardLanguage.JAPANESE
         val found = counts(lines)
         val box = lines.firstNotNullOfOrNull { BOX.find(it) }?.let { CardLanguage.ofCode(it.groupValues[1]) }
         val (best, most) = found.entries.maxByOrNull { it.value } ?: return box
@@ -87,6 +89,15 @@ object LanguageDetector {
 
     /** A language the text hints at (one word of it, none of any other), for a card [detect] can't decide. */
     fun hint(lines: List<String>): CardLanguage? = counts(lines).keys.singleOrNull()?.takeIf { it != CardLanguage.ENGLISH }
+
+    /**
+     * Japanese: at least [MIN_KANA] hiragana or katakana read. A Japanese card has dozens (stage "たね", attack names,
+     * rules); a stray OCR misread of Latin text gives none. Kanji alone (Chinese cards) doesn't count.
+     */
+    fun isJapanese(lines: List<String>): Boolean =
+        lines.sumOf { line -> line.count { it in '\u3041'..'\u30FA' } } >= MIN_KANA
+
+    private const val MIN_KANA = 4
 
     private fun counts(lines: List<String>): Map<CardLanguage, Int> {
         val read = lines.flatMap { plain(it).split(NOT_LETTERS) }.toSet()

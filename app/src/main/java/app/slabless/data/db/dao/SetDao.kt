@@ -13,7 +13,8 @@ interface SetDao {
     @Query("SELECT * FROM sets WHERE id = :id")
     suspend fun getById(id: String): SetEntity?
 
-    @Query("SELECT * FROM sets WHERE printed_total = :printedTotal ORDER BY id")
+    // Japanese sets ("ja@…", TcgdexCatalog) are stored too, for their cards: never offered to an English number
+    @Query("SELECT * FROM sets WHERE printed_total = :printedTotal AND id NOT LIKE 'ja@%' ORDER BY id")
     suspend fun findByPrintedTotal(printedTotal: Int): List<SetEntity>
 
     /**

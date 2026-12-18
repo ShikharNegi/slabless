@@ -83,7 +83,8 @@ class CardTextAnalyzer(
 
         fun linesOf(text: Text): List<TextLine> = text.textBlocks.flatMap { it.lines }.mapNotNull { line ->
             val box = line.boundingBox ?: return@mapNotNull null
-            TextLine(line.text, box.top, box.height())
+            // full-width digits and slashes (the Japanese reader gives "０４６／０６３") as plain ones
+            TextLine(java.text.Normalizer.normalize(line.text, java.text.Normalizer.Form.NFKC), box.top, box.height())
         }
     }
 }

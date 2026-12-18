@@ -1,6 +1,10 @@
 package app.slabless.testing
 
+import app.slabless.data.db.entity.CardLanguage
+import app.slabless.data.remote.PrefixedTcgdexApi
+import app.slabless.data.remote.RoutingTcgdexApi
 import app.slabless.data.remote.TcgdexApi
+import app.slabless.data.remote.TcgdexCatalog
 import app.slabless.data.remote.TcgdexLanguages
 import app.slabless.di.NetworkModule
 import mockwebserver3.Dispatcher
@@ -35,13 +39,18 @@ class FakeTcgdex : AutoCloseable {
     }
 
 
-    fun api(): TcgdexApi =
-        NetworkModule.createTcgdexApi(NetworkModule.createOkHttp(cacheDir = null), server.url("/v2/en/").toString())
+    /** As the app has it: English, with cards and sets of Japanese ids ("ja@…") asked of the Japanese catalogue. */
+    fun api(): TcgdexApi = RoutingTcgdexApi(raw("en"), japanese())
 
-    /** The other languages; their routes are keyed by the whole path ("/v2/de/cards/s1-7"). */
+    /** The other languages; their routes are keyed by the whole path ("/v2/de/cards/s1-7", "/v2/ja/sets/Q1L"). */
     fun languages() = TcgdexLanguages { language ->
-        NetworkModule.createTcgdexApi(NetworkModule.createOkHttp(cacheDir = null), server.url("/v2/${language.code}/").toString())
+        if (language == CardLanguage.JAPANESE) japanese() else raw(language.code)
     }
+
+    private fun japanese(): TcgdexApi = PrefixedTcgdexApi(raw("ja"), TcgdexCatalog.JAPANESE_PREFIX)
+
+    private fun raw(code: String): TcgdexApi =
+        NetworkModule.createTcgdexApi(NetworkModule.createOkHttp(cacheDir = null), server.url("/v2/$code/").toString())
 
     override fun close() = server.close()
 

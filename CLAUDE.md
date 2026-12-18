@@ -224,6 +224,20 @@ rest taken for English. Real cards are still to be scanned. The tray keeps langu
 moves; review and the card page's ⋮ change it; waiting scans keep it. Printed names live in `card_names` (`CardNames`:
 filled by lookups, language changes, and the daily price job for copies added offline); local search matches them, online
 search tries the other languages one by one only when English finds nothing. `LanguageChip` marks everything not English.
+Japanese cards (Dec 18, owner's cards from M1L / M6): not translations but TCGdex's own catalogue (`/v2/ja/`: other sets,
+ids and Cardmarket prices, no English twin, mostly no pictures), so `CardLanguage.JAPANESE` is `ownCatalog` and left out
+of `TRANSLATIONS` (the European language checks and searches never ask Japanese). Stored ids carry `TcgdexCatalog`'s
+"ja@" ("ja@M1L-046", set "ja@M1L"; "@" because ids end up in file names, backups and routes): `PrefixedTcgdexApi` takes it
+off requests and puts it on every id answered, and the injected `TcgdexApi` is a `RoutingTcgdexApi` (a card or set by a
+"ja@" id goes to Japanese), so price refresh, card pages, set pages and details need no change. `SetDao.findByPrintedTotal`
+leaves "ja@" sets out (they're stored for their cards' sets): an English "46/63" can't find a Japanese set. Kana read
+(≥4) → `LanguageDetector` says Japanese (kanji alone doesn't: Chinese) → `JapaneseLookup`: the Japanese sets printing the
+total read, narrowed by the set code read (printed in a box before the number, = TCGdex's set id; `sameCode` folds O/0,
+I/L/1), then that number in each (no code: each set's card, M1L and M1S both print "/063"); no number: the name.
+`NameSimilarity` keeps kana and kanji (sound marks dropped like accents); read lines are NFKC-folded (full-width
+digits). A Japanese card's name is Japanese (TCGdex has no English one); copies of it can only be Japanese
+(`CardLanguage.choicesFor`). Simplified Chinese cards (owner's CSV10C) can't be supported: TCGdex lists the zh-cn sets
+but no cards in them (checked Dec 18).
 Two-half cards ("… & … LEGEND", `TwoHalfCards`; two cards that make one picture, Dec 15): their text runs sideways. ML Kit reads
 it anyway (no second, turned read needed: checked on the logged S24 frames), but a sideways line's box is as tall as the line is
 long, so the name guesser took attack text for the name ("not found"). Now the words before LEGEND on any line are the name

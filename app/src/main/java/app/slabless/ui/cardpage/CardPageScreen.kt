@@ -595,7 +595,7 @@ private fun EditCopyForm(
             item { VariantSelector(data.variants, variantId, onSelect = { variantId = it }) }
         }
         item { AddDetailsForm(details) }
-        item { LanguageField(language, onSelect = { language = it }) }
+        item { LanguageField(language, onSelect = { language = it }, options = CardLanguage.choicesFor(data.card.id)) }
         item {
             Button(
                 shape = ControlShape,

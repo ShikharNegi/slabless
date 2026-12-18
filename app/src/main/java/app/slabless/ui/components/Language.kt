@@ -44,7 +44,12 @@ fun LanguageChip(language: CardLanguage, modifier: Modifier = Modifier) {
 
 /** Full-width "Language: German", opening the list of languages. */
 @Composable
-fun LanguageField(language: CardLanguage, onSelect: (CardLanguage) -> Unit, modifier: Modifier = Modifier) {
+fun LanguageField(
+    language: CardLanguage,
+    onSelect: (CardLanguage) -> Unit,
+    modifier: Modifier = Modifier,
+    options: List<CardLanguage> = listOf(CardLanguage.ENGLISH) + CardLanguage.TRANSLATIONS,
+) {
     val colors = SlablessTheme.colors
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
@@ -58,7 +63,7 @@ fun LanguageField(language: CardLanguage, onSelect: (CardLanguage) -> Unit, modi
             Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = colors.text)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = colors.surface) {
-            CardLanguage.entries.forEach { option ->
+            options.forEach { option ->
                 DropdownMenuItem(text = { Text(option.label, color = colors.text) }, onClick = { open = false; onSelect(option) })
             }
         }

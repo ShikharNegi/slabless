@@ -5,11 +5,17 @@ import java.text.Normalizer
 /** 0..1 similarity between an OCR'd name and a real card name, tolerant of case and accents. */
 object NameSimilarity {
 
+    /**
+     * Lower case, no accents, letters and digits only. Kana and kanji are kept (Japanese names); the sound marks on
+     * kana are dropped like accents, as the reader often misses them. Full-width forms ("Ａ", "０") fold to plain ones.
+     */
     fun normalize(s: String): String =
-        Normalizer.normalize(s, Normalizer.Form.NFD)
+        Normalizer.normalize(Normalizer.normalize(s, Normalizer.Form.NFKC), Normalizer.Form.NFD)
             .replace(Regex("\\p{M}"), "")
             .lowercase()
-            .replace(Regex("[^a-z0-9]"), "")
+            .replace(KEPT, "")
+
+    private val KEPT = Regex("[^a-z0-9\\u3041-\\u30FA\\u30FC\\u4E00-\\u9FFF]")
 
     fun score(a: String, b: String): Double = maxOf(whole(a, b), TwoHalfCards.partialScore(a, b) ?: 0.0)
 

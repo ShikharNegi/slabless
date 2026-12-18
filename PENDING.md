@@ -247,7 +247,14 @@ Last tidied: 2 Dec 2026.
 - [ ] Other languages, not done: pre-grades read a card's number and name without its language (a foreign name may end in "pick
       which card"); 93 cards TCGdex lists in French only have no English entry, so they aren't found; the card picture is
       always the English one; there's one price for all languages (TCGdex has no price per language).
-- [ ] **Japanese cards** (a separate, bigger job): own sets and ids (204 sets), and the Japanese text reader (bigger app).
+- [ ] **Japanese cards** (in progress, branch `lang/japanese`, Dec 18): lookup done (`JapaneseLookup`, "ja@" ids, see
+      CLAUDE.md). Left: the Japanese text reader in the scanner (bundled ML Kit, size to measure; time per frame on the
+      S24 to decide always-on vs triggered); the name guesser's Japanese labels (たね, 1進化, 2進化); waiting scans retried
+      without the text read lose the set code (number only: every set printing that total is offered); search by a
+      Japanese name online; a check that the trade picture and PDF draw Japanese names. Then **owner: scan the 7 photo
+      cards** (`F:/Slabless/scan-frames/asian-photos`).
+- [ ] **Simplified Chinese cards** (owner has some, set CSV10C): TCGdex lists zh-cn sets but no cards in them (Dec 18), so
+      they can't be looked up. Owner to decide: manual entry (name typed, own photo, no price) or wait for TCGdex.
 - [ ] Pre-grade link of anniversary reprints (any, not just halves): with the number read it links to the **original** (TCGdex
       numbers the reprint 019, the card prints 99/102: `pickByNameAndNumber`), and with only the name it asks. Needs the reprint
       offered beside the original, or the picture + stamp check on the pre-grade's front.

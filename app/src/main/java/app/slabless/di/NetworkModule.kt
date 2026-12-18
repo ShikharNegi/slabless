@@ -3,7 +3,10 @@ package app.slabless.di
 import android.content.Context
 import app.slabless.BuildConfig
 import app.slabless.data.db.entity.CardLanguage
+import app.slabless.data.remote.PrefixedTcgdexApi
+import app.slabless.data.remote.RoutingTcgdexApi
 import app.slabless.data.remote.TcgdexApi
+import app.slabless.data.remote.TcgdexCatalog
 import app.slabless.data.remote.TcgdexLanguages
 import dagger.Module
 import dagger.Provides
@@ -48,17 +51,25 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideTcgdexApi(client: OkHttpClient): TcgdexApi = createTcgdexApi(client, TcgdexApi.BASE_URL)
+    fun provideTcgdexApi(client: OkHttpClient): TcgdexApi =
+        RoutingTcgdexApi(createTcgdexApi(client, TcgdexApi.BASE_URL), japaneseApi(client))
 
     @Provides
     @Singleton
     fun provideTcgdexLanguages(client: OkHttpClient, english: TcgdexApi): TcgdexLanguages {
         val others = java.util.concurrent.ConcurrentHashMap<CardLanguage, TcgdexApi>()
         return TcgdexLanguages { language ->
-            if (language == CardLanguage.ENGLISH) english
-            else others.getOrPut(language) { createTcgdexApi(client, TcgdexApi.baseUrl(language)) }
+            when {
+                language == CardLanguage.ENGLISH -> english
+                // its own catalogue: ids stored with "ja@" (TcgdexCatalog)
+                language == CardLanguage.JAPANESE -> others.getOrPut(language) { japaneseApi(client) }
+                else -> others.getOrPut(language) { createTcgdexApi(client, TcgdexApi.baseUrl(language)) }
+            }
         }
     }
+
+    private fun japaneseApi(client: OkHttpClient): TcgdexApi =
+        PrefixedTcgdexApi(createTcgdexApi(client, TcgdexApi.baseUrl(CardLanguage.JAPANESE)), TcgdexCatalog.JAPANESE_PREFIX)
 
     fun createTcgdexApi(client: OkHttpClient, baseUrl: String): TcgdexApi = Retrofit.Builder()
         .baseUrl(baseUrl)

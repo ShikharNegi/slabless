@@ -103,7 +103,7 @@ class CardSearchRepository @Inject constructor(
     private suspend fun inOtherLanguages(q: SearchQuery, languages: TcgdexLanguages): SearchOutcome = try {
         val number = q.plainNumber ?: q.number?.number?.filter(Char::isDigit)?.toIntOrNull()
         var hits = emptyList<SearchHit>()
-        for (language in CardLanguage.entries - CardLanguage.ENGLISH) {
+        for (language in CardLanguage.TRANSLATIONS) {
             val found = languages.of(language).searchByName("like:${q.name}", perPage = NAME_RESULTS, localId = number?.let { "like:$it" })
                 .filterNot { TcgdexFilters.isPocketCard(it.id, it.image) }
                 .filter { number == null || it.localId.filter(Char::isDigit).toIntOrNull() == number }

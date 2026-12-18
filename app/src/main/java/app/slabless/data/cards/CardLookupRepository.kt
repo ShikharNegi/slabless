@@ -97,6 +97,8 @@ class CardLookupRepository @Inject constructor(
         val read = if (languages == null) CardLanguage.ENGLISH else reading.language ?: LanguageDetector.detect(evidence.lines)
         when (read) {
             CardLanguage.ENGLISH -> inEnglish(reading, evidence)
+            // its own catalogue (other sets and ids): never looked for in English
+            CardLanguage.JAPANESE -> inJapanese(reading, evidence)
             null -> inEnglish(reading, evidence).let { if (evidence.isEmpty) it else checkLanguage(it, reading, evidence) }
             // not listed in that language (or nothing fits): the number may still find it in English
             else -> inLanguage(read, reading, evidence) ?: inEnglish(reading, evidence).printedIn(read)
@@ -110,6 +112,16 @@ class CardLookupRepository @Inject constructor(
     }
 
     private val others = java.util.concurrent.ConcurrentHashMap<CardLanguage, CardLookupRepository>()
+
+    private val japanese by lazy { languages?.let { JapaneseLookup(it.of(CardLanguage.JAPANESE)) } }
+
+    /** A Japanese card ([JapaneseLookup]): set code and number, else the name; stored with its "ja@" id. */
+    private suspend fun inJapanese(reading: ScanReading, evidence: ScanEvidence): LookupResult {
+        val found = japanese?.find(reading, evidence.lines).orEmpty()
+        if (found.isEmpty()) return LookupResult.NotFound
+        val scores = found.associate { c -> c.id to (reading.name?.let { NameSimilarity.score(it, c.name) } ?: 0.0) }
+        return LookupResult.Found(cacheAndRank(found, reading.name, scores), language = CardLanguage.JAPANESE)
+    }
 
     /**
      * The same search on TCGdex in [language], where names, attacks and texts read as printed; null when nothing fits.
@@ -162,7 +174,7 @@ class CardLookupRepository @Inject constructor(
         fun fit(card: TcgdexCard) = CardScorer.score(card, null, reading, evidence).score
         // all at once: one after the other took 2 s on the phone's hardest cards
         val cards = coroutineScope {
-            (listOf(CardLanguage.ENGLISH) + (hint?.let(::listOf) ?: (CardLanguage.entries - CardLanguage.ENGLISH))).map { l ->
+            (listOf(CardLanguage.ENGLISH) + (hint?.let(::listOf) ?: CardLanguage.TRANSLATIONS)).map { l ->
                 async { notFoundAsNull { (if (l == CardLanguage.ENGLISH) api else languages!!.of(l)).card(best.id) }?.let { l to it } }
             }.awaitAll().filterNotNull()
         }
