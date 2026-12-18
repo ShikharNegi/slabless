@@ -126,6 +126,12 @@ Card names: the stylised card-type mark after a name ("ex", "GX", "V", "VMAX", "
 on ("…ex"): `CardNameGuesser.tidy` splits it off (readings, the link text, search query), and the name lookup
 tries the joined spelling when the split one finds nothing (`joined`), for names that really end that way. No
 list of creature names is kept in the app (the naming rule): names only ever come from TCGdex.
+`CardNameGuesser.stripReadJunk` (before `tidy`, Dec 18) drops what the reader glues around a name: a misread
+BASIC/STAGE/VSTAR label in front ("VTAR …", "CASIS …", "ASIC…" glued), an LV.X mark ("w.X", " uX"), a card-type mark
+misread as "K"/"@X"/"OX"/" eX" (dropped, not turned into "ex": the name search finds marked names too), HP with
+junk after it ("280*") and a short last word with a digit ("wA4"); never leaves fewer than 3 letters. Measured on the
+owner's frames with the local `ZzNameGuesser` (data on F:, see `PENDING.md`): exact names 68.8% → 74.9% of the
+hand-checked cards' frames, nothing worse; the scan corpus (`ZZ_STRIP=1`) finds the same cards with clean readings.
 Scan flow: camera frames → ML Kit OCR → `CollectorNumberParser`/`CardNameGuesser` →
 `ScanStabilizer` (3 identical frames) → `CardLookupRepository`:
 - "125/197": sets with printed total 197 (local `sets` table) → `sets/{id}/{number}`

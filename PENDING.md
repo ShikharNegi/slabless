@@ -17,6 +17,13 @@ Last tidied: 2 Dec 2026.
       offer the 30th reprint, and other sets' "57/111" cards should be gone. Try a few more SIR/IR cards
       and send `Android/data/app.slabless/files/debug-scans/` again if any are wrong (the log's NOTE lines show how
       each candidate scored and why).
+- [ ] **Scan text, labelled real lines** (Dec 17–18, local only: card names keep it out of the repo):
+      `F:/Slabless/scan-frames/labels/` (README there) holds every distinct OCR line of the owner's debug scan logs
+      with what it is (name, HP, attack, rule box, junk ...), labelled by a script against TCGdex plus the local model.
+      `ZzNameGuesser` (not committed) replays those frames through the name guesser; `ZzScanCorpus` takes `ZZ_STRIP=1`
+      to replay the logged readings as today's guesser would clean them. After new debug scans: rerun
+      `tools/build_blocks.py`, `fetch_cards.py`, `label.py run`, `label.py merge` there. Next ideas: use the labelled
+      roles to test the attack/HP evidence the scorer reads, and the number line misreads.
 - [ ] **Scan scoring, next steps** (agreed Dec 6): (3) a test run over a few hundred TCGdex card pictures shown to the
       scanner, to measure how often the right card wins (harness written, not committed: `ZzCardPictureBench`, an
       instrumented test started with `adb shell am instrument`, never `connectedAndroidTest`, which uninstalls the app

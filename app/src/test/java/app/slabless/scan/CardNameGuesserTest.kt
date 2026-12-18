@@ -73,4 +73,44 @@ class CardNameGuesserTest {
         assertThat(CardNameGuesser.searchName("Professor's Research")).isNull() // nothing to drop
         assertThat(CardNameGuesser.searchName("120 @")).isNull()
     }
+
+    @Test
+    fun `junk the reader glues around a name is dropped`() {
+        // a misread stage / VSTAR label in front, as a word or glued on in capitals
+        assertThat(CardNameGuesser.stripReadJunk("VTAR Sparkmouse")).isEqualTo("Sparkmouse")
+        assertThat(CardNameGuesser.stripReadJunk("CASISC Sparkmouse")).isEqualTo("Sparkmouse")
+        assertThat(CardNameGuesser.stripReadJunk("nASIG) Sparkmouse")).isEqualTo("Sparkmouse")
+        assertThat(CardNameGuesser.stripReadJunk("ASICSparkmouse")).isEqualTo("Sparkmouse")
+        // an LV.X mark read as "w.X", a card-type mark read as "K" / "@X" / "OX" / "eX"
+        assertThat(CardNameGuesser.stripReadJunk("Sparkmousew.X")).isEqualTo("Sparkmouse")
+        assertThat(CardNameGuesser.stripReadJunk("Sparkmouse uX")).isEqualTo("Sparkmouse")
+        assertThat(CardNameGuesser.stripReadJunk("SparkmouseK")).isEqualTo("Sparkmouse")
+        assertThat(CardNameGuesser.stripReadJunk("Sparkmouse@X")).isEqualTo("Sparkmouse")
+        assertThat(CardNameGuesser.stripReadJunk("SparkmouseOX")).isEqualTo("Sparkmouse")
+        assertThat(CardNameGuesser.stripReadJunk("Sparkmouse eX")).isEqualTo("Sparkmouse")
+        // HP with junk after it, a short run of symbols and digits
+        assertThat(CardNameGuesser.stripReadJunk("Sparkmouse280*")).isEqualTo("Sparkmouse")
+        assertThat(CardNameGuesser.stripReadJunk("Sparkmouse ex280-")).isEqualTo("Sparkmouse ex")
+        assertThat(CardNameGuesser.stripReadJunk("Sparkmouse 0 wA4")).isEqualTo("Sparkmouse")
+    }
+
+    @Test
+    fun `real names and marks are kept`() {
+        assertThat(CardNameGuesser.stripReadJunk("Sparkmouse ex")).isEqualTo("Sparkmouse ex")
+        assertThat(CardNameGuesser.stripReadJunk("Sparkmouse EX")).isEqualTo("Sparkmouse EX")
+        assertThat(CardNameGuesser.stripReadJunk("SparkmouseEX")).isEqualTo("SparkmouseEX")
+        assertThat(CardNameGuesser.stripReadJunk("SparkmouseGX")).isEqualTo("SparkmouseGX")
+        assertThat(CardNameGuesser.stripReadJunk("Sparkmouse VMAX")).isEqualTo("Sparkmouse VMAX")
+        assertThat(CardNameGuesser.stripReadJunk("Mega Sparkmouse")).isEqualTo("Mega Sparkmouse")
+        assertThat(CardNameGuesser.stripReadJunk("MEGA Sparkmouse")).isEqualTo("MEGA Sparkmouse")
+        assertThat(CardNameGuesser.stripReadJunk("Professor's Research")).isEqualTo("Professor's Research")
+        assertThat(CardNameGuesser.stripReadJunk("N's Sparkmouse")).isEqualTo("N's Sparkmouse")
+        assertThat(CardNameGuesser.stripReadJunk("Sparkmouse G")).isEqualTo("Sparkmouse G")
+        // a name ending in "w" keeps it; only the mark goes
+        assertThat(CardNameGuesser.stripReadJunk("ZapmewX")).isEqualTo("Zapmew")
+        // nothing left but junk: keep what was read
+        assertThat(CardNameGuesser.stripReadJunk("VSTAR Ab")).isEqualTo("VSTAR Ab")
+        // and through guess(): the label before the name goes, then the mark is split off as before
+        assertThat(CardNameGuesser.guess(listOf(TextLine("VSTAR Sparkmouseex", 20, 34)))).isEqualTo("Sparkmouse ex")
+    }
 }

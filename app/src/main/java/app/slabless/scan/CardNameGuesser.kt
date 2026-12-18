@@ -54,8 +54,46 @@ object CardNameGuesser {
             }
             .maxByOrNull { it.height }
             ?.text
+            ?.let(::stripReadJunk)
             ?.let(::tidy)
     }
+
+    /**
+     * Drops what the reader often glues around a name (owner's real scans, Dec 2026: ~1 frame in 5 of a readable
+     * name had some): a stage/VSTAR label before it, misread ("VTAR Sparkmouse", "CASIS Sparkmouse", "ASICSparkmouse"),
+     * an "LV.X" mark after it read as "w.X"/"uX", a card-type mark read as "K", "@X" or "OX" (left off: the name
+     * search finds the marked names too), and an HP figure or short symbol run with junk after it ("Sparkmouse280*",
+     * "Sparkmouse wA4"). Keeps the name as read when that would leave fewer than 3 letters.
+     */
+    fun stripReadJunk(name: String): String {
+        var s = name.trim()
+        // a misread label word in front: mostly capitals, close to BASIC / STAGE / VSTAR
+        val first = s.substringBefore(' ')
+        if (first != s && looksLikeLabel(first.trim { !it.isLetter() })) s = s.substringAfter(' ').trim()
+        // a misread label glued on in capitals: "ASICSparkmouse"
+        LEADING_CAPITALS.find(s)?.let { m -> if (looksLikeLabel(m.groupValues[1])) s = s.substring(m.groupValues[1].length) }
+        s = s.replace(TRAILING_HP_JUNK, "").trim()
+        repeat(2) { s = s.replace(TRAILING_DIGIT_WORD, "").trim() }
+        s = s.replace(LEVEL_X, "$1").replace(MISREAD_MARK, "").trim()
+        return if (s.count(Char::isLetter) >= 3) s else name.trim()
+    }
+
+    private fun looksLikeLabel(word: String): Boolean {
+        val letters = word.filter(Char::isLetter)
+        if (letters.length < 4 || letters.count(Char::isUpperCase) < letters.length - 1) return false
+        if (letters.uppercase() == "MEGA") return false
+        val w = letters.uppercase()
+        return listOf("BASIC", "STAGE", "VSTAR").any { label ->
+            minOf(ScanEvidence.substringDistance(label, w), ScanEvidence.substringDistance(w, label)) <= 2
+        }
+    }
+
+    private val LEADING_CAPITALS = Regex("^([A-Z]{3,6})(?=[A-Z][a-z]{2})")
+    private val TRAILING_HP_JUNK = Regex("\\s*\\d{2,3}\\s*[^\\p{L}\\d\\s]+$")
+    private val TRAILING_DIGIT_WORD = Regex("(?<=\\S)\\s+(?=\\S{0,4}\\d)\\S{1,5}$")
+    // "w"/"v"/"u" only with a dot or space: a name can end in one ("…ewX" is a name plus a mark)
+    private val LEVEL_X = Regex("(\\p{Ll})(\\s(LV\\.?|[wvu]\\.?)|LV\\.?|[wvu]\\.)X$")
+    private val MISREAD_MARK = Regex("(?<=\\p{Ll})(\\s[@eoO0]?|[@O0])?[XK]$")
 
     /**
      * The card-type mark after a name is printed as a stylised logo that the text reader often joins onto the
